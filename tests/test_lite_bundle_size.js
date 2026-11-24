@@ -331,7 +331,10 @@ const esbuild = require('esbuild')
 // 63380 (63372 measured): the native error table is registered by the
 // addon's loader, so its stand-in is gone, and the core takes its platform
 // files from this entry instead of requiring them; 162 bytes less.
-const BUDGET = 63380
+// 63410 (63399 measured): dependentRequired and dependentSchemas read a key
+// holding undefined as required does, one more read at each place the
+// interpreter and the plans test the trigger or a required name; 44 bytes.
+const BUDGET = 63410
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

@@ -402,6 +402,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // Measured 696.97 KB (713,693 bytes).
 // 698 KB with the require() statements a bundler could drop written as a
 // binding and a call (11 sites). Measured 697.0 KB.
-assert.ok(manifest.size < 698 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 699 KB with dependentRequired and dependentSchemas reading a key holding
+// undefined as required does, on every engine (380 bytes, and the last
+// ceiling had 272 to spare). Measured 698.1 KB.
+assert.ok(manifest.size < 699 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
