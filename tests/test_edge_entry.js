@@ -116,7 +116,7 @@ const root = path.resolve(__dirname, '..');
     // 26900 bytes (26848 measured; 26668 before). The 180 are the refusal of
     // idn-hostname and idn-email where IDNA2008 is absent (lib/need-idna.js),
     // 4 of them the stand-in's answers (lib/idna.browser.js). The 1.x edge
-    // entry below is 69040.
+    // entry below is 68856.
     assert.ok(size2 < 26900, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 26900`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, one engine, no code generator`);
     // The Validator with the verdict core as a second engine is an export of
@@ -251,12 +251,13 @@ const root = path.resolve(__dirname, '..');
     // asserting no format a reference reaches, with a custom keyword's
     // parameters left whole (lib/keywords.js KIND); 17 bytes (15 on its own
     // base, 67623 to 67638).
-    // 69100 bytes (69040 measured): IDNA2008 registered by the entry itself
+    // 68900 bytes (68856 measured): IDNA2008 registered by the entry itself
     // (index.edge.js), so a build that resolves `#idna` to the stand-in, which
     // every worker build now does, checks hostnames as before; the stand-in
-    // and the registration are 226 bytes. A wrangler build of this entry held
+    // and the registration are 42 bytes more than the native engine's code table, which this build no
+    // longer holds (lib/enrich-error.js, `#native-codes`). A wrangler build of this entry held
     // the stand-in alone before and checked no idn-hostname.
-    assert.ok(size < 69100, `the Workers bundle is ${size} bytes gzipped, over 69100`);
+    assert.ok(size < 68900, `the Workers bundle is ${size} bytes gzipped, over 68900`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(shipped(browser).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');
