@@ -88,24 +88,20 @@ const run = (schema, opts, data) => {
   try { v = createSmall(schema, opts) } catch (e) { return 'THROW ' + e.name + ' ' + e.message }
   return data.map((d) => { try { const r = v.validate(d); return JSON.stringify([v.isValid(d), r.valid, r.valid ? 0 : r.errors]) } catch (e) { return 'THROW ' + e.message } })
 }
-const root = path.join(__dirname, 'suite', 'tests')
+const suite = require('./suite-loader')
 let groups = 0; let docs = 0
-const walk = (dir) => {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name)
-    if (e.isDirectory()) { walk(p); continue }
-    if (!p.endsWith('.json')) continue
-    for (const g of JSON.parse(fs.readFileSync(p, 'utf8'))) {
+assert.ok(suite.HAVE_SUITE, 'tests/suite is empty: git submodule update --init tests/suite')
+for (const dialect of Object.keys(suite.DIALECTS)) {
+  for (const dir of ['', 'optional', 'proposals/propertyDependencies']) {
+    for (const g of suite.cases(dialect, { dir, which: 'all' })) {
       const data = g.tests.map((t) => t.data)
-      for (const opts of [{}, { flat: true, v1: p.includes(path.sep + 'v1' + path.sep) }]) {
+      for (const opts of [{ v1: dialect === 'v1' }, { flat: true, v1: dialect === 'v1' }]) {
         if (opts.flat && typeof g.schema === 'object' && g.schema !== null && /"\$(ref|dynamicRef|id|anchor|dynamicAnchor)"/.test(JSON.stringify(g.schema))) continue
-        assert.deepStrictEqual(run(reproto(g.schema), opts, data), run(g.schema, opts, data), p + ': ' + g.description)
+        assert.deepStrictEqual(run(reproto(g.schema), opts, data), run(g.schema, opts, data), `${dialect}/${g.file}: ${g.description}`)
       }
       groups++; docs += data.length
     }
   }
 }
-assert.ok(fs.existsSync(root), 'tests/suite is empty: git submodule update --init tests/suite')
-walk(root)
 assert.ok(groups > 1000, 'suite groups ' + groups)
 console.log(`engine-small mask: ${Object.keys(shapes).length} node shapes, Object.prototype before and after load, ${groups} suite groups (${docs} documents) by name and by mask agree`)

@@ -10,6 +10,7 @@
 // of such a core to the Validator's ("v2 core + featuresFor").
 
 const assert = require('node:assert')
+const suite = require('./suite-loader')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -41,17 +42,27 @@ const first = (V, s, o, d) => { const v = new V(s, o); v.validate(structuredClon
   // name that it does not carry built in.
   FULL.use(F.metaschemas, F.errorMessages)
   const seen = {}
-  for (const [dialect, uri] of Object.entries(DIALECTS)) {
-    for (const sub of ['', 'optional/format']) {
-      const dir = path.join(__dirname, 'suite/tests', dialect, sub)
-      if (!fs.existsSync(dir)) continue
-      for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-        for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-          if (JSON.stringify(g.schema).includes('localhost:1234')) continue
-          const schema = g.schema !== null && typeof g.schema === 'object' && !('$schema' in g.schema) ? { $schema: uri, ...g.schema } : g.schema
+  // A reference to the dialect's own meta-schema, which needs the metaschemas
+  // feature. The suite had the group in ref.json ("remote ref, containing
+  // refs itself") until its unified layout, where no case's own schema
+  // refers to a meta-schema any more. v1 has no meta-schema here.
+  const metaRef = (dialect) => dialect === 'v1' ? [] : [{ file: 'a reference to the meta-schema', cases: [{
+    description: 'remote ref, containing refs itself', externalSchemas: null,
+    schema: { $schema: DIALECTS[dialect], $ref: DIALECTS[dialect] },
+    tests: [{ description: 'remote ref valid', data: { minLength: 1 }, valid: true }, { description: 'remote ref invalid', data: { minLength: -1 }, valid: false }],
+  }] }]
+  for (const dialect of Object.keys(DIALECTS)) {
+    // The top level's cases with the format-assertion ones, and the
+    // format-assertion ones of optional/. A case with external documents is
+    // left out, as one that named a remote was.
+    for (const [sub, which] of [['', 'all'], ['optional', 'assertion']]) {
+      for (const { file: f, cases: list } of suite.files(dialect, { dir: sub, which }).concat(sub === '' ? metaRef(dialect) : [])) {
+        for (const g of list) {
+          if (g.externalSchemas !== null) continue
+          const schema = g.schema
           const d = g.tests[0].data
           for (const o of OPTS) {
-            const label = `${dialect}/${sub}${f}: ${g.description} ${JSON.stringify(o)}`
+            const label = `${dialect}/${f}: ${g.description} ${JSON.stringify(o)}`
             const names = F.featuresFor(schema, o)
             for (const n of names) seen[n] = (seen[n] || 0) + 1
             first(coreWith(names), schema, o, d)

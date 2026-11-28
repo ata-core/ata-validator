@@ -696,7 +696,7 @@ async function irChecks () {
       }
     }
     const files = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? files(path.join(d, e.name)) : e.name.endsWith('.json') ? [path.join(d, e.name)] : [])
-    for (const f of files(path.join(__dirname, 'suite', 'tests'))) walk(JSON.parse(fs.readFileSync(f, 'utf8')))
+    for (const f of files(require('./suite-loader').ROOT)) walk(JSON.parse(fs.readFileSync(f, 'utf8')))
     for (const p of FALLBACKS) pats.add(p)
     const refused = (compile, p) => { try { make('reject', compile).scan({ pattern: p }); return false } catch (e) { if (!e.message.includes(OUTSIDE)) throw e; return true } }
     const ok = (m, p) => !(m instanceof RegExp) || nativeIsLinear(p)

@@ -47,6 +47,7 @@ function patternsOf (doc, out) {
   return out
 }
 const files = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? files(path.join(d, e.name)) : e.name.endsWith('.json') ? [path.join(d, e.name)] : [])
+const suite = require('./suite-loader')
 const readJSON = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return undefined } }
 
 // The suite's groups in every dialect, and SchemaStore's schemas with their
@@ -54,15 +55,10 @@ const readJSON = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } 
 const DIALECTS = { 'draft2020-12': 'https://json-schema.org/draft/2020-12/schema', 'draft2019-09': 'https://json-schema.org/draft/2019-09/schema', draft7: 'http://json-schema.org/draft-07/schema#', draft6: 'http://json-schema.org/draft-06/schema#', draft4: 'http://json-schema.org/draft-04/schema#', v1: 'https://json-schema.org/v1' }
 function suiteCases () {
   const out = []
-  for (const [dialect, uri] of Object.entries(DIALECTS)) {
-    const dir = path.join(__dirname, 'suite', 'tests', dialect)
-    if (!fs.existsSync(dir)) continue
-    for (const f of files(dir)) {
-      if (f.includes(path.sep + 'optional' + path.sep) && !f.includes('format')) continue
-      for (const g of readJSON(f) || []) {
-        const schema = isObj(g.schema) && !Array.isArray(g.schema) && g.schema.$schema === undefined ? { $schema: uri, ...g.schema } : g.schema
-        out.push({ label: dialect + '/' + path.basename(f) + ': ' + g.description, schema, docs: g.tests.map((t) => t.data) })
-      }
+  // The top level's cases, and the format-assertion ones of optional/.
+  for (const dialect of Object.keys(DIALECTS)) {
+    for (const g of suite.cases(dialect, { which: 'all' }).concat(suite.cases(dialect, { dir: 'optional', which: 'assertion' }))) {
+      out.push({ label: dialect + '/' + g.file + ': ' + g.description, schema: g.schema, docs: g.tests.map((t) => t.data) })
     }
   }
   return out

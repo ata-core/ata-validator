@@ -168,35 +168,18 @@ function optionSetsFor(schema, registry) {
   return sets;
 }
 
-function suiteRegistry() {
-  const registry = {};
-  (function collect(dir, prefix) {
-    if (!fs.existsSync(dir)) return;
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, e.name);
-      if (e.isDirectory()) collect(full, prefix + e.name + '/');
-      else if (e.name.endsWith('.json')) { try { registry['http://localhost:1234/' + prefix + e.name] = JSON.parse(fs.readFileSync(full, 'utf8')); } catch {} }
-    }
-  })(path.join(ROOT, 'tests/suite/remotes'), '');
-  return registry;
-}
-
+// The official suite through tests/suite-loader.js, the one file that knows
+// its layout: every case of every dialect, the format-assertion ones
+// included, each with its own external documents as `schemas`.
+const SUITE = require(path.join(ROOT, 'tests/suite-loader'));
 async function suite(stats, report, refs, every) {
-  const S = path.join(ROOT, 'tests/suite/tests');
-  const registry = suiteRegistry();
   let n = 0;
   for (const dialect of Object.keys(DIALECTS)) {
-    for (const sub of ['', 'optional', 'optional/format']) {
-      const dir = path.join(S, dialect, sub);
-      if (!fs.existsSync(dir)) continue;
-      for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-        for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-          if (n++ % every !== 0) continue;
-          const schema = DIALECTS[dialect] && g.schema !== null && typeof g.schema === 'object' && !Array.isArray(g.schema) && !('$schema' in g.schema) ? { $schema: DIALECTS[dialect], ...g.schema } : g.schema;
-          const remote = JSON.stringify(g.schema).includes('localhost:1234');
-          stats.schemas++;
-          await check(`${dialect}/${sub ? sub + '/' : ''}${f}: ${g.description}`, schema, g.tests.map((t) => t.data), optionSetsFor(schema, remote ? registry : null), stats, report, refs);
-        }
+    for (const dir of ['', 'optional']) {
+      for (const g of SUITE.cases(dialect, { dir, which: 'all' })) {
+        if (n++ % every !== 0) continue;
+        stats.schemas++;
+        await check(`${dialect}/${g.file}: ${g.description}`, g.schema, g.tests.map((t) => t.data), optionSetsFor(g.schema, g.externalSchemas !== null ? SUITE.registry(g) : null), stats, report, refs);
       }
     }
   }

@@ -13,6 +13,7 @@
 // hands its engine. A schema the engine declines is counted, never passed.
 
 const assert = require('node:assert')
+const suite = require('./suite-loader')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -64,19 +65,14 @@ function build (schema) {
   }
 }
 
-const DIALECTS = { 'draft2020-12': 'https://json-schema.org/draft/2020-12/schema', 'draft2019-09': 'https://json-schema.org/draft/2019-09/schema', draft7: 'http://json-schema.org/draft-07/schema#', draft6: 'http://json-schema.org/draft-06/schema#', draft4: 'http://json-schema.org/draft-04/schema#', v1: 'https://json-schema.org/v1' }
 function * groups () {
-  const S = path.join(__dirname, 'suite/tests')
-  for (const dialect of Object.keys(DIALECTS)) {
-    for (const sub of ['', 'optional', 'optional/format']) {
-      const d = path.join(S, dialect, sub)
-      if (!fs.existsSync(d) || !fs.statSync(d).isDirectory()) continue
-      for (const f of fs.readdirSync(d).filter((x) => x.endsWith('.json')).sort()) {
-        for (const g of JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'))) {
-          if (JSON.stringify(g.schema).includes('localhost:1234')) continue
-          const schema = g.schema !== null && typeof g.schema === 'object' && !Array.isArray(g.schema) && !('$schema' in g.schema) ? { $schema: DIALECTS[dialect], ...g.schema } : g.schema
-          yield { label: `${dialect}/${sub ? sub + '/' : ''}${f}: ${g.description}`, schema, docs: g.tests.map((t) => t.data) }
-        }
+  // Every case of every dialect, the format-assertion ones included. A case
+  // with external documents is left out, as one that named a remote was.
+  for (const dialect of Object.keys(suite.DIALECTS)) {
+    for (const dir of ['', 'optional']) {
+      for (const g of suite.cases(dialect, { dir, which: 'all' })) {
+        if (g.externalSchemas !== null) continue
+        yield { label: `${dialect}/${g.file}: ${g.description}`, schema: g.schema, docs: g.tests.map((t) => t.data) }
       }
     }
   }

@@ -12,6 +12,7 @@
 const assert = require('node:assert')
 const fs = require('node:fs')
 const path = require('node:path')
+const suite = require('./suite-loader')
 const im = require('../lib/interpreter.js')
 
 const real = im.createInterpreter
@@ -36,19 +37,17 @@ function capture (schema, data, label, options) {
 }
 let uncaptured = 0
 
-const SUITE = path.join(__dirname, 'suite/tests')
-for (const dialect of fs.readdirSync(SUITE)) {
-  for (const sub of ['', 'optional', 'optional/format']) {
-    const dir = path.join(SUITE, dialect, sub)
-    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-      for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-        if (JSON.stringify(g.schema).includes('localhost:1234')) continue
-        const label = `${dialect}/${sub ? sub + '/' : ''}${f}: ${g.description}`
-        const data = g.tests.map((t) => t.data)
-        capture(g.schema, data, label, {})
-        capture(g.schema, data, label + ' (assertFormat: false)', { assertFormat: false })
-      }
+// Every case of every dialect, the format-assertion ones included, each under
+// its dialect. A case with external documents is left out, as one that named
+// a remote was before the suite's unified layout.
+for (const dialect of Object.keys(suite.DIALECTS)) {
+  for (const dir of ['', 'optional']) {
+    for (const g of suite.cases(dialect, { dir, which: 'all' })) {
+      if (g.externalSchemas !== null) continue
+      const label = `${dialect}/${g.file}: ${g.description}`
+      const data = g.tests.map((t) => t.data)
+      capture(g.schema, data, label, {})
+      capture(g.schema, data, label + ' (assertFormat: false)', { assertFormat: false })
     }
   }
 }
@@ -182,7 +181,7 @@ for (const [s, k] of [
 }
 const r = run(createVerdict, true)
 const all = new Set([...Object.keys(r.taken), ...Object.keys(r.declined)])
-for (const d of [...all].sort()) if (fs.existsSync(path.join(SUITE, d))) console.log(`  ${d.padEnd(14)} taken ${String(r.taken[d] || 0).padStart(4)}  declined ${String(r.declined[d] || 0).padStart(4)}`)
+for (const d of [...all].sort()) if (d in suite.DIALECTS) console.log(`  ${d.padEnd(14)} taken ${String(r.taken[d] || 0).padStart(4)}  declined ${String(r.declined[d] || 0).padStart(4)}`)
 const taken = Object.values(r.taken).reduce((a, b) => a + b, 0)
 const declined = Object.values(r.declined).reduce((a, b) => a + b, 0)
 assert.ok(taken > 3000 && r.docs > 15000, `${taken} schemas taken, ${r.docs} documents`)

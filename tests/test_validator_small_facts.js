@@ -48,19 +48,17 @@ const real = im.createInterpreter
 let cap = null
 im.createInterpreter = (schema, args) => { cap = schema; return real(schema, args) }
 const { Validator } = require('..')
-const SUITE = path.join(__dirname, 'suite/tests')
-for (const dialect of fs.readdirSync(SUITE)) {
-  for (const sub of ['', 'optional', 'optional/format']) {
-    const dir = path.join(SUITE, dialect, sub)
-    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-      for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-        const label = `${dialect}/${sub}/${f}: ${g.description}`
-        same(g.schema, label)
-        cap = null
-        try { const v = new Validator(g.schema, { engine: 'interpreter', useDefaults: false }); v.isValidObject(null); for (const t of g.tests) { if (cap) break; v.validate(t.data) } } catch {}
-        if (cap !== null) same(cap, label + ' (normalised)')
-      }
+const suite = require('./suite-loader')
+for (const dialect of Object.keys(suite.DIALECTS)) {
+  for (const dir of ['', 'optional']) {
+    for (const g of suite.cases(dialect, { dir, which: 'all' })) {
+      const label = `${dialect}/${g.file}: ${g.description}`
+      same(g.schema, label)
+      // The documents a case's schema refers to are schemas too.
+      for (const [k, s] of Object.entries(suite.registry(g))) same(s, label + ' (external ' + k + ')')
+      cap = null
+      try { const v = new Validator(g.schema, { engine: 'interpreter', useDefaults: false, schemas: suite.registry(g) }); v.isValidObject(null); for (const t of g.tests) { if (cap) break; v.validate(t.data) } } catch {}
+      if (cap !== null) same(cap, label + ' (normalised)')
     }
   }
 }

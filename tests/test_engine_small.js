@@ -8,8 +8,7 @@
 // null and is counted, never guessed.
 
 const assert = require('node:assert')
-const fs = require('node:fs')
-const path = require('node:path')
+const suite = require('./suite-loader')
 const im = require('../lib/interpreter.js')
 const { createSmall } = require('../lib/engine-small.js')
 // Every schema-decided group (lib/groups.js), as the full 2.0 entries register them.
@@ -55,18 +54,16 @@ function compare (schema, data, label, options) {
   }
 }
 
-const SUITE = path.join(__dirname, 'suite/tests')
-for (const dialect of fs.readdirSync(SUITE)) {
-  for (const sub of ['', 'optional', 'optional/format']) {
-    const dir = path.join(SUITE, dialect, sub)
-    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-      for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-        if (JSON.stringify(g.schema).includes('localhost:1234')) continue
-        const label = `${dialect}/${sub ? sub + '/' : ''}${f}: ${g.description}`
-        compare(g.schema, g.tests.map((t) => t.data), label, {})
-        compare(g.schema, g.tests.map((t) => t.data), label + ' (assertFormat: false)', { assertFormat: false })
-      }
+// Every case of every dialect, the format-assertion ones included, each under
+// its dialect. A case with external documents is left out, as one that named
+// a remote was before the suite's unified layout.
+for (const dialect of Object.keys(suite.DIALECTS)) {
+  for (const dir of ['', 'optional']) {
+    for (const g of suite.cases(dialect, { dir, which: 'all' })) {
+      if (g.externalSchemas !== null) continue
+      const label = `${dialect}/${g.file}: ${g.description}`
+      compare(g.schema, g.tests.map((t) => t.data), label, {})
+      compare(g.schema, g.tests.map((t) => t.data), label + ' (assertFormat: false)', { assertFormat: false })
     }
   }
 }
@@ -77,6 +74,10 @@ const reg = { schemas: [{ $id: 'https://example.com/item', type: 'object', prope
 compare({ type: 'array', items: { $ref: 'https://example.com/item' } }, [[{ n: 1 }], [{ n: 'x' }, {}], 'no'], 'registered schema', reg)
 compare({ type: 'string', format: 'even' }, ['ab', 'abc', 1], 'caller format', { formats: { even: (s) => s.length % 2 === 0 } })
 compare({ type: 'string', format: 'hasOwnProperty' }, ['x'], 'a format named like an Object member', {})
+// An enum or required that is not a list, as the suite's draft-03 files had
+// them before its unified layout (the loader reads no draft-03): refused by
+// both engines with the same error.
+for (const s of [{ enum: 'a' }, { required: 'a' }, { required: true }, { properties: { a: { required: true } } }, { type: 'object', properties: { a: { enum: { x: 1 } } } }, { items: { required: 1 } }]) compare(s, [{ a: 1 }, [{}], 1], 'not a list: ' + JSON.stringify(s), {})
 const hidden = Object.defineProperty({ a: 1 }, 'b', { value: 'x', enumerable: false })
 compare({ properties: { a: { type: 'string' }, b: { type: 'integer' } }, additionalProperties: false }, [hidden, Object.create({ a: 1 }), { a: undefined }, { __proto__: null, c: 1 }, [undefined], NaN, Infinity, -0], 'values JSON cannot hold', {})
 compare({ required: ['a', 'toString'], properties: { a: {} } }, [{ a: undefined }, {}, { toString: 1 }], 'required and undefined', {})
@@ -87,4 +88,5 @@ for (const t of ['toString', 'constructor', 'hasOwnProperty', '__proto__', 'valu
 }
 
 assert.ok(groups > 4000 && docs > 20000, `${groups} groups, ${docs} documents`)
+assert.ok(refused >= 6, `${refused} schemas refused by both`)
 console.log(`test_engine_small: ok, ${groups} schema builds, ${docs} documents as the interpreter's walk; ${declined} declined, ${refused} refused by both, ${uncaptured} where no document fails`)

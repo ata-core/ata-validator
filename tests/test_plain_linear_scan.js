@@ -79,7 +79,7 @@ const walk = (o) => {
   }
 };
 const files = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? files(path.join(d, e.name)) : e.name.endsWith('.json') ? [path.join(d, e.name)] : []);
-const suite = path.join(__dirname, 'suite', 'tests');
+const suite = require('./suite-loader').ROOT;
 if (fs.existsSync(suite)) for (const f of files(suite)) walk(JSON.parse(fs.readFileSync(f, 'utf8')));
 const fromSuite = patterns.size;
 const store = path.join(__dirname, '..', '..', 'schemastore', 'src', 'schemas', 'json');

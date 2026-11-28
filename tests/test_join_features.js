@@ -13,6 +13,7 @@
 // within the estimate's tolerance (tests/test_format_sizes.js).
 
 const assert = require('node:assert')
+const suite = require('./suite-loader')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -47,14 +48,15 @@ const FRESH = ['validator-small.js', 'groups.js', 'engine-small.js'].map((f) => 
   }
   const DIALECTS = { 'draft2020-12': 'https://json-schema.org/draft/2020-12/schema', draft7: 'http://json-schema.org/draft-07/schema#', 'draft2019-09': 'https://json-schema.org/draft/2019-09/schema', draft4: 'http://json-schema.org/draft-04/schema#' }
   const cases = []
-  for (const [dialect, uri] of Object.entries(DIALECTS)) {
-    for (const sub of ['', 'optional/format']) {
-      const dir = path.join(__dirname, 'suite/tests', dialect, sub)
-      if (!fs.existsSync(dir)) continue
-      for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-        for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-          if (JSON.stringify(g.schema).includes('localhost:1234')) continue
-          const schema = g.schema !== null && typeof g.schema === 'object' && !('$schema' in g.schema) ? { $schema: uri, ...g.schema } : g.schema
+  for (const dialect of Object.keys(DIALECTS)) {
+    // The top level's cases with the format-assertion ones, and the
+    // format-assertion ones of optional/. A case with external documents is
+    // left out, as one that named a remote was.
+    for (const [sub, which] of [['', 'all'], ['optional', 'assertion']]) {
+      for (const { file: f, cases: list } of suite.files(dialect, { dir: sub, which })) {
+        for (const g of list) {
+          if (g.externalSchemas !== null) continue
+          const schema = g.schema
           let names
           try { names = featuresFor(schema) } catch { continue }
           assert.deepStrictEqual(joinFeatures(names), names, `${dialect}/${f}: joinFeatures(featuresFor(s)) is featuresFor(s)`)

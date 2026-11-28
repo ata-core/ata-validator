@@ -87,16 +87,17 @@ function compareAll (label, make, docs, opts) {
   if (opts.richErrors === undefined && !opts.abortEarly) compare(label + ' (messages)', make, docs, opts, Validator, opts, base)
 }
 
-const SUITE = path.join(__dirname, 'suite/tests')
+const suite = require('./suite-loader')
 const OPTS = [{ verbose: true }, { verbose: true, richErrors: false }, { verbose: true, abortEarly: true }, { verbose: false }]
 for (const [dialect, uri] of Object.entries(DIALECTS)) {
-  const dir = path.join(SUITE, dialect)
-  assert.ok(fs.existsSync(dir), dialect + ': the suite is checked out')
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-    for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-      if (JSON.stringify(g.schema).includes('localhost:1234')) continue
+  assert.ok(suite.HAVE_SUITE, dialect + ': the suite is checked out')
+  // The top level's cases but the format-assertion ones. A case with
+  // external documents is left out, as one that named a remote was.
+  for (const { file: f, cases } of suite.files(dialect)) {
+    for (const g of cases) {
+      if (g.externalSchemas !== null) continue
       const plain = g.schema !== null && typeof g.schema === 'object' && !Array.isArray(g.schema)
-      const schema = plain && !('$schema' in g.schema) ? { $schema: uri, ...g.schema } : g.schema
+      const schema = g.schema
       const docs = g.tests.map((t) => t.data)
       const label = `${dialect}/${f}: ${g.description}`
       for (const opts of OPTS) {

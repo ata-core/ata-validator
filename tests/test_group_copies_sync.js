@@ -53,17 +53,15 @@ assert.deepStrictEqual(Object.keys(uri).sort(), [...URI].sort(), 'the uri group 
   for (const f of fs.readdirSync(path.join(LIB, 'fmt'))) assert.ok(Object.hasOwn(render(), 'fmt/' + f), 'lib/fmt/' + f + ' is generated');
 }
 // The copies answer as their sources on the suite's format documents.
-const SUITE = path.join(__dirname, 'suite/tests');
+const suite = require('./suite-loader');
 let n = 0;
 for (const dialect of ['draft2020-12', 'draft7', 'v1']) {
-  const dir = path.join(SUITE, dialect, 'optional/format');
-  if (!fs.existsSync(dir)) continue;
-  for (const f of fs.readdirSync(dir)) {
-    const name = f.replace(/\.json$/, '');
-    if (!full[name]) continue;
+  for (const name of Object.keys(full)) {
+    // Not every format has a file in the suite.
+    if (!fs.existsSync(path.join(suite.ROOT, `format-${name}.json`))) continue;
     const mine = one[name];
     const grp = core[name] || uri[name];
-    for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) for (const t of g.tests) {
+    for (const g of suite.formatCases(dialect, name)) for (const t of g.tests) {
       if (typeof t.data !== 'string') continue;
       assert.strictEqual(mine(t.data), full[name](t.data), `${name}: ${JSON.stringify(t.data)}`);
       assert.strictEqual(grp(t.data), full[name](t.data), `${name} in its group: ${JSON.stringify(t.data)}`);

@@ -89,7 +89,6 @@ const NO = [
 ]
 
 const DIALECTS = { 'draft2020-12': 'https://json-schema.org/draft/2020-12/schema', 'draft2019-09': 'https://json-schema.org/draft/2019-09/schema', draft7: 'http://json-schema.org/draft-07/schema#', draft6: 'http://json-schema.org/draft-06/schema#', draft4: 'http://json-schema.org/draft-04/schema#', draft3: 'http://json-schema.org/draft-03/schema#', v1: 'https://json-schema.org/v1' }
-const jsonFiles = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? jsonFiles(path.join(d, e.name)) : e.name.endsWith('.json') ? [path.join(d, e.name)] : [])
 const isDoc = (s) => s !== null && typeof s === 'object' && !Array.isArray(s)
 // A schema as a registered document reached by a $ref to its $id, as
 // scripts/gate.js builds its "schemas map" path.
@@ -167,8 +166,8 @@ function behindRef (s) {
   }
 
   // ---- the suite and SchemaStore ----
-  const suite = path.join(ROOT, 'tests', 'suite')
-  assert.ok(fs.existsSync(path.join(suite, 'tests')), 'the JSON Schema Test Suite is not checked out (tests/suite)')
+  const suite = require('./suite-loader')
+  assert.ok(suite.HAVE_SUITE, 'the JSON Schema Test Suite is not checked out (tests/suite)')
   let hosted = 0; let hostedDocs = 0; let metaGroups = 0; let metaDocs = 0; let asked = 0; let yes = 0; let other = 0; let store = 0
 
   // One schema, directly and behind a $ref: the gates against the reading.
@@ -196,12 +195,25 @@ function behindRef (s) {
     }
   }
 
-  for (const file of jsonFiles(path.join(suite, 'tests'))) {
-    const rel = path.relative(path.join(suite, 'tests'), file)
-    const uri = DIALECTS[rel.split(path.sep)[0]]
-    for (const g of JSON.parse(fs.readFileSync(file, 'utf8'))) {
-      const label = rel + ': ' + g.description
-      const schema = uri !== undefined && isDoc(g.schema) && !('$schema' in g.schema) ? { $schema: uri, ...g.schema } : g.schema
+  // A reference to the dialect's own meta-schema. The suite had these groups
+  // in ref.json and in defs.json or definitions.json until its unified
+  // layout, where no case's own schema refers to a meta-schema any more;
+  // they are kept here as the suite at 245a45a wrote them. Draft 3 is not a
+  // dialect ata reads; its group is held to the refusal only.
+  const defs = (dialect) => dialect === 'draft2020-12' || dialect === 'draft2019-09' ? '$defs' : 'definitions'
+  const metaGroups_ = (dialect, uri) => dialect === 'v1' ? [] : [
+    { file: 'ref.json', description: 'remote ref, containing refs itself', schema: { $schema: uri, $ref: uri },
+      tests: [{ description: 'remote ref valid', data: { minLength: 1 }, valid: true }, { description: 'remote ref invalid', data: { minLength: -1 }, valid: false }] },
+    { file: defs(dialect) + '.json', description: 'validate definition against metaschema', schema: { $schema: uri, $ref: uri },
+      tests: [{ description: 'valid definition schema', data: { [defs(dialect)]: { foo: { type: 'integer' } } }, valid: true }, { description: 'invalid definition schema', data: { [defs(dialect)]: { foo: { type: 1 } } }, valid: false }] },
+  ]
+  const groupsOf = (dialect) => ['', 'optional', 'proposals/propertyDependencies'].flatMap((dir) => suite.cases(dialect, { dir, which: 'all' })).concat(metaGroups_(dialect, suite.DIALECTS[dialect].uri))
+  const perDialect = Object.keys(suite.DIALECTS).map((d) => [d, groupsOf(d)])
+  perDialect.push(['draft3', [{ file: 'ref.json', description: 'remote ref, containing refs itself', schema: { $ref: 'http://json-schema.org/draft-03/schema#' }, tests: [] }]])
+  for (const [dialect, groups] of perDialect) {
+    for (const g of groups) {
+      const label = dialect + '/' + g.file + ': ' + g.description
+      const schema = g.schema
       alike(schema, label)
 
       // A document of test.json-schema.org, reached by a $ref to its $id.
@@ -226,7 +238,7 @@ function behindRef (s) {
       if (refsMeta(schema)) {
         for (const [n, E] of Object.entries(ENTRIES)) {
           assert.strictEqual(build(E.without, schema), 'meta', `${label}: the ${n} entry without the feature`)
-          if (rel.startsWith('draft3')) continue
+          if (dialect === 'draft3') continue
           const w = build(E.with, schema)
           assert.ok(typeof w === 'object', `${label}: the ${n} entry with the feature (${w})`)
           for (const t of g.tests) assert.strictEqual(w.validate(structuredClone(t.data)).valid, t.valid, `${label}: ${t.description}: the ${n} entry with the feature`)
@@ -235,9 +247,11 @@ function behindRef (s) {
       }
     }
   }
-  for (const file of jsonFiles(path.join(suite, 'remotes'))) {
-    let schema; try { schema = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { continue }
-    alike(schema, 'remotes/' + path.relative(path.join(suite, 'remotes'), file))
+  // The documents the cases refer to are schemas too, as the suite's remotes
+  // directory held them.
+  for (const [dialect] of perDialect) {
+    if (dialect === 'draft3') continue
+    for (const dir of ['', 'optional']) for (const g of suite.cases(dialect, { dir, which: 'all' })) for (const [k, doc] of Object.entries(suite.registry(g))) alike(doc, `${dialect}/${g.file}: ${g.description}: ${k}`)
   }
   const storeDir = path.join(process.env.ATA_SCHEMASTORE || path.join(ROOT, '..', 'schemastore'), 'src', 'schemas', 'json')
   const withStore = fs.existsSync(storeDir)
@@ -249,7 +263,9 @@ function behindRef (s) {
     }
   }
 
-  assert.ok(hosted >= 25, hosted + ' suite documents on test.json-schema.org')
+  // 21 in the suite at e2a68a1 over the six dialects (25 in the old layout,
+  // which also held draft-next and draft 3).
+  assert.ok(hosted >= 21, hosted + ' suite documents on test.json-schema.org')
   assert.ok(metaGroups >= 11, metaGroups + ' suite groups reference a meta-schema')
   assert.ok(asked > 4000 && yes >= metaGroups, `${asked} schemas asked, ${yes} referencing a meta-schema`)
   console.log(`ok: ${YES.length} meta-schema URIs ask for the feature and ${NO.length} others do not; ${hosted} suite documents on test.json-schema.org (${hostedDocs} documents) taken without it on the core, browser and edge entries; ${metaGroups} suite groups that reference a meta-schema (${metaDocs} documents) refused without it and answered with it; ${asked} schemas, directly and behind a $ref, asked alike by the three entries, featuresFor() and the core's walk, ${yes} of them referencing a meta-schema, ${other} builds refused for another reason${withStore ? `; ${store} SchemaStore schemas among them` : '; SchemaStore not found, the suite only'}`)

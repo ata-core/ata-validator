@@ -52,27 +52,38 @@ function answers (schema, docs, opts, withCore, validateFirst) {
 const SHAPE = /^invalid schema: "(enum|required)" must be an array$/
 
 let schemas = 0, docs = 0, refused = 0, runs = 0, shaped = 0
-const SUITE = path.join(__dirname, 'suite/tests')
-for (const dialect of fs.readdirSync(SUITE)) {
-  for (const sub of ['', 'optional']) {
-    const dir = path.join(SUITE, dialect, sub)
-    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-      for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-        const label = `${dialect}/${sub}/${f}: ${g.description}`
-        const ds = g.tests.map((t) => t.data)
-        for (const opts of [undefined, { abortEarly: true }]) {
-          for (const validateFirst of [false, true]) {
-            const want = answers(g.schema, ds, opts, false, validateFirst)
-            const got = answers(g.schema, ds, opts, true, validateFirst)
-            if (typeof got === 'string') shaped++
-            assert.deepStrictEqual(got, want, label + (opts ? ' (abortEarly)' : '') + (validateFirst ? ', validate first' : ''))
-            if (want === null) refused++; else runs++
-          }
+const suite = require('./suite-loader')
+for (const dialect of Object.keys(suite.DIALECTS)) {
+  for (const dir of ['', 'optional']) {
+    // The format-assertion cases too: the unified layout keeps them beside
+    // the others, and both entries assert formats.
+    for (const g of suite.cases(dialect, { dir, which: 'all' })) {
+      const label = `${dialect}/${g.file}: ${g.description}`
+      const ds = g.tests.map((t) => t.data)
+      for (const opts of [undefined, { abortEarly: true }]) {
+        for (const validateFirst of [false, true]) {
+          const want = answers(g.schema, ds, opts, false, validateFirst)
+          const got = answers(g.schema, ds, opts, true, validateFirst)
+          if (typeof got === 'string') shaped++
+          assert.deepStrictEqual(got, want, label + (opts ? ' (abortEarly)' : '') + (validateFirst ? ', validate first' : ''))
+          if (want === null) refused++; else runs++
         }
-        schemas++
-        docs += ds.length
       }
+      schemas++
+      docs += ds.length
+    }
+  }
+}
+// An enum or required that is not a list, as the suite's draft-03 files had
+// them before its unified layout: both entries throw the same TypeError.
+for (const s of [{ enum: 'a' }, { required: 'a' }, { required: true }, { properties: { a: { required: true } } }, { items: { enum: { x: 1 } } }]) {
+  for (const opts of [undefined, { abortEarly: true }]) {
+    for (const validateFirst of [false, true]) {
+      const want = answers(s, [{ a: 1 }, [1], 1], opts, false, validateFirst)
+      const got = answers(s, [{ a: 1 }, [1], 1], opts, true, validateFirst)
+      assert.ok(typeof want === 'string' && SHAPE.test(want), JSON.stringify(s) + ': the small engine throws the schema error')
+      assert.deepStrictEqual(got, want, JSON.stringify(s) + (opts ? ' (abortEarly)' : '') + (validateFirst ? ', validate first' : ''))
+      shaped++
     }
   }
 }
