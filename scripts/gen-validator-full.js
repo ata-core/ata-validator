@@ -47,7 +47,7 @@ const ENGINE = [
   ["const { G, refuse, builtinFormat } = require('./groups')\n", "const { _deq: eq, duplicatePair } = require('./unique-items')\nlet _collapse = null\nconst collapse = (kw, br, pp, sp, o) => (_collapse || (_collapse = require('./branch-collapse')._collapse))(kw, br, pp, sp, o)\nlet formatTable = null\n"],
   ['  // Enum and const equality, as the Validator set it (lib/groups.js).\n  const eq = G.eq\n', ''],
   ['      const name = s.format\n', "      const name = s.format; const table = formatTable || (formatTable = require('./formats').formatChecks())\n"],
-  [": builtinFormat(name)\n", ": has(table, name) && typeof table[name] === 'function' ? table[name] : null\n"],
+  ["(fn = builtinFormat(name))", "(fn = has(table, name) && typeof table[name] === 'function' ? table[name] : null)"],
   ["      const duplicatePair = G.dup || refuse('uniqueItems')\n", ''],
   ["      const collapse = G.collapse || refuse('branchCollapse')\n", ''],
   // The verdict core (lib/core/verdict.js) takes its length checks from here.
