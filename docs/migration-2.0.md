@@ -11,14 +11,23 @@ Workers or edge bundle. Code that runs in Node is not affected.
 | A bundle for Node (the `module` condition) | `index.bundle.mjs`, as in 1.x | none |
 | The `aot` condition | `index.aot.mjs`, `index.aot.js`, as in 1.x | none |
 | A browser bundle (the `browser` condition) | `index.v2.browser.mjs`, `index.v2.browser.js` for `require` | read on |
-| Cloudflare Workers and Vercel Edge (`workerd`, `edge-light`) | `index.v2.edge.mjs`, `index.v2.edge.js` for `require` | read on |
+| Cloudflare Workers and Vercel Edge (`workerd`, `edge-light`) | the same two files as the `browser` condition | read on |
 
 The Node entries keep the 1.x Validator with every option, method and export
 this page lists as gone from the other two. The subpath exports
 (`ata-validator/compat`, `/build`, `/aot`, `/compiled` and the others) are the
 same files as before. New in 2.0: `ata-validator/features`,
 `ata-validator/features/<name>` and `ata-validator/v2/plugin-core`, which the
-build plugin uses.
+build plugin uses, and `ata-validator/v2/verdict-core`, the 2.0 Validator with
+a second engine for a process that keeps its validators
+([v2-edge.md](v2-edge.md)).
+
+One thing does reach every entry, Node included: three files of the package
+now name a platform file through the `imports` field of `package.json`
+(`#idna`, `#native-message`, `#native-codes`). Node has read that field since
+12.19, and esbuild, webpack 5, Rollup's node-resolve, Vite and Deno read it.
+A resolver that does not fails to load the package with an error naming the
+specifier. Of these only Node and esbuild were run here.
 
 ## The 1.x Validator: ata-validator/v1
 
@@ -32,8 +41,15 @@ one line:
 import { Validator, validate } from 'ata-validator/v1'
 ```
 
-Measured as the table in the next section: 59,078 B first load in a browser
-bundle and 68,765 B in a Workers bundle. A page that does not import it
+Measured as the table in the next section: 59,141 B first load in a browser
+bundle (the entry and the chunks it imports statically, in a build with code
+splitting), and in a Workers bundle 69,040 B on esbuild's neutral platform
+and 66,908 B on wrangler's defaults. The 1.x edge entry registers IDNA2008
+itself from 2.0, so both builds check `hostname` and `idn-hostname`; a
+wrangler build of it checked neither before. In a browser bundle
+`ata-validator/v1` has no IDNA2008 without `import 'ata-validator/idna'`, and
+from 2.0 it then rejects every `idn-hostname` value and every `hostname`
+with an `xn--` label, where it accepted them unchecked. A page that does not import it
 carries none of it. A bundle that imports both holds both
 Validators.
 
@@ -45,8 +61,23 @@ is `import { Validator } from 'ata-validator'`:
 
 | Bundle | 1.66.0 | 2.0.0 |
 |---|---:|---:|
-| browser, first load | 58,843 B | 26,560 B |
-| Workers (`workerd`) | 68,579 B | 51,115 B |
+| browser, first load | 58,843 B | 26,848 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 26,848 B |
+
+The three conditions resolve to one file, and it reaches its platform files
+through `imports` conditions, not the `browser` field, so the bundle is the
+same bytes whichever way it is built. wrangler 4 leaves esbuild's platform
+unset, which is `browser`; the 1.66.0 Workers figure is a neutral-platform
+build. The 2.0 figure is the entry as it is wired: it refuses a schema that
+asserts `idn-hostname` or `idn-email`, and one that refers to a
+json-schema.org meta-schema, until the bundle adds what they need. With
+`import 'ata-validator/idna'` it is 29,516 B, and with the `metaschemas`
+feature as well 31,934 B. That last bundle, with `formatsOff` registered for
+the suite's annotation runs, passes the official suite as the Node entry
+does but for five cases of Draft 2020-12 and five of 2019-09,
+which declare a meta-schema with `$vocabulary` and are refused with
+`ata2: vocabularies` (1314 of 1319 and 1287 of 1292; draft-07, draft-06,
+draft-04 and v1 in full; the format assertion cases as the Node entry).
 
 The 1.66.0 browser entry also loads the code generator later, in chunks of
 its own, once a validator is used often; the 2.0 browser entry does not load
@@ -122,22 +153,55 @@ call of that validator, not by the constructor.
 
 | Needed by | Refusal | Import | Bytes added to the browser bundle |
 |---|---|---|---:|
-| the rich error fields; `richErrors: true` | `ata2: richErrors, Validator.use(richErrors)` | `ata-validator/features/richErrors` | 5,209 |
-| `verbose: true` | `ata2: verbose, Validator.use(verbose)` | `ata-validator/features/verbose` | 242 |
-| `coerceTypes` | `ata2: coerceTypes, Validator.use(coerceTypes)` | `ata-validator/features/coerceTypes` | 1,230 |
-| `removeAdditional` | `ata2: removeAdditional, Validator.use(removeAdditional)` | `ata-validator/features/removeAdditional` | 1,250 |
-| the `errorMessage` keyword in a schema | `ata2: errorMessage, Validator.use(errorMessages)` | `ata-validator/features/errorMessages` | 386 |
-| a `$ref` to a json-schema.org meta-schema | `ata2: metaschemas, Validator.use(metaschemas)` | `ata-validator/features/metaschemas` | 2,318 |
-| `assertFormat: false` | `ata2: formatsOff, Validator.use(formatsOff)` | `ata-validator/features/formatsOff` | 241 |
-| the `patternFallback` option | `ata2: option patternFallback` | `ata-validator/features/patternFallback` | 4,009 |
+| the rich error fields; `richErrors: true` | `ata2: richErrors, Validator.use(richErrors)` | `ata-validator/features/richErrors` | 5,203 |
+| `verbose: true` | `ata2: verbose, Validator.use(verbose)` | `ata-validator/features/verbose` | 241 |
+| `coerceTypes` | `ata2: coerceTypes, Validator.use(coerceTypes)` | `ata-validator/features/coerceTypes` | 1,222 |
+| `removeAdditional` | `ata2: removeAdditional, Validator.use(removeAdditional)` | `ata-validator/features/removeAdditional` | 1,248 |
+| the `errorMessage` keyword in a schema | `ata2: errorMessage, Validator.use(errorMessages)` | `ata-validator/features/errorMessages` | 378 |
+| a `$ref` to a json-schema.org meta-schema | `ata2: metaschemas, Validator.use(metaschemas)` | `ata-validator/features/metaschemas` | 2,298 |
+| `assertFormat: false` | `ata2: formatsOff, Validator.use(formatsOff)` | `ata-validator/features/formatsOff` | 223 |
+| the `patternFallback` option | `ata2: option patternFallback` | `ata-validator/features/patternFallback` | 4,001 |
+| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname, import 'ata-validator/idna'` | `import 'ata-validator/idna'`, no `Validator.use` | 2,550 |
 
 Each figure is that feature alone, same method as the table above. The first
-six together add 9,513 B. Unlike the others, `patternFallback` is refused by
+six together add 9,511 B. In a Workers bundle each adds the same bytes, since
+it is the same entry. Unlike the others, `patternFallback` is refused by
 the constructor, as an option the entry does not know, until it is registered.
 
 A page that does not pass `richErrors` gets the plain fields and no refusal.
 Only asking for the rich ones by name, with `richErrors: true`, is refused
 without the feature.
+
+### idn-hostname, idn-email and hostname without IDNA2008
+
+No browser or worker bundle carries the IDNA2008 checks unless it has
+`import 'ata-validator/idna'`, placed before the first validator is built.
+1.x left `idn-hostname` unchecked there, and so accepted every string. 2.0
+does not answer without the check:
+
+- A schema that asserts `idn-hostname` or `idn-email` is refused with
+  `ata2: format <name>, import 'ata-validator/idna'`. The refusal comes on
+  the validator's first call, like the others, for a format the schema's own
+  JSON text shows, wherever it sits. A format in a document given through
+  `schemas` or `addSchema()` is refused by the call whose value first
+  reaches it, and that call throws whatever keyword it stands under.
+  `ata-validator/v2/verdict-core` refuses a format behind a `$ref` the same
+  later way.
+- Nothing is refused with `assertFormat: false`, where a format is an
+  annotation, or for a name the `formats` option gives a function for.
+- `idn-email` is refused with the others although its check reads no IDNA
+  table, so that the two names behave alike.
+- `hostname` is not refused. Without the import a name with hyphens in the
+  third and fourth places of a label, which is every `xn--` label, is
+  rejected, because only IDNA2008 can tell a valid one from an invalid one:
+  `xn--mnchen-3ya.de` fails there and passes with the import. 1.x accepted
+  all of them.
+- The text check errs towards refusing: a `const`, `default` or `enum` value
+  that itself holds `"format": "idn-hostname"` refuses the schema too.
+
+The build plugin's `featuresFor()` names the feature for an idn format but
+not the import. A page built on `ata-validator/v2/plugin-core` adds the
+import itself, or is refused the same way.
 
 Everything else a schema can ask for is in both entries without registering
 anything: every format, defaults, `uniqueItems` and `~standard`.
@@ -171,7 +235,7 @@ the validator is constructed.
 None of the five is accepted and ignored. Two of them change the answer
 (`keywords`, `strictSchema: true`). For the others the cost decided: each
 accepted name adds 5 to 7 B gzip to every page that carries the Validator
-(measured on the plugin core when it was 14,592 B; it is 15,161 B at 2.0.0), and the entries were held to no
+(measured on the plugin core when it was 14,592 B; it is 15,354 B at 2.0.0), and the entries were held to no
 growth.
 
 ## The build plugin
@@ -214,5 +278,9 @@ stays on the 2.0 browser entry there.
    that the page uses.
 4. Delete `engine`, `strictSchema`, `logger`, `source` and any key the list
    above does not name.
-5. Run the page once. Anything left is an `ata2:` error that names what is
+5. If a schema uses `idn-hostname` or `idn-email`, or must accept `xn--`
+   hostnames, add `import 'ata-validator/idna'` before the validators are
+   built. A Worker needs it too: 1.x Workers checked these names with no
+   setup.
+6. Run the page once. Anything left is an `ata2:` error that names what is
    missing.

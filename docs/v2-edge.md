@@ -1,21 +1,95 @@
-# The 2.0 edge entry
+# The verdict core entry
 
-From 2.0.0 this is what `ata-validator` resolves to under the `workerd` and
-`edge-light` conditions. What changes for code written for 1.x is in
-[migration-2.0.md](migration-2.0.md).
-
-`index.v2.edge.mjs` is the entry for servers and edge runtimes: Cloudflare
-Workers, a process run with `--disallow-code-generation-from-strings`, an MCP
-server holding many tool schemas. It is the 2.0 Validator with two engines:
+`ata-validator/v2/verdict-core` (`index.v2.edge.mjs`, `index.v2.edge.js` for
+`require`) is the 2.0 Validator with two engines:
 
 - the verdict core (`lib/core/verdict.js`), which answers `isValidObject` and
   a `validate` call whose value passes;
 - the small engine (`lib/engine-small.js`), which gives the error list of a
   value that fails.
 
-The browser entry (`index.v2.browser.mjs`) carries the small engine alone,
-because on a page the bytes of a second engine cost more than the core gives
-back.
+No condition of `import { Validator } from 'ata-validator'` resolves to it.
+Until 2.0.0 was cut it was what the `workerd` and `edge-light` conditions
+named, and the measurements further down call it "the edge entry" for that
+reason. From 2.0.0 those conditions resolve to the browser entry
+(`index.v2.browser.mjs`), which carries the small engine alone, and a Worker
+that wants the second engine imports this entry by name. Both take the same
+options, register features the same way and refuse the same schemas; what
+changes for code written for 1.x is in [migration-2.0.md](migration-2.0.md).
+
+## One engine under the worker conditions
+
+Why the default changed, and what a Worker gives up with it. Measured on
+Node 25.2.1 on an Apple M4 Pro, on the packed tarball, bundles built with
+esbuild 0.28.2 and minified, sizes gzip level 9.
+
+### Bytes
+
+| `import { Validator } from ...` | how it is built | before | 2.0.0 |
+|---|---|---:|---:|
+| `'ata-validator'`, `workerd` or `edge-light` | wrangler's defaults (esbuild, platform unset) | 43,951 | 26,848 |
+| `'ata-validator'`, `workerd` or `edge-light` | esbuild, neutral platform | 51,307 | 26,848 |
+| `'ata-validator'`, `browser` | esbuild, browser platform | 26,668 | 26,848 |
+| `'ata-validator/v2/verdict-core'` | any of the three | | 44,154 |
+| the `@ata-project/mcp` 0.1.8 provider on Workers, bytes only (it is written for 1.x and was not run) | wrangler's defaults | 45,216 | 27,896 |
+| the same | esbuild, neutral platform | 52,563 | 27,896 |
+
+"Before" is the same tree with the worker conditions on the two-engine
+entry. The two builds of it differed by nine files that only the `browser`
+field of `package.json` kept out, IDNA2008 among them, so the same Worker
+source checked `idn-hostname` in one build and not in the other. The entries
+now reach those files through `imports` conditions, and the three bundles
+are byte for byte the same. The 180 B the browser entry gained are the
+refusal of `idn-hostname` and `idn-email` where IDNA2008 is absent.
+
+### A fresh process
+
+pi-schema's nine benchmark schemas, the validators built at top level, then
+one valid and one invalid document for each. One fresh process per sample
+with `--disallow-code-generation-from-strings`, 41 rounds, arms rotated,
+medians, µs, load average 4.4 to 4.8. The same bundle run twice read 1.002
+and 1.007.
+
+| | browser entry | worker conditions, 2.0.0 | worker conditions before, wrangler's defaults | before, neutral platform | verdict-core entry |
+|---|---:|---:|---:|---:|---:|
+| `isValidObject` | 4,275 | 4,289 (1.003) | 6,232 (1.458) | 7,556 (1.768) | 6,228 (1.457) |
+| `validate` | 4,785 | 4,810 (1.005) | 8,361 (1.747) | 9,690 (2.025) | 8,378 (1.751) |
+
+A Worker isolate's first answers now cost what a page's do.
+
+### Warm checks and memory, what the default gives up
+
+The same nine schemas after 20,000 calls each, ns per call, medians of five
+processes per arm (load average 4.0 to 4.2; the same bundle run as two arms
+read 0.994 to 1.006 by geometric mean, single rows 0.97 to 1.08, so these
+rows are not a counted table, and the size of the gap does not depend on
+that):
+
+| schema | `isValidObject`, valid | `isValidObject`, invalid | `validate`, valid | `validate`, invalid |
+|---|---:|---:|---:|---:|
+| small closed object | 55 / 18 | 53 / 14 | 71 / 14 | 136 / 141 |
+| nested object with tagged unions | 1,446 / 248 | 1,330 / 214 | 1,699 / 244 | 2,597 / 2,579 |
+| message union of 5 | 394 / 39 | 466 / 40 | 402 / 42 | 2,352 / 2,296 |
+| tool: read | 104 / 26 | 26 / 21 | 141 / 29 | 147 / 152 |
+| tool: edit | 266 / 54 | 117 / 40 | 371 / 59 | 289 / 295 |
+| tool: bash | 81 / 25 | 57 / 16 | 110 / 24 | 147 / 148 |
+| MCP create_issue (pattern, anyOf, enum) | 404 / 96 | 112 / 36 | 497 / 99 | 331 / 322 |
+| MCP edit_file ($ref, anyOf) | 727 / 122 | 455 / 84 | 797 / 125 | 1,282 / 1,276 |
+| MCP create_page (recursive $ref, oneOf) | 3,328 / 521 | 2,083 / 351 | 3,912 / 523 | 4,029 / 4,003 |
+
+Each cell is the worker conditions on 2.0.0 (the browser entry), then the
+verdict-core entry. A passing value costs 3.2 to 10.1 times more on the
+default than on the verdict core, and a failing value whose errors are read
+costs the same on both.
+
+Retained heap for 3,200 distinct schemas, each checked three times
+(`isValidObject`, `--expose-gc`, two runs, the same figures both times):
+36.18 MiB on the default, 5.90 MiB on the verdict-core entry. Before a first
+check both hold 1.14 MiB.
+
+So the verdict-core entry is for a process that keeps thousands of
+validators or checks millions of passing values, and pays 17,306 B and about
+2 to 3.6 ms of a fresh process for it on these nine schemas.
 
 ## What a validator does on its first calls
 
@@ -41,13 +115,17 @@ the core's speed but is not slower than the browser entry.
 Before either, the Validator asks five questions of the schema (does it use
 `errorMessage`, `default`, `format`, a json-schema.org meta-schema reference,
 `$id` or an anchor). Where the validator built before this one was first
-asked for a verdict, the edge entry answers them with the core's own scan of
+asked for a verdict, this entry answers them with the core's own scan of
 the schema, which the core's first compile then takes, so the schema is
-walked once. Where it was first asked to `validate`, the edge entry reads
+walked once. Where it was first asked to `validate`, this entry reads
 the schema's JSON text, as the browser entry does, and the core walks the
 schema itself if it compiles later.
 
-## Measurements
+## Measurements against the browser entry
+
+These tables were measured when this entry was what the worker conditions
+resolved to and are not rerun for 2.0.0; "edge entry" in them is the
+verdict-core entry.
 
 All figures below were measured on Node 25.2.1 on an Apple M4 Pro with no
 other heavy jobs running (load average 3 to 4.5), in fresh processes with

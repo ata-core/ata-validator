@@ -928,23 +928,30 @@ newer than the engine's Unicode data is refused as unassigned, and a zero width
 non-joiner that does not follow a virama is allowed between letters of a
 joining script without reading their exact joining types.
 
-Node, Bun, Deno and Cloudflare Workers check these names with no setup. A
-browser bundle leaves the checks out, 2.75 KB gzipped, and a page that
-validates internationalised names adds them with one import before building
-validators:
+Node, Bun and Deno check these names with no setup. A browser bundle and,
+from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,550 B
+gzipped, and a page or Worker that validates internationalised names adds
+them with one import before building validators:
 
 ```javascript
 import 'ata-validator/idna';
 ```
 
-Without it a browser bundle checks a `hostname` for letters, digits and
-hyphens only and treats `idn-hostname` as an annotation, as releases before
-1.64.0 did everywhere.
+Without it such a bundle never answers for a name it cannot check. The 2.0
+Validator refuses a schema that asserts `idn-hostname` or `idn-email`, with
+`ata2: format idn-hostname, import 'ata-validator/idna'`, on the validator's
+first call; `assertFormat: false` and a function of the caller's for the
+name in `formats` are not refused. A `hostname` is checked for letters,
+digits and hyphens, and one with an `xn--` label is rejected, valid or not.
+`ata-validator/v1` in a browser bundle rejects every `idn-hostname` value
+and the same hostnames. Before 2.0 a browser bundle accepted all of these
+unchecked. The 1.x edge entry (`ata-validator/v1` in a Workers bundle)
+carries IDNA2008 and checks with no setup.
 
 The `patternFallback` option is left out of browser and Workers bundles too. Node
 has it with no setup. The 2.0 entry that such a bundle gets refuses the option
 with `ata2: option patternFallback` until the application registers it once
-(4,009 B gzipped in a browser bundle, 3,064 in a Workers bundle, most of it the
+(4,001 B gzipped in a browser or Workers bundle, most of it the
 linearity proof):
 
 ```javascript

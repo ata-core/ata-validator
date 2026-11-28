@@ -90,9 +90,10 @@ An invalid payload comes back with the same errors you get anywhere else:
 A Worker that validates against schemas it receives at runtime, such as an MCP
 host checking tool arguments against a remote server's schemas, can keep
 patterns the linear-time regex engine cannot run off the platform RegExp with
-the `patternFallback` option (see docs/API.md). The 2.0 edge entry leaves the
-option out of the bundle, and refuses it with `ata2: option patternFallback`,
-until the Worker registers it once; that adds 3,064 B gzipped:
+the `patternFallback` option (see docs/API.md). The 2.0 entry a Worker gets
+leaves the option out of the bundle, and refuses it with
+`ata2: option patternFallback`, until the Worker registers it once; that adds
+4,001 B gzipped:
 
 ```js
 import { Validator } from 'ata-validator'
@@ -151,15 +152,29 @@ configuration.
 
 Cloudflare Workers and Vercel Edge refuse `new Function`. When a bundler
 builds for one of them it says so through an export condition (`workerd`,
-`edge-light`), and from 2.0 `ata-validator` then resolves to the 2.0 edge
-entry: a Validator that generates no code, described in
-[v2-edge.md](v2-edge.md). A Workers bundle whose only import is
-`import { Validator } from 'ata-validator'` (esbuild with the `workerd`
-condition, minified, gzip level 9) is 51,115 B on 2.0.0 and was 68,579 B on
-1.66.0.
+`edge-light`), and from 2.0 `ata-validator` then resolves to the same entry a
+browser bundle gets: a Validator with one engine that generates no code. A
+Workers bundle whose only import is `import { Validator } from 'ata-validator'`
+(minified, gzip level 9) is 26,848 B on 2.0.0, the same bytes built with
+wrangler's defaults (esbuild with the platform unset) and with esbuild's
+neutral platform. On 1.66.0 the neutral build was 68,579 B.
+
+That bundle has no IDNA2008. A schema that asserts `idn-hostname` or
+`idn-email` is refused with `ata2: format idn-hostname, import
+'ata-validator/idna'` until the Worker imports `ata-validator/idna`
+(29,516 B with it), and without the import a `hostname` with an `xn--` label
+is rejected. 1.x Workers checked these names with no setup; see
+[migration-2.0.md](migration-2.0.md).
+
+A Worker that keeps many validators for a long time can take the Validator
+with the verdict core as a second engine instead,
+`import { Validator } from 'ata-validator/v2/verdict-core'`: 44,154 B,
+several times faster on passing values once warm and about a sixth of the
+memory per schema, for a slower start. [v2-edge.md](v2-edge.md) has the
+measurements.
 
 The entry exports `Validator` alone. Its errors have five fields until the
-Worker registers `richErrors` (616 B more in that bundle), and `verbose`,
+Worker registers `richErrors` (5,203 B more), and `verbose`,
 `coerceTypes`, `removeAdditional`, the `errorMessage` keyword and
 meta-schema references are features registered the same way; anything
 missing is refused by name. The list, and what to change in code written for

@@ -104,10 +104,14 @@ npm install ata-validator --omit=optional
 or set `ATA_NO_NATIVE=1` at runtime. Typical schemas compile to specialized JS; shapes the compiler cannot represent (some `$dynamicRef`, cyclic `$ref`, unusual keyword interactions) fall back to an interpreted engine, so every schema validates in every environment. The pure-JS setup scores the same on the official suite as the native one, 1319 of 1319 Draft 2020-12 cases. The buffer and parallel APIs (`isValid` on raw buffers, `isValidPrepadded`, `isValidNDJSON`, `isValidParallel`, `countValid`, `batchIsValid`, `validateAndParse`) work without the addon too, answering through the same checks as `isValidJSON()`, slower than the addon: 177 ns against 92 for a small document on Node 25. In a browser, which has no `Buffer`, they throw and name the methods to use instead.
 
 From 2.0, a browser bundle and a Workers or Vercel Edge bundle get a smaller Validator than Node
-does. The `browser` export condition resolves to the 2.0 browser entry and `workerd` and
-`edge-light` to the 2.0 edge entry. Both export `Validator` alone and generate no code. For a page whose only import is `import { Validator } from 'ata-validator'`
-(esbuild, minified, gzip level 9) the first load is 26,560 B where 1.66.0 was 58,843 B, and a
-Workers bundle is 51,115 B where it was 68,579 B.
+does. The `browser`, `workerd` and `edge-light` export conditions all resolve to the 2.0 browser
+entry, which exports `Validator` alone and generates no code. For a page or a Worker whose only
+import is `import { Validator } from 'ata-validator'` (esbuild, minified, gzip level 9) the
+bundle is 26,848 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
+with esbuild's neutral platform. On 1.66.0 the browser first load was 58,843 B and a Workers
+bundle 68,579 B. That bundle carries no IDNA2008: a schema that asserts `idn-hostname` or
+`idn-email` is refused by name until the bundle has `import 'ata-validator/idna'`, which makes it
+29,516 B.
 
 On those entries an error has five fields (`keyword`, `instancePath`, `schemaPath`, `params`,
 `message`) until the page registers the rich ones, and a few options are features to register
@@ -116,7 +120,7 @@ the same way:
 ```js
 import { Validator } from 'ata-validator'
 import { richErrors } from 'ata-validator/features/richErrors'
-Validator.use(richErrors)   // 5,209 B more; a no-op on the Node entry
+Validator.use(richErrors)   // 5,203 B more; a no-op on the Node entry
 ```
 
 Something a validator needs that is not registered is refused by name, with an error that
