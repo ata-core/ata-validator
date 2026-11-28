@@ -27,6 +27,12 @@ for (const $schema of ['https://json-schema.org/draft/2020-12/schema', undefined
     [{ type: 'array', items: { $dynamicRef: 'items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }, [[[], true], [['a'], false], [[1], false]]],
     [{ $dynamicRef: 'node', $defs: { foo: { $dynamicAnchor: 'node', type: 'string' } } }, [['a', false], [1, false]]],
     [{ properties: { a: { $dynamicRef: 'node' } }, $defs: { foo: { $dynamicAnchor: 'node' } } }, [[{}, true], [{ a: 1 }, false]]],
+    // The same reading has two more sites in lib/js-compiler.js
+    // (canResolveDynamicRefs and genDynamicRefNode), reached through a $ref
+    // target and through an applicator; the generators bail before them.
+    [{ $ref: '#/$defs/list', $defs: { list: { type: 'array', items: { $dynamicRef: 'items' } }, foo: { $dynamicAnchor: 'items', type: 'string' } } }, [[[], true], [['a'], false], [[1], false]]],
+    [{ $dynamicAnchor: 'node', properties: { c: { $ref: '#/$defs/n' } }, $defs: { n: { properties: { next: { $dynamicRef: 'node' } } } } }, [[{}, true], [{ c: { next: {} } }, false]]],
+    [{ allOf: [{ $dynamicRef: 'items' }], $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }, [['x', false], [1, false]]],
     // With the fragment the anchor is the target, as before.
     [{ type: 'array', items: { $dynamicRef: '#items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }, [[['a'], true], [[1], false]]],
   ]
