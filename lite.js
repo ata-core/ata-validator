@@ -14,6 +14,8 @@
 // no Validator calls (TypeScript generation, the renderers). Made for pages
 // where the size of what ships matters more than nanoseconds per call.
 const core = require('./lib/validator-core.js');
+// What differs by platform (lib/host.js); a browser bundle maps its files.
+core._internals.host = require('./lib/host.js');
 
 // Loaded on first call, like the tools: a process that never calls them does
 // not read the file.

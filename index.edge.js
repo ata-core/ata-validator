@@ -9,6 +9,9 @@
 // from `ata build` and Validator.bundle() load as they do in a browser bundle
 // (lib/aot.browser.js); the emitters are not here, as they are not there.
 const core = require('./lib/validator-core.js');
+// The platform files by their exact names (lib/host.edge.js), so a bundle
+// holds the same ones with and without the package.json `browser` field.
+core._internals.host = require('./lib/host.edge.js');
 core._registerAot(() => require('./lib/aot.browser.js'));
 
 module.exports = require('./lib/public-api.js');
