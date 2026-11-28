@@ -44,10 +44,9 @@ const FULL = {
 const ENGINE = [
   ["require('./engine-shared-core')\n", "require('./engine-shared')\n"],
   ['(opts.pf || compilePattern)(src, G.safe)', '(opts.pf || compilePattern)(src)'],
-  ["const { G, refuse, builtinFormat } = require('./groups')\n", "const { _deq: eq, duplicatePair } = require('./unique-items')\nlet _collapse = null\nconst collapse = (kw, br, pp, sp, o) => (_collapse || (_collapse = require('./branch-collapse')._collapse))(kw, br, pp, sp, o)\nlet formatTable = null\n"],
+  ["const { G, refuse, builtinFormat } = require('./groups')\n", "const { _deq: eq, duplicatePair } = require('./unique-items')\nlet _collapse = null\nconst collapse = (kw, br, pp, sp, o) => (_collapse || (_collapse = require('./branch-collapse')._collapse))(kw, br, pp, sp, o)\nlet formatFor = null\n"],
   ['  // Enum and const equality, as the Validator set it (lib/groups.js).\n  const eq = G.eq\n', ''],
-  ['      const name = s.format\n', "      const name = s.format; const table = formatTable || (formatTable = require('./formats').formatChecks())\n"],
-  ["(fn = builtinFormat(name))", "(fn = has(table, name) && typeof table[name] === 'function' ? table[name] : null)"],
+  ["      let fn = fmts !== null && has(fmts, name) && typeof fmts[name] === 'function' ? fmts[name] : null\n      if (fn === null && (fn = builtinFormat(name)) !== null && !bookending && name === 'time') { const t = fn; fn = (d) => t(d) && d[6] !== '6' }\n", "      const fn = (formatFor || (formatFor = require('./formats').formatFor))(name, fmts, !bookending)\n"],
   ["      const duplicatePair = G.dup || refuse('uniqueItems')\n", ''],
   ["      const collapse = G.collapse || refuse('branchCollapse')\n", ''],
   // The verdict core (lib/core/verdict.js) takes its length checks from here.
