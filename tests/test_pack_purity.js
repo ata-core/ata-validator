@@ -435,6 +435,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 700 KB: the two above with the 2.0 branch's `assertFormat: false` fix
 // (lib/format-off.js, the formatsOff feature; 714660 bytes, 697.9 KB) in one
 // tree (715554 bytes, 698.8 KB; 698 KB ceiling before).
-assert.ok(manifest.size < 700 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 705 KB with 1.x master merged in: toOutput collecting annotations
+// (lib/output-format.js, loaded only by a toOutput call) and the v1 rules.
+// Measured 703.8 KB.
+assert.ok(manifest.size < 705 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

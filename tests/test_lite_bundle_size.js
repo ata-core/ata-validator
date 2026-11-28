@@ -347,7 +347,9 @@ const esbuild = require('esbuild')
 // 63680 (63669 measured): 1.66.0's tree above and the `assertFormat: false`
 // fix together (63677 on the 2.0 branch with 1.66.0, 63252 on the fix's base);
 // the copy without formats replaces stripFormatAssertions, 8 bytes less.
-const BUDGET = 63680
+// 63710 (63696 measured): 1.x master merged in, whose v1 `$dynamicRef` rule
+// and buffer-gate routing master measured at 48 bytes on its own tree; 46.
+const BUDGET = 63710
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],
