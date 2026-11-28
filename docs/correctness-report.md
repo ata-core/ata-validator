@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 1.66.0 at commit `144cf7d`. Node v25.2.1 on darwin-arm64.
-- Gate: 17 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 1.66.0 at commit `336596f`. Node v25.2.1 on darwin-arm64.
+- Gate: 23 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
-- Native engine: loaded from local build, version 1.66.0.
+- Native engine: loaded from @ata-validator/native-darwin-arm64, version 1.66.0.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -40,6 +40,12 @@ The suite checkout is at the commit this tree pins.
 |---|---|---|---|---|---|---|---|---|---|---|
 | interpreted engine | rich | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
 | generated code, warm | rich | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 0 |
+| small engine | rich | yes | 1777 | 168 | 24654 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, no defaults | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, formats off | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, formats given | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, schemas map | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 0 |
 | closure tree | rich | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
 | JSON text | rich | yes | 1945 | 0 | 25404 | 0 | 0 | 0 | 0 | 0 |
 | plain errors | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
@@ -64,6 +70,12 @@ The suite checkout is at the commit this tree pins.
 |---|---|---|---|---|---|---|---|---|---|---|
 | interpreted engine | rich | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
 | generated code, warm | rich | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
+| small engine | rich | yes | 481 | 11 | 14516 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor, no defaults | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor, formats off | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor, formats given | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor, schemas map | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
 | closure tree | rich | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
 | JSON text | rich | yes | 492 | 0 | 13028 | 0 | 0 | 0 | 0 | 0 |
 | plain errors | plain | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
@@ -88,6 +100,11 @@ None. No path gave an answer that differs from the Validator's, and no path thre
 
 - Error order, for a suite group whose description ends in "unevaluatedItems with $dynamicRef (2020-12)". A `$ref` to an embedded resource that holds a `$dynamicRef`: the errors name paths in two resources and neither engine ranks them, so generated code and the interpreted walk list the same errors in a different order. The verdict and the set of errors agree. Open, not decided.
   - interpreted engine, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - small engine, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - v2 core + featuresFor, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - v2 core + featuresFor, no defaults, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - v2 core + featuresFor, formats off, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - v2 core + featuresFor, formats given, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - closure tree, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - plain errors, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - compact module, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
@@ -130,7 +147,7 @@ Code generation attempts blocked: 1. Standard Schema check with code generation 
 
 ## Native engine
 
-The gate loaded the native engine from local build. With it loaded, the JSON text path hands long text to it. The gate has no path of its own for the buffer APIs (`isValid(buffer)`, `countValid`, `isValidParallel`, `isValidNDJSON`, `batchIsValid`).
+The gate loaded the native engine from @ata-validator/native-darwin-arm64. With it loaded, the JSON text path hands long text to it. The gate has no path of its own for the buffer APIs (`isValid(buffer)`, `countValid`, `isValidParallel`, `isValidNDJSON`, `batchIsValid`).
 
 ## Sweep classes
 
@@ -176,7 +193,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `144cf7d`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `336596f`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -195,7 +212,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "144cf7d9ec47e8e5a9cb9f4a9de04f48a6efbe2b",
+  "commit": "336596f5c8506c78d00f6ab02e9a6c511cdc1bd2",
   "version": "1.66.0",
   "uncommitted": []
  },
@@ -225,14 +242,10 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "native": {
     "loaded": true,
     "noNative": false,
-    "source": "local build",
+    "source": "@ata-validator/native-darwin-arm64",
     "found": [
      {
       "source": "@ata-validator/native-darwin-arm64",
-      "version": "1.64.0"
-     },
-     {
-      "source": "local build",
       "version": "1.66.0"
      }
     ]
@@ -264,6 +277,102 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     {
      "name": "generated code, warm",
      "fields": "rich",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1945,
+     "declined": 0,
+     "docs": 26664,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "small engine",
+     "fields": "rich",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1777,
+     "declined": 168,
+     "docs": 24654,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1945,
+     "declined": 0,
+     "docs": 26664,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, no defaults",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1945,
+     "declined": 0,
+     "docs": 26664,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, formats off",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1945,
+     "declined": 0,
+     "docs": 26664,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1945,
+     "declined": 0,
+     "docs": 26664,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, schemas map",
+     "fields": "plain",
      "ordered": true,
      "abortAllowed": false,
      "json": false,
@@ -533,6 +642,36 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "small engine",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "v2 core + featuresFor",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "v2 core + featuresFor, no defaults",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "v2 core + featuresFor, formats off",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "v2 core + featuresFor, formats given",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "closure tree",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
@@ -604,14 +743,10 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "native": {
     "loaded": true,
     "noNative": false,
-    "source": "local build",
+    "source": "@ata-validator/native-darwin-arm64",
     "found": [
      {
       "source": "@ata-validator/native-darwin-arm64",
-      "version": "1.64.0"
-     },
-     {
-      "source": "local build",
       "version": "1.66.0"
      }
     ]
@@ -650,6 +785,102 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "taken": 492,
      "declined": 0,
      "docs": 14756,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "small engine",
+     "fields": "rich",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 481,
+     "declined": 11,
+     "docs": 14516,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 484,
+     "declined": 8,
+     "docs": 14564,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, no defaults",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 484,
+     "declined": 8,
+     "docs": 14564,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, formats off",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 484,
+     "declined": 8,
+     "docs": 14564,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 484,
+     "declined": 8,
+     "docs": 14564,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 484,
+     "declined": 8,
+     "docs": 14564,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
