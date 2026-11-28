@@ -9,6 +9,14 @@
 // context with browser globals only, and compares verdicts and error fields
 // with Node's Validator on the official suite, rich errors and plain.
 //
+// From 2.0 those conditions resolve the 2.0 entries (index.v2.browser.mjs,
+// index.v2.edge.mjs and their require forms), where the rich error fields
+// and the json-schema.org meta-schemas are features a page registers. The
+// bundles here register both, and then every group must agree with Node. A
+// last bundle registers nothing: its errors must carry the fields of
+// `richErrors: false`, and what it lacks must be refused by name, never
+// answered without it.
+//
 // The one difference allowed is documented: without the idna import a
 // browser bundle holds `hostname` to the letters-digits-hyphens rule and does
 // not check `idn-hostname` (lib/idna.browser.js). Those cases are counted
@@ -30,14 +38,17 @@ fs.symlinkSync(root, path.join(dir, 'node_modules', 'ata-validator'), 'junction'
 
 const RICH = ['code', 'keyword', 'instancePath', 'schemaPath', 'params', 'message', 'expected', 'received', 'detail', 'suggestion', 'related', 'rank', 'docUrl']
 const PLAIN = ['keyword', 'instancePath', 'schemaPath', 'params', 'message']
-const ESM = (pre) => `${pre}import { Validator } from 'ata-validator'\nglobalThis.__ata = { Validator }\n`
-const CJS = `const { Validator } = require('ata-validator')\nglobalThis.__ata = { Validator }\n`
+const USE = `import { richErrors } from 'ata-validator/features/richErrors'\nimport { metaschemas } from 'ata-validator/features/metaschemas'\nValidator.use(richErrors, metaschemas)\n`
+const ESM = (pre, use = USE) => `${pre}import { Validator } from 'ata-validator'\n${use}globalThis.__ata = { Validator }\n`
+const CJS = `const { Validator } = require('ata-validator')\nValidator.use(require('ata-validator/features/richErrors').richErrors, require('ata-validator/features/metaschemas').metaschemas)\nglobalThis.__ata = { Validator }\n`
 const WORKERD = { platform: 'neutral', conditions: ['workerd', 'worker', 'browser'], mainFields: ['browser', 'module', 'main'] }
 const CONFIGS = [
   { name: 'browser, import', src: ESM(''), idna: false, opts: { platform: 'browser' } },
   { name: 'browser, import with idna', src: ESM("import 'ata-validator/idna'\n"), idna: true, opts: { platform: 'browser' } },
   { name: 'browser, require', src: CJS, cjs: true, idna: false, opts: { platform: 'browser' } },
   { name: 'workerd, import', src: ESM(''), idna: true, opts: WORKERD },
+  { name: 'workerd, require', src: CJS, cjs: true, idna: true, opts: WORKERD },
+  { name: 'browser, import, no feature registered', src: ESM('', ''), idna: false, bare: true, opts: { platform: 'browser' } },
 ]
 
 // The required cases and the format assertion cases. Cases that refer to an
@@ -69,7 +80,7 @@ function inNode (schema, docs, F, opts) {
     for (const c of CONFIGS) {
       const result = esbuild.buildSync({
         stdin: { contents: c.src, resolveDir: dir, sourcefile: c.cjs ? 'entry.cjs' : 'entry.mjs' },
-        bundle: true, format: 'iife', write: false, logLevel: 'silent', ...c.opts,
+        bundle: true, format: 'iife', write: false, metafile: true, logLevel: 'silent', ...c.opts,
       })
       assert.strictEqual(result.errors.length, 0, c.name + ': bundles')
       const dropped = result.warnings.filter((w) => /side effects|ignor|resolve/i.test(w.text))
@@ -85,17 +96,26 @@ function inNode (schema, docs, F, opts) {
       const ctx = vm.createContext(g)
       vm.runInContext(result.outputFiles[0].text, ctx)
       vm.runInContext(RUN, ctx)
+      const which = Object.keys(result.metafile.inputs).filter((k) => /index\.[\w.]+\.m?js$/.test(k)).map((k) => path.basename(k))
+      assert.deepStrictEqual(which, [/^workerd/.test(c.name) ? (c.cjs ? 'index.v2.edge.js' : 'index.v2.edge.mjs') : (c.cjs ? 'index.v2.browser.js' : 'index.v2.browser.mjs')], c.name + ': the entry the condition names')
 
       let compared = 0
       const hostnameOnly = new Set()
       const differ = []
-      for (const [F, opts] of [[RICH, {}], [PLAIN, { richErrors: false }]]) {
+      const refused = new Map()
+      // With nothing registered the default errors are the plain ones, and
+      // asking for the rich ones is refused.
+      const MODES = c.bare ? [[PLAIN, {}, { richErrors: false }], [PLAIN, { richErrors: false }, { richErrors: false }]] : [[RICH, {}, {}], [PLAIN, { richErrors: false }, { richErrors: false }]]
+      for (const [F, opts, nodeOpts] of MODES) {
         for (const grp of groups) {
-          const want = inNode(grp.schema, grp.docs, F, opts)
+          const want = inNode(grp.schema, grp.docs, F, nodeOpts)
           if (want === 'ctor') continue
           compared++
           const got = ctx.__run(JSON.stringify(grp.schema), JSON.stringify(grp.docs), JSON.stringify(F), JSON.stringify(opts))
           if (got === want) continue
+          // A schema the bare entry refuses throws the same refusal on every call.
+          const rows = got === 'ctor' ? [] : JSON.parse(got)
+          if (c.bare && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === rows[0][1] && r[1].startsWith('ata2: '))) { refused.set(rows[0][1], (refused.get(rows[0][1]) || 0) + 1); continue }
           // Excused only as a different answer: a bundle that failed to build
           // the validator or threw on a document is never a documented difference.
           const answered = got !== 'ctor' && JSON.parse(got).every((r) => r[0] !== 'threw')
@@ -107,6 +127,18 @@ function inNode (schema, docs, F, opts) {
       assert.deepStrictEqual(thrown.map((e) => String(e && e.message)), [], c.name + ': no timer threw')
       assert.deepStrictEqual(differ, [], c.name + ': answers as Node does')
       if (c.idna) assert.strictEqual(hostnameOnly.size, 0)
+      if (c.bare) {
+        // The suite at e2a68a1 keeps its references to a meta-schema in cases
+        // with external documents, which are left out above, so no group is
+        // refused here and the refusal is asked for by name.
+        assert.deepStrictEqual([...refused.keys()].filter((m) => m !== 'ata2: metaschemas, Validator.use(metaschemas)'), [], c.name + ': nothing but a reference to a meta-schema is refused')
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ \$ref: "https://json-schema.org/draft/2020-12/schema" }).validate({}); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: metaschemas, Validator.use(metaschemas)')
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { richErrors: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: richErrors, Validator.use(richErrors)')
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { verbose: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: verbose, Validator.use(verbose)')
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { engine: "interpreter" }); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: option engine')
+        console.log(`ok: ${c.name}: ${compared - [...refused.values()].reduce((a, b) => a + b, 0)} group runs carry the fields of richErrors: false as Node does, ${[...refused.values()].reduce((a, b) => a + b, 0)} with a reference to a meta-schema are refused by name, as are richErrors: true, verbose and an unknown option`)
+        continue
+      }
       console.log(`ok: ${c.name}: ${compared} group runs agree with Node${hostnameOnly.size ? `, ${hostnameOnly.size} hostname format groups differ as documented without the idna import` : ''}`)
     }
   } finally {

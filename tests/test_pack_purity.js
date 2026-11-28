@@ -438,6 +438,15 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 705 KB with 1.x master merged in: toOutput collecting annotations
 // (lib/output-format.js, loaded only by a toOutput call) and the v1 rules.
 // Measured 703.8 KB.
-assert.ok(manifest.size < 705 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 775 KB at 2.0.0: the 2.0 entries ship. The browser and worker conditions of
+// the root export name them (index.v2.browser.mjs, index.v2.edge.mjs and
+// their require forms), with the small and full Validator, their engines,
+// lib/core/, lib/fmt/, lib/features/ and features/, 102 files that the 1.x
+// tarballs left out (793093 bytes, 774.5 KB, on the 2.0 branch with 1.66.0
+// merged; 764875 bytes on the branch before it). lib/core/engine.js
+// stays out: no entry imports it.
+// 781 KB with 1.x master at 69fff2f merged into that tree (799099 bytes,
+// 780.4 KB): the 705 KB tree above with the 2.0 entries shipped.
+assert.ok(manifest.size < 781 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
