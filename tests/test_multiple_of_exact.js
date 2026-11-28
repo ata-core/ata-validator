@@ -3,11 +3,11 @@
 const assert = require('node:assert');
 const { Validator } = require('..');
 const { toStandaloneModule } = require('../build');
-const { multipleOfOk, decimalDivisor, multipleOfFast, multipleOfInteger } = require('../lib/multiple-of');
-const { compileToJS, compileToJSCodegenWithErrors, compileToJSCombined } = require('../lib/js-compiler');
+const { multipleOfOk, divisorPair, multipleOfCheck } = require('../lib/multiple-of');
+const { compileToJS, compileToJSCodegen, compileToJSCodegenWithErrors, compileToJSCombined } = require('../lib/js-compiler');
 const { compileVerdict } = require('../lib/plan-source');
 
-const EXPECTED_CHECKS = 21149;
+const EXPECTED_CHECKS = 21191;
 // Every assert goes through check(), so the final count shows the test ran
 // the checks it names and did not pass by doing nothing.
 let checks = 0;
@@ -58,30 +58,35 @@ for (const [value, divisor, expected] of CASES) {
   }
 }
 
-// decimalDivisor splits a divisor once into P = 10^k and an integer M, or
-// returns null when the fast path does not apply.
-const pairOf = (m) => { const r = decimalDivisor(m); return r === null ? null : `${r.P}/${r.M}`; };
-check(pairOf(0.01), '100/1', 'decimalDivisor(0.01)');
-check(pairOf(1.5), '10/15', 'decimalDivisor(1.5)');
-check(pairOf(2.5), '10/25', 'decimalDivisor(2.5)');
-check(pairOf(1e-7), '10000000/1', 'decimalDivisor(1e-7)');
-check(pairOf(0.5), '10/5', 'decimalDivisor(0.5)');
-check(pairOf(1e-15), '1000000000000000/1', 'decimalDivisor(1e-15)');
-// An integer divisor has no fast path: multipleOfOk answers two safe
-// integers with one %.
-for (const m of [3, 5, 1000000, 0, -0, NaN, Infinity, -Infinity, 1e-16, 0.0000000000000001, 1e21, 1234567890123456, 0.1234567890123456]) {
-  check(pairOf(m), null, `decimalDivisor(${m}) has no fast path`);
+// divisorPair splits a divisor once into P = 10^k and an integer M (P = 1
+// and M = the divisor for a safe integer), or returns null when the short
+// path does not apply.
+const pairOf = (m) => { const r = divisorPair(m); return r === null ? null : `${r.P}/${r.M}`; };
+check(pairOf(0.01), '100/1', 'divisorPair(0.01)');
+check(pairOf(1.5), '10/15', 'divisorPair(1.5)');
+check(pairOf(2.5), '10/25', 'divisorPair(2.5)');
+check(pairOf(1e-7), '10000000/1', 'divisorPair(1e-7)');
+check(pairOf(0.5), '10/5', 'divisorPair(0.5)');
+check(pairOf(1e-15), '1000000000000000/1', 'divisorPair(1e-15)');
+for (const m of [3, 5, -5, 1000000, 1234567890123456, 2 ** 53 - 1]) check(pairOf(m), `1/${m}`, `divisorPair(${m})`);
+for (const m of [0, -0, NaN, Infinity, -Infinity, 1e-16, 0.0000000000000001, 1e21, 2 ** 53, 1234567890123456.5, 0.1234567890123456]) {
+  check(pairOf(m), null, `divisorPair(${m}) has no short path`);
 }
 
-// The bound of multipleOfFast is 1e15, not 2^53: past 1e15 the round trip
+// The bound of the decimal check is 1e15, not 2^53: past 1e15 the round trip
 // through the scaled integer loses the value.
 check(Math.round(38976600501045.13 * 100) / 100 === 38976600501045.13, false, 'round trip past 1e15 fails');
 check(multipleOfOk(38976600501045.13, 0.01), true, '38976600501045.13 is a multiple of 0.01');
 
-// Differential: multipleOfFast with the decimalDivisor pair against
-// multipleOfOk, on fixed and seeded pseudo-random values. The integer
-// divisors 3 and 5 have no pair, so their values go through the engines
-// instead (generated code, the interpreter, the closure compiler and
+// Differential against multipleOfOk, on fixed and seeded pseudo-random
+// values. A decimal divisor's values go through the check multipleOfCheck
+// builds and through generated code, which carries its own inline copy of the
+// scaled test and its 1e15 bound: compileToJSCodegen's function, a
+// Validator's isValidObject after tier 0 (generated code when the native
+// addon is not loaded), tier 0 itself (engine: 'interpreter'), the with-errors
+// generator, the combined generator and a standalone module. The
+// integer divisors 3 and 5 have no pair, so their values go through the
+// engines instead (generated code, the interpreter, the closure compiler and
 // plan-source), each against multipleOfOk.
 const FAST_DIVISORS = [0.01, 0.1, 0.5, 0.25, 0.05, 0.001, 0.0001, 0.03, 0.07, 1.5, 2.5, 0.125, 3, 5, 1e-7, 3e-7, 1e-9, 2e-9, 1e-12, 1e-15, 7e-15];
 const ulpBuf = new DataView(new ArrayBuffer(8));
@@ -121,12 +126,30 @@ const integerEngines = (m) => {
     return answers.every((a) => a === answers[0]) ? answers[0] : 'engines differ';
   };
 };
+const decimalEngines = (m) => {
+  const schema = { type: 'number', multipleOf: m };
+  const ok = multipleOfCheck(m);
+  const cg = new Validator(schema);
+  for (let i = 0; i < 5; i++) cg.isValidObject(m);
+  const generated = compileToJSCodegen(schema);
+  const src = Function.prototype.toString.call(generated);
+  check(src.includes('Math.round(') && !src.includes('_mof'), true, `generated code for ${m} carries the inline check: ${src}`);
+  const withErrors = compileToJSCodegenWithErrors(schema);
+  const combined = compileToJSCombined(schema, COMBINED_VALID);
+  const t0 = new Validator(schema, { engine: 'interpreter' });
+  const mod = { exports: {} };
+  new Function('module', 'exports', toStandaloneModule(schema, { format: 'cjs' }))(mod, mod.exports);
+  return (d) => {
+    const answers = [ok(d), generated(d), cg.isValidObject(d), t0.isValidObject(d), t0.validate(d).valid, withErrors(d).valid, combined(d).valid, mod.exports.isValid(d)];
+    return answers.every((a) => a === answers[0]) ? answers[0] : 'engines differ';
+  };
+};
+const COMBINED_VALID = Object.freeze({ valid: true, errors: Object.freeze([]) });
 for (const m of FAST_DIVISORS) {
-  const split = decimalDivisor(m);
-  assert.ok(split !== null || Number.isInteger(m), `decimalDivisor(${m}) has a fast path`);
-  const pair = split !== null ? split : { P: 1, M: m };
-  const answer = split !== null ? (d) => multipleOfFast(d, m, pair.P, pair.M) : integerEngines(m);
-  const values = [0, -0, NaN, Infinity, -Infinity, 1e20, -1e20, 1e308, -1e308, 38976600501045.13, 80000000000000.1, 1234567890123456.7, 0.1234567890123456, 9.999999999999999, 123.4567890123456];
+  const pair = divisorPair(m);
+  assert.ok(pair !== null, `divisorPair(${m}) has a short path`);
+  const answer = pair.P !== 1 ? decimalEngines(m) : integerEngines(m);
+  const values = [0, -0, NaN, Infinity, -Infinity, 1e20, -1e20, 1e308, -1e308, 38976600501045.13, 71402962039177.6, 80000000000000.1, 1234567890123456.7, 0.1234567890123456, 9.999999999999999, 123.4567890123456];
   for (const s of [1e15 - 1, 1e15, 1e15 + 1]) for (const sign of [1, -1]) values.push(...withNeighbours(sign * s / pair.P), sign * Number(`${s}e-${Math.log10(pair.P)}`));
   for (let i = 0; i < 300; i++) values.push(...withNeighbours((1 + (dnext() % 9999999)) / 100));
   for (let e = -16; e <= 22; e++) for (let i = 0; i < 4; i++) values.push(...withNeighbours(Number(`${pair.M * ((dnext() % 99999) + 1)}e${e - Math.log10(pair.P)}`)));
@@ -142,6 +165,25 @@ for (const m of FAST_DIVISORS) {
     const diffs = fast !== false ? acceptDiffs : rejectDiffs;
     if (fast !== false) fastAcceptsExactRejects++; else fastRejectsExactAccepts++;
     if (diffs.length < 5) diffs.push(`${d} % ${m}`);
+  }
+}
+// Divisors with no pair: their check must send every value to the exact
+// rule, through tier 0 as through the factory. The values sit on both sides of 1e15 and of the
+// divisor's own multiples.
+for (const m of [1e-16, 7e-17, 1e21, 0.1234567890123456]) {
+  const schema = { type: 'number', multipleOf: m };
+  const t0 = new Validator(schema, { engine: 'interpreter' });
+  const ok = multipleOfCheck(m);
+  const values = [0, -0, 1, m, 2 * m, 3 * m, 1.5 * m, 1e15, 1e15 + 1, 2 ** 53 - 1, 1e20, 1e21, 7e21, 1e308, 0.3, 3e-16, 3.5e-16];
+  for (let i = 0; i < 200; i++) values.push(...withNeighbours(m * ((dnext() % 100000) + 1)));
+  for (const d of values) {
+    const answers = [ok(d), t0.isValidObject(d), t0.validate(d).valid];
+    const got = answers.every((a) => a === answers[0]) ? answers[0] : 'engines differ';
+    const exact = multipleOfOk(d, m);
+    if (got === exact) continue;
+    const diffs = got !== false ? acceptDiffs : rejectDiffs;
+    if (got !== false) fastAcceptsExactRejects++; else fastRejectsExactAccepts++;
+    if (diffs.length < 5) diffs.push(`${d} % ${m} (no pair)`);
   }
 }
 check(fastAcceptsExactRejects, 0, `fast path ACCEPTS values the exact rule rejects (silent acceptance): ${acceptDiffs.join('; ')}`);
@@ -167,7 +209,6 @@ const FAST_CASES = [
   [9007199254740992, 3, false],
 ];
 check(FAST_CASES[1][2], true, '80000000000000.1 is a multiple of 0.05 by the exact rule');
-const COMBINED_VALID = Object.freeze({ valid: true, errors: Object.freeze([]) });
 for (const [value, divisor, expected] of FAST_CASES) {
   check(multipleOfOk(value, divisor), expected, `direct multipleOfOk(${value}, ${divisor})`);
   for (const schema of [{ multipleOf: divisor }, { type: 'number', multipleOf: divisor }, { type: 'object', properties: { n: { type: 'number', multipleOf: divisor } }, required: ['n'] }]) {
@@ -205,20 +246,23 @@ for (const [value, divisor, expected] of FAST_CASES) {
 // error generators and a standalone module. The values include integers
 // above 2^31 and near 2^53, where a remainder or a quotient test can go wrong,
 // and values above 2^53, which take the exact decimal reading.
+// The check multipleOfCheck builds for a safe-integer divisor takes P = 1
+// and the 1e15 bound, so the values also include integers at and around
+// 1e15 and multiples of the divisor on both sides of it.
 // The reference: for two safe integers (divisor not 0) it is BigInt
 // remainder, which shares no code with lib/multiple-of.js, so a wrong
 // quotient test there cannot pass by agreeing with itself; multipleOfOk and
-// multipleOfInteger are held to it like the engines. For any other value
+// the check multipleOfCheck builds are held to it like the engines. For any other value
 // (fractions, values above 2^53) it is multipleOfOk, whose decimal reading
 // the random pairs further down check against an independent BigInt reading.
 const INT_DIVISORS = [1, 2, 3, 5, 7, 1000, 2 ** 31, 2 ** 31 + 1, 3e15, 2 ** 53 - 1, -1, -3, -1000, -(2 ** 53 - 1)];
 const intValues = (m) => {
   const out = [0, -0, 1, -1, 2, 3, 4, 5, 6, 7, 10, 14, 15, 999, 1000, 1001, 2.5, -2.5, 0.5, 1e-300, 5e-324, 7.000000000000001, 1000.0000000000001, NaN, Infinity, -Infinity];
-  for (const x of [2 ** 31 - 1, 2 ** 31, 2 ** 31 + 1, 2 ** 32, 1.7e12, 1700000000000, 1700000000001, 2 ** 53 - 1, 2 ** 53 - 2, 2 ** 53 - 3, 2 ** 52, 2 ** 52 + 1, 3e15, 6e15, 9e15]) out.push(x, -x, x + 1, x - 1);
+  for (const x of [2 ** 31 - 1, 2 ** 31, 2 ** 31 + 1, 2 ** 32, 1.7e12, 1700000000000, 1700000000001, 1e15 - 1, 1e15, 1e15 + 1, 1e15 + 2, 2 ** 53 - 1, 2 ** 53 - 2, 2 ** 53 - 3, 2 ** 52, 2 ** 52 + 1, 3e15, 6e15, 9e15]) out.push(x, -x, x + 1, x - 1);
   for (const x of [2 ** 53, 2 ** 53 + 2, 2 ** 54, 1e20, 3e20, 1e21, 7e21, 1e308]) out.push(...withNeighbours(x), -x);
   const a = Math.abs(m);
   for (const k of [1, 2, 3, 7, 1000, 4096, 1e6]) { const x = a * k; out.push(x, -x, x + 1, x - 1); }
-  for (const k of [Math.floor((2 ** 53 - 1) / a), Math.floor((2 ** 53 - 1) / a) - 1]) { const x = a * k; out.push(x, -x, x + 1, x - 1); }
+  for (const k of [Math.floor(1e15 / a), Math.floor(1e15 / a) + 1, Math.floor((2 ** 53 - 1) / a), Math.floor((2 ** 53 - 1) / a) - 1]) { const x = a * k; out.push(x, -x, x + 1, x - 1); }
   for (let i = 0; i < 40; i++) { const x = a * ((dnext() % 1000000) + 1); out.push(x, x + (dnext() % 3) - 1); }
   return out;
 };
@@ -240,6 +284,7 @@ const intRecord = (engine, d, m, got) => {
 // function runs d through all of them and through the library itself.
 const intEngines = (m) => {
   const schema = { multipleOf: m };
+  const ok = multipleOfCheck(m);
   const t0 = new Validator(schema, { engine: 'interpreter' });
   const ipNot = new Validator(NOT_TIER0(schema), { engine: 'interpreter' });
   const cg = new Validator(schema);
@@ -253,7 +298,7 @@ const intEngines = (m) => {
   new Function('module', 'exports', toStandaloneModule(schema, { format: 'cjs' }))(mod, mod.exports);
   const once = (d) => {
     intRecord('multipleOfOk', d, m, multipleOfOk(d, m));
-    if (Number.isSafeInteger(m) && m !== 0) intRecord('multipleOfInteger', d, m, multipleOfInteger(d, m));
+    intRecord('multipleOfCheck', d, m, ok(d));
     intRecord('tier 0 first call', d, m, new Validator(schema).isValidObject(d));
     intRecord('tier 0 every call', d, m, t0.isValidObject(d));
     intRecord('interpreter validate', d, m, t0.validate(d).valid);
@@ -300,7 +345,7 @@ for (const [d0, m0, expected] of INT_FIXED) {
 // 2^32 to 2^53 - 1, divisors of every size from 2 to 2^53 - 1, as exact
 // multiples q * m (only where the product is a safe integer) and as
 // q * m + e for e in -2, -1, 1, 2. Every pair goes through multipleOfOk and
-// multipleOfInteger; every 40th divisor's pairs also go through the engines.
+// multipleOfCheck; every 40th divisor's pairs also go through the engines.
 const randomSafe = (lo, hi) => {
   const span = hi - lo;
   const r = (dnext() * 2 ** 21 + (dnext() >>> 11)) / 2 ** 53;
@@ -313,6 +358,7 @@ for (let i = 0; i < 1600; i++) {
   const qMax = Math.floor((2 ** 53 - 1 - 2) / a);
   const qMin = Math.ceil((2 ** 32 + 2) / a);
   const pairs = [];
+  const ok = multipleOfCheck(m);
   if (qMax >= 1) {
     const q = randomSafe(Math.min(qMin, qMax), qMax) * (dnext() % 2 ? 1 : -1);
     const base = q * m;
@@ -321,7 +367,7 @@ for (let i = 0; i < 1600; i++) {
   for (const d of pairs) {
     intRandomPairs++;
     intRecord('multipleOfOk', d, m, multipleOfOk(d, m));
-    intRecord('multipleOfInteger', d, m, multipleOfInteger(d, m));
+    intRecord('multipleOfCheck', d, m, ok(d));
   }
   if (i % 40 === 0 && pairs.length > 0) intEngines(m)(pairs);
 }
@@ -403,6 +449,22 @@ for (let i = 0; i < 20000; i++) {
   if (!Number.isFinite(d) || !Number.isFinite(m) || m === 0) continue;
   checks++;
   assert.strictEqual(multipleOfOk(d, m), refOk(d, m), `random pair (${d}, ${m})`);
+}
+
+// The inline form generated code carries, read from standalone modules: a
+// decimal divisor's scaled test with P and M as literals, the divisibility
+// term only when M is not 1, the exact rule hoisted once as _mok, and no
+// other helper call.
+const inlineSrc = (m) => toStandaloneModule({ type: 'number', multipleOf: m }, { format: 'cjs' });
+check(/Math\.round\(\w+\*100\)/.test(inlineSrc(0.01)), true, '0.01 scales by 100 inline');
+check(/Number\.isInteger\(\w+\/1\)/.test(inlineSrc(0.01)), false, '0.01 has no divisibility term');
+check(/Number\.isInteger\(\w+\/5\)/.test(inlineSrc(0.05)), true, '0.05 tests divisibility by 5 inline');
+check(/Math\.round\(\w+\*10000000\)/.test(inlineSrc(3e-7)) && /Number\.isInteger\(\w+\/3\)/.test(inlineSrc(3e-7)), true, '3e-7 scales by 1e7 and tests divisibility by 3 inline');
+for (const m of [0.01, 0.05, 5, 1000, 1e-16]) {
+  const src = inlineSrc(m);
+  check(src.split('function _mok(').length - 1, 1, `${m}: _mok hoisted once`);
+  check(/_mof\b/.test(src), false, `${m}: no _mof helper`);
+  check(src.includes('1e15'), divisorPair(m) !== null && divisorPair(m).P !== 1, `${m}: the 1e15 bound appears only for a decimal divisor`);
 }
 
 // The standalone module a schema with multipleOf builds still imports nothing:

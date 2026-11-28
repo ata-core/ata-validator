@@ -394,14 +394,15 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // tests and Bowtie ask (pattern and additional properties, contains,
 // dependentSchemas, $ref and $dynamicRef, unevaluated*, unknown keywords),
 // in lib/output-format.js, which only a toOutput call loads. Measured 694.0 KB.
-// 698 KB with exact decimal multipleOf (lib/multiple-of.js and its kernels
-// copy lib/kernels/multiple-of.mjs). Measured 696.3 KB.
-// 700 KB with the multipleOf short path for decimal divisors
-// (lib/multiple-of.js, its kernels copy, and the plans and generators that
-// carry the pair). Measured 698.9 KB.
-// 702 KB with the quotient test for two safe integers in multipleOf
-// (lib/multiple-of.js, its kernels copy, the plans and the generators).
-// Measured 700.6 KB.
-assert.ok(manifest.size < 702 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 697 KB with the core taking its platform files from the entry: lib/host.js,
+// its browser and edge forms, the buffer APIs' validate() path in a file of
+// its own (lib/buffer-slow.js) and lib/native-slot.js, five small files and
+// their notes, with the host written out in index.js, lite.js and
+// index.edge.js to keep their first read as it was, so a Workers bundle holds the same files however it is built.
+// Measured 696.97 KB (713,693 bytes).
+// 704 KB with exact decimal multipleOf (lib/multiple-of.js, its kernels copy
+// lib/kernels/multiple-of.mjs, and the engines in lib/ that call it).
+// Measured 702.2 KB.
+assert.ok(manifest.size < 704 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

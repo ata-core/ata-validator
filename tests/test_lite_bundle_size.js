@@ -328,16 +328,13 @@ const esbuild = require('esbuild')
 // name is read as that fragment (lib/interpreter-core.js dynamicRefUri), as
 // the suite at e2a68a1 writes it, and the buffer APIs route that spelling
 // through validate(); 48 bytes.
-// 63700 (63687 measured): exact decimal multipleOf (lib/multiple-of.js, and
-// the helper the code generator writes into a program); 153 bytes.
-// 64000 (63984 measured): a multipleOf divisor of 1 to 15 decimal places
-// is split once at compile time and answered without BigInt when the scaled
-// value is within 1e15 (decimalDivisor and multipleOfFast in
-// lib/multiple-of.js, and the plans that carry the pair); 297 bytes.
-// 64150 (64140 measured): multipleOf with an integer divisor tests two
-// safe integers by their quotient in every engine, in place of the remainder
-// (lib/multiple-of.js, and the kind the plans carry); 156 bytes.
-const BUDGET = 64150
+// 63380 (63372 measured): the native error table is registered by the
+// addon's loader, so its stand-in is gone, and the core takes its platform
+// files from this entry instead of requiring them; 162 bytes less.
+// 63740 (63723 measured): exact decimal multipleOf (lib/multiple-of.js:
+// the exact rule with BigInt, and one check per divisor that answers short
+// decimal and integer divisors without it); 351 bytes.
+const BUDGET = 63740
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

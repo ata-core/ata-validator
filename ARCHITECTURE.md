@@ -404,6 +404,7 @@ runs the JS path.
 | `lib/interpreter.js` | Schema walker: the engine for everything codegen declines, and the reference the others are diffed against. |
 | `lib/plan-compiler.js` | Compiles interpreter plans into a closure tree, no `eval`, verdict and collecting variants. |
 | `lib/buffer-gate.js` | Routes buffer-API shapes the native walker gets wrong back through `validate()`. |
+| `lib/host.js` | The files that differ by platform (addon loader and attachment, buffer gate, interpreted engine wrapper), given to the core by each entry as `_internals.host`. `lib/host.browser.js` replaces it in a browser bundle through the `browser` field; the edge entry gives `lib/host.edge.js`, which names its files exactly, so a Workers bundle does not depend on that field. |
 | `lib/scan-compiler.js` | Generates a per-schema scanner that answers the verdict from JSON text without parsing it. |
 | `lib/scan-runtime.js` | Helpers every scanner shares: the strict value skipper and span decoding. |
 | `lib/keywords.js` | Custom keyword definitions: normalization and the schema scan that routes a schema to the interpreter. |

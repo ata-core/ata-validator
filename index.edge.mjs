@@ -4,11 +4,12 @@
 // bundle.
 import core from './lib/validator-core.js';
 import aotBrowser from './lib/aot.browser.js';
+import host from './lib/host.edge.js';
 import { toTypeScript, renderPretty, renderCompact, toOutput, toRetryMessage, describeSchema, renderJSON } from './lib/tools.mjs';
 import { defineSchema, schemaOf } from './lib/schema-helpers.mjs';
 
 // Pure-marked reads, so a bundler drops what goes unused (lib/schema-helpers.mjs).
-const api = /* @__PURE__ */ (() => { core._registerAot(() => aotBrowser); return core; })();
+const api = /* @__PURE__ */ (() => { core._internals.host = host; core._registerAot(() => aotBrowser); return core; })();
 export const Validator = /* @__PURE__ */ (() => api.Validator)();
 export const compile = /* @__PURE__ */ (() => api.compile)();
 export const validate = /* @__PURE__ */ (() => api.validate)();

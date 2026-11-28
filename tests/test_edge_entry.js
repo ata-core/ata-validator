@@ -185,16 +185,17 @@ const root = path.resolve(__dirname, '..');
     // anchor name is read as that fragment (lib/interpreter-core.js
     // dynamicRefUri), and the buffer APIs route that spelling through
     // validate(); 72 bytes.
-    // 68820 bytes (68810 measured): exact decimal multipleOf
-    // (lib/multiple-of.js); 166 bytes.
-    // 69110 bytes (69098 measured): a multipleOf divisor of 1 to 15
-    // decimal places answered without BigInt when the scaled value is within
-    // 1e15 (lib/multiple-of.js, and the plans that carry the pair); 288
-    // bytes.
-    // 69280 bytes (69264 measured): multipleOf with an integer divisor
-    // tests two safe integers by their quotient, in place of the remainder
-    // (lib/multiple-of.js, and the kind the plans carry); 166 bytes.
-    assert.ok(size < 69280, `the Workers bundle is ${size} bytes gzipped, over 69280`);
+    // 66570 bytes (66560 measured): the edge entry names its platform files
+    // itself (lib/host.edge.js), so this build, which does not apply the
+    // package.json `browser` field, no longer carries the addon's loader, its
+    // attachment, the buffer gate's shape list and the native error table;
+    // 2084 bytes less. tests/test_edge_bundle_paths.js holds this build and
+    // the one wrangler makes to the same files and answers.
+    // 66960 bytes (66949 measured): exact decimal multipleOf
+    // (lib/multiple-of.js: the exact rule with BigInt, and one check per
+    // divisor that answers short decimal and integer divisors without it);
+    // 389 bytes.
+    assert.ok(size < 66960, `the Workers bundle is ${size} bytes gzipped, over 66960`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and
