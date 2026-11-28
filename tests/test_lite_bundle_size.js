@@ -328,10 +328,13 @@ const esbuild = require('esbuild')
 // name is read as that fragment (lib/interpreter-core.js dynamicRefUri), as
 // the suite at e2a68a1 writes it, and the buffer APIs route that spelling
 // through validate(); 48 bytes.
-// 64080 (64065 measured): uniqueItems under hash collisions sorts a bucket's
-// indices by a total order over values (the comparator, the run scan and the
-// larger bucket loop of lib/unique-items.js); 535 bytes.
-const BUDGET = 64080
+// 63380 (63372 measured): the native error table is registered by the
+// addon's loader, so its stand-in is gone, and the core takes its platform
+// files from this entry instead of requiring them; 162 bytes less.
+// 63870 (63854 measured): uniqueItems under hash collisions sorts a
+// bucket's indices by a total order over values once it holds more than 64
+// (lib/unique-items.js); 482 bytes.
+const BUDGET = 63870
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

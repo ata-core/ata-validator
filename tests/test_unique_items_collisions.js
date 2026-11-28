@@ -7,7 +7,10 @@ const U = require('../lib/unique-items');
 const src = require('../lib/unique-items-source');
 const { allDistinct, duplicatePair, _deq, _uqh, _uqcmp } = U;
 
-const EXPECTED_CHECKS = 49438;
+const EXPECTED_CHECKS = 49625;
+const BUCKETS_OVER_64 = 2000;
+const PAIRS_OVER_64 = 300;
+const DISTINCT_OVER_64 = 1500;
 let checks = 0;
 const check = (cond, message) => { checks++; assert.ok(cond, message); };
 const same = (actual, expected, message) => { checks++; assert.deepStrictEqual(actual, expected, message); };
@@ -59,8 +62,7 @@ const agree = (arr, label) => {
     {}, { a: 1 }, { a: 1, b: 2 }, { b: 2, a: 1 }, { a: 2, b: 1 }, { a: NaN }, { a: NaN }, { a: f1 }, { a: () => 1 },
     { a: [1, { x: null }] }, { a: [1, { x: 0 }] }, { a: undefined }, { b: undefined }, { a: 1n }, { a: 2n },
   ];
-  const kc = new Map();
-  const c = (a, b) => _uqcmp(a, b, kc);
+  const c = (a, b) => _uqcmp(a, b, new Map());
   const sign = (x) => (x < 0 ? -1 : x > 0 ? 1 : 0);
   for (const a of values) {
     check(c(a, a) === 0, 'cmp is reflexive');
@@ -96,6 +98,21 @@ const agree = (arr, label) => {
   const fn = () => 1;
   const sharedFn = fns.slice(0, 15).concat([{ a: fn }, { a: fn }]);
   same(duplicatePair(sharedFn), [15, 16], 'the same function reference in two objects is equal');
+  // The same cases with one bucket past the limit of 64, so they are settled
+  // after the loop rather than compared pairwise.
+  const nans = [];
+  for (let i = 0; i < 100; i++) nans.push({ k: NaN });
+  check(allDistinct(nans) === true && duplicatePair(nans) === null, '100 separate {k: NaN} objects are all distinct');
+  check(emitted._uq(nans) === true && emittedPair(nans) === null, '100 separate {k: NaN} objects are all distinct, emitted');
+  const refLate = nans.concat([ref, ints[0], ref]);
+  agree(refLate, 'a repeated {k: NaN} reference after 100 others');
+  same(duplicatePair(refLate), [100, 102], 'the pair of a repeated reference after the limit');
+  const manyFns = [];
+  for (let i = 0; i < 100; i++) manyFns.push({ a: () => 1 });
+  check(allDistinct(manyFns) === true && duplicatePair(manyFns) === null, '100 separate { a: () => 1 } objects are distinct');
+  const lateFn = manyFns.concat([{ a: fn }, { a: () => 1 }, { a: fn }]);
+  agree(lateFn, 'the same function reference in two objects after 100 others');
+  same(duplicatePair(lateFn), [100, 102], 'the pair of a shared function reference after the limit');
   const schema = { type: 'array', uniqueItems: true };
   const cg = new Validator(schema);
   const ip = new Validator(schema, { engine: 'interpreter' });
@@ -107,6 +124,10 @@ const agree = (arr, label) => {
     check(run(nine.concat(ints)) === true, `${name}: twenty separate {k: NaN} pass`);
     check(run(fns) === true, `${name}: separate function-valued members pass`);
     check(run(r) === false, `${name}: the same reference twice fails`);
+    check(run(nans) === true, `${name}: 100 separate {k: NaN} pass`);
+    check(run(manyFns) === true, `${name}: 100 separate function-valued members pass`);
+    check(run(refLate) === false, `${name}: a repeated reference after the limit fails`);
+    check(run(lateFn) === false, `${name}: a shared function reference after the limit fails`);
   }
   const bad = cg.validate(r);
   check(bad.valid === false && bad.errors.length === 1 && bad.errors[0].keyword === 'uniqueItems', 'validate reports uniqueItems for a repeated reference');
@@ -137,20 +158,28 @@ const agree = (arr, label) => {
     () => ({ k: NaN }), () => sharedRef, () => nanArrays[rnd(2)], () => [NaN], () => ({ a: sharedFn }), () => ({ a: () => 1 }),
     () => sharedFn, () => () => 1, () => hole(), () => [1, undefined, 3], () => ({ u: undefined }), () => ({ b: 1n }),
   ];
+  // Each shape hashes alike for every k (the fixture values all hash alike,
+  // as do NaN and every function), so one shape is one bucket. The NaN and
+  // function shapes put values JSON cannot carry inside a colliding bucket:
+  // two of them with one k rank together under _uqcmp without being equal.
   const collide = [
     (k) => fixture[k], (k) => [fixture[k]], (k) => ({ k: fixture[k] }), (k) => ({ k: fixture[k], j: 0 }), (k) => ({ j: 0, k: fixture[k] }),
+    (k) => ({ k: fixture[k], n: NaN }), (k) => ({ k: fixture[k], f: sharedFn }), (k) => ({ k: fixture[k], f: () => 1 }),
   ];
-  let bucketsOver8 = 0;
+  let bucketsOver64 = 0;
+  let over64WithPair = 0;
   let withPair = 0;
   for (let t = 0; t < 6000; t++) {
-    const mix = [0, 0.3, 0.6, 0.9, 1][rnd(5)];
-    const span = [3, 6, 9, 12, 40][rnd(5)];
+    const len = rnd(3) === 0 ? 10 + rnd(6) : rnd(2) === 0 ? rnd(41) : 60 + rnd(90);
+    // Long arrays mostly collide: a few base values among 60 or more items
+    // repeat one another and would leave hardly any array distinct.
+    const mix = len >= 60 ? [0.95, 1, 1][rnd(3)] : [0, 0.3, 0.6, 0.9, 1][rnd(5)];
+    const span = [3, 6, 9, 12, 40, 400][rnd(6)];
     const shape = rnd(collide.length);
-    const len = rnd(3) === 0 ? 10 + rnd(6) : rnd(41);
     const distinct = rnd(2) === 0;
     const arr = [];
     for (let i = 0; i < len; i++) {
-      if (rnd(1000) / 1000 < mix) arr.push(collide[distinct ? shape : rnd(collide.length)](distinct ? (i % 40) : rnd(span)));
+      if (rnd(1000) / 1000 < mix) arr.push(collide[distinct || rnd(4) !== 0 ? shape : rnd(collide.length)](distinct ? i : rnd(span)));
       else arr.push(base[rnd(base.length)]());
     }
     if (arr.length > 12 && arr.every((x) => x === null || typeof x !== 'object') && arr.some((x) => x !== x)) arr[0] = { z: t };
@@ -162,10 +191,64 @@ const agree = (arr, label) => {
     if (want !== null) withPair++;
     const counts = new Map();
     for (const x of arr) { const h = _uqh(x); counts.set(h, (counts.get(h) || 0) + 1); }
-    if (arr.some((x) => x !== null && typeof x === 'object') && Math.max(0, ...counts.values()) > 8) bucketsOver8++;
+    if (arr.some((x) => x !== null && typeof x === 'object') && Math.max(0, ...counts.values()) > 64) {
+      bucketsOver64++;
+      if (want !== null) over64WithPair++;
+    }
   }
-  check(bucketsOver8 > 500, `the trials reach buckets past 8 (${bucketsOver8})`);
+  check(bucketsOver64 > BUCKETS_OVER_64, `the trials reach buckets past 64 (${bucketsOver64})`);
+  check(over64WithPair > PAIRS_OVER_64 && bucketsOver64 - over64WithPair > DISTINCT_OVER_64, `the trials past 64 hold both verdicts (${over64WithPair} with a pair)`);
   check(withPair > 1000 && withPair < 5500, `the trials hold both verdicts (${withPair} with a pair)`);
+}
+
+// Buckets at the limit and just past it. A bucket compares pairwise while it
+// holds at most 64 items and is settled after the loop once it reaches 65, so
+// a duplicate appended to n distinct colliding items is found pairwise for
+// n <= 64 and by the settling for n >= 65.
+{
+  const members = (n, from) => fixture.slice(from || 0, (from || 0) + n).map((v) => ({ k: v }));
+  for (const n of [63, 64, 65, 66, 100]) {
+    const plain = members(n);
+    check(_uqh(plain[0]) === _uqh(plain[n - 1]), `the ${n} members share one bucket`);
+    agree(plain, `${n} distinct colliding members`);
+    for (const at of [0, 3, n - 1]) {
+      const dup = plain.concat([{ k: fixture[at] }]);
+      same(agree(dup, `a copy of member ${at} after ${n} members`), [at, n], `the pair of a copy of member ${at} after ${n} members`);
+    }
+    const twice = plain.concat([{ k: fixture[7] }, { k: fixture[2] }, { k: fixture[7] }]);
+    same(agree(twice, `two late copies after ${n} members`), [2, n + 1], `the earliest pair among two late copies after ${n} members`);
+  }
+  // A pair found pairwise before the limit and one found by the settling: the
+  // reported pair is the one whose first item comes first, wherever it was found.
+  const head = members(30);
+  const early = head.concat([{ k: fixture[20] }], members(60, 30), [{ k: fixture[5] }]);
+  same(agree(early, 'a later-found pair with the smaller first item'), [5, 91], 'the settled pair wins when its first item comes first');
+  const first = head.concat([{ k: fixture[5] }], members(60, 30), [{ k: fixture[20] }]);
+  same(agree(first, 'a pairwise pair with the smaller first item'), [5, 30], 'the pairwise pair wins when its first item comes first');
+  const again = head.concat([{ k: fixture[5] }], members(60, 30), [{ k: fixture[5] }]);
+  same(agree(again, 'a member with a pairwise and a settled later equal'), [5, 30], 'its first later equal is the pair');
+  // Two buckets past the limit, the second holding the earlier pair.
+  const one = members(70).map((o) => [o.k]);
+  const two = members(70, 100);
+  const both = [];
+  for (let i = 0; i < 70; i++) both.push(one[i], two[i]);
+  both.push([fixture[50]], { k: fixture[110] });
+  same(agree(both, 'two buckets past the limit'), [21, 141], 'the earlier pair of two settled buckets');
+  // Values JSON cannot carry ranked together inside a bucket past the limit.
+  const fn = () => 1;
+  const odd = [];
+  for (let i = 0; i < 70; i++) odd.push({ k: fixture[i % 4], n: NaN }, { k: fixture[i % 4], f: () => 1 });
+  agree(odd, 'NaN-holding and function-valued members past the limit');
+  const oddDup = odd.concat([{ k: fixture[1], f: fn }, { k: fixture[1], n: NaN }, { k: fixture[1], f: fn }]);
+  same(agree(oddDup, 'a shared function reference past the limit'), [140, 142], 'the pair of a shared function reference past the limit');
+  // A duplicate at a bucket past the limit is found after the whole array is
+  // read, so an accessor later in the array is reached; at the limit it is not.
+  for (const n of [64, 65]) {
+    const arr = members(n).concat([{ k: fixture[1] }, 1]);
+    Object.defineProperty(arr, n + 1, { get() { throw new Error('the last item was read'); }, enumerable: true, configurable: true });
+    if (n === 64) check(allDistinct(arr) === false && emitted._uq(arr) === false, 'a duplicate at a bucket of 64 ends the search');
+    else { checks++; assert.throws(() => allDistinct(arr), /the last item was read/); checks++; assert.throws(() => emitted._uq(arr), /the last item was read/); }
+  }
 }
 
 {

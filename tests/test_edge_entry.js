@@ -185,10 +185,16 @@ const root = path.resolve(__dirname, '..');
     // anchor name is read as that fragment (lib/interpreter-core.js
     // dynamicRefUri), and the buffer APIs route that spelling through
     // validate(); 72 bytes.
-    // 69190 bytes (69177 measured): uniqueItems under hash collisions sorts a
-    // bucket's indices by a total order over values (lib/unique-items.js); 536
-    // bytes.
-    assert.ok(size < 69190, `the Workers bundle is ${size} bytes gzipped, over 69190`);
+    // 66570 bytes (66560 measured): the edge entry names its platform files
+    // itself (lib/host.edge.js), so this build, which does not apply the
+    // package.json `browser` field, no longer carries the addon's loader, its
+    // attachment, the buffer gate's shape list and the native error table;
+    // 2084 bytes less. tests/test_edge_bundle_paths.js holds this build and
+    // the one wrangler makes to the same files and answers.
+    // 67040 bytes (67030 measured): uniqueItems under hash collisions
+    // sorts a bucket's indices by a total order over values once it holds more
+    // than 64 (lib/unique-items.js); 470 bytes.
+    assert.ok(size < 67040, `the Workers bundle is ${size} bytes gzipped, over 67040`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

@@ -24,6 +24,9 @@ const contents = `
 const { Validator } = require('ata-validator')
 const v = new Validator({ type: 'object', properties: { a: { type: 'integer' } }, required: ['a'] })
 globalThis.__out = [v.validate({ a: 1 }).valid, v.validate({ a: 'x' }).valid, v.validate({}).errors[0].keyword]
+// The buffer APIs say there is no addon. index.js reaches that message
+// through lib/buffer-gate.js, which the browser field maps.
+try { v.isValid(new Uint8Array(2)); globalThis.__buf = 'answered' } catch (e) { globalThis.__buf = e.message }
 `
 
 ;(async () => {
@@ -53,7 +56,8 @@ globalThis.__out = [v.validate({ a: 1 }).valid, v.validate({ a: 'x' }).valid, v.
 
     assert.deepStrictEqual(thrown.map((e) => String(e && e.message)), [], 'no timer threw in the page')
     assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.__out)), [true, false, 'required'], 'the validator answers')
-    console.log('ok: require(\'ata-validator\') bundled for the browser runs without process')
+    assert.strictEqual(ctx.__buf, 'Native addon required for isValid(). Use validate(), isValidObject() or validateJSON(), which do not need it.', 'the buffer APIs refuse with their message')
+    console.log('ok: require(\'ata-validator\') bundled for the browser runs without process, and its buffer APIs refuse with their message')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

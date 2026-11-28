@@ -6,6 +6,15 @@
 // lib/codegen-engine.js, so that the edge entry (index.edge.js) and
 // ata-validator/lite can load the core without it.
 const core = require('./lib/validator-core.js');
+// What differs by platform, as lib/host.js has it. Written out here so a
+// process that requires the package reads one file less.
+const callable = (m) => (typeof m === 'function' ? m : m.default);
+core._internals.host = {
+  native: () => callable(require('./lib/native-load'))(),
+  attach: (self, native) => callable(require('./lib/native-attach.js'))(self, native),
+  installBufferApis: (self, name, native, keepsVerdict) => require('./lib/buffer-gate.js').installBufferApis(self, name, native, keepsVerdict),
+  interpreter: () => require('./lib/interpreter'),
+};
 const { env } = require('./lib/env');
 
 // Validation as the body arrives: `v.stream(opts)` is a record stream over the
