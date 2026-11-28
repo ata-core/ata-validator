@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 1.66.0 at commit `f407032`. Node v25.2.1 on darwin-arm64.
+- Tree: ata-validator 2.0.0-rc.0 at commit `b8f92a5`. Node v25.2.1 on darwin-arm64.
 - Gate: 23 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
-- Native engine: loaded from @ata-validator/native-darwin-arm64, version 1.66.0.
+- Native engine: loaded from local build, version 2.0.0-rc.0.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -147,7 +147,7 @@ Code generation attempts blocked: 1. Standard Schema check with code generation 
 
 ## Native engine
 
-The gate loaded the native engine from @ata-validator/native-darwin-arm64. With it loaded, the JSON text path hands long text to it. The gate has no path of its own for the buffer APIs (`isValid(buffer)`, `countValid`, `isValidParallel`, `isValidNDJSON`, `batchIsValid`).
+The gate loaded the native engine from local build. With it loaded, the JSON text path hands long text to it. The gate has no path of its own for the buffer APIs (`isValid(buffer)`, `countValid`, `isValidParallel`, `isValidNDJSON`, `batchIsValid`).
 
 ## Sweep classes
 
@@ -193,7 +193,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `f407032`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `b8f92a5`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -212,8 +212,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "f4070320d6bf17fe39c24df65aed6b48930d3c99",
-  "version": "1.66.0",
+  "commit": "b8f92a57d861547ec05012c58aa6240df28fe82a",
+  "version": "2.0.0-rc.0",
   "uncommitted": []
  },
  "corpora": {
@@ -235,18 +235,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
  "gate": {
   "suite": {
    "format": "ata-gate/1",
-   "ata": "1.66.0",
+   "ata": "2.0.0-rc.0",
    "node": "v25.2.1",
    "platform": "darwin",
    "arch": "arm64",
    "native": {
     "loaded": true,
     "noNative": false,
-    "source": "@ata-validator/native-darwin-arm64",
+    "source": "local build",
     "found": [
      {
       "source": "@ata-validator/native-darwin-arm64",
-      "version": "1.66.0"
+      "version": "1.65.0"
+     },
+     {
+      "source": "local build",
+      "version": "2.0.0-rc.0"
      }
     ]
    },
@@ -736,18 +740,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
   },
   "schemastore": {
    "format": "ata-gate/1",
-   "ata": "1.66.0",
+   "ata": "2.0.0-rc.0",
    "node": "v25.2.1",
    "platform": "darwin",
    "arch": "arm64",
    "native": {
     "loaded": true,
     "noNative": false,
-    "source": "@ata-validator/native-darwin-arm64",
+    "source": "local build",
     "found": [
      {
       "source": "@ata-validator/native-darwin-arm64",
-      "version": "1.66.0"
+      "version": "1.65.0"
+     },
+     {
+      "source": "local build",
+      "version": "2.0.0-rc.0"
      }
     ]
    },
