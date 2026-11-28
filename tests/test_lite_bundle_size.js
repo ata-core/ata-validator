@@ -328,7 +328,10 @@ const esbuild = require('esbuild')
 // name is read as that fragment (lib/interpreter-core.js dynamicRefUri), as
 // the suite at e2a68a1 writes it, and the buffer APIs route that spelling
 // through validate(); 48 bytes.
-const BUDGET = 63540
+// 63380 (63372 measured): the native error table is registered by the
+// addon's loader, so its stand-in is gone, and the core takes its platform
+// files from this entry instead of requiring them; 162 bytes less.
+const BUDGET = 63380
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

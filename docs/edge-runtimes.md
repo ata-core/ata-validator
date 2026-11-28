@@ -221,15 +221,20 @@ same figures the compiled path scores.
 
 ## What needs the native addon
 
-The optional native accelerator does not exist on these runtimes, and the APIs
-built on it are unavailable. They throw a clear error rather than failing
-quietly:
+The optional native accelerator does not exist on these runtimes. The APIs
+built on it take bytes:
 
 - `isValid()` on a raw `Buffer` or `Uint8Array`
 - `countValid()` and `batchIsValid()`
 - `validateAndParse()`
 
-Use `validate()` and `isValidObject()`, which take already-parsed values and work
+Where the runtime has `Buffer` (a Worker with `nodejs_compat`), they decode the
+bytes and answer through `validate()`, as they do in Node without the addon:
+the same answers, without the zero-copy path. Where it has none, `isValid()`,
+`countValid()` and `batchIsValid()` throw a clear error rather than failing
+quietly. That does not depend on how the Worker is bundled.
+
+`validate()` and `isValidObject()` take already-parsed values and work
 everywhere. Everything else, including formats, `$ref`, `$dynamicRef`,
 `unevaluatedProperties` and the full error output, behaves the same.
 

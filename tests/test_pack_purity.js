@@ -394,6 +394,12 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // tests and Bowtie ask (pattern and additional properties, contains,
 // dependentSchemas, $ref and $dynamicRef, unevaluated*, unknown keywords),
 // in lib/output-format.js, which only a toOutput call loads. Measured 694.0 KB.
-assert.ok(manifest.size < 695 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 697 KB with the core taking its platform files from the entry: lib/host.js,
+// its browser and edge forms, the buffer APIs' validate() path in a file of
+// its own (lib/buffer-slow.js) and lib/native-slot.js, five small files and
+// their notes, with the host written out in index.js, lite.js and
+// index.edge.js to keep their first read as it was, so a Workers bundle holds the same files however it is built.
+// Measured 696.97 KB (713,693 bytes).
+assert.ok(manifest.size < 697 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

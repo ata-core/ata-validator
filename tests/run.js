@@ -92,6 +92,7 @@ const FILES = [
   "tests/test_error_runtime_entry_split.js",
   "tests/test_interpreter_tiering.js",
   "tests/test_edge_entry.js",
+  "tests/test_edge_bundle_paths.js",
   "tests/test_aot_self_ref_errors.js",
   "tests/test_aot_one_pass.js",
   "tests/test_nested_verdict_deferred_checks.js",
