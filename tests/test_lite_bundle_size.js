@@ -334,6 +334,10 @@ const esbuild = require('esbuild')
 // refuses the method, and the choice between the native walker and validate()
 // for the buffer APIs lives in lib/buffer-gate.js, whose browser twin only
 // throws; 537 bytes less.
+// 63540 (63527 measured): under v1 a `$dynamicRef` written as a bare anchor
+// name is read as that fragment (lib/interpreter-core.js dynamicRefUri), as
+// the suite at e2a68a1 writes it, and the buffer APIs route that spelling
+// through validate(); 48 bytes.
 // 63690 (63677 measured): 1.66.0 merged into the 2.0 branch, the character
 // scan with its group scanner and the code point counters above with 1.66.0's
 // fixes in one tree (63250 on the 2.0 branch, 63500 on 1.66.0).

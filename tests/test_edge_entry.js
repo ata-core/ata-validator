@@ -34,13 +34,12 @@ const root = path.resolve(__dirname, '..');
 // validate, isValidObject and validateJSON.
 {
   const script = (entry) => `
-    const fs = require('fs'), path = require('path');
     const { Validator } = require(${JSON.stringify(root)} + '/' + ${JSON.stringify(entry)});
+    const suite = require(${JSON.stringify(path.join(root, 'tests/suite-loader.js'))});
     const out = [];
-    for (const [dia, uri] of [['draft2020-12', 'https://json-schema.org/draft/2020-12/schema'], ['draft7', 'http://json-schema.org/draft-07/schema#']]) {
-      const dir = path.join(${JSON.stringify(path.join(root, 'tests/suite/tests'))}, dia);
-      for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-        const schema = g.schema && typeof g.schema === 'object' && !('$schema' in g.schema) ? { ...g.schema, $schema: uri } : g.schema;
+    for (const dia of ['draft2020-12', 'draft7']) {
+      for (const g of suite.cases(dia)) {
+        const schema = g.schema;
         let v; try { v = new Validator(schema); } catch (e) { out.push('ctor ' + e.message); continue; }
         for (const t of g.tests) {
           const r = v.validate(JSON.parse(JSON.stringify(t.data)));
@@ -191,6 +190,10 @@ const root = path.resolve(__dirname, '..');
     // bytes.
     // 68580 bytes (68566 measured): the sweep's fixes, the unresolved
     // $ref fix and the patternFallback option together in one tree.
+    // 68650 bytes (68638 measured): under v1 a `$dynamicRef` written as a bare
+    // anchor name is read as that fragment (lib/interpreter-core.js
+    // dynamicRefUri), and the buffer APIs route that spelling through
+    // validate(); 72 bytes.
     // 68810 bytes (68795 measured): 1.66.0 merged into the 2.0 branch, the
     // character scan with its group scanner and the code point counters above
     // with 1.66.0's fixes in one tree (67640 on the 2.0 branch, 68580 on
