@@ -173,6 +173,24 @@ try {
     assert.ok(Math.abs(sizes[0] - sizes[1]) < 256, `${condition}: ${sizes[0]} and ${sizes[1]} bytes gzipped`);
     console.log(`ok: ${condition}, built without the browser field (${sizes[0]} bytes gzipped) and as wrangler builds (${sizes[1]}): ${a.length} files, one pair apart, the same answers on ${ra.cases} suite cases, the IDNA names, the buffer APIs and Standard Schema`);
   }
+
+  // The edge entry and ata-validator/lite in one Worker bundle share one core.
+  // lite must not replace the host the edge entry registered, whichever loads
+  // last: with the browser field applied, lite's host would install buffer
+  // APIs that throw.
+  const both = path.join(root, 'tests', '.edge-and-lite-probe.mjs');
+  for (const order of [['ata-validator', 'ata-validator/lite'], ['ata-validator/lite', 'ata-validator']]) {
+    fs.writeFileSync(both, `import * as a from '${order[0]}'\nimport * as b from '${order[1]}'\nconst E = '${order[0]}' === 'ata-validator' ? a : b\nconst v = new E.Validator({ type: 'array' })\nconsole.log(JSON.stringify([v.isValid(Buffer.from('[1]')), v.isValid(Buffer.from('1'))]))\n`);
+    try {
+      const r = esbuild.buildSync({ entryPoints: [both], bundle: true, format: 'esm', write: false, logLevel: 'silent', conditions: ['workerd', 'worker', 'browser'], platform: 'browser' });
+      const file = path.join(dir, 'edge-and-lite.mjs');
+      fs.writeFileSync(file, r.outputFiles[0].contents);
+      const out = spawnSync(process.execPath, [file], { encoding: 'utf8' });
+      assert.strictEqual(out.status, 0, `edge entry and lite in one bundle (${order.join(' then ')}): ${out.stderr.split('\n').find((l) => /Error/.test(l)) || out.stderr}`);
+      assert.deepStrictEqual(JSON.parse(out.stdout), [true, false], `edge entry and lite in one bundle (${order.join(' then ')})`);
+    } finally { fs.rmSync(both, { force: true }); }
+  }
+  console.log('ok: the edge entry and ata-validator/lite in one Worker bundle keep the edge host, in either import order');
 } finally {
   fs.rmSync(entry, { force: true });
   fs.rmSync(dir, { recursive: true, force: true });
