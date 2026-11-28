@@ -54,12 +54,33 @@ const root = path.resolve(__dirname, '..');
     assert.ok(!(ADDONS.has(t) && got === 'host'), `${t} is imported in Workers bundles and must not bring lib/host.js`);
   }
   assert.ok(withCore >= 5, `too few entries load the core: ${withCore}`);
-  // index.js writes lib/host.js out, to read one file less at start.
-  const inline = /core\._internals\.host = \{([\s\S]*?)\n\};/.exec(fs.readFileSync(path.join(root, 'index.js'), 'utf8'));
-  assert.ok(inline, 'index.js registers its host inline');
-  const names = (src) => [...src.matchAll(/^\s*(\w+)[:(]/gm)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(names(inline[1]), Object.keys(require(path.join(root, 'lib/host.js'))).sort(), 'index.js and lib/host.js register the same names');
-  assert.deepStrictEqual(Object.keys(require(path.join(root, 'lib/host.edge.js'))).sort(), Object.keys(require(path.join(root, 'lib/host.js'))).sort(), 'lib/host.edge.js and lib/host.js have the same names');
+  // index.js, lite.js and index.edge.js write their host out, to read one
+  // file less at start. Each must hold the names lib/host.js holds.
+  const want = Object.keys(require(path.join(root, 'lib/host.js'))).sort();
+  const names = (src) => [...src.matchAll(/^  (\w+)[:(]/gm)].map((m) => m[1]).sort();
+  for (const file of ['index.js', 'lite.js', 'index.edge.js']) {
+    const inline = /core\._internals\.host = \{([\s\S]*?)\n\};/.exec(fs.readFileSync(path.join(root, file), 'utf8'));
+    assert.ok(inline, `${file} sets its host inline`);
+    assert.deepStrictEqual(names(inline[1]), want, `${file} and lib/host.js hold the same names`);
+  }
+  for (const file of ['lib/host.edge.js', 'lib/host.browser.js']) assert.deepStrictEqual(Object.keys(require(path.join(root, file))).sort(), want, `${file} and lib/host.js hold the same names`);
+  // Requiring the edge entry reads the core and its six files and nothing
+  // else: IDNA2008 comes with the first name that needs it and the buffer
+  // path with the first buffer call. Read at load, they made requiring the
+  // entry 1.5 ms slower (3.3 against 1.8).
+  const loaded = spawnSync(process.execPath, ['-e', `
+    const root = ${JSON.stringify(root + path.sep)};
+    const { Validator } = require(root + 'index.edge.js');
+    const at = () => Object.keys(require.cache).map((k) => k.slice(root.length).split(require('path').sep).join('/'));
+    const first = at();
+    const idn = new Validator({ format: 'idn-hostname' });
+    const answers = [idn.validate('a..b').valid, idn.validate('m\u00fcnchen.de').valid];
+    console.log(JSON.stringify([first, at().includes('lib/idna-impl.js'), answers]));
+  `], { encoding: 'utf8' });
+  assert.strictEqual(loaded.status, 0, loaded.stderr);
+  const [first, idnaAfter, answers] = JSON.parse(loaded.stdout);
+  assert.deepStrictEqual(first, ['index.edge.js', 'lib/validator-core.js', 'lib/env.js', 'lib/compile-fn.js', 'lib/keywords.js', 'lib/schema-scan.js', 'lib/dialect.js', 'lib/public-api.js'], 'modules joined the edge entry at require');
+  assert.deepStrictEqual([idnaAfter, answers], [true, [false, true]], 'IDNA2008 loads with the first name that needs it');
   console.log(`ok: of ${targets.size} CommonJS entries in the export map, ${withCore} load the core and each has a host or is an add-on`);
 }
 

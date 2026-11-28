@@ -14,8 +14,16 @@
 // no Validator calls (TypeScript generation, the renderers). Made for pages
 // where the size of what ships matters more than nanoseconds per call.
 const core = require('./lib/validator-core.js');
-// What differs by platform (lib/host.js); a browser bundle maps its files.
-core._internals.host = require('./lib/host.js');
+// What differs by platform, as lib/host.js has it and as index.js writes it
+// out, so that requiring this file reads one file less. A browser bundle maps
+// each file named here.
+const callable = (m) => (typeof m === 'function' ? m : m.default);
+core._internals.host = {
+  native: () => callable(require('./lib/native-load'))(),
+  attach: (self, native) => callable(require('./lib/native-attach.js'))(self, native),
+  installBufferApis: (self, name, native, keepsVerdict) => require('./lib/buffer-gate.js').installBufferApis(self, name, native, keepsVerdict),
+  interpreter: () => require('./lib/interpreter'),
+};
 
 // Loaded on first call, like the tools: a process that never calls them does
 // not read the file.
