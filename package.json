@@ -15,13 +15,13 @@
       },
       "workerd": {
         "types": "./index.v2.d.ts",
-        "import": "./index.v2.edge.mjs",
-        "require": "./index.v2.edge.js"
+        "import": "./index.v2.browser.mjs",
+        "require": "./index.v2.browser.js"
       },
       "edge-light": {
         "types": "./index.v2.d.ts",
-        "import": "./index.v2.edge.mjs",
-        "require": "./index.v2.edge.js"
+        "import": "./index.v2.browser.mjs",
+        "require": "./index.v2.browser.js"
       },
       "browser": {
         "types": "./index.v2.d.ts",
@@ -124,6 +124,11 @@
     "./v2/plugin-core": {
       "import": "./index.v2.core.mjs"
     },
+    "./v2/verdict-core": {
+      "types": "./index.v2.d.ts",
+      "import": "./index.v2.edge.mjs",
+      "require": "./index.v2.edge.js"
+    },
     "./stream": {
       "types": "./stream.d.ts",
       "import": "./stream.mjs",
@@ -178,6 +183,26 @@
     "./ir": {
       "types": "./lib/ir/index.d.ts",
       "import": "./lib/ir/index.mjs"
+    }
+  },
+  "imports": {
+    "#idna": {
+      "workerd": "./lib/idna.browser.js",
+      "edge-light": "./lib/idna.browser.js",
+      "browser": "./lib/idna.browser.js",
+      "default": "./lib/idna.js"
+    },
+    "#native-message": {
+      "workerd": "./lib/native.browser.js",
+      "edge-light": "./lib/native.browser.js",
+      "browser": "./lib/native.browser.js",
+      "default": "./lib/native-message.js"
+    },
+    "#native-codes": {
+      "workerd": "./lib/native.browser.js",
+      "edge-light": "./lib/native.browser.js",
+      "browser": "./lib/native.browser.js",
+      "default": "./lib/native-codes.js"
     }
   },
   "sideEffects": [

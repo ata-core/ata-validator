@@ -1,8 +1,8 @@
 // Types of the 2.0 entries: what `ata-validator` resolves to under the
-// `browser`, `workerd` and `edge-light` conditions (index.v2.browser.mjs,
-// index.v2.edge.mjs and their require forms). One export, Validator. The
-// Node entries are described by index.d.ts, and the same Validator as 1.x
-// under every condition by `ata-validator/v1`.
+// `browser`, `workerd` and `edge-light` conditions (index.v2.browser.mjs and
+// its require form), and `ata-validator/v2/verdict-core` (index.v2.edge.mjs).
+// One export, Validator. The Node entries are described by index.d.ts, and
+// the same Validator as 1.x under every condition by `ata-validator/v1`.
 
 import type { FormatChecker, Infer, JSONSchema, StandardSchemaV1Props, ValidationError, ValidationResult } from './index.js';
 import type { Feature } from './features/index.js';
@@ -21,7 +21,13 @@ export interface ValidatorOptions {
   removeAdditional?: boolean;
   /** When true (default), missing properties are filled in from their `default` before validation. */
   useDefaults?: boolean;
-  /** When true (default), `format` is asserted. Set to false to treat it as an annotation. */
+  /**
+   * When true (default), `format` is asserted. Set to false to treat it as an
+   * annotation, which needs `Validator.use(formatsOff)`. While formats are
+   * asserted, a schema with `idn-hostname` or `idn-email` is refused with
+   * `ata2: format <name>, import 'ata-validator/idna'` unless the bundle
+   * imports `ata-validator/idna` or `formats` has a function for the name.
+   */
   assertFormat?: boolean;
   schemas?: Record<string, object> | object[];
   /** Custom format checkers, by the name a schema's `format` uses. */

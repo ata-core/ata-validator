@@ -9,18 +9,21 @@
 // context with browser globals only, and compares verdicts and error fields
 // with Node's Validator on the official suite, rich errors and plain.
 //
-// From 2.0 those conditions resolve the 2.0 entries (index.v2.browser.mjs,
-// index.v2.edge.mjs and their require forms), where the rich error fields
+// From 2.0 those conditions resolve the 2.0 entry (index.v2.browser.mjs and
+// its require form, under the worker conditions too), where the rich error fields
 // and the json-schema.org meta-schemas are features a page registers. The
 // bundles here register both, and then every group must agree with Node. A
 // last bundle registers nothing: its errors must carry the fields of
 // `richErrors: false`, and what it lacks must be refused by name, never
 // answered without it.
 //
-// The one difference allowed is documented: without the idna import a
-// browser bundle holds `hostname` to the letters-digits-hyphens rule and does
-// not check `idn-hostname` (lib/idna.browser.js). Those cases are counted
-// and must be exactly the ones in the hostname format files.
+// What differs is documented and goes one way only. Without the idna import
+// no bundle carries IDNA2008: a schema that asserts `idn-hostname` or
+// `idn-email` is refused by name, and `hostname` rejects a name with an
+// `xn--` label it cannot verify, where Node accepts the valid ones
+// (lib/idna.browser.js, lib/need-idna.js). Those groups are counted, must be
+// in the files of those formats, and never hold a value the bundle accepts
+// and Node rejects.
 
 const assert = require('assert')
 const path = require('path')
@@ -46,8 +49,10 @@ const CONFIGS = [
   { name: 'browser, import', src: ESM(''), idna: false, opts: { platform: 'browser' } },
   { name: 'browser, import with idna', src: ESM("import 'ata-validator/idna'\n"), idna: true, opts: { platform: 'browser' } },
   { name: 'browser, require', src: CJS, cjs: true, idna: false, opts: { platform: 'browser' } },
-  { name: 'workerd, import', src: ESM(''), idna: true, opts: WORKERD },
-  { name: 'workerd, require', src: CJS, cjs: true, idna: true, opts: WORKERD },
+  { name: 'workerd, import', src: ESM(''), idna: false, opts: WORKERD },
+  { name: 'workerd, import with idna', src: ESM("import 'ata-validator/idna'\n"), idna: true, opts: WORKERD },
+  { name: 'workerd, platform unset as wrangler builds, import', src: ESM(''), idna: false, opts: { conditions: ['workerd', 'worker', 'browser'] } },
+  { name: 'workerd, require', src: CJS, cjs: true, idna: false, opts: WORKERD },
   { name: 'browser, import, no feature registered', src: ESM('', ''), idna: false, bare: true, opts: { platform: 'browser' } },
 ]
 
@@ -97,10 +102,11 @@ function inNode (schema, docs, F, opts) {
       vm.runInContext(result.outputFiles[0].text, ctx)
       vm.runInContext(RUN, ctx)
       const which = Object.keys(result.metafile.inputs).filter((k) => /index\.[\w.]+\.m?js$/.test(k)).map((k) => path.basename(k))
-      assert.deepStrictEqual(which, [/^workerd/.test(c.name) ? (c.cjs ? 'index.v2.edge.js' : 'index.v2.edge.mjs') : (c.cjs ? 'index.v2.browser.js' : 'index.v2.browser.mjs')], c.name + ': the entry the condition names')
+      assert.deepStrictEqual(which.filter((f) => f !== 'idna.js' && f !== 'idna.mjs'), [c.cjs ? 'index.v2.browser.js' : 'index.v2.browser.mjs'], c.name + ': the entry the condition names')
 
       let compared = 0
       const hostnameOnly = new Set()
+      const idnRefused = new Set()
       const differ = []
       const refused = new Map()
       // With nothing registered the default errors are the plain ones, and
@@ -115,18 +121,25 @@ function inNode (schema, docs, F, opts) {
           if (got === want) continue
           // A schema the bare entry refuses throws the same refusal on every call.
           const rows = got === 'ctor' ? [] : JSON.parse(got)
-          if (c.bare && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === rows[0][1] && r[1].startsWith('ata2: '))) { refused.set(rows[0][1], (refused.get(rows[0][1]) || 0) + 1); continue }
+          if (c.bare && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === rows[0][1] && r[1].startsWith('ata2: ') && !r[1].startsWith('ata2: format idn-'))) { refused.set(rows[0][1], (refused.get(rows[0][1]) || 0) + 1); continue }
           // Excused only as a different answer: a bundle that failed to build
           // the validator or threw on a document is never a documented difference.
           const answered = got !== 'ctor' && JSON.parse(got).every((r) => r[0] !== 'threw')
-          if (answered && !c.idna && /^format-(idn-)?hostname\.json$/.test(grp.file)) { hostnameOnly.add(grp.label); continue }
+          const idn = /^format-idn-(hostname|email)\.json$/.exec(grp.file)
+          if (!c.idna && idn && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === "ata2: format idn-" + idn[1] + ", import 'ata-validator/idna'")) { idnRefused.add(grp.label); continue }
+          // `hostname`: only a value Node accepts and the bundle rejects.
+          if (answered && !c.idna && grp.file === 'format-hostname.json') {
+            const w = JSON.parse(want)
+            if (rows.every((r, i) => (r[0] === w[i][0] && r[1] === w[i][1]) || (w[i][0] === true && w[i][1] === true && r[0] === false && r[1] === false))) { hostnameOnly.add(grp.label); continue }
+          }
           differ.push(grp.label)
         }
       }
       await new Promise((r) => setTimeout(r, 20))
       assert.deepStrictEqual(thrown.map((e) => String(e && e.message)), [], c.name + ': no timer threw')
       assert.deepStrictEqual(differ, [], c.name + ': answers as Node does')
-      if (c.idna) assert.strictEqual(hostnameOnly.size, 0)
+      if (c.idna) assert.strictEqual(hostnameOnly.size + idnRefused.size, 0)
+      else assert.ok(idnRefused.size > 0 && hostnameOnly.size > 0, c.name + ': the idn groups are refused and the xn-- names rejected')
       if (c.bare) {
         // The suite at e2a68a1 keeps its references to a meta-schema in cases
         // with external documents, which are left out above, so no group is
@@ -139,7 +152,7 @@ function inNode (schema, docs, F, opts) {
         console.log(`ok: ${c.name}: ${compared - [...refused.values()].reduce((a, b) => a + b, 0)} group runs carry the fields of richErrors: false as Node does, ${[...refused.values()].reduce((a, b) => a + b, 0)} with a reference to a meta-schema are refused by name, as are richErrors: true, verbose and an unknown option`)
         continue
       }
-      console.log(`ok: ${c.name}: ${compared} group runs agree with Node${hostnameOnly.size ? `, ${hostnameOnly.size} hostname format groups differ as documented without the idna import` : ''}`)
+      console.log(`ok: ${c.name}: ${compared} group runs agree with Node${c.idna ? '' : `, but, without the idna import, ${idnRefused.size} idn-hostname and idn-email groups refused by name and ${hostnameOnly.size} hostname groups whose xn-- names are rejected`}`)
     }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })

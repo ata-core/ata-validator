@@ -50,10 +50,24 @@ for (const [t, names] of targets) {
 const dot = pkg.exports['.'];
 assert.strictEqual(dot.browser.import, './index.v2.browser.mjs');
 assert.strictEqual(dot.browser.require, './index.v2.browser.js');
+// One engine: the worker conditions name the browser entry's files. The
+// Validator with the verdict core as a second engine is an export of its
+// own, ata-validator/v2/verdict-core, under every condition.
 for (const c of ['workerd', 'edge-light']) {
-  assert.strictEqual(dot[c].import, './index.v2.edge.mjs');
-  assert.strictEqual(dot[c].require, './index.v2.edge.js');
+  assert.strictEqual(dot[c].import, './index.v2.browser.mjs');
+  assert.strictEqual(dot[c].require, './index.v2.browser.js');
 }
+assert.deepStrictEqual(pkg.exports['./v2/verdict-core'], { types: './index.v2.d.ts', import: './index.v2.edge.mjs', require: './index.v2.edge.js' });
+// What a platform file is reached by: an entry of `imports`, under the
+// conditions a browser or worker build sets, so the bundle does not depend
+// on the bundler reading the `browser` field. Each target ships, and the
+// `browser` field still maps the same pair for a file that names the path.
+for (const [name, node, web] of [['#idna', './lib/idna.js', './lib/idna.browser.js'], ['#native-message', './lib/native-message.js', './lib/native.browser.js'], ['#native-codes', './lib/native-codes.js', './lib/native.browser.js']]) {
+  assert.deepStrictEqual(pkg.imports[name], { workerd: web, 'edge-light': web, browser: web, default: node }, name);
+  assert.strictEqual(pkg.browser[node], web, name + ' in the browser field');
+  for (const f of [node, web]) assert.ok(packed.has(f.slice(2)), f + ' is in the tarball');
+}
+assert.deepStrictEqual(Object.keys(pkg.imports), ['#idna', '#native-message', '#native-codes']);
 for (const c of ['browser', 'workerd', 'edge-light']) assert.strictEqual(dot[c].types, './index.v2.d.ts');
 assert.ok(packed.has('index.v2.d.ts'));
 // ata-validator/v1: the 1.x entries under every condition, for code that
@@ -72,7 +86,10 @@ assert.strictEqual(v1.require, dot.require);
   assert.deepStrictEqual(entryOf('ata-validator/v1', { platform: 'browser' }), ['index.browser.mjs']);
   assert.deepStrictEqual(entryOf('ata-validator/v1', WORKER), ['index.edge.mjs']);
   assert.deepStrictEqual(entryOf('ata-validator', { platform: 'browser' }), ['index.v2.browser.mjs']);
-  assert.deepStrictEqual(entryOf('ata-validator', WORKER), ['index.v2.edge.mjs']);
+  assert.deepStrictEqual(entryOf('ata-validator', WORKER), ['index.v2.browser.mjs']);
+  assert.deepStrictEqual(entryOf('ata-validator', { conditions: ['workerd', 'worker', 'browser'] }), ['index.v2.browser.mjs']);
+  assert.deepStrictEqual(entryOf('ata-validator', { platform: 'neutral', conditions: ['edge-light'], mainFields: ['module', 'main'] }), ['index.v2.browser.mjs']);
+  assert.deepStrictEqual(entryOf('ata-validator/v2/verdict-core', { platform: 'browser' }), ['index.v2.edge.mjs']);
 }
 // Node keeps the entries it had.
 assert.strictEqual(dot.require, './index.js');
@@ -115,7 +132,7 @@ assert.deepStrictEqual([...new Set(missing)], [], 'files the exports need that t
   assert.deepStrictEqual(Object.keys(b), ['Validator']);
   assert.deepStrictEqual(Object.keys(e), ['Validator']);
   assert.strictEqual(b.Validator, full.Validator, 'the browser require form is the class of lib/validator-full.js');
-  assert.ok(e.Validator.prototype instanceof full.Validator, 'the edge require form extends it');
+  assert.ok(e.Validator.prototype instanceof full.Validator, 'the require form of ata-validator/v2/verdict-core extends it');
   assert.strictEqual(e.Validator.prototype.core, require(path.join(root, 'lib/core/feature.js')), 'with the verdict core');
   assert.strictEqual(new e.Validator({ type: 'string' }).validate(1).valid, false);
   assert.strictEqual(new b.Validator({ type: 'string' }).validate('a').valid, true);

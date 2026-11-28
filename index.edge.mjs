@@ -4,11 +4,13 @@
 // bundle.
 import core from './lib/validator-core.js';
 import aotBrowser from './lib/aot.browser.js';
+import idnaImpl from './lib/idna-impl.js';
 import { toTypeScript, renderPretty, renderCompact, toOutput, toRetryMessage, describeSchema, renderJSON } from './lib/tools.mjs';
 import { defineSchema, schemaOf } from './lib/schema-helpers.mjs';
 
 // Pure-marked reads, so a bundler drops what goes unused (lib/schema-helpers.mjs).
-const api = /* @__PURE__ */ (() => { core._registerAot(() => aotBrowser); return core; })();
+// IDNA2008 is registered here, as index.edge.js does and says why.
+const api = /* @__PURE__ */ (() => { core._registerAot(() => aotBrowser); globalThis[Symbol.for('ata-validator.idna')] = idnaImpl.__ataIdna; return core; })();
 export const Validator = /* @__PURE__ */ (() => api.Validator)();
 export const compile = /* @__PURE__ */ (() => api.compile)();
 export const validate = /* @__PURE__ */ (() => api.validate)();

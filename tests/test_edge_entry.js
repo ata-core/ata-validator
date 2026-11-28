@@ -74,8 +74,8 @@ const root = path.resolve(__dirname, '..');
   console.log('ok: modules from ata build load through the edge entry; the emitters point to ata-validator/aot');
 }
 
-// From 2.0 the worker conditions of the package name the 2.0 edge entry
-// (index.v2.edge.mjs) and the browser condition the 2.0 browser entry; the
+// From 2.0 the browser and the worker conditions of the package name the 2.0
+// browser entry (index.v2.browser.mjs); the
 // 1.x edge entry (index.edge.mjs) is still in the package, and is bundled
 // here by its path with the conditions a Workers build uses, to keep the
 // size it had.
@@ -87,30 +87,55 @@ const root = path.resolve(__dirname, '..');
   fs.writeFileSync(named, "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n");
   fs.writeFileSync(entry, "import { Validator } from '../index.edge.mjs'\nglobalThis.V = Validator\n");
   try {
-    const build = (conditions, platform, from = entry) => esbuild.buildSync({ entryPoints: [from], bundle: true, minify: true, format: 'esm', platform, conditions, mainFields: ['browser', 'module', 'main'], write: false, metafile: true, logLevel: 'silent'});
+    const build = (conditions, platform, from = entry) => esbuild.buildSync({ entryPoints: [from], bundle: true, minify: true, format: 'esm', ...(platform ? { platform } : {}), conditions, mainFields: ['browser', 'module', 'main'], write: false, metafile: true, logLevel: 'silent'});
     const worker = build(['workerd', 'worker', 'browser'], 'neutral');
     // Inputs a bundler shook out entirely are listed with no bytes in the output.
     const shipped = (r) => Object.entries(Object.values(r.metafile.outputs)[0].inputs).filter(([, v]) => v.bytesInOutput > 0).map(([k]) => k);
     const inputs = shipped(worker);
     assert.ok(inputs.some((k) => /index\.edge\.m?js$/.test(k)), 'the 1.x edge entry, by its path');
+    // One engine under the worker conditions: the browser entry's Validator,
+    // the same bytes however the bundle is built. The neutral platform is
+    // what the docs figure before this was built with (51307 bytes, two
+    // engines and nine files that only the `browser` field kept out of a
+    // wrangler build, which was 43951); the platform left unset is what
+    // wrangler hands esbuild.
+    const gz = (r) => require('zlib').gzipSync(r.outputFiles[0].contents, { level: 9 }).length;
+    const sizes = new Set();
     for (const c of ['workerd', 'edge-light']) {
-      const w2 = build([c, 'worker', 'browser'], 'neutral', named);
-      const in2 = shipped(w2);
-      assert.ok(in2.some((k) => /index\.v2\.edge\.mjs$/.test(k)), `the ${c} condition selects the 2.0 edge entry`);
-      assert.ok(!in2.some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), `no code generator and no 1.x engine in a ${c} bundle`);
-      const size2 = require('zlib').gzipSync(w2.outputFiles[0].contents, { level: 9 }).length;
-      // 50800 bytes (50713 measured at 2.0.0): the 2.0 Validator with the
-      // verdict core and the small engine, every schema-decided group wired
-      // in, and IDNA2008, which a Workers build keeps because it does not
-      // apply the package's `browser` map.
-      // 51160 bytes (51115 measured): the RC on the 2.0 branch with 1.66.0
-      // merged, a $ref that resolves to nothing refused at build, the
-      // metaschema gate, patternFallback's refusal and formatsOff's. The 1.x
-      // edge entry below is 68765.
-      // 51400 bytes (51307 measured): 1.x master at 69fff2f merged in, the v1
-      // time rule and a bare v1 $dynamicRef on both engines.
-      assert.ok(size2 < 51400, `the 2.0 ${c} bundle is ${size2} bytes gzipped, over 51400`);
-      if (c === 'workerd') console.log(`ok: the worker conditions resolve to the 2.0 edge entry, ${size2} bytes gzipped, no code generator`);
+      for (const platform of ['neutral', undefined]) {
+        const w2 = build([c, 'worker', 'browser'], platform, named);
+        const in2 = shipped(w2);
+        assert.ok(in2.some((k) => /index\.v2\.browser\.mjs$/.test(k)), `the ${c} condition selects the 2.0 browser entry`);
+        assert.ok(!in2.some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core|lib\/core\/|regex-linear|idna-impl|native-message|enrich-error/.test(k)), `one engine, no code generator, no 1.x engine and no IDNA2008 in a ${c} bundle`);
+        sizes.add(gz(w2));
+      }
+    }
+    sizes.add(gz(build(['browser'], 'browser', named)));
+    assert.strictEqual(sizes.size, 1, `the root import is one size under browser, workerd and edge-light, neutral platform or unset: ${[...sizes].join(', ')}`);
+    const size2 = [...sizes][0];
+    // 26900 bytes (26848 measured; 26668 before). The 180 are the refusal of
+    // idn-hostname and idn-email where IDNA2008 is absent (lib/need-idna.js),
+    // 4 of them the stand-in's answers (lib/idna.browser.js). The 1.x edge
+    // entry below is 69040.
+    assert.ok(size2 < 26900, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 26900`);
+    console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, one engine, no code generator`);
+    // The Validator with the verdict core as a second engine is an export of
+    // its own, and was what the worker conditions named. 44200 bytes
+    // (44154 measured; a wrangler build of the worker conditions was 43951).
+    {
+      fs.writeFileSync(named, "import { Validator } from 'ata-validator/v2/verdict-core'\nglobalThis.V = Validator\n");
+      const a = build(['workerd', 'worker', 'browser'], 'neutral', named), b = build(['browser'], 'browser', named);
+      assert.ok(shipped(a).some((k) => /lib\/core\/verdict\.js$/.test(k)), 'ata-validator/v2/verdict-core carries the verdict core');
+      assert.deepStrictEqual(shipped(a).sort(), shipped(b).sort(), 'the same files on the neutral and the browser platform');
+      assert.ok(gz(a) < 44200, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44200`);
+      console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
+      // The plugin's core with no feature registered. 15400 bytes (15354
+      // measured; 15257 before), 97 of them the same refusal.
+      fs.writeFileSync(named, "import { Validator } from 'ata-validator/v2/plugin-core'\nglobalThis.V = Validator\n");
+      const p = gz(build(['browser'], 'browser', named));
+      assert.ok(p < 15400, `the plugin core is ${p} bytes gzipped, over 15400`);
+      console.log(`ok: the plugin core, ${p} bytes gzipped`);
+      fs.writeFileSync(named, "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n");
     }
     assert.ok(!inputs.some((k) => /ts-gen|render-pretty|output-format|describe-schema/.test(k)), 'tools the application does not import stay out');
     assert.ok(!inputs.some((k) => /js-compiler|codegen-engine/.test(k)), 'no code generator in a Workers bundle');
@@ -226,7 +251,12 @@ const root = path.resolve(__dirname, '..');
     // asserting no format a reference reaches, with a custom keyword's
     // parameters left whole (lib/keywords.js KIND); 17 bytes (15 on its own
     // base, 67623 to 67638).
-    assert.ok(size < 68830, `the Workers bundle is ${size} bytes gzipped, over 68830`);
+    // 69100 bytes (69040 measured): IDNA2008 registered by the entry itself
+    // (index.edge.js), so a build that resolves `#idna` to the stand-in, which
+    // every worker build now does, checks hostnames as before; the stand-in
+    // and the registration are 226 bytes. A wrangler build of this entry held
+    // the stand-in alone before and checked no idn-hostname.
+    assert.ok(size < 69100, `the Workers bundle is ${size} bytes gzipped, over 69100`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(shipped(browser).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

@@ -10,5 +10,11 @@
 // (lib/aot.browser.js); the emitters are not here, as they are not there.
 const core = require('./lib/validator-core.js');
 core._registerAot(() => require('./lib/aot.browser.js'));
+// IDNA2008 for `hostname` and `idn-hostname`, which a Worker checks with no
+// setup on this entry. lib/formats.js reaches it as `#idna`, which the worker
+// conditions resolve to a stand-in that asks for this registration
+// (lib/idna.browser.js), so the checks are here by their own file name
+// however the bundle is built.
+globalThis[Symbol.for('ata-validator.idna')] = require('./lib/idna-impl.js').__ataIdna;
 
 module.exports = require('./lib/public-api.js');

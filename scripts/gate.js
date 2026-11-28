@@ -210,15 +210,17 @@ const PATHS = {
     im.createInterpreter = (schema, args) => { const e = createSmall(schema, args); if (e === null) return real(schema, args); used = true; return e; };
     try { const v = new Validator(s, { ...o, engine: 'interpreter' }); v.isValidObject(null); return used ? { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) } : null; } finally { im.createInterpreter = real; }
   } },
-  // Bundles of candidate 2.0 entries, ESM files that export Validator: the
-  // browser entry (ATA_V2_BUNDLE) and the server and edge entry, the core
-  // its engine (ATA_V2_EDGE_BUNDLE); each also with the richErrors feature
-  // registered (ATA_V2_RICH_BUNDLE, ATA_V2_EDGE_RICH_BUNDLE). A feature the
+  // Bundles of the 2.0 entries, ESM files that export Validator: the browser
+  // entry, which the worker conditions resolve to as well (ATA_V2_BUNDLE),
+  // and ata-validator/v2/verdict-core, the same Validator with the verdict
+  // core as a second engine (ATA_V2_EDGE_BUNDLE, named when that entry was
+  // what the worker conditions resolved to); each also with the richErrors
+  // feature registered (ATA_V2_RICH_BUNDLE, ATA_V2_EDGE_RICH_BUNDLE). A feature the
   // entry leaves out throws "ata2: ..." and the schema counts as declined.
   ...(process.env.ATA_V2_BUNDLE ? v2Paths(process.env.ATA_V2_BUNDLE, 'v2 entry', false) : {}),
   ...(process.env.ATA_V2_RICH_BUNDLE ? v2Paths(process.env.ATA_V2_RICH_BUNDLE, 'v2 entry, rich errors', true) : {}),
-  ...(process.env.ATA_V2_EDGE_BUNDLE ? v2Paths(process.env.ATA_V2_EDGE_BUNDLE, 'v2 edge entry', false) : {}),
-  ...(process.env.ATA_V2_EDGE_RICH_BUNDLE ? v2Paths(process.env.ATA_V2_EDGE_RICH_BUNDLE, 'v2 edge entry, rich errors', true) : {}),
+  ...(process.env.ATA_V2_EDGE_BUNDLE ? v2Paths(process.env.ATA_V2_EDGE_BUNDLE, 'v2 verdict core entry', false) : {}),
+  ...(process.env.ATA_V2_EDGE_RICH_BUNDLE ? v2Paths(process.env.ATA_V2_EDGE_RICH_BUNDLE, 'v2 verdict core entry, rich errors', true) : {}),
   ...CORE_PATHS,
   'closure tree': { fields: RICH, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, engine: 'interpreter' }); for (let i = 0; i < 1100; i++) v.isValidObject(i % 2 ? {} : []); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
   'JSON text': { fields: RICH, json: true, fills: false, build: (s, o) => { const v = new Validator(s, o); return { validate: (d) => v.validateJSON(JSON.stringify(d)), isValid: (d) => v.isValidJSON(JSON.stringify(d)) }; } },

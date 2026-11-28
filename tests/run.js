@@ -42,6 +42,7 @@ const FILES = [
   "tests/test_validator_small_lifecycle.js",
   "tests/test_validator_small_verbose.js",
   "tests/test_v2_core_features.js",
+  "tests/test_v2_idna_refusal.js",
   "tests/test_feature_exports.js",
   "tests/test_patterns_feature.js",
   "tests/test_pattern_fallback_v2.js",

@@ -447,6 +447,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // stays out: no entry imports it.
 // 781 KB with 1.x master at 69fff2f merged into that tree (799099 bytes,
 // 780.4 KB): the 705 KB tree above with the 2.0 entries shipped.
-assert.ok(manifest.size < 781 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 784 KB (801676 bytes, 782.9 KB): the refusal of idn-hostname and idn-email
+// where IDNA2008 is absent (lib/need-idna.js and its copies), the `imports`
+// entries, and the README's and declarations' account of both.
+assert.ok(manifest.size < 784 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

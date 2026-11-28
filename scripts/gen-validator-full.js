@@ -1,6 +1,6 @@
 'use strict';
 // Writes lib/validator-full.js, the Validator of the full 2.0 entries
-// (index.v2.browser.mjs, index.v2.edge.mjs): lib/validator-small.js, the
+// (index.v2.browser.mjs, and index.v2.edge.mjs with the verdict core): lib/validator-small.js, the
 // plugin's core, with each block between its core markers replaced as below.
 // The full entries take every schema without a feature registered for it, so
 // they wire the schema-decided groups in from their modules (lib/formats.js,
@@ -46,7 +46,7 @@ const ENGINE = [
   ['(opts.pf || compilePattern)(src, G.safe)', '(opts.pf || compilePattern)(src)'],
   ["const { G, refuse, builtinFormat } = require('./groups')\n", "const { _deq: eq, duplicatePair } = require('./unique-items')\nlet _collapse = null\nconst collapse = (kw, br, pp, sp, o) => (_collapse || (_collapse = require('./branch-collapse')._collapse))(kw, br, pp, sp, o)\nlet formatFor = null\n"],
   ['  // Enum and const equality, as the Validator set it (lib/groups.js).\n  const eq = G.eq\n', ''],
-  ["      let fn = fmts !== null && has(fmts, name) && typeof fmts[name] === 'function' ? fmts[name] : null\n      if (fn === null && (fn = builtinFormat(name)) !== null && !bookending && name === 'time') { const t = fn; fn = (d) => t(d) && d[6] !== '6' }\n", "      const fn = (formatFor || (formatFor = require('./formats').formatFor))(name, fmts, !bookending)\n"],
+  ["      let fn = fmts !== null && has(fmts, name) && typeof fmts[name] === 'function' ? fmts[name] : null\n      if (fn === null && (fn = builtinFormat(name)) !== null && !bookending && name === 'time') { const t = fn; fn = (d) => t(d) && d[6] !== '6' }\n", "      const fn = (formatFor || (formatFor = require('./formats').formatFor))(name, fmts, !bookending)\n      if (fn !== null && name.startsWith('idn-')) require('./need-idna').needIdna(name, fmts)\n"],
   ["      const duplicatePair = G.dup || refuse('uniqueItems')\n", ''],
   ["      const collapse = G.collapse || refuse('branchCollapse')\n", ''],
   // The verdict core (lib/core/verdict.js) takes its length checks from here.
@@ -77,6 +77,7 @@ const SUBS = [
   ['  if (code === 1 && !shown && scan(s) === DEFINITIONS) return s;\n', ''],
   ["  const d = need('draft7');", "  const d = require('./draft7');"],
   ["need('defaults').buildDefaultsApplier(pre, G.safe)", "require('./defaults').buildDefaultsApplier(pre)"],
+  [" && G.idna !== null) G.idna(n, o.formats);", ") require('./need-idna').needIdna(n, o.formats);"],
 ];
 
 function render () {
