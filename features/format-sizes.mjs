@@ -2,9 +2,9 @@
 // Bytes (gzip -9, minified) each way of registering format checks adds to the
 // plugin's core, which featuresFor() (features/index.mjs) reads to name the
 // per-name features or the formats and uri groups, whichever is smaller.
-export const FLOOR = 15239;
-export const OWN = {"formatEmail":388,"formatDate":177,"formatDateTime":448,"formatTime":420,"formatDuration":135,"formatUuid":219,"formatIpv4":52,"formatIpv6":50,"formatHostname":47,"formatRegex":95,"formatJsonPointer":58,"formatRelativeJsonPointer":138,"formatUriTemplate":348,"formatIdnEmail":247,"formatIdnHostname":71,"formatUri":56,"formatUriReference":72,"formatIri":58,"formatIriReference":75};
-export const PART = {"URI_FAST":126,"idna":148,"ipv4":98,"isDigit":56,"jsonPointer":99,"pair":81,"ipv6":402,"_uriWalk":1066,"hostname":201};
+export const FLOOR = 15256;
+export const OWN = {"formatEmail":379,"formatDate":177,"formatDateTime":445,"formatTime":423,"formatDuration":141,"formatUuid":220,"formatIpv4":52,"formatIpv6":50,"formatHostname":46,"formatRegex":98,"formatJsonPointer":57,"formatRelativeJsonPointer":133,"formatUriTemplate":352,"formatIdnEmail":250,"formatIdnHostname":70,"formatUri":53,"formatUriReference":73,"formatIri":55,"formatIriReference":75};
+export const PART = {"URI_FAST":130,"idna":152,"ipv4":104,"isDigit":59,"jsonPointer":103,"pair":84,"ipv6":402,"_uriWalk":1063,"hostname":199};
 export const PARTS = {"formatEmail":["hostname","idna","ipv4","ipv6","isDigit"],"formatDate":["pair"],"formatDateTime":["pair"],"formatTime":[],"formatDuration":[],"formatUuid":[],"formatIpv4":["ipv4"],"formatIpv6":["ipv6","isDigit"],"formatHostname":["hostname","idna","isDigit"],"formatRegex":[],"formatJsonPointer":["jsonPointer"],"formatRelativeJsonPointer":["jsonPointer"],"formatUriTemplate":[],"formatIdnEmail":[],"formatIdnHostname":["idna"],"formatUri":["URI_FAST","_uriWalk","ipv6","isDigit"],"formatUriReference":["_uriWalk","ipv6","isDigit"],"formatIri":["URI_FAST","_uriWalk","ipv6","isDigit"],"formatIriReference":["_uriWalk","ipv6","isDigit"]};
-export const GROUP = {"formats":2724,"uri":3813,"both":3834};
-export const SHARE = 26;
+export const GROUP = {"formats":2720,"uri":3814,"both":3835};
+export const SHARE = 26.7;

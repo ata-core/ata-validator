@@ -126,6 +126,7 @@ const ROUTES = [
     // A document given through `schemas`, reached from a v1 root.
     await expect('v1 schemas document', { $schema: V1, properties: { at: { $ref: 'https://example.com/t' } } }, { at: t }, false,
       { schemas: { 'https://example.com/t': { $schema: V1, format: 'time' } } }, {})
+    await expect('v1 enum beside the format', { $schema: V1, enum: [{ at: t }, { b: 1 }], properties: { at: { format: 'time' } } }, { at: t }, false, undefined, { b: 1 })
     await expect('v1 removeAdditional', { $schema: V1, type: 'object', properties: { at: { type: 'string', format: 'time' } }, additionalProperties: false }, { at: t }, false, { removeAdditional: true }, { at: '12:00:00Z' })
     // 2020-12 keeps the leap second.
     for (const [where, schema, doc, pass] of shapes(D2020, t)) await expect(`2020-12 ${where}`, schema, doc, true, undefined, pass)
@@ -197,6 +198,28 @@ const ROUTES = [
     assert.throws(() => new V({ $schema: V1, not: { $dynamicRef: 'nowhere' } }).isValidObject(1), { message: 'ata2: cannot resolve $dynamicRef nowhere' })
     assert.throws(() => new V({ $schema: V1, not: { $dynamicRef: 'nowhere' } }).validate(1), { message: 'ata2: cannot resolve $dynamicRef nowhere' })
     checks += 2
+  }
+
+  // A bare name that some resource has as its `$id`: read as a URI it would
+  // resolve to that resource, pass the refusal above, and then fail in place
+  // as the fragment it is, which `not` turns into an acceptance. No resource
+  // declares the anchor, so the schema is refused; the 1.x Validator fails
+  // every value.
+  for (const [schema, opts] of [
+    [{ $schema: V1, $id: 'https://example.com/root', not: { $dynamicRef: 'foo' }, $defs: { x: { $id: 'foo', type: 'string' } } }, undefined],
+    [{ $schema: V1, $id: 'https://example.com/root', not: { $dynamicRef: 'foo' } }, { schemas: { 'https://example.com/foo': { $schema: V1, type: 'string' } } }],
+    [{ $schema: V1, $id: 'https://example.com/root', if: { $dynamicRef: 'foo' }, then: false, $defs: { x: { $id: 'foo', type: 'string' } } }, undefined],
+  ]) {
+    for (const d of ['x', 1]) {
+      assert.strictEqual(new OneX(schema, opts).validate(d).valid, false, '1.x: ' + JSON.stringify(schema))
+      assert.strictEqual(new OneX(schema, opts).isValidObject(d), false, '1.x isValidObject: ' + JSON.stringify(schema))
+      for (const [name, V] of ENTRIES) {
+        for (const [route, call] of ROUTES) {
+          assert.throws(() => call(new V(schema, opts), d), { message: 'ata2: cannot resolve $dynamicRef foo' }, `${name}, ${route}: ${JSON.stringify(schema)}`)
+          checks++
+        }
+      }
+    }
   }
 
   // ---- each engine by itself ----
