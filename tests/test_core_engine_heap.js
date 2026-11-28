@@ -27,7 +27,7 @@ if (typeof globalThis.gc !== 'function') {
 const src = fs.readFileSync(path.join(__dirname, '../lib/core/engine.js'), 'utf8')
 const top = src.split('\n').filter((l) => /^(let|var|const) /.test(l))
 const mutable = top.filter((l) => /^(let|var) /.test(l)).map((l) => l.split(/[ =]/)[1]).sort()
-assert.deepStrictEqual(mutable, ['collapse', 'formatTable', 'off'], 'top-level mutable bindings: ' + mutable.join(', '))
+assert.deepStrictEqual(mutable, ['collapse', 'formatFor', 'off'], 'top-level mutable bindings: ' + mutable.join(', '))
 for (const l of top) assert.ok(!/^(?:let|var|const) [\w$]+ = (?:new (?:Map|Set|WeakMap|WeakSet|WeakRef)\b|\[)/.test(l), 'a process-wide collection at top level: ' + l)
 
 const { createEngine } = require('../lib/core/engine.js')
