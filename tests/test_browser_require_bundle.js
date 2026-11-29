@@ -24,6 +24,13 @@ const contents = `
 const { Validator } = require('ata-validator')
 const v = new Validator({ type: 'object', properties: { a: { type: 'integer' } }, required: ['a'] })
 globalThis.__out = [v.validate({ a: 1 }).valid, v.validate({ a: 'x' }).valid, v.validate({}).errors[0].keyword]
+// From 2.0 the require above is the 2.0 browser entry, which has no buffer
+// methods. index.js in a page is require('ata-validator/v1'): it answers the
+// same, and its buffer APIs say there is no addon. index.js reaches that
+// message through lib/buffer-gate.js, which the browser field maps.
+const v1 = new (require('ata-validator/v1').Validator)({ type: 'object', properties: { a: { type: 'integer' } }, required: ['a'] })
+globalThis.__out1 = [v1.validate({ a: 1 }).valid, v1.validate({ a: 'x' }).valid, v1.validate({}).errors[0].keyword, typeof v.isValid]
+try { v1.isValid(new Uint8Array(2)); globalThis.__buf = 'answered' } catch (e) { globalThis.__buf = e.message }
 `
 
 ;(async () => {
@@ -53,7 +60,9 @@ globalThis.__out = [v.validate({ a: 1 }).valid, v.validate({ a: 'x' }).valid, v.
 
     assert.deepStrictEqual(thrown.map((e) => String(e && e.message)), [], 'no timer threw in the page')
     assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.__out)), [true, false, 'required'], 'the validator answers')
-    console.log('ok: require(\'ata-validator\') bundled for the browser runs without process')
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.__out1)), [true, false, 'required', 'undefined'], 'the 1.x validator answers, and the 2.0 one has no buffer method')
+    assert.strictEqual(ctx.__buf, 'Native addon required for isValid(). Use validate(), isValidObject() or validateJSON(), which do not need it.', 'the buffer APIs refuse with their message')
+    console.log('ok: require(\'ata-validator\') and require(\'ata-validator/v1\') bundled for the browser run without process, and the 1.x buffer APIs refuse with their message')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

@@ -14,6 +14,9 @@ const path = require('path')
 const { CODES } = require('../lib/error-codes')
 const { fromNative, NATIVE_KEYWORDS } = require('../lib/native-codes')
 const { enrich } = require('../lib/enrich-error')
+// enrich reads the table where the addon's loader registers it
+// (lib/native-load.js). No addon is loaded here, so the test registers it.
+require('../lib/native-slot').fromNative = fromNative
 
 let pass = 0
 function ok (name, fn) {
@@ -61,6 +64,26 @@ ok('ok and out-of-range ordinals map to nothing', () => {
 ok('a format failure without a named format gets the generic code', () => {
   assert.strictEqual(fromNative(15).code, 'ATA3099')
   assert.strictEqual(fromNative(15, 'email').code, 'ATA3001')
+})
+
+// The registration the test made above is what lib/native-load.js makes when
+// it finds an addon. Asked of the real loader in a fresh process, where
+// nothing else has set the slot. Skipped without an addon.
+ok('the addon loader registers the code table and the words', () => {
+  const { spawnSync } = require('child_process')
+  const out = spawnSync(process.execPath, ['-e', `
+    const slot = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'native-slot.js'))});
+    const before = [slot.fromNative, slot.word];
+    const binding = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'native-load.js'))})();
+    if (!binding) { console.log('skip'); process.exit(0); }
+    console.log(JSON.stringify([before, slot.fromNative(3).code, slot.word({ code: 3, path: '/name' })]));
+  `], { encoding: 'utf8', env: { ...process.env, ATA_NO_NATIVE: '' } })
+  assert.strictEqual(out.status, 0, out.stderr)
+  if (out.stdout.trim() === 'skip') return
+  const [before, code, words] = JSON.parse(out.stdout)
+  assert.deepStrictEqual(before, [null, null])
+  assert.strictEqual(code, 'ATA1001')
+  assert.ok(typeof words === 'string' && words.length > 0, 'an error without a message gets words')
 })
 
 ok('enrich translates a native error into the documented shape', () => {
@@ -130,4 +153,4 @@ ok('the error generator answers a self-reference rather than accepting it', () =
   assert.strictEqual(v.validate({ foo: { foo: false } }).valid, true)
 })
 
-console.log(`${pass}/8 native error code tests passed.`)
+console.log(`${pass}/9 native error code tests passed.`)

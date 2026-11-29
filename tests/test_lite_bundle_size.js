@@ -349,7 +349,17 @@ const esbuild = require('esbuild')
 // the copy without formats replaces stripFormatAssertions, 8 bytes less.
 // 63710 (63696 measured): 1.x master merged in, whose v1 `$dynamicRef` rule
 // and buffer-gate routing master measured at 48 bytes on its own tree; 46.
-const BUDGET = 63710
+// 63380 (63372 measured): the native error table is registered by the
+// addon's loader, so its stand-in is gone, and the core takes its platform
+// files from this entry instead of requiring them; 162 bytes less.
+// 63890 (63884 measured) on the 2.0 branch with that merged in, 183 over the
+// 63701 this tree measured before it. The change is the same minified bytes
+// here as on master (268 more against 276: the host written out in lite.js
+// and lib/host.browser.js, less the native stand-in and the gate's twin), and
+// gzip made 162 less of it there and 146 more here; the other 37 are the
+// IDNA2008 stand-in looking for its registration again until it is there
+// (lib/idna.browser.js).
+const BUDGET = 63890
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

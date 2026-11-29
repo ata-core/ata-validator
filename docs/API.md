@@ -929,9 +929,9 @@ non-joiner that does not follow a virama is allowed between letters of a
 joining script without reading their exact joining types.
 
 Node, Bun and Deno check these names with no setup. A browser bundle and,
-from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,550 B
+from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,562 B
 gzipped, and a page or Worker that validates internationalised names adds
-them with one import before building validators:
+them with one import:
 
 ```javascript
 import 'ata-validator/idna';
@@ -951,7 +951,7 @@ carries IDNA2008 and checks with no setup.
 The `patternFallback` option is left out of browser and Workers bundles too. Node
 has it with no setup. The 2.0 entry that such a bundle gets refuses the option
 with `ata2: option patternFallback` until the application registers it once
-(4,001 B gzipped in a browser or Workers bundle, most of it the
+(4,013 B gzipped in a browser or Workers bundle, most of it the
 linearity proof):
 
 ```javascript

@@ -14,6 +14,8 @@ const fs = require('fs');
 const path = require('path');
 const suite = require('./suite-loader.js');
 const core = require('../lib/validator-core.js');
+// The core is loaded here without an entry, so it is given its platform.
+core._internals.host = require('../lib/host.js');
 const F = require('../lib/formats.js');
 
 const native = core._internals.getNative();

@@ -11,6 +11,15 @@ const core = require('./lib/validator-core.js');
 // page calls it here to no effect. Assigned in the Node entries only: on the
 // class it would be bytes in the 1.x edge and lite bundles.
 core.Validator.use = function use () { return this; };
+// What differs by platform, as lib/host.js has it. Written out here so a
+// process that requires the package reads one file less.
+const callable = (m) => (typeof m === 'function' ? m : m.default);
+core._internals.host = {
+  native: () => callable(require('./lib/native-load'))(),
+  attach: (self, native) => callable(require('./lib/native-attach.js'))(self, native),
+  installBufferApis: (self, name, native, keepsVerdict) => require('./lib/buffer-gate.js').installBufferApis(self, name, native, keepsVerdict),
+  interpreter: () => require('./lib/interpreter'),
+};
 const { env } = require('./lib/env');
 
 // Validation as the body arrives: `v.stream(opts)` is a record stream over the
@@ -144,7 +153,8 @@ function attachSuggestions (errors, data) {
   }
   // AOT modules import nothing, so this is their only route to a frame. The
   // caller holds the original object and ran no preprocessing through here.
-  require('./lib/diagnostic-source').setDiagnosticSource(errors, { data, mutatesInput: false });
+  const source = require('./lib/diagnostic-source');
+  source.setDiagnosticSource(errors, { data, mutatesInput: false });
   return errors;
 }
 

@@ -13,6 +13,12 @@
 const assert = require('node:assert')
 const path = require('node:path')
 const esbuild = require('esbuild')
+// The 2.0 files are loaded here by path, where no entry has registered
+// IDNA2008 for them: they name the stand-in (lib/idna.browser.js), which
+// refuses idn-hostname and idn-email until something registers the checks.
+// ata-validator/idna does, as the Node entries of the 2.0 Validator do
+// (index.v2.node.js), so the answers below are Node's.
+require('../idna.js')
 const { execFileSync } = require('node:child_process')
 const { TSC_JS } = require('./_tsc.js')
 

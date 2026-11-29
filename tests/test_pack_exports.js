@@ -57,17 +57,43 @@ for (const c of ['workerd', 'edge-light']) {
   assert.strictEqual(dot[c].import, './index.v2.browser.mjs');
   assert.strictEqual(dot[c].require, './index.v2.browser.js');
 }
-assert.deepStrictEqual(pkg.exports['./v2/verdict-core'], { types: './index.v2.d.ts', import: './index.v2.edge.mjs', require: './index.v2.edge.js' });
-// What a platform file is reached by: an entry of `imports`, under the
-// conditions a browser or worker build sets, so the bundle does not depend
-// on the bundler reading the `browser` field. Each target ships, and the
-// `browser` field still maps the same pair for a file that names the path.
-for (const [name, node, web] of [['#idna', './lib/idna.js', './lib/idna.browser.js'], ['#native-message', './lib/native-message.js', './lib/native.browser.js'], ['#native-codes', './lib/native-codes.js', './lib/native.browser.js']]) {
-  assert.deepStrictEqual(pkg.imports[name], { workerd: web, 'edge-light': web, browser: web, default: node }, name);
-  assert.strictEqual(pkg.browser[node], web, name + ' in the browser field');
-  for (const f of [node, web]) assert.ok(packed.has(f.slice(2)), f + ' is in the tarball');
+// ata-validator/v2/verdict-core and ata-validator/v2/plugin-core: the same
+// files as before under the browser and worker conditions, and elsewhere
+// (Node, a server bundle) an entry that registers IDNA2008 first
+// (index.v2.node.js, index.v2.core.node.js), so the 2.0 Validator checks
+// idn-hostname and idn-email in Node with no import, as it did.
+{
+  const web = { types: './index.v2.d.ts', import: './index.v2.edge.mjs', require: './index.v2.edge.js' };
+  assert.deepStrictEqual(pkg.exports['./v2/verdict-core'], { workerd: web, 'edge-light': web, browser: web, types: './index.v2.d.ts', default: './index.v2.node.js' });
+  // A plain file under the web conditions: with `import` alone there, a
+  // require fell through to the Node file, which carries IDNA2008.
+  const core = './index.v2.core.mjs';
+  assert.deepStrictEqual(pkg.exports['./v2/plugin-core'], { workerd: core, 'edge-light': core, browser: core, default: './index.v2.core.node.js' });
 }
-assert.deepStrictEqual(Object.keys(pkg.imports), ['#idna', '#native-message', '#native-codes']);
+// What a platform file is reached by. Not the `imports` field of
+// package.json, which 2.0.0-rc.0 used: a resolver that does not read it
+// could not load the package at all, since files the Node entry reaches held
+// the specifiers. No shipped file holds a `#` specifier and the field is
+// gone. The 1.x files name a file the `browser` field maps (lib/idna.js) or
+// take it from the entry (core._internals.host, lib/native-slot.js); the 2.0
+// files name the stand-in exactly (lib/idna.browser.js).
+assert.strictEqual(pkg.imports, undefined, 'package.json has no imports field');
+{
+  const held = [];
+  for (const f of packed) {
+    if (!/\.(m?js|cjs)$/.test(f)) continue;
+    if (/(?:\brequire\(|\bfrom |\bimport\(|\bimport )\s*['"]#/.test(fs.readFileSync(path.join(root, f), 'utf8'))) held.push(f);
+  }
+  assert.deepStrictEqual(held, [], 'no shipped file imports a # specifier');
+}
+assert.strictEqual(pkg.browser['./lib/idna.js'], './lib/idna.browser.js');
+assert.strictEqual(pkg.browser['./lib/host.js'], './lib/host.browser.js');
+for (const f of ['lib/idna.js', 'lib/idna.browser.js', 'lib/idna-impl.js', 'lib/formats-full.js', 'lib/host.js', 'lib/host.browser.js', 'lib/host.edge.js', 'lib/native-slot.js', 'lib/buffer-slow.js', 'index.v2.node.js', 'index.v2.core.node.js']) assert.ok(packed.has(f), f + ' is in the tarball');
+// The 2.0 files do not name lib/formats.js or lib/idna.js, which reach
+// IDNA2008 in a build that does not read the `browser` field.
+for (const f of ['lib/engine-full.js', 'lib/validator-full.js', 'lib/validator-small.js', 'lib/need-idna.js', 'lib/core/verdict.js', 'lib/core/verdict-more.js', 'lib/core/feature.js', 'lib/formats-full.js', 'lib/fmt/idna.js', 'lib/features/formats.js']) {
+  assert.ok(!/require\('(?:\.\.?\/)+(?:formats|idna)(?:\.js)?'\)/.test(fs.readFileSync(path.join(root, f), 'utf8')), f + ' names neither lib/formats.js nor lib/idna.js');
+}
 for (const c of ['browser', 'workerd', 'edge-light']) assert.strictEqual(dot[c].types, './index.v2.d.ts');
 assert.ok(packed.has('index.v2.d.ts'));
 // ata-validator/v1: the 1.x entries under every condition, for code that
@@ -90,6 +116,22 @@ assert.strictEqual(v1.require, dot.require);
   assert.deepStrictEqual(entryOf('ata-validator', { conditions: ['workerd', 'worker', 'browser'] }), ['index.v2.browser.mjs']);
   assert.deepStrictEqual(entryOf('ata-validator', { platform: 'neutral', conditions: ['edge-light'], mainFields: ['module', 'main'] }), ['index.v2.browser.mjs']);
   assert.deepStrictEqual(entryOf('ata-validator/v2/verdict-core', { platform: 'browser' }), ['index.v2.edge.mjs']);
+  assert.deepStrictEqual(entryOf('ata-validator/v2/verdict-core', WORKER), ['index.v2.edge.mjs']);
+  assert.deepStrictEqual(entryOf('ata-validator/v2/verdict-core', { platform: 'neutral', conditions: ['workerd', 'worker'], mainFields: ['module', 'main'] }), ['index.v2.edge.mjs']);
+  assert.deepStrictEqual(entryOf('ata-validator/v2/verdict-core', { platform: 'node' }), ['index.v2.node.js']);
+  assert.deepStrictEqual(entryOf('ata-validator/v2/plugin-core', { platform: 'browser' }), ['index.v2.core.mjs']);
+  assert.deepStrictEqual(entryOf('ata-validator/v2/plugin-core', WORKER), ['index.v2.core.mjs']);
+  assert.deepStrictEqual(entryOf('ata-validator/v2/plugin-core', { platform: 'node' }), ['index.v2.core.node.js']);
+  // require() under the web conditions resolves to the same files as import.
+  const requireOf = (spec, opts) => {
+    const r = esbuild.buildSync({ stdin: { contents: `const { Validator } = require(${JSON.stringify(spec)})\nglobalThis.V = Validator\n`, resolveDir: root, sourcefile: 'in.cjs' }, bundle: true, write: false, metafile: true, format: 'iife', logLevel: 'silent', ...opts });
+    return Object.keys(r.metafile.inputs).filter((k) => /^index\.[\w.]+$/.test(k));
+  };
+  for (const o of [{ platform: 'browser' }, WORKER, { platform: 'neutral', conditions: ['edge-light'], mainFields: ['module', 'main'] }]) {
+    assert.deepStrictEqual(requireOf('ata-validator/v2/plugin-core', o), ['index.v2.core.mjs']);
+    assert.deepStrictEqual(requireOf('ata-validator/v2/verdict-core', o), ['index.v2.edge.js']);
+    assert.deepStrictEqual(requireOf('ata-validator', o), ['index.v2.browser.js']);
+  }
 }
 // Node keeps the entries it had.
 assert.strictEqual(dot.require, './index.js');

@@ -8,6 +8,12 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const { render, LIB } = require('../scripts/gen-group-copies.js');
+// The 2.0 files are loaded here by path, where no entry has registered
+// IDNA2008 for them: they name the stand-in (lib/idna.browser.js), which
+// refuses idn-hostname and idn-email until something registers the checks.
+// ata-validator/idna does, as the Node entries of the 2.0 Validator do
+// (index.v2.node.js), so the answers below are Node's.
+require('../idna.js');
 for (const [f, src] of Object.entries(render())) {
   assert.strictEqual(fs.readFileSync(path.join(LIB, f), 'utf8'), src, `lib/${f} differs from its source; run node scripts/gen-group-copies.js`);
 }
@@ -70,6 +76,30 @@ for (const dialect of ['draft2020-12', 'draft7', 'v1']) {
   }
 }
 assert.ok(n > 500, 'format documents compared: ' + n);
+// lib/formats-full.js, the whole of lib/formats.js for the 2.0 engines: the
+// same exports and one more (idna), the same answers, and the stand-in named
+// exactly where the source names lib/idna.js.
+{
+  const src = require('../lib/formats.js');
+  const twin = require('../lib/formats-full.js');
+  assert.deepStrictEqual(Object.keys(twin).filter((k) => k !== 'idna').sort(), Object.keys(src).sort(), 'lib/formats-full.js exports what lib/formats.js exports');
+  assert.strictEqual(typeof twin.idna, 'function');
+  const text = fs.readFileSync(path.join(LIB, 'formats-full.js'), 'utf8');
+  assert.ok(text.includes("require('./idna.browser.js')") && !/require\('\.\/idna'\)/.test(text), 'lib/formats-full.js names the stand-in');
+  const mine = twin.formatChecks();
+  assert.deepStrictEqual(Object.keys(mine), Object.keys(full));
+  let m = 0;
+  for (const dialect of ['draft2020-12', 'draft7', 'v1']) for (const name of Object.keys(full)) {
+    if (!fs.existsSync(path.join(suite.ROOT, `format-${name}.json`))) continue;
+    for (const g of suite.formatCases(dialect, name)) for (const t of g.tests) {
+      if (typeof t.data !== 'string') continue;
+      assert.strictEqual(mine[name](t.data), full[name](t.data), `lib/formats-full.js ${name}: ${JSON.stringify(t.data)}`);
+      for (const v1 of [true, false]) assert.strictEqual(twin.formatFor(name, null, v1)(t.data), src.formatFor(name, null, v1)(t.data), `lib/formats-full.js formatFor ${name}: ${JSON.stringify(t.data)}`);
+      m++;
+    }
+  }
+  assert.ok(m > 500, 'format documents compared with lib/formats-full.js: ' + m);
+}
 const uq = require('../lib/unique-items.js');
 const dup = require('../lib/unique-dup.js');
 const { _deq } = require('../lib/deq.js');

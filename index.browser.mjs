@@ -11,6 +11,7 @@
 // call imports 'ata-validator/codegen' once.
 import core from './lib/validator-core.js';
 import tiering from './lib/tiering.js';
+import host from './lib/host.js';
 import { toTypeScript, renderPretty, renderCompact, toOutput, toRetryMessage, describeSchema, renderJSON } from './lib/tools.mjs';
 import { defineSchema, schemaOf } from './lib/schema-helpers.mjs';
 
@@ -21,6 +22,7 @@ import { defineSchema, schemaOf } from './lib/schema-helpers.mjs';
 // whole statement, the try included; where nothing defines process, the
 // ReferenceError is caught. Not in Node (no document).
 const api = /* @__PURE__ */ (() => {
+  core._internals.host = host;
   core._registerTiering(tiering.createTiering(() => import('./lib/codegen-engine.js')));
   try { if (process.env.NODE_ENV !== 'production' && typeof document !== 'undefined') console.info('ata-validator: this page compiles its schemas in the browser, which takes the validator runtime (about 51 KB gzipped). A schema the build can read can be compiled by the build instead, a few KB for a form: https://github.com/ata-core/unplugin-ata') } catch {}
   return core;

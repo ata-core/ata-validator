@@ -93,7 +93,7 @@ patterns the linear-time regex engine cannot run off the platform RegExp with
 the `patternFallback` option (see docs/API.md). The 2.0 entry a Worker gets
 leaves the option out of the bundle, and refuses it with
 `ata2: option patternFallback`, until the Worker registers it once; that adds
-4,001 B gzipped:
+4,013 B gzipped:
 
 ```js
 import { Validator } from 'ata-validator'
@@ -155,26 +155,26 @@ builds for one of them it says so through an export condition (`workerd`,
 `edge-light`), and from 2.0 `ata-validator` then resolves to the same entry a
 browser bundle gets: a Validator with one engine that generates no code. A
 Workers bundle whose only import is `import { Validator } from 'ata-validator'`
-(minified, gzip level 9) is 26,848 B on 2.0.0, the same bytes built with
+(minified, gzip level 9) is 26,838 B on 2.0.0, the same bytes built with
 wrangler's defaults (esbuild with the platform unset) and with esbuild's
 neutral platform. On 1.66.0 the neutral build was 68,579 B.
 
 That bundle has no IDNA2008. A schema that asserts `idn-hostname` or
 `idn-email` is refused with `ata2: format idn-hostname, import
 'ata-validator/idna'` until the Worker imports `ata-validator/idna`
-(29,516 B with it), and without the import a `hostname` with an `xn--` label
+(29,522 B with it), and without the import a `hostname` with an `xn--` label
 is rejected. 1.x Workers checked these names with no setup; see
 [migration-2.0.md](migration-2.0.md).
 
 A Worker that keeps many validators for a long time can take the Validator
 with the verdict core as a second engine instead,
-`import { Validator } from 'ata-validator/v2/verdict-core'`: 44,154 B,
+`import { Validator } from 'ata-validator/v2/verdict-core'`: 44,160 B,
 several times faster on passing values once warm and about a sixth of the
 memory per schema, for a slower start. [v2-edge.md](v2-edge.md) has the
 measurements.
 
 The entry exports `Validator` alone. Its errors have five fields until the
-Worker registers `richErrors` (5,203 B more), and `verbose`,
+Worker registers `richErrors` (5,215 B more), and `verbose`,
 `coerceTypes`, `removeAdditional`, the `errorMessage` keyword and
 meta-schema references are features registered the same way; anything
 missing is refused by name. The list, and what to change in code written for
@@ -243,15 +243,22 @@ same figures the compiled path scores.
 
 ## What needs the native addon
 
-The optional native accelerator does not exist on these runtimes, and the APIs
-built on it are unavailable. They throw a clear error rather than failing
-quietly:
+The optional native accelerator does not exist on these runtimes. The APIs
+built on it take bytes, and from 2.0 they are on the 1.x Validator only
+(`ata-validator/v1`); the Validator the root import resolves to in a Worker
+has no buffer methods:
 
 - `isValid()` on a raw `Buffer` or `Uint8Array`
 - `countValid()` and `batchIsValid()`
 - `validateAndParse()`
 
-Use `validate()` and `isValidObject()`, which take already-parsed values and work
+Where the runtime has `Buffer` (a Worker with `nodejs_compat`), they decode the
+bytes and answer through `validate()`, as they do in Node without the addon:
+the same answers, without the zero-copy path. Where it has none, `isValid()`,
+`countValid()` and `batchIsValid()` throw a clear error rather than failing
+quietly. That does not depend on how the Worker is bundled.
+
+`validate()` and `isValidObject()` take already-parsed values and work
 everywhere. Everything else, including formats, `$ref`, `$dynamicRef`,
 `unevaluatedProperties` and the full error output, behaves the same.
 

@@ -9,12 +9,28 @@
 // from `ata build` and Validator.bundle() load as they do in a browser bundle
 // (lib/aot.browser.js); the emitters are not here, as they are not there.
 const core = require('./lib/validator-core.js');
+// The platform files by their exact names, so a bundle holds the same ones
+// with and without the package.json `browser` field. This is lib/host.edge.js,
+// which index.edge.mjs imports and which has the notes, written out here so
+// that requiring the entry reads one file less.
+globalThis[Symbol.for('ata-validator.idna')] = () => require('./lib/idna-impl.js').__ataIdna();
+let interp = null;
+core._internals.host = {
+  native: () => null,
+  attach() {},
+  installBufferApis(self, name) {
+    if (typeof Buffer === 'undefined') throw new Error(`Native addon required for ${name}(). Use validate(), isValidObject() or validateJSON(), which do not need it.`);
+    const slow = require('./lib/buffer-slow.js');
+    slow.installSlowBufferApis(self);
+  },
+  interpreter() {
+    if (interp === null) {
+      interp = require('./lib/interpreter-core');
+      interp._setPlanCompiler(() => require('./lib/plan-compiler').install);
+    }
+    return interp;
+  },
+};
 core._registerAot(() => require('./lib/aot.browser.js'));
-// IDNA2008 for `hostname` and `idn-hostname`, which a Worker checks with no
-// setup on this entry. lib/formats.js reaches it as `#idna`, which the worker
-// conditions resolve to a stand-in that asks for this registration
-// (lib/idna.browser.js), so the checks are here by their own file name
-// however the bundle is built.
-globalThis[Symbol.for('ata-validator.idna')] = require('./lib/idna-impl.js').__ataIdna;
 
 module.exports = require('./lib/public-api.js');

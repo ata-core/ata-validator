@@ -20,7 +20,7 @@ const FULL = {
     "const features = { errorMessage: null, metaschemas: null, coerceTypes: null, removeAdditional: null, codegen: null, richErrors: null, verbose: null, patternFallback: null, formatsOff: null };",
   ],
   regroup: [],
-  gates: ["    if (map !== null) require('./schema-order').registerDocuments(schemaObj, map);"],
+  gates: ["    if (map !== null) { const order = require('./schema-order'); order.registerDocuments(schemaObj, map); }"],
   stop: [],
   rich: ["    if (r !== undefined && !f) need('richErrors');"],
   use: [],
@@ -46,7 +46,7 @@ const ENGINE = [
   ['(opts.pf || compilePattern)(src, G.safe)', '(opts.pf || compilePattern)(src)'],
   ["const { G, refuse, builtinFormat } = require('./groups')\n", "const { _deq: eq, duplicatePair } = require('./unique-items')\nlet _collapse = null\nconst collapse = (kw, br, pp, sp, o) => (_collapse || (_collapse = require('./branch-collapse')._collapse))(kw, br, pp, sp, o)\nlet formatFor = null\n"],
   ['  // Enum and const equality, as the Validator set it (lib/groups.js).\n  const eq = G.eq\n', ''],
-  ["      let fn = fmts !== null && has(fmts, name) && typeof fmts[name] === 'function' ? fmts[name] : null\n      if (fn === null && (fn = builtinFormat(name)) !== null && !bookending && name === 'time') { const t = fn; fn = (d) => t(d) && d[6] !== '6' }\n", "      const fn = (formatFor || (formatFor = require('./formats').formatFor))(name, fmts, !bookending)\n      if (fn !== null && name.startsWith('idn-')) require('./need-idna').needIdna(name, fmts)\n"],
+  ["      let fn = fmts !== null && has(fmts, name) && typeof fmts[name] === 'function' ? fmts[name] : null\n      if (fn === null && (fn = builtinFormat(name)) !== null && !bookending && name === 'time') { const t = fn; fn = (d) => t(d) && d[6] !== '6' }\n", "      const fn = (formatFor || (formatFor = require('./formats-full').formatFor))(name, fmts, !bookending)\n      if (fn !== null && name.startsWith('idn-')) { const need = require('./need-idna'); need.needIdna(name, fmts) }\n"],
   ["      const duplicatePair = G.dup || refuse('uniqueItems')\n", ''],
   ["      const collapse = G.collapse || refuse('branchCollapse')\n", ''],
   // The verdict core (lib/core/verdict.js) takes its length checks from here.
@@ -77,7 +77,7 @@ const SUBS = [
   ['  if (code === 1 && !shown && scan(s) === DEFINITIONS) return s;\n', ''],
   ["  const d = need('draft7');", "  const d = require('./draft7');"],
   ["need('defaults').buildDefaultsApplier(pre, G.safe)", "require('./defaults').buildDefaultsApplier(pre)"],
-  [" && G.idna !== null) G.idna(n, o.formats);", ") require('./need-idna').needIdna(n, o.formats);"],
+  [" && G.idna !== null) G.idna(n, o.formats);", ") { const need = require('./need-idna'); need.needIdna(n, o.formats); }"],
 ];
 
 function render () {

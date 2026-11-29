@@ -6,13 +6,14 @@
 // CommonJS module and keeps all of them.
 import core from './lib/validator-core.js';
 import engine from './lib/codegen-engine.js';
+import host from './lib/host.js';
 import patternFallback from './lib/pattern-fallback.js';
 import { toTypeScript, renderPretty, renderCompact, toOutput, toRetryMessage, describeSchema, renderJSON } from './lib/tools.mjs';
 import { defineSchema, schemaOf } from './lib/schema-helpers.mjs';
 
 // Pure-marked reads, so a bundler drops what goes unused (lib/schema-helpers.mjs).
 // Validator.use(): as in index.js, for code a server bundle shares with a page.
-const api = /* @__PURE__ */ (() => { core._registerCodegen(engine); core._internals.pf = () => patternFallback; core.Validator.use = function use () { return this; }; return core; })();
+const api = /* @__PURE__ */ (() => { core._internals.host = host; core._registerCodegen(engine); core._internals.pf = () => patternFallback; core.Validator.use = function use () { return this; }; return core; })();
 export const Validator = /* @__PURE__ */ (() => api.Validator)();
 export const compile = /* @__PURE__ */ (() => api.compile)();
 export const validate = /* @__PURE__ */ (() => api.validate)();

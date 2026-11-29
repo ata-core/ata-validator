@@ -9,6 +9,12 @@
 
 const assert = require('node:assert')
 const suite = require('./suite-loader')
+// The 2.0 files are loaded here by path, where no entry has registered
+// IDNA2008 for them: they name the stand-in (lib/idna.browser.js), which
+// refuses idn-hostname and idn-email until something registers the checks.
+// ata-validator/idna does, as the Node entries of the 2.0 Validator do
+// (index.v2.node.js), so the answers below are Node's.
+require('../idna.js')
 const im = require('../lib/interpreter.js')
 const { createSmall } = require('../lib/engine-small.js')
 // Every schema-decided group (lib/groups.js), as the full 2.0 entries register them.

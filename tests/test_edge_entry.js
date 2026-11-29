@@ -117,7 +117,11 @@ const root = path.resolve(__dirname, '..');
     // idn-hostname and idn-email where IDNA2008 is absent (lib/need-idna.js),
     // 4 of them the stand-in's answers (lib/idna.browser.js). The 1.x edge
     // entry below is 68856.
-    assert.ok(size2 < 26900, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 26900`);
+    // 26850 bytes (26838 measured): the stand-in for the native engine's
+    // code table is gone, since its loader registers the table
+    // (lib/native-slot.js), 45 bytes less, and the IDNA2008 stand-in looks
+    // for its registration again until it is there, 35 more.
+    assert.ok(size2 < 26850, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 26850`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, one engine, no code generator`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
@@ -127,13 +131,15 @@ const root = path.resolve(__dirname, '..');
       const a = build(['workerd', 'worker', 'browser'], 'neutral', named), b = build(['browser'], 'browser', named);
       assert.ok(shipped(a).some((k) => /lib\/core\/verdict\.js$/.test(k)), 'ata-validator/v2/verdict-core carries the verdict core');
       assert.deepStrictEqual(shipped(a).sort(), shipped(b).sort(), 'the same files on the neutral and the browser platform');
-      assert.ok(gz(a) < 44200, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44200`);
+      // 44170 (44160 measured) with the two changes noted above.
+      assert.ok(gz(a) < 44170, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44170`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
       fs.writeFileSync(named, "import { Validator } from 'ata-validator/v2/plugin-core'\nglobalThis.V = Validator\n");
       const p = gz(build(['browser'], 'browser', named));
-      assert.ok(p < 15400, `the plugin core is ${p} bytes gzipped, over 15400`);
+      // 15360: the same bytes after the change of mechanism.
+      assert.ok(p < 15360, `the plugin core is ${p} bytes gzipped, over 15360`);
       console.log(`ok: the plugin core, ${p} bytes gzipped`);
       fs.writeFileSync(named, "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n");
     }
@@ -257,7 +263,15 @@ const root = path.resolve(__dirname, '..');
     // and the registration are 42 bytes more than the native engine's code table, which this build no
     // longer holds (lib/enrich-error.js, `#native-codes`). A wrangler build of this entry held
     // the stand-in alone before and checked no idn-hostname.
-    assert.ok(size < 68900, `the Workers bundle is ${size} bytes gzipped, over 68900`);
+    // 66570 bytes (66560 measured): the edge entry names its platform files
+    // itself (lib/host.edge.js), so this build, which does not apply the
+    // package.json `browser` field, no longer carries the addon's loader, its
+    // attachment, the buffer gate's shape list and the native error table;
+    // 2084 bytes less. tests/test_edge_bundle_paths.js holds this build and
+    // the one wrangler makes to the same files and answers.
+    // 67000 bytes (66993 measured) on the 2.0 branch with that merged in:
+    // 68856 before, 1863 less. Master measures 66560 on its own tree.
+    assert.ok(size < 67000, `the Workers bundle is ${size} bytes gzipped, over 67000`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(shipped(browser).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

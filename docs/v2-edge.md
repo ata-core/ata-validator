@@ -27,20 +27,22 @@ esbuild 0.28.2 and minified, sizes gzip level 9.
 
 | `import { Validator } from ...` | how it is built | before | 2.0.0 |
 |---|---|---:|---:|
-| `'ata-validator'`, `workerd` or `edge-light` | wrangler's defaults (esbuild, platform unset) | 43,951 | 26,848 |
-| `'ata-validator'`, `workerd` or `edge-light` | esbuild, neutral platform | 51,307 | 26,848 |
-| `'ata-validator'`, `browser` | esbuild, browser platform | 26,668 | 26,848 |
-| `'ata-validator/v2/verdict-core'` | any of the three | | 44,154 |
-| the `@ata-project/mcp` 0.1.8 provider on Workers, bytes only (it is written for 1.x and was not run) | wrangler's defaults | 45,216 | 27,896 |
-| the same | esbuild, neutral platform | 52,563 | 27,896 |
+| `'ata-validator'`, `workerd` or `edge-light` | wrangler's defaults (esbuild, platform unset) | 43,951 | 26,838 |
+| `'ata-validator'`, `workerd` or `edge-light` | esbuild, neutral platform | 51,307 | 26,838 |
+| `'ata-validator'`, `browser` | esbuild, browser platform | 26,668 | 26,838 |
+| `'ata-validator/v2/verdict-core'` | any of the three | | 44,160 |
+| the `@ata-project/mcp` 0.1.8 provider on Workers, bytes only (it is written for 1.x and was not run) | wrangler's defaults | 45,216 | 27,891 |
+| the same | esbuild, neutral platform | 52,563 | 27,891 |
 
 "Before" is the same tree with the worker conditions on the two-engine
 entry. The two builds of it differed by nine files that only the `browser`
 field of `package.json` kept out, IDNA2008 among them, so the same Worker
-source checked `idn-hostname` in one build and not in the other. The entries
-now reach those files through `imports` conditions, and the three bundles
-are byte for byte the same. The 180 B the browser entry gained are the
-refusal of `idn-hostname` and `idn-email` where IDNA2008 is absent.
+source checked `idn-hostname` in one build and not in the other. No file the
+entry reaches is one that field maps now: the files of the native engine are
+handed over by the Node entries alone, and the 2.0 files name the IDNA2008
+stand-in exactly. The three bundles are byte for byte the same. The 170 B the
+browser entry gained are the refusal of `idn-hostname` and `idn-email` where
+IDNA2008 is absent, less the stand-in for the native engine's code table.
 
 ### A fresh process
 
@@ -55,7 +57,12 @@ and 1.007.
 | `isValidObject` | 4,275 | 4,289 (1.003) | 6,232 (1.458) | 7,556 (1.768) | 6,228 (1.457) |
 | `validate` | 4,785 | 4,810 (1.005) | 8,361 (1.747) | 9,690 (2.025) | 8,378 (1.751) |
 
-A Worker isolate's first answers now cost what a page's do.
+A Worker isolate's first answers now cost what a page's do. The table was
+measured on 2.0.0-rc.0, when the bundle was 26,848 B. On the 26,838 B bundle
+the three builds are one file, and 60 rounds of the same method (load average
+4.8 to 5.1) read 4,586 and 4,536 µs for two runs of it against 4,527 for the
+earlier bundle, whose own second run read 4,536; the verdict-core entry read
+6,715 against 6,682.
 
 ### Warm checks and memory, what the default gives up
 

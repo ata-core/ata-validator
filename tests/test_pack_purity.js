@@ -450,6 +450,19 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 784 KB (801676 bytes, 782.9 KB): the refusal of idn-hostname and idn-email
 // where IDNA2008 is absent (lib/need-idna.js and its copies), the `imports`
 // entries, and the README's and declarations' account of both.
-assert.ok(manifest.size < 784 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 697 KB with the core taking its platform files from the entry: lib/host.js,
+// its browser and edge forms, the buffer APIs' validate() path in a file of
+// its own (lib/buffer-slow.js) and lib/native-slot.js, five small files and
+// their notes, with the host written out in index.js, lite.js and
+// index.edge.js to keep their first read as it was, so a Workers bundle holds the same files however it is built.
+// Measured 696.97 KB (713,693 bytes).
+// 788 KB (806615 bytes, 787.7 KB) on the 2.0 branch with that merged in and
+// the `imports` field gone: the five files above, lib/formats-full.js (the
+// format checks for the 2.0 engines, lib/formats.js without its notes and
+// with the IDNA2008 stand-in named exactly, 4314 bytes gzipped on its own of
+// the 4939 more than the 801676 before), and the
+// Node entries of ata-validator/v2/verdict-core and
+// ata-validator/v2/plugin-core (index.v2.node.js, index.v2.core.node.js).
+assert.ok(manifest.size < 788 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

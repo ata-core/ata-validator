@@ -131,6 +131,12 @@ function v2Paths(bundle, label, rich) {
 // as the full 2.0 entries have them. Held here: the core paths below load
 // copies of their own.
 const { createSmall } = require(path.join(ROOT, 'lib/engine-small.js'));
+// The 2.0 files are loaded below by path, where no entry has registered
+// IDNA2008 for them: they name the stand-in (lib/idna.browser.js), which
+// refuses idn-hostname and idn-email until something registers the checks.
+// ata-validator/idna does, as the Node entries of the 2.0 Validator do
+// (index.v2.node.js), so these paths check what the Validator checks.
+require(path.join(ROOT, 'idna.js'));
 require(path.join(ROOT, 'lib/validator-small.js')).Validator.use(...require(path.join(ROOT, 'lib/features/groups.js')).all);
 
 // The plugin's core (index.v2.core.mjs) with exactly the features

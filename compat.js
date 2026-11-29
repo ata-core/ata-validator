@@ -23,7 +23,8 @@ const { resolvePointer } = require('./lib/pointer.js');
 const { Validator } = require('./index');
 // The interpreted engine's coercion where each type is checked and its
 // discriminator, which only compat asks for (see lib/interpreter-compat.js).
-require('./lib/interpreter-core')._setCompat(require('./lib/interpreter-compat'));
+const interpreterCore = require('./lib/interpreter-core');
+interpreterCore._setCompat(require('./lib/interpreter-compat'));
 const { METASCHEMAS } = require('./lib/metaschemas');
 const { normalizeExclusiveBounds } = require('./lib/draft7');
 const { createShaper, asReferenceKeyword } = require('./lib/compat-errors');

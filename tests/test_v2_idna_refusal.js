@@ -229,6 +229,12 @@ function withIdna (label, ctx, o) {
       const plain = bundle(FULL, opts)
       const bare = bundle(BARE, opts)
       assert.ok(bare.files.includes('index.v2.browser.mjs'), `${name}: resolves to the browser entry (${bare.files.filter((f) => /^index\./.test(f)).join(', ')})`)
+      // lib/formats.js and lib/idna.js are the 1.x files: the first requires
+      // the second, which is IDNA2008 itself in a build that does not read the
+      // `browser` field. The 2.0 files name lib/formats-full.js and the
+      // stand-in.
+      for (const f of bare.files) assert.ok(f !== 'lib/formats.js' && f !== 'lib/idna.js', `${name}: ${f} is not in a bundle of the root import`)
+      assert.ok(bare.files.includes('lib/formats-full.js') && bare.files.includes('lib/idna.browser.js'), `${name}: the 2.0 format checks and the stand-in`)
       for (const f of bare.files) assert.ok(!/^lib\/core\/|regex-linear|idna-impl|native-message|native-codes|enrich-error|error-codes|suggestions|levenshtein|interpreter|js-compiler|codegen-engine|validator-core/.test(f), `${name}: ${f} is not in a bundle of the root import`)
       if (base === null) base = bare.files
       assert.deepStrictEqual(bare.files, base, `${name}: the same files as the browser build`)
@@ -269,6 +275,67 @@ function withIdna (label, ctx, o) {
         console.log(`ok: ${label}, ${b}: ${x} answers without the idna import, ${y} with it`)
       }
     }
+    // Outside a browser or worker bundle the two entries are files that
+    // register IDNA2008 first (index.v2.node.js, index.v2.core.node.js), so
+    // Node checks both formats with no import, as it did when the files
+    // reached lib/idna.js through package.json `imports`. The checks are read
+    // with the first name that needs them, not when the entry loads. The same
+    // files loaded by path, with nothing registered, refuse.
+    {
+      const node = (src, type) => {
+        const r = require('child_process').spawnSync(process.execPath, ['--input-type=' + type, '-e', src], { cwd: dir, encoding: 'utf8' })
+        assert.strictEqual(r.status, 0, r.stderr)
+        return JSON.parse(r.stdout)
+      }
+      const ANSWERS = `(V) => { const out = []; for (const [f, d] of [['idn-hostname', 'm\u00fcnchen.de'], ['idn-hostname', 'a..b'], ['idn-email', 'a@m\u00fcnchen.de'], ['hostname', 'xn--mnchen-3ya.de'], ['hostname', 'xn--X']]) { try { out.push(new V({ format: f }).validate(d).valid) } catch (e) { out.push(e.message) } } return out }`
+      const loaded = "Object.keys(require.cache).some((k) => /idna-impl/.test(k))"
+      const want = ['idn-hostname', 'idn-hostname', 'idn-email', 'hostname', 'hostname'].map((f, i) => inNode({ format: f }, ['m\u00fcnchen.de', 'a..b', 'a@m\u00fcnchen.de', 'xn--mnchen-3ya.de', 'xn--X'][i]))
+      assert.deepStrictEqual(want, [true, false, true, true, false])
+      assert.deepStrictEqual(node(`const { Validator } = require('ata-validator/v2/verdict-core'); const before = ${loaded}; console.log(JSON.stringify([before, (${ANSWERS})(Validator), ${loaded}]))`, 'commonjs'), [false, want, true], 'require of ata-validator/v2/verdict-core in Node')
+      assert.deepStrictEqual(node(`import { Validator } from 'ata-validator/v2/verdict-core'; console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'module'), want, 'import of ata-validator/v2/verdict-core in Node')
+      const CORE_USE = "Validator.use(formats)"
+      assert.deepStrictEqual(node(`import { Validator } from 'ata-validator/v2/plugin-core'; import { formats } from 'ata-validator/features/formats'; ${CORE_USE}; console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'module'), want, 'the plugin core with the formats group in Node')
+      assert.deepStrictEqual(node(`import { Validator } from 'ata-validator/v2/plugin-core'; import { formatIdnHostname } from 'ata-validator/features/formatIdnHostname'; import { formatIdnEmail } from 'ata-validator/features/formatIdnEmail'; import { formatHostname } from 'ata-validator/features/formatHostname'; Validator.use(formatIdnHostname, formatIdnEmail, formatHostname); console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'module'), want, 'the plugin core with the per-name features in Node')
+      const refused = [refusal('idn-hostname').slice(6), refusal('idn-hostname').slice(6), refusal('idn-email').slice(6), false, false]
+      for (const f of ['index.v2.edge.js', 'index.v2.browser.js']) assert.deepStrictEqual(node(`const { Validator } = require(${JSON.stringify(path.join(root, f))}); console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), refused, f + ' by path, nothing registered')
+      assert.deepStrictEqual(node(`require('ata-validator/idna'); const { Validator } = require(${JSON.stringify(path.join(root, 'index.v2.browser.js'))}); console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), want, 'index.v2.browser.js by path after ata-validator/idna')
+      console.log('ok: in Node, ata-validator/v2/verdict-core and ata-validator/v2/plugin-core check idn-hostname, idn-email and xn-- hostnames with no import and read IDNA2008 on first use; the same files by path, with nothing registered, refuse')
+    }
+
+    // The import may come after the first validator. A module that checks a
+    // hostname while it loads, ahead of another module's
+    // `import 'ata-validator/idna'`, used to fix the answer for the page:
+    // idna() kept the stand-in it first got, so later validators stayed
+    // refused and `xn--` names stayed rejected. The stand-in now looks for
+    // the registration again until it is there (lib/idna.browser.js).
+    {
+      const SPECS = [
+        ['the root import', "import { Validator } from 'ata-validator'\n", false],
+        ['the verdict core entry', "import { Validator } from 'ata-validator/v2/verdict-core'\n", false],
+        ['the plugin core, formats group', "import { Validator } from 'ata-validator/v2/plugin-core'\nimport { formats } from 'ata-validator/features/formats'\nValidator.use(formats)\n", false],
+        ['the plugin core, per-name features', "import { Validator } from 'ata-validator/v2/plugin-core'\nimport { formatIdnHostname } from 'ata-validator/features/formatIdnHostname'\nimport { formatHostname } from 'ata-validator/features/formatHostname'\nValidator.use(formatIdnHostname, formatHostname)\n", false],
+        ['ata-validator/v1 in a browser bundle', "import { Validator } from 'ata-validator/v1'\n", true],
+      ]
+      const T = "const t = (f) => { try { return f() } catch (e) { return 'threw ' + e.message } }\n"
+      const ASK = "(host, idn) => [t(() => host.validate('xn--mnchen-3ya.de').valid), t(() => host.validate('xn--X').valid), t(() => host.isValidObject('example.com')), t(() => idn.validate('m\\u00fcnchen.de').valid), t(() => idn.isValidObject('a..b'))]"
+      for (const [label, head, v1] of SPECS) {
+        fs.writeFileSync(path.join(dir, 'early.mjs'), head + T + `const host = new Validator({ format: 'hostname' }), idn = new Validator({ format: 'idn-hostname' })\nglobalThis.__early = { Validator, host, idn, t, before: (${ASK})(host, idn) }\n`)
+        fs.writeFileSync(path.join(dir, 'late.mjs'), `const { Validator, host, idn, t } = globalThis.__early\nglobalThis.__late = { same: (${ASK})(host, idn), fresh: (${ASK})(new Validator({ format: 'hostname' }), new Validator({ format: 'idn-hostname' })) }\n`)
+        for (const b of ['browser', 'workerd, neutral, no browser field']) {
+          if (v1 && b !== 'browser') continue
+          const r = bundle("import './early.mjs'\nimport 'ata-validator/idna'\nimport './late.mjs'\nconst { Validator } = globalThis.__early\n", BUILDS[b])
+          const ctx = load(r.text)
+          const got = JSON.parse(JSON.stringify({ before: ctx.__early.before, ...ctx.__late }))
+          // The 1.x Validator does not refuse: without IDNA2008 it rejects.
+          const R = v1 ? false : refusal('idn-hostname')
+          const node = [true, false, true, true, false]
+          assert.deepStrictEqual(got, { before: [false, false, true, R, R], same: node, fresh: node }, `${label}, ${b}: validators built before the idna import`)
+        }
+      }
+      for (const f of ['early.mjs', 'late.mjs']) fs.rmSync(path.join(dir, f), { force: true })
+      console.log(`ok: validators built and asked before 'ata-validator/idna' was imported answer as Node once it is, on ${SPECS.length} entries, and so do those built after`)
+    }
+
     // A core that was not given the feature refuses for the feature, as before.
     {
       const ctx = load(bundle("import { Validator } from 'ata-validator/v2/plugin-core'\n", BUILDS.browser).text)
@@ -292,7 +359,21 @@ function withIdna (label, ctx, o) {
         return JSON.stringify([[...seen], direct, up, ok.validate(1).valid])
       })()`, ctx)
       assert.strictEqual(got, JSON.stringify([[refusal('idn-hostname').slice(6)], refusal('idn-hostname').slice(6), true, false]), 'a refused validator does not tier up')
-      console.log('ok: with the codegen feature, a refused validator stays refused after 1,500 calls and a direct hand-over')
+      // The chunk that feature loads holds the 1.x core, which takes its
+      // platform files from whatever loaded it (core._internals.host). The
+      // chunk gave it none, so a schema the generator declines, which the
+      // core hands to the interpreted engine, threw after the hand-over.
+      const declined = await vm.runInContext(`(async () => {
+        const out = []
+        for (const [s, d] of [[{ type: 'array', items: { $dynamicRef: 'items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }, ['a']], [{ type: 'array', items: { $dynamicRef: '#items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }, ['a']]]) {
+          try { const v = new __ata.Validator(s); const before = v.validate(d).valid; const up = await v._tierUp(); out.push([before, up, v.validate(d).valid, v.isValidObject(d), v.validateJSON(JSON.stringify(d)).valid, v.isValidJSON(JSON.stringify(d))]) } catch (e) { out.push('threw ' + e.message) }
+        }
+        return JSON.stringify(out)
+      })()`, ctx)
+      assert.strictEqual(declined, JSON.stringify([[false, true, false, false, false, false], [true, true, true, true, true, true]]), 'a schema the generator declines answers the same after the hand-over')
+      assert.deepStrictEqual([inNode({ type: 'array', items: { $dynamicRef: 'items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }, ['a']), inNode({ type: 'array', items: { $dynamicRef: '#items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }, ['a'])], [false, true])
+      assert.deepStrictEqual(ctx.__thrown, [], 'no timer threw after the hand-over')
+      console.log('ok: with the codegen feature, a refused validator stays refused after 1,500 calls and a direct hand-over, and a schema the generator declines answers the same on both sides of it')
     }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
