@@ -67,7 +67,7 @@ function statements (file) {
   // The scan sees the form where it is written.
   const probe = path.join(os.tmpdir(), `ata-require-statement-${process.pid}.js`)
   fs.writeFileSync(probe, "if (a) require('./x').f(1)\nrequire('./y').g()\nconst k = require('./z').h()\nfoo(require('./w').i())\nfor (const n of l) if (n) require('./v').j(n);\nrequire('./u')(1)\nconst q = require('./t')(2)\nrequire('./s').a.b(3)\n")
-  try { assert.deepStrictEqual(statements(probe).map((x) => x.split(':')[1]), ['1', '2', '5', '6', '8']) } finally { fs.rmSync(probe, { force: true }) }
+  try { assert.deepStrictEqual(statements(probe).map((x) => x.slice(x.lastIndexOf(':') + 1)), ['1', '2', '5', '6', '8']) } finally { fs.rmSync(probe, { force: true }) }
   const found = files.flatMap(statements)
   assert.deepStrictEqual(found, [], "a require('...').f(...) statement with an unused result: bind the module first")
   console.log(`ok: none of ${files.length} shipped files calls a method on a require() as a statement`)
