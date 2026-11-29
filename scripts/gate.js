@@ -181,6 +181,33 @@ function corePath(opts, wrap) {
     },
   };
 }
+// The web run-time engine (lib/core/web.mjs), a probe that no entry or
+// integration imports yet: handed every piece a schema can need, against the
+// 2.0 browser entry's class (lib/validator-full.js) with plain errors and no
+// default filling, which is what it promises to answer as. Its errors are
+// held to the plain fields, `code` and `path`, and their key sets. A schema
+// either side refuses ("ata2: ...") is declined; tests/test_web_engine.js
+// holds the two to refusing the same schemas. `wrap`: the schema registered
+// behind a $ref, as the core paths do.
+const WEB = PLAIN.concat(['code', 'path']);
+let web = null;
+function webPath(wrap) {
+  const refused = (e) => { if (/^ata2:/.test(String(e && e.message))) return null; throw e; };
+  const make = (s) => (wrap && isDoc(s) ? wrapped(s, {}) : [s, {}]);
+  const V2 = () => { const V = require(path.join(ROOT, 'index.v2.browser.js')).Validator; V.use(require(path.join(ROOT, 'lib/features/metaschemas.js')).metaschemas); return V; };
+  return {
+    fields: WEB, keys: true, fills: true, async: true,
+    refMake: (s) => { const [r, o] = make(s); try { const v = new (V2())(r, { ...o, richErrors: false, useDefaults: false }); v.isValidObject(null); return v; } catch (e) { return refused(e); } },
+    build: async (s) => {
+      if (web === null) {
+        const meta = new Map(); require(path.join(ROOT, 'lib/features/metaschemas.js')).metaschemas.add(meta);
+        web = { compile: (await import(at('lib/core/web.mjs'))).compile, opts: { meta, checks: { ...require(path.join(ROOT, 'lib/features/formats.js')).formats.checks, ...require(path.join(ROOT, 'lib/features/uri.js')).uri.checks }, safe: require(path.join(ROOT, 'lib/safe-regex.js')).compileSafe, dup: require(path.join(ROOT, 'lib/unique-dup.js')).duplicatePair } };
+      }
+      const [r, o] = make(s);
+      try { const e = web.compile(r, { ...web.opts, schemas: o.schemas }); e.isValid(null); e.validate(null); return e; } catch (e) { return refused(e); }
+    },
+  };
+}
 const FULL = ['errorMessages', 'metaschemas', 'coerceTypes', 'removeAdditional', 'formatsOff', 'formats', 'uri', 'draft7', 'defaults', 'uniqueItems', 'branchCollapse', 'patterns'];
 const FMT = { date: (x) => /^\d{4}-\d\d-\d\d$/.test(x), uri: (x) => x.includes(':'), email: (x) => x.includes('@') };
 const CORE_PATHS = {
@@ -222,6 +249,8 @@ const PATHS = {
   ...(process.env.ATA_V2_EDGE_BUNDLE ? v2Paths(process.env.ATA_V2_EDGE_BUNDLE, 'v2 verdict core entry', false) : {}),
   ...(process.env.ATA_V2_EDGE_RICH_BUNDLE ? v2Paths(process.env.ATA_V2_EDGE_RICH_BUNDLE, 'v2 verdict core entry, rich errors', true) : {}),
   ...CORE_PATHS,
+  'web engine': webPath(false),
+  'web engine, schemas map': webPath(true),
   'closure tree': { fields: RICH, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, engine: 'interpreter' }); for (let i = 0; i < 1100; i++) v.isValidObject(i % 2 ? {} : []); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
   'JSON text': { fields: RICH, json: true, fills: false, build: (s, o) => { const v = new Validator(s, o); return { validate: (d) => v.validateJSON(JSON.stringify(d)), isValid: (d) => v.isValidJSON(JSON.stringify(d)) }; } },
   'plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, richErrors: false, engine: 'interpreter' }); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
