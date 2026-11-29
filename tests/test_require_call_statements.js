@@ -21,7 +21,10 @@ const root = path.join(__dirname, '..')
 // 1. The statement form, in every shipped file. bin/ is the CLI, which Node
 // runs and nothing bundles.
 function statements (file) {
-  const src = fs.readFileSync(file, 'utf8')
+  // Block comments become spaces of the same shape, newlines kept, so a call
+  // written inside one is not counted and one after it is classified by the
+  // code before the comment.
+  const src = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
   const found = []
   // require('./x').f(...), require('./x').a.f(...) and require('./x')(...)
   const re = /\brequire\((['"])[^'"]+\1\)\s*(?:\.\s*[\w$]+\s*)*\(/g
@@ -56,8 +59,8 @@ function statements (file) {
   assert.ok(files.length > 200, 'shipped files read: ' + files.length)
   // The scan sees the form where it is written.
   const probe = path.join(os.tmpdir(), `ata-require-statement-${process.pid}.js`)
-  fs.writeFileSync(probe, "if (a) require('./x').f(1)\nrequire('./y').g()\nconst k = require('./z').h()\nfoo(require('./w').i())\nfor (const n of l) if (n) require('./v').j(n);\nrequire('./u')(1)\nconst q = require('./t')(2)\nrequire('./s').a.b(3)\n")
-  try { assert.deepStrictEqual(statements(probe).map((x) => x.slice(x.lastIndexOf(':') + 1)), ['1', '2', '5', '6', '8']) } finally { fs.rmSync(probe, { force: true }) }
+  fs.writeFileSync(probe, "if (a) require('./x').f(1)\nrequire('./y').g()\nconst k = require('./z').h()\nfoo(require('./w').i())\nfor (const n of l) if (n) require('./v').j(n);\nrequire('./u')(1)\nconst q = require('./t')(2)\nrequire('./s').a.b(3)\n/*\nrequire('./r').c()\n*/\n/* note */ require('./q').d()\n")
+  try { assert.deepStrictEqual(statements(probe).map((x) => x.slice(x.lastIndexOf(':') + 1)), ['1', '2', '5', '6', '8', '12']) } finally { fs.rmSync(probe, { force: true }) }
   const found = files.flatMap(statements)
   assert.deepStrictEqual(found, [], "a require('...').f(...) statement with an unused result: bind the module first")
   console.log(`ok: none of ${files.length} shipped files calls a method on a require() as a statement`)
