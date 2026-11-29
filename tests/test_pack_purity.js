@@ -400,6 +400,8 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // their notes, with the host written out in index.js, lite.js and
 // index.edge.js to keep their first read as it was, so a Workers bundle holds the same files however it is built.
 // Measured 696.97 KB (713,693 bytes).
-assert.ok(manifest.size < 697 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 698 KB with the require() statements a bundler could drop written as a
+// binding and a call (11 sites). Measured 697.0 KB.
+assert.ok(manifest.size < 698 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
