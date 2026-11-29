@@ -5,8 +5,9 @@
 // verdict the change flips for the entry must flip the same way for the
 // engine. An engine that ignores a keyword where it sits (behind a $ref, in a
 // branch, beside unevaluated*) passes the unchanged suite and fails here.
-// A schema either side refuses is counted, never passed. Verdicts only; the
-// errors are held by tests/test_web_engine.mjs and the gate.
+// A schema either side refuses is counted, never passed. Verdicts only, from
+// isValid and validate both; the errors are held by tests/test_web_engine.mjs
+// and the gate.
 import assert from 'node:assert'
 import { createRequire } from 'node:module'
 import { compile } from '../lib/core/web.mjs'
@@ -26,7 +27,8 @@ function build (schema) {
   try { v = new Validator(schema, { richErrors: false, useDefaults: false }); v.isValidObject(null) } catch { return null }
   let e
   try { e = compile(schema, PIECES); e.isValid(null) } catch (err) { if (/^ata2:/.test(String(err && err.message))) return { oracle: (d) => v.isValidObject(d), candidate: null }; e = { isValid: () => { throw err } } }
-  return { oracle: (d) => v.isValidObject(d), candidate: (d) => e.isValid(d) }
+  // validate's verdict comes from its own collecting walk, so it is held to isValid's on every mutant.
+  return { oracle: (d) => v.isValidObject(d), candidate: (d) => { const a = e.isValid(d); return e.validate && e.validate(d).valid !== a ? 'isValid and validate disagree' : a } }
 }
 function * groups () {
   for (const dialect of Object.keys(suite.DIALECTS)) {
