@@ -106,7 +106,33 @@ same('patterns that backtrack on the platform RegExp', { pattern: '^(a+)+$', pat
 same('duplicates among many items', { uniqueItems: true }, [Array.from({ length: 50000 }, (_, i) => ({ i })), [{ a: 1 }, 2, { a: 1 }]])
 same('nullable, boolean bounds and a fragment-only $id', { $id: '#top', type: 'integer', nullable: true, minimum: 3, exclusiveMinimum: true, properties: { a: { $ref: '#top' } } }, [null, 3, 4, 'x', { a: 3 }])
 same('a registered document under two names', { $ref: 'https://x.test/a.json#/$defs/n' }, [1, 'x'], { 'other-name': { $id: 'https://x.test/a.json', $defs: { n: { type: 'string', minLength: 2 } } } })
+// One node reached by several schema paths, in turn and by recursion: the errors' paths and order are those of the path walked each time.
+const SHARED = { $defs: { n: { type: 'object', properties: { v: { type: 'integer', maximum: 3 }, kids: { type: 'array', items: { $ref: '#/$defs/n' } } }, required: ['v'] } }, type: 'object', properties: { a: { $ref: '#/$defs/n' }, b: { $ref: '#/$defs/n' }, c: { allOf: [{ $ref: '#/$defs/n' }, { $ref: '#/$defs/n' }] } } }
+same('one definition under several paths', SHARED, [{ a: { v: 9 }, b: { v: 9 }, c: { v: 9 } }, { b: {}, a: { v: 'x', kids: [{ v: 9 }, {}, { v: 1, kids: [{ v: 7 }] }] }, c: { kids: [1] } }, { c: { v: 4 }, a: { v: 4 } }])
+// Code points against a bound around the length and twice it.
+same('lengths near their bounds', { properties: { a: { minLength: 2, maxLength: 2 }, b: { minLength: 3 }, c: { maxLength: 1 } } }, ['\ud83d\ude00', 'a\ud83d\ude00', '\ud83d\ude00\ud83d\ude00', 'ab', 'abcde', '\ud83d\ude00\ud83d\ude00\ud83d\ude00'].flatMap((x) => [{ a: x }, { b: x }, { c: x }]))
 console.log('ok: hostile schemas and documents answer as the entry does')
+
+// ---- a walk that threw leaves nothing behind: the next document is answered
+// as a new engine answers it.
+{
+  let n = 0
+  const S = { $defs: { t: { type: 'object', properties: { s: { format: 'flaky' }, t: { $ref: '#/$defs/t' } } } }, $ref: '#/$defs/t', $dynamicAnchor: 'x' }
+  const pieces = { ...PIECES, formats: { flaky: (v) => { if (n++ == 0) throw new Error('flaky'); return v == 'ok' } } }
+  const doc = { t: { t: { s: 'no' } } }
+  const e = engine(S, undefined, pieces)
+  assert.throws(() => e.isValid(doc), /flaky/)
+  const fresh = engine(S, undefined, pieces)
+  for (const d of [doc, { t: doc }, { s: 'ok', t: doc }]) {
+    assert.strictEqual(e.isValid(d), fresh.isValid(d), 'isValid after a throw on ' + show(d))
+    assert.deepStrictEqual(e.validate(d), fresh.validate(d), 'validate after a throw on ' + show(d))
+  }
+  assert.strictEqual(e.isValid(doc), false)
+  n = 0
+  assert.throws(() => e.validate(doc), /flaky/)
+  assert.deepStrictEqual(e.validate(doc), fresh.validate(doc))
+  console.log('ok: a walk that threw leaves nothing for the next document')
+}
 
 // ---- refusals
 const refused = (label, schema, pieces, want, schemas) => assert.throws(() => engine(schema, schemas, { ...PIECES, ...pieces }), (e) => refusal(e) !== null && e.message.includes(want), label)
