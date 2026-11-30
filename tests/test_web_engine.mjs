@@ -111,6 +111,14 @@ const SHARED = { $defs: { n: { type: 'object', properties: { v: { type: 'integer
 same('one definition under several paths', SHARED, [{ a: { v: 9 }, b: { v: 9 }, c: { v: 9 } }, { b: {}, a: { v: 'x', kids: [{ v: 9 }, {}, { v: 1, kids: [{ v: 7 }] }] }, c: { kids: [1] } }, { c: { v: 4 }, a: { v: 4 } }])
 // Code points against a bound around the length and twice it.
 same('lengths near their bounds', { properties: { a: { minLength: 2, maxLength: 2 }, b: { minLength: 3 }, c: { maxLength: 1 } } }, ['\ud83d\ude00', 'a\ud83d\ude00', '\ud83d\ude00\ud83d\ude00', 'ab', 'abcde', '\ud83d\ude00\ud83d\ude00\ud83d\ude00'].flatMap((x) => [{ a: x }, { b: x }, { c: x }]))
+// Errors that come out against schema order, in lists from 2 to 14 long: a short list is sorted in place, a long one
+// by its places looked up once. Ties keep the order the walk found them in.
+const twice = (n) => Array.from({ length: n }, (_, i) => (i % 3 ? 'b' : 'bb'))
+same('errors out of schema order, short and long lists', { type: 'array', items: { pattern: '^a', minLength: 3 } }, [1, 2, 3, 4, 5, 6, 7].map(twice))
+same('a draft-07 tuple with additionalItems', { $schema: 'http://json-schema.org/draft-07/schema#', items: [{ type: 'string' }, { type: 'integer' }], additionalItems: false }, [['a', 1], ['a', 'b', 3], [1, 'x', 2, 3], ['a', 'b', 3, 4, 5, 6, 7, 8, 9, 10]])
+same('properties before required, and the reverse', { properties: { a: { type: 'string' }, b: { anyOf: [{ type: 'integer', minimum: 3 }, { type: 'string', pattern: '^x', minLength: 4 }] } }, required: ['c', 'd'], multipleOf: 2, minimum: 10 }, [{ a: 1, b: 'y' }, { b: 1 }, {}, 3])
+// A long enum is looked up in a Set; a value that is an object is still compared by its contents.
+same('enum of mixed values', { enum: [1, 'a', null, 0, { a: [1] }, [1, { b: 2 }], ...Array.from({ length: 40 }, (_, i) => 'v' + i)] }, [-0, 0, NaN, 1, '1', 'a', 'v39', 'v40', null, undefined, { a: [1] }, { a: [2] }, [1, { b: 2 }], [1], {}, []])
 console.log('ok: hostile schemas and documents answer as the entry does')
 
 // ---- a walk that threw leaves nothing behind: the next document is answered
@@ -162,7 +170,7 @@ try { esbuild = require('esbuild') } catch {}
 if (esbuild) {
   const r = esbuild.buildSync({ stdin: { contents: "export { compile } from './lib/core/web.mjs'", resolveDir: new URL('..', import.meta.url).pathname, sourcefile: 'in.mjs' }, bundle: true, format: 'esm', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
   const gz = gzipSync(r.outputFiles[0].contents, { level: 9 }).length
-  // 7,600 (7,584 measured at 926c6e4).
+  // 7,600 (7,587 measured on perf/v2-web-shapes).
   assert.ok(gz <= 7600, `the engine is ${gz} B minified and gzipped, over its 7,600 B budget`)
   console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 7,600)`)
 } else console.log('skip: esbuild is not installed, bytes not measured')
