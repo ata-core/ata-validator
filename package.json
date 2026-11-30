@@ -124,7 +124,11 @@
     "./v2/plugin-core": {
       "import": "./index.v2.core.mjs"
     },
-    "./v2/verdict-core": {
+    "./v2/web": {
+    "types": "./lib/core/web.d.ts",
+    "import": "./lib/core/web.mjs"
+  },
+  "./v2/verdict-core": {
       "types": "./index.v2.d.ts",
       "import": "./index.v2.edge.mjs",
       "require": "./index.v2.edge.js"
@@ -313,8 +317,6 @@
     "lib/",
     "!lib/plan-source.js",
     "!lib/core/engine.js",
-    "!lib/core/web.mjs",
-    "!lib/core/web-linear.mjs",
     "compat.js",
     "compat.mjs",
     "compat.d.ts",

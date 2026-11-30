@@ -91,6 +91,16 @@ assert.strictEqual(v1.require, dot.require);
   assert.deepStrictEqual(entryOf('ata-validator', { platform: 'neutral', conditions: ['edge-light'], mainFields: ['module', 'main'] }), ['index.v2.browser.mjs']);
   assert.deepStrictEqual(entryOf('ata-validator/v2/verdict-core', { platform: 'browser' }), ['index.v2.edge.mjs']);
 }
+// ata-validator/v2/web: the web engine (lib/core/web.mjs) for the
+// integrations' wrappers, an ES module under every condition with its
+// declarations. A page that imports it reads the engine and its linear
+// pattern test, no CommonJS file and no Validator.
+assert.deepStrictEqual(pkg.exports['./v2/web'], { types: './lib/core/web.d.ts', import: './lib/core/web.mjs' });
+for (const f of ['lib/core/web.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.d.ts']) assert.ok(packed.has(f), f + ' is in the tarball');
+for (const platform of ['browser', 'node']) {
+  const r = esbuild.buildSync({ stdin: { contents: "import { compile } from 'ata-validator/v2/web'\nglobalThis.C = compile\n", resolveDir: root, sourcefile: 'in.mjs' }, bundle: true, write: false, metafile: true, format: 'esm', logLevel: 'silent', platform });
+  assert.deepStrictEqual(Object.keys(r.metafile.inputs).filter((k) => k !== 'in.mjs').sort(), ['lib/core/web-linear.mjs', 'lib/core/web.mjs'], 'ata-validator/v2/web on ' + platform);
+}
 // Node keeps the entries it had.
 assert.strictEqual(dot.require, './index.js');
 assert.strictEqual(dot.import.default, './index.mjs');

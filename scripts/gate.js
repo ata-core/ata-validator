@@ -181,10 +181,10 @@ function corePath(opts, wrap) {
     },
   };
 }
-// The web run-time engine (lib/core/web.mjs), a probe that no entry or
-// integration imports yet: handed every piece a schema can need, against the
-// 2.0 browser entry's class (lib/validator-full.js) with plain errors and no
-// default filling, which is what it promises to answer as. Its errors are
+// The web run-time engine (lib/core/web.mjs), which no entry imports and the
+// integrations' wrappers import as ata-validator/v2/web: handed every piece a
+// schema can need, against the 2.0 browser entry's class
+// (lib/validator-full.js) with plain errors and no default filling, which is what it promises to answer as. Its errors are
 // held to the plain fields, `code` and `path`, and their key sets. A schema
 // either side refuses ("ata2: ...") is declined; tests/test_web_engine.js
 // holds the two to refusing the same schemas. `wrap`: the schema registered

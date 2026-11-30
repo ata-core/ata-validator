@@ -450,6 +450,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 784 KB (801676 bytes, 782.9 KB): the refusal of idn-hostname and idn-email
 // where IDNA2008 is absent (lib/need-idna.js and its copies), the `imports`
 // entries, and the README's and declarations' account of both.
-assert.ok(manifest.size < 784 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 796 KB (813353 bytes, 794.3 KB): ata-validator/v2/web, the web engine for
+// the integrations' wrappers (lib/core/web.mjs, lib/core/web-linear.mjs and
+// lib/core/web.d.ts), which the tarball left out before.
+assert.ok(manifest.size < 796 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
