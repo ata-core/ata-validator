@@ -82,5 +82,28 @@ if (failures.length) {
   process.exit(1)
 }
 
+// lib/tools.mjs imports lib/output-format.js statically, so importing
+// index.bundle.mjs or index.browser.mjs in Node reads it. The annotation walk
+// (lib/output-format-impl.js) loads on the first toOutput call, not then.
+{
+  const { spawnSync } = require('node:child_process')
+  const root = path.resolve(__dirname, '..')
+  for (const entry of ['index.bundle.mjs', 'index.browser.mjs']) {
+    const src = `import { createRequire } from 'node:module'
+      const { Validator, toOutput } = await import(${JSON.stringify(path.join(root, entry))})
+      const cache = createRequire(import.meta.url).cache
+      const loaded = () => Object.keys(cache).some((f) => f.endsWith('output-format-impl.js'))
+      const before = loaded()
+      const out = toOutput(new Validator({ type: 'object', title: 't' }), {})
+      console.log(JSON.stringify({ before, after: loaded(), out }))`
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8' })
+    assert.strictEqual(r.status, 0, r.stderr)
+    const { before, after, out } = JSON.parse(r.stdout.trim().split('\n').pop())
+    assert.strictEqual(before, false, `importing ${entry} loaded the output format's annotation walk`)
+    assert.strictEqual(after, true, `toOutput through ${entry} did not load lib/output-format-impl.js`)
+    assert.deepStrictEqual(out, { valid: true, annotations: [{ valid: true, keywordLocation: '/title', instanceLocation: '', annotation: 't' }] })
+  }
+}
+
 assert.ok(total > 0, 'no output tests were found to run')
 console.log(`output format: ${passed} of ${total} suite output cases produce conforming basic output`)
