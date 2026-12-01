@@ -82,4 +82,25 @@ const withMessages = loadedBy(`
 `)
 assert.ok(withMessages.includes('lib/error-messages.js'), 'a schema with errorMessage loads its module and applies the message')
 
+// ata-validator/lite answers a small schema on the closed tier-0 plan
+// (lib/tier0.js). A string property without a `format` must not load
+// lib/formats.js and lib/uri-core.js for it: that cost 0.42 ms of the
+// import and first validate of lite.mjs (6.0 to 6.4 ms) from 5618184.
+const liteLoaded = (schema) => {
+  const src = `
+    const path = require('path')
+    const { Validator } = require(${JSON.stringify(path.join(root, 'lite.js'))})
+    const v = new Validator(${JSON.stringify(schema)})
+    if (!v.validate({ id: 1, name: 'a' }).valid || v.validate({ id: 0 }).valid) throw new Error('wrong verdict')
+    console.log(JSON.stringify(Object.keys(require.cache).filter((f) => f.startsWith(${JSON.stringify(root + path.sep)})).map((f) => path.relative(${JSON.stringify(root)}, f).split(path.sep).join('/'))))
+  `
+  const r = spawnSync(process.execPath, ['-e', src], { encoding: 'utf8' })
+  assert.strictEqual(r.status, 0, r.stderr)
+  return JSON.parse(r.stdout.trim().split('\n').pop())
+}
+const liteNoFormat = liteLoaded({ type: 'object', properties: { id: { type: 'integer', minimum: 1 }, name: { type: 'string', minLength: 1 } }, required: ['id', 'name'] })
+assert.ok(!liteNoFormat.includes('lib/formats.js'), 'lite on a schema without a format loads lib/formats.js')
+const liteFormat = liteLoaded({ type: 'object', properties: { id: { type: 'integer', minimum: 1 }, name: { type: 'string', minLength: 1 }, mail: { type: 'string', format: 'email' } }, required: ['id', 'name'] })
+assert.ok(liteFormat.includes('lib/formats.js'), 'lite on a schema with a format loads lib/formats.js')
+
 console.log(`ok: an ordinary schema's first answers load the ${EXPECTED.length} expected modules and no others`)
