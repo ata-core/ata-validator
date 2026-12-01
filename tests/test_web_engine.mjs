@@ -170,7 +170,7 @@ try { esbuild = require('esbuild') } catch {}
 if (esbuild) {
   const r = esbuild.buildSync({ stdin: { contents: "export { compile } from './lib/core/web.mjs'", resolveDir: new URL('..', import.meta.url).pathname, sourcefile: 'in.mjs' }, bundle: true, format: 'esm', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
   const gz = gzipSync(r.outputFiles[0].contents, { level: 9 }).length
-  // 7,600 (7,587 measured on perf/v2-web-shapes).
+  // 7,600 (7,599 measured on perf/v2-web-shapes).
   assert.ok(gz <= 7600, `the engine is ${gz} B minified and gzipped, over its 7,600 B budget`)
   console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 7,600)`)
 } else console.log('skip: esbuild is not installed, bytes not measured')
