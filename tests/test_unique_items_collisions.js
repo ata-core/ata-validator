@@ -7,7 +7,7 @@ const U = require('../lib/unique-items');
 const src = require('../lib/unique-items-source');
 const { allDistinct, duplicatePair, _deq, _uqh, _uqcmp } = U;
 
-const EXPECTED_CHECKS = 49625;
+const EXPECTED_CHECKS = 79198;
 const BUCKETS_OVER_64 = 2000;
 const PAIRS_OVER_64 = 300;
 const DISTINCT_OVER_64 = 1500;
@@ -61,6 +61,9 @@ const agree = (arr, label) => {
     [], [1], [1, 2], [2, 1], [NaN], [NaN], [undefined], [, ], hole, [1, undefined, 3], [[1]], [[1], []],
     {}, { a: 1 }, { a: 1, b: 2 }, { b: 2, a: 1 }, { a: 2, b: 1 }, { a: NaN }, { a: NaN }, { a: f1 }, { a: () => 1 },
     { a: [1, { x: null }] }, { a: [1, { x: 0 }] }, { a: undefined }, { b: undefined }, { a: 1n }, { a: 2n },
+    { a: [1], b: 1 }, { a: [1], b: 2 }, { a: [2], b: 1 }, { b: 1, a: [1] }, { a: {}, b: 1 }, { a: { x: 1 }, b: 0 },
+    { a: [1], b: { c: 1 }, d: 2 }, { a: [1], b: { c: 2 }, d: 1 }, { a: 1, b: [1] }, { a: 'x', b: { y: 1 } },
+    { a: null, b: [] }, { a: [], b: null }, { k: [], z: 1 }, { k: {}, z: 0 }, { k: f1, z: 5 }, { k: [NaN], z: 1 },
   ];
   const c = (a, b) => _uqcmp(a, b, new Map());
   const sign = (x) => (x < 0 ? -1 : x > 0 ? 1 : 0);
@@ -204,10 +207,11 @@ const agree = (arr, label) => {
 // Buckets at the limit and just past it. A bucket compares pairwise while it
 // holds at most 64 items and is settled after the loop once it reaches 65, so
 // a duplicate appended to n distinct colliding items is found pairwise for
-// n <= 64 and by the settling for n >= 65.
+// n <= 64 and by the settling for n >= 65, which tests pairwise up to a
+// bucket of 80 and sorts past it.
 {
   const members = (n, from) => fixture.slice(from || 0, (from || 0) + n).map((v) => ({ k: v }));
-  for (const n of [63, 64, 65, 66, 100]) {
+  for (const n of [63, 64, 65, 66, 79, 80, 100]) {
     const plain = members(n);
     check(_uqh(plain[0]) === _uqh(plain[n - 1]), `the ${n} members share one bucket`);
     agree(plain, `${n} distinct colliding members`);

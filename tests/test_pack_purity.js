@@ -402,9 +402,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // Measured 696.97 KB (713,693 bytes).
 // 698 KB with the require() statements a bundler could drop written as a
 // binding and a call (11 sites). Measured 697.0 KB.
-// 702 KB with the uniqueItems collision settling in lib/unique-items.js and
+// 703 KB with the uniqueItems collision settling in lib/unique-items.js and
 // its generated copies (lib/unique-items-source.js, lib/kernels/unique.mjs).
-// Measured 701.2 KB (718,061 bytes).
-assert.ok(manifest.size < 702 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// Measured 701.9 KB (718,780 bytes).
+assert.ok(manifest.size < 703 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
