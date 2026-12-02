@@ -121,6 +121,39 @@ same('a draft-07 tuple with additionalItems', { $schema: 'http://json-schema.org
 same('properties before required, and the reverse', { properties: { a: { type: 'string' }, b: { anyOf: [{ type: 'integer', minimum: 3 }, { type: 'string', pattern: '^x', minLength: 4 }] } }, required: ['c', 'd'], multipleOf: 2, minimum: 10 }, [{ a: 1, b: 'y' }, { b: 1 }, {}, 3])
 // A long enum is looked up in a Set; a value that is an object is still compared by its contents.
 same('enum of mixed values', { enum: [1, 'a', null, 0, { a: [1] }, [1, { b: 2 }], ...Array.from({ length: 40 }, (_, i) => 'v' + i)] }, [-0, 0, NaN, 1, '1', 'a', 'v39', 'v40', null, undefined, { a: [1] }, { a: [2] }, [1, { b: 2 }], [1], {}, []])
+// An enum that holds NaN does not take NaN, short or long: the entry leaves it out of what it looks up.
+same('NaN in an enum', { enum: [NaN, 1] }, [NaN, 1, 0, null, undefined])
+same('NaN in a long enum', { enum: [1, 2, 3, 4, 5, 6, 7, 8, NaN, 10, { a: NaN }] }, [NaN, 10, 11, { a: NaN }, { a: 1 }])
+// Equality by contents: key order, a name that is not enumerable or not the document's own, holes, lengths, nesting.
+const HID = Object.defineProperty({ a: 1 }, 'b', { value: 2, enumerable: false })
+const EQ_DOCS = [{ a: 1, b: 2 }, { b: 2, a: 1 }, { a: 1 }, { a: 1, b: 2, c: 3 }, { a: 1, c: 2 }, HID, Object.defineProperty({ a: 1, c: 2 }, 'b', { value: 2, enumerable: false }), Object.defineProperty({ c: 2, a: 1 }, 'b', { value: 2, enumerable: false }), Object.defineProperty({ b: 2 }, 'a', { value: 1, enumerable: false }), Object.assign(Object.create({ b: 2 }), { a: 1, c: 2 }), Object.assign(Object.create({ b: 2 }), { a: 1 }), { a: 1, b: undefined }, [1, 2], [1, , 2], [1, undefined, 2], [undefined, 1], [, 1], [[1], { b: [2, { c: null }] }], [[1], { b: [2, { c: 0 }] }], [[1], { b: [2, {}] }], [], {}, null, 0, false, '']
+same('const and enum by contents', { properties: { a: { const: { a: 1, b: 2 } }, b: { enum: [[1, undefined, 2], { a: 1, b: 2 }, [[1], { b: [2, { c: null }] }], [], {}, null] }, c: { const: [1, , 2] }, d: { const: [undefined, 1] }, e: { enum: [{ a: 1, c: 2 }, 0, false] } } }, EQ_DOCS.flatMap((d) => [{ a: d }, { b: d }, { c: d }, { d }, { e: d }]))
+// The same on the documents as they are handed over: `same` answers on a structured clone, which drops a name that
+// is not enumerable and what a prototype holds.
+{
+  const S = { properties: { a: { const: { a: 1, b: 2 } }, e: { enum: [{ a: 1, c: 2 }, { a: 1, b: 2 }] } } }
+  const a = entry(S); const b = engine(S)
+  for (const d of EQ_DOCS) for (const k of ['a', 'e']) { const doc = { [k]: d }; const raw = (v) => { const r = v.validate(doc); return JSON.stringify([r.valid, r.valid ? [] : r.errors, v.isValid(doc)]) }; assert.strictEqual(raw(b), raw(a), 'equality by contents, as handed over, on ' + show(d)) }
+  assert.strictEqual(b.isValid({ a: Object.defineProperty({ a: 1, c: 2 }, 'b', { value: 2, enumerable: false }) }), false)
+}
+// The instance path is put together only for an error: names that need escaping, the empty name, names that look
+// like indexes, under each keyword that walks the document's own names, and the steps that add nothing.
+const NAMES_DOC = { '': 1, 'a/b~c': 1, '~': 1, '/': 1, '~1': 1, 0: 1, '01': 1, p: { '': 'x', 'q/r': ['x', { '~0': 1 }] } }
+for (const kw of ['additionalProperties', 'unevaluatedProperties']) same('names in instance paths, ' + kw, { [kw]: { type: 'string', [kw]: { items: { type: 'integer', [kw]: false } } } }, [NAMES_DOC, { p: NAMES_DOC }])
+same('names in instance paths, patternProperties', { patternProperties: { '': { type: 'string', patternProperties: { '/': { items: { type: 'integer', patternProperties: { '~': false } } } } }, '^$': { minimum: 2 } } }, [NAMES_DOC, { p: NAMES_DOC }])
+same('names in instance paths, properties', { properties: { '': { type: 'string' }, 'a/b~c': false, '~1': { minimum: 2 }, 0: { type: 'null' }, p: { properties: { '': { maxLength: 0 }, 'q/r': { prefixItems: [{ const: 1 }], items: { required: ['z'], properties: { '~0': { type: 'string' } } } } } } }, propertyNames: { maxLength: 2 }, allOf: [{ dependentSchemas: { '': { required: ['x/y'], properties: { '~': false } } } }], if: { required: ['/'] }, then: { properties: { '/': { type: 'string' } } } }, [NAMES_DOC, { p: NAMES_DOC }])
+// A failed anyOf or oneOf of many branches: the steps of the tenth and later, and the closest branch's errors.
+const MANY = Array.from({ length: 12 }, (_, i) => ({ type: 'object', required: ['k' + i], properties: { v: { minimum: i } } }))
+for (const kw of ['anyOf', 'oneOf']) same(kw + ' of twelve branches', { [kw]: MANY, properties: { n: { [kw]: [true, { type: 'string' }, false, true] } } }, [1, {}, { v: -1 }, { k11: 1, v: 3 }, { k0: 1, k1: 1 }, { k3: 1, n: 1 }, { k3: 1, n: 'x' }])
+// Numbers at the ends: an integer too large to hold a fraction, a quotient that is not finite.
+same('large and odd numbers', { properties: { a: { type: 'integer' }, b: { type: 'number' }, c: { multipleOf: 0.123456789 }, d: { type: 'integer', multipleOf: 1e-8 } } }, [1e308, -1e308, 2 ** 53, 2 ** 53 + 2, 1e21, 0.5, -0, 1.0000000001, 1e-7, Infinity, -Infinity, NaN, 12345678.9].flatMap((x) => [{ a: x }, { b: x }, { c: x }, { d: x }]))
+// What a branch that failed evaluated is not counted: the names are still unevaluated above it.
+same('a failed branch above unevaluatedProperties', { anyOf: [{ properties: { a: { type: 'string' }, b: { type: 'integer' } }, required: ['b'] }, { properties: { c: true } }], oneOf: [{ properties: { a: true }, minProperties: 3 }, { properties: { d: true } }], allOf: [{ if: { properties: { e: { const: 1 } }, required: ['e'] }, then: { properties: { f: true } } }], unevaluatedProperties: false }, [{ a: 'x' }, { a: 'x', b: 1 }, { a: 1, b: 1 }, { c: 1, a: 'x' }, { d: 1 }, { a: 1, x: 1, y: 2 }, { e: 1, f: 1 }, { e: 2, f: 1 }])
+// Items that are only a type, inside oneOf and under unevaluatedItems, with holes and values JSON cannot hold.
+const TYPED = [[1, 2], [1, 'x'], [], ['x', 'y'], [1, , 2], [1, undefined], [NaN], [1, [2]], [[1, 2], [3]], [[1, 'x']], [[1], [, 2]], 'x', { 0: 1 }]
+same('typed items inside oneOf', { oneOf: [{ type: 'array', items: { type: 'number' } }, { type: 'array', items: { type: 'array', items: { type: 'number' } } }, { items: { type: ['string', 'null'] }, minItems: 1 }] }, TYPED)
+same('typed items under unevaluatedItems', { anyOf: [{ prefixItems: [{ type: 'number' }] }, { items: { type: 'string' } }], oneOf: [{ items: { type: 'number' } }, { type: 'array', minItems: 3 }, { items: { type: 'string' } }], unevaluatedItems: false }, TYPED)
+same('typed items by reference to themselves', { $defs: { n: { type: ['number', 'array'], items: { $ref: '#/$defs/n' } }, s: { type: 'string' } }, not: { items: { $ref: '#/$defs/s' }, minItems: 1 }, contains: { items: { type: 'integer' }, type: 'array' }, items: { $ref: '#/$defs/n' } }, TYPED)
 console.log('ok: hostile schemas and documents answer as the entry does')
 
 // ---- a walk that threw leaves nothing behind: the next document is answered
@@ -172,7 +205,7 @@ try { esbuild = require('esbuild') } catch {}
 if (esbuild) {
   const r = esbuild.buildSync({ stdin: { contents: "export { compile } from './lib/core/web.mjs'", resolveDir: new URL('..', import.meta.url).pathname, sourcefile: 'in.mjs' }, bundle: true, format: 'esm', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
   const gz = gzipSync(r.outputFiles[0].contents, { level: 9 }).length
-  // 7,600 (7,597 measured on perf/v2-web-shapes).
+  // 7,600 (7,600 measured on perf/v2-web-shapes-2).
   assert.ok(gz <= 7600, `the engine is ${gz} B minified and gzipped, over its 7,600 B budget`)
   console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 7,600)`)
 } else console.log('skip: esbuild is not installed, bytes not measured')
