@@ -20,6 +20,11 @@ import { gzipSync } from 'node:zlib'
 import { compile } from '../lib/core/web.mjs'
 const require = createRequire(import.meta.url)
 const suite = require('./suite-loader.js')
+// IDNA2008 registered, as scripts/gate.js does for the files it loads by path:
+// without it the entry refuses idn-hostname and idn-email
+// (tests/test_v2_idna_refusal.js), and the checks handed to the engine here
+// would be the stand-in's.
+require('../idna.js')
 const { Validator } = require('../index.v2.browser.js')
 const { metaschemas } = require('../lib/features/metaschemas.js')
 Validator.use(metaschemas)

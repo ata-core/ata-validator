@@ -463,6 +463,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // the 4939 more than the 801676 before), and the
 // Node entries of ata-validator/v2/verdict-core and
 // ata-validator/v2/plugin-core (index.v2.node.js, index.v2.core.node.js).
-assert.ok(manifest.size < 788 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 801 KB (818893 bytes, 799.7 KB) with ata-validator/v2/web merged in: the web
+// engine for the integrations' wrappers (lib/core/web.mjs,
+// lib/core/web-linear.mjs and lib/core/web.d.ts).
+assert.ok(manifest.size < 801 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
