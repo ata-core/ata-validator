@@ -191,10 +191,10 @@ const root = path.resolve(__dirname, '..');
     // attachment, the buffer gate's shape list and the native error table;
     // 2084 bytes less. tests/test_edge_bundle_paths.js holds this build and
     // the one wrangler makes to the same files and answers.
-    // 66960 bytes (66949 measured): exact decimal multipleOf
+    // 66960 bytes (66946 measured): exact decimal multipleOf
     // (lib/multiple-of.js: the exact rule with BigInt, and one check per
     // divisor that answers short decimal and integer divisors without it);
-    // 389 bytes.
+    // 391 bytes over master's 66555.
     assert.ok(size < 66960, `the Workers bundle is ${size} bytes gzipped, over 66960`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
