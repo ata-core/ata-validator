@@ -87,6 +87,20 @@ An invalid payload comes back with the same errors you get anywhere else:
 }
 ```
 
+A Worker that validates against schemas it receives at runtime, such as an MCP
+host checking tool arguments against a remote server's schemas, can keep
+patterns the linear-time regex engine cannot run off the platform RegExp with
+the `patternFallback` option (see docs/API.md). The edge entry leaves the
+option out of the bundle, and refuses it, until the Worker imports it once;
+the import adds 3442 bytes gzipped:
+
+```js
+import 'ata-validator/pattern-fallback'
+import { Validator } from 'ata-validator'
+
+const v = new Validator(remoteSchema, { patternFallback: 'reject' })
+```
+
 ## Compile schemas ahead of time
 
 The example above ships the whole library so it can compile the schema when the
@@ -170,7 +184,7 @@ infrastructure.
 
 The JSR package re-exports the npm package of the same version, so the two are
 the same engine. CI runs the package under Deno on every change: the official
-suite in its six dialects (1300, 1259, 927, 839, 616 and 1147 cases, all passing), the
+suite in its six dialects (1319, 1292, 972, 878, 672 and 1290 cases, all passing), the
 suite with `eval` and `new Function` blocked, and a smoke test that refuses
 dynamic code the way Deno Deploy does and checks that the interpreted engine
 answers. On Deno Deploy itself nothing was timed, and with its closing nothing
@@ -200,22 +214,27 @@ happens to allow. `tests/test_no_eval.js` blocks `eval` and `new Function`
 before ata is loaded and runs the entire official test suite through it. It runs
 as part of `npm test`, and the run fails if the result drops.
 
-With code generation blocked, ata passes **1300 of 1300** cases on Draft 2020-12,
-**1259 of 1259** on Draft 2019-09, **927 of 927** on Draft 7, **839 of 839** on
-draft-06, **616 of 616** on draft-04 and **1147 of 1147** on the v1 dialect, the
+With code generation blocked, ata passes **1319 of 1319** cases on Draft 2020-12,
+**1292 of 1292** on Draft 2019-09, **972 of 972** on Draft 7, **878 of 878** on
+draft-06, **672 of 672** on draft-04 and **1290 of 1290** on the v1 dialect, the
 same figures the compiled path scores.
 
 ## What needs the native addon
 
-The optional native accelerator does not exist on these runtimes, and the APIs
-built on it are unavailable. They throw a clear error rather than failing
-quietly:
+The optional native accelerator does not exist on these runtimes. The APIs
+built on it take bytes:
 
 - `isValid()` on a raw `Buffer` or `Uint8Array`
 - `countValid()` and `batchIsValid()`
 - `validateAndParse()`
 
-Use `validate()` and `isValidObject()`, which take already-parsed values and work
+Where the runtime has `Buffer` (a Worker with `nodejs_compat`), they decode the
+bytes and answer through `validate()`, as they do in Node without the addon:
+the same answers, without the zero-copy path. Where it has none, `isValid()`,
+`countValid()` and `batchIsValid()` throw a clear error rather than failing
+quietly. That does not depend on how the Worker is bundled.
+
+`validate()` and `isValidObject()` take already-parsed values and work
 everywhere. Everything else, including formats, `$ref`, `$dynamicRef`,
 `unevaluatedProperties` and the full error output, behaves the same.
 

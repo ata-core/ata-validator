@@ -6,23 +6,29 @@
 // after defaults are filled. A schema the table refuses returns null and is
 // counted, never guessed.
 import assert from 'node:assert'
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { specialize, functionBody } from '../lib/ir/emit.mjs'
 import { tableModule, tablePlan } from '../lib/ir/table.mjs'
 import { fromPlan } from '../lib/kernels/plan-rich.mjs'
 import { fromPlan as fromPlainPlan } from '../lib/kernels/plan.mjs'
 import * as K from '../lib/kernels/index.mjs'
+import choice from '../lib/pattern-choice.js'
+import suite from './suite-loader.js'
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-const SUITE = path.join(here, 'suite/tests')
 const loadTable = (src) => { const m = /^import \{([^}]*)\} from "[^"\n]*"\n/.exec(src); return new Function('K', `const {${m[1]}}=K\n` + src.slice(m[0].length).replace(/^export const\{isValid,validate\}=/m, 'const{isValid,validate}=') + 'return{isValid,validate}')(K) }
 const loadModule = (src) => new Function('K', functionBody(src))(K)
 const FIELDS = ['code', 'keyword', 'instancePath', 'schemaPath', 'params', 'message', 'expected', 'received', 'detail', 'suggestion', 'related', 'rank', 'docUrl']
 const shape = (r) => JSON.stringify([r.valid, (r.errors || []).map((e) => FIELDS.map((f) => e[f] === undefined ? '<undef>' : e[f]))])
 
-let groups = 0; let taken = 0; let cases = 0
+let groups = 0; let taken = 0; let cases = 0; let unplanned = 0
+// A plan sent as data cannot carry the linear pattern engine, so a schema
+// with a pattern the Validator gives that engine has a module and no plan.
+const enginePatterns = (n) => {
+  if (Array.isArray(n)) return n.some(enginePatterns)
+  if (n === null || typeof n !== 'object') return false
+  if (typeof n.pattern === 'string' && choice.useSafeEngine(n.pattern)) return true
+  if (n.patternProperties && typeof n.patternProperties === 'object' && Object.keys(n.patternProperties).some(choice.useSafeEngine)) return true
+  return Object.keys(n).some((k) => enginePatterns(n[k]))
+}
 async function compare (schema, docs, label) {
   for (const rich of [true, false]) for (const useDefaults of [true, false]) {
     const t = tableModule(schema, { richErrors: rich, useDefaults })
@@ -31,29 +37,31 @@ async function compare (schema, docs, label) {
     try { m = loadModule(specialize(schema, { verdict: true, richErrors: rich, useDefaults })) } catch { return false }
     const tb = loadTable(t)
     // The same plan as JSON, over the wire to ata-validator/plan.
-    const wire = await fromPlan(JSON.parse(JSON.stringify(tablePlan(schema, { richErrors: rich, useDefaults }))))
+    const plan = tablePlan(schema, { richErrors: rich, useDefaults })
+    if (plan === null) { assert.ok(enginePatterns(schema), `${label}: a module and no plan`); unplanned++ }
+    const wire = plan === null ? null : await fromPlan(JSON.parse(JSON.stringify(plan)))
     for (const d of docs) {
       const a = structuredClone(d); const b = structuredClone(d); const c = structuredClone(d); const g = structuredClone(d); const w = structuredClone(d)
       assert.strictEqual(shape(tb.validate(b)), shape(m.validate(a)), `${label} (${rich ? 'rich' : 'plain'}): ${JSON.stringify(d).slice(0, 120)}`)
       assert.strictEqual(tb.isValid(g), m.isValid(c), `${label}: verdict`)
       assert.strictEqual(JSON.stringify(b), JSON.stringify(a), `${label}: the filled document`)
+      cases++
+      if (wire === null) continue
       assert.strictEqual(shape(wire.validate(w)), shape(m.validate(structuredClone(d))), `${label} (${rich ? 'rich' : 'plain'}, plan over the wire): ${JSON.stringify(d).slice(0, 120)}`)
       assert.strictEqual(JSON.stringify(w), JSON.stringify(a), `${label}: the document a plan filled`)
       assert.strictEqual(wire.isValid(structuredClone(d)), m.isValid(structuredClone(d)), `${label}: the plan's verdict`)
-      cases++
     }
   }
   return true
 }
 
-for (const dialect of fs.readdirSync(SUITE)) {
-  const dir = path.join(SUITE, dialect)
-  if (!fs.statSync(dir).isDirectory()) continue
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-    for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
+// A case with external documents is left out: the table is given no registry.
+for (const dialect of Object.keys(suite.DIALECTS)) {
+  for (const { file, cases: groupsOf } of suite.files(dialect)) {
+    for (const g of groupsOf) {
       groups++
-      if (JSON.stringify(g.schema).includes('localhost:1234')) continue
-      if (await compare(g.schema, g.tests.map((t) => t.data), `${dialect}/${f}: ${g.description}`)) taken++
+      if (g.externalSchemas || JSON.stringify(g.schema).includes('localhost:1234')) continue
+      if (await compare(g.schema, g.tests.map((t) => t.data), `${dialect}/${file}: ${g.description}`)) taken++
     }
   }
 }
@@ -110,6 +118,18 @@ for (const [i, s] of FORMS.entries()) assert.ok(await compare(s, DOCS, 'form ' +
   assert.ok(await compare(objs, docs.concat([{ e: { a: 1 } }, { c: [0] }, { e: { a: 2 } }, { c: [-0] }]), 'object enum and const'))
 }
 
+// dependentRequired and dependentSchemas are triggered by an own key only: an
+// inherited one stays out even on an object whose own `__proto__` property
+// makes it look plain to the prototype read.
+{
+  const spoof = Object.create({ a: 1 }); Object.defineProperty(spoof, '__proto__', { value: Object.prototype })
+  const docs = [spoof, { a: 1 }, { a: undefined }, { a: 1, b: undefined }, { a: 1, b: 2 }]
+  for (const schema of [{ dependentRequired: { a: ['b'] } }, { dependentSchemas: { a: false } }]) {
+    assert.ok(await compare(schema, docs, 'an inherited trigger'))
+    assert.ok(loadTable(tableModule(schema, {})).isValid(spoof), 'an inherited trigger applies nothing')
+  }
+}
+
 // Coverage must not shrink unnoticed.
 assert.ok(taken >= 1295, `the table took ${taken} suite groups`)
-console.log(`ok: the table backend, as a module and as a plan over the wire, answers as the module writer on ${taken} of ${groups} suite groups and ${FORMS.length} forms (${cases} cases)`)
+console.log(`ok: the table backend, as a module and as a plan over the wire, answers as the module writer on ${taken} of ${groups} suite groups and ${FORMS.length} forms (${cases} cases; ${unplanned} runs with a pattern for the linear engine have a module and no plan)`)

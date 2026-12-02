@@ -288,7 +288,56 @@ const esbuild = require('esbuild')
 // 63040 (63032 measured): the removal pass and the defaults module load only
 // for a schema with a closed object in its text, which kept 0.25 ms off a
 // server's first validated request; 56 bytes.
-const BUDGET = 63040
+// 63064 (63059 measured): deep equality (enum, const, uniqueItems) reads the
+// enumerable own keys of both sides, so an object with a non-enumerable key no
+// longer compares differently by argument order; 27 bytes.
+// 63090 (63083 measured): a lone high surrogate counts as its own code
+// point, and length bounds stop scanning once decided; 51 bytes.
+// 63110 (63103 measured): the defaults, removal and coercion passes resolve a
+// relative $ref at its document's base, not by path suffix, so they no longer
+// act on a different registered document; 71 bytes.
+// 63180 (63171 measured): the three fixes above together in one tree.
+// 63210 (63202 measured): a validator with a preprocess pass answers its
+// buffer APIs through validate() unless the Node entry says its defaults
+// cannot change a verdict; 31 bytes, the check itself left out of lite.
+// 63350 (63345 measured): a schema holding a value JSON cannot carry gets a
+// compile cache key of its own, read from the normalization walk; 174 bytes.
+// 63230 (63226 measured): Validator.fromStandalone fills defaults from the
+// documents given through `schemas` and before every verdict, as a Validator
+// does; 55 bytes.
+// 63440 (63434 measured): the sweep's fixes together in one tree.
+// 63590 (63579 measured): a $ref that resolves to nothing, reached under not,
+// an if condition, a oneOf branch, a contains with maxContains or unevaluated*,
+// ends the whole validation instead of failing in place, which there could
+// accept; 408 bytes.
+// 63870 (63853 measured): the sweep's fixes and the unresolved $ref
+// fix together in one tree.
+// 63180 (63173 measured): the patternFallback option (issue #131): one
+// optional hook argument through the interpreted engine's pattern compile, a
+// key matcher for the defaults and removal passes, and the refusal that names
+// the import; the option itself is in lib/pattern-fallback.js, which lite
+// carries only when ata-validator/pattern-fallback is imported; 141 bytes.
+// 64030 (64016 measured): the sweep's fixes, the unresolved $ref fix
+// and the patternFallback option together in one tree.
+// 63500 (63479 measured): Validator.fromStandalone lives with the loader of
+// built modules (lib/aot.browser.js), which lite does not carry since it
+// refuses the method, and the choice between the native walker and validate()
+// for the buffer APIs lives in lib/buffer-gate.js, whose browser twin only
+// throws; 537 bytes less.
+// 63540 (63527 measured): under v1 a `$dynamicRef` written as a bare anchor
+// name is read as that fragment (lib/interpreter-core.js dynamicRefUri), as
+// the suite at e2a68a1 writes it, and the buffer APIs route that spelling
+// through validate(); 48 bytes.
+// 63380 (63372 measured): the native error table is registered by the
+// addon's loader, so its stand-in is gone, and the core takes its platform
+// files from this entry instead of requiring them; 162 bytes less.
+// 64030 (64010 measured): uniqueItems under hash collisions settles a
+// bucket past 64 after the loop, pairwise up to 80 and by a sort over a total
+// order past that (lib/unique-items.js), 617 bytes; dependentRequired and
+// dependentSchemas read a key holding undefined as required does, one more
+// read at each place the interpreter and the plans test the trigger or a
+// required name, 38 bytes on top.
+const BUDGET = 64030
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

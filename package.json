@@ -1,6 +1,6 @@
 {
   "name": "ata-validator",
-  "version": "1.65.0",
+  "version": "1.66.1",
   "description": "JSON Schema validator that compiles to plain JavaScript, still runs where code generation is blocked, and can be compiled away at build time. Passes the full official test suite.",
   "type": "commonjs",
   "main": "index.js",
@@ -120,6 +120,11 @@
       "import": "./codegen.mjs",
       "require": "./codegen.js"
     },
+    "./pattern-fallback": {
+      "types": "./pattern-fallback.d.ts",
+      "import": "./pattern-fallback.mjs",
+      "require": "./pattern-fallback.js"
+    },
     "./kernels": {
       "import": "./lib/kernels/index.mjs"
     },
@@ -143,6 +148,8 @@
   "sideEffects": [
     "./codegen.js",
     "./codegen.mjs",
+    "./pattern-fallback.js",
+    "./pattern-fallback.mjs",
     "./lib/aot-mark.js",
     "./index.aot.js",
     "./index.aot.mjs",
@@ -153,6 +160,7 @@
     "ata": "bin/ata.js"
   },
   "browser": {
+    "./lib/host.js": "./lib/host.browser.js",
     "./lib/native-load.js": "./lib/native-load.browser.js",
     "./lib/native-attach.js": "./lib/native-attach.browser.js",
     "./lib/error-runtime.js": "./lib/error-runtime.browser.js",
@@ -161,11 +169,11 @@
     "./lib/interpreter.js": "./lib/interpreter.browser.js",
     "./lib/aot-order.js": false,
     "./lib/compiled-defaults.js": "./lib/compiled-defaults.browser.js",
-    "./lib/native-message.js": "./lib/native.browser.js",
     "./lib/native-codes.js": "./lib/native.browser.js",
     "./lib/email-literal.js": false,
     "./lib/native-positions.js": "./lib/native.browser.js",
-    "./lib/idna.js": "./lib/idna.browser.js"
+    "./lib/idna.js": "./lib/idna.browser.js",
+    "./lib/defaults-safety.js": false
   },
   "scripts": {
     "prepublishOnly": "node tests/test_pack_purity.js && ATA_ALLOW_DOC_PLACEHOLDERS=1 node scripts/check-doc-coverage.js && node tests/test_error_codes_lock.js && node tests/test_safe_regex_embed.js && node tests/test_version_sync.js",
@@ -284,16 +292,19 @@
     "LICENSE",
     "codegen.js",
     "codegen.mjs",
-    "codegen.d.ts"
+    "codegen.d.ts",
+    "pattern-fallback.js",
+    "pattern-fallback.mjs",
+    "pattern-fallback.d.ts"
   ],
   "optionalDependencies": {
-    "@ata-validator/native-darwin-arm64": "1.65.0",
-    "@ata-validator/native-darwin-x64": "1.65.0",
-    "@ata-validator/native-linux-arm64-gnu": "1.65.0",
-    "@ata-validator/native-linux-arm64-musl": "1.65.0",
-    "@ata-validator/native-linux-x64-gnu": "1.65.0",
-    "@ata-validator/native-linux-x64-musl": "1.65.0",
-    "@ata-validator/native-win32-x64": "1.65.0"
+    "@ata-validator/native-darwin-arm64": "1.66.1",
+    "@ata-validator/native-darwin-x64": "1.66.1",
+    "@ata-validator/native-linux-arm64-gnu": "1.66.1",
+    "@ata-validator/native-linux-arm64-musl": "1.66.1",
+    "@ata-validator/native-linux-x64-gnu": "1.66.1",
+    "@ata-validator/native-linux-x64-musl": "1.66.1",
+    "@ata-validator/native-win32-x64": "1.66.1"
   },
   "peerDependencies": {
     "yaml": "^2.0.0"

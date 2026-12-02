@@ -22,7 +22,9 @@
 //   node scripts/gate.js                     the official suite, every dialect
 //   node scripts/gate.js --schemastore <dir> SchemaStore's samples as well
 //   node scripts/gate.js --paths a,b         only these paths
+//   node scripts/gate.js --json <file>       the counts as JSON as well
 //
+// scripts/gate-report.js writes docs/correctness-report.md from --json.
 // tests/test_gate_suite.js runs the first form in `npm test`.
 
 const fs = require('node:fs');
@@ -133,7 +135,9 @@ const KNOWN = {};
 const KNOWN_ORDER = [
   // A $ref to an embedded resource that holds a $dynamicRef: the errors name
   // paths in two resources, and neither engine has a rank for them.
-  'unevaluatedItems with $dynamicRef',
+  'unevaluatedItems with $dynamicRef (2020-12)',
+  // Its v1 twin, written with the bare anchor name v1 uses.
+  'v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef',
 ];
 
 const clone = (d) => (d === undefined ? d : structuredClone(d));
@@ -185,7 +189,7 @@ async function check(label, schema, docs, stats, report, only) {
       let want; let got; let ok;
       try { want = ref.validate(a); } catch { continue; }
       try { got = p.validate(b); ok = p.isValid(clone(d)); } catch (e) { st.threw++; st.diffs++; if (report.length < 40) report.push(`${name} | ${label} | threw on ${show(d)}: ${String(e && e.message).slice(0, 160)}`); continue; }
-      const fail = (what) => { if (KNOWN[tag] !== undefined || (what.startsWith('errors') && KNOWN_ORDER.some((x) => label.endsWith(x)))) { st.known = (st.known || 0) + 1; return; } st.diffs++; const k = `${name} | ${what.split(/[:\n]/)[0]} | ${tag}`; stats.kinds[k] = (stats.kinds[k] || 0) + 1; if (!stats.first[k]) stats.first[k] = `${label} | ${what} | ${show(d)}`; };
+      const fail = (what) => { if (KNOWN[tag] !== undefined || (what.startsWith('errors') && KNOWN_ORDER.some((x) => label.endsWith(x)))) { st.known = (st.known || 0) + 1; stats.knownSeen.push({ path: name, label, tag, what: what.split(/[:\n]/)[0] }); return; } st.diffs++; const k = `${name} | ${what.split(/[:\n]/)[0]} | ${tag}`; stats.kinds[k] = (stats.kinds[k] || 0) + 1; if (!stats.first[k]) stats.first[k] = `${label} | ${what} | ${show(d)}`; };
       if (got.valid !== want.valid || ok !== want.valid) { fail(`verdict: Validator ${want.valid}, validate ${got.valid}, isValid ${ok}`); continue; }
       if (!want.valid) {
         if (P.abort && got.errors.length === 1 && got.errors[0].code === 'ATA9000') st.abort++;
@@ -208,25 +212,22 @@ async function check(label, schema, docs, stats, report, only) {
 }
 const show = (d) => { let t; try { t = JSON.stringify(d); } catch { t = undefined; } return (t === undefined ? String(d) : t).slice(0, 100) + (d && typeof d === 'object' ? ' keys ' + JSON.stringify(Object.keys(d)).slice(0, 40) : ''); };
 
-const DIALECTS = { 'draft2020-12': 'https://json-schema.org/draft/2020-12/schema', 'draft2019-09': 'https://json-schema.org/draft/2019-09/schema', draft7: 'http://json-schema.org/draft-07/schema#', draft6: 'http://json-schema.org/draft-06/schema#', draft4: 'http://json-schema.org/draft-04/schema#', v1: 'https://json-schema.org/v1' };
+// The official suite through tests/suite-loader.js, the one file that knows
+// its layout. The loader gives each schema its dialect's $schema, as
+// tests/run_suite.js does: a case's schema rarely declares its own.
+const SUITE = require(path.join(ROOT, 'tests/suite-loader'));
 async function suite(stats, report, only) {
-  const S = path.join(ROOT, 'tests/suite/tests');
-  // The dialects this package reads (draft3 and draft-next are in the suite and are not among them).
+  if (!SUITE.HAVE_SUITE) return;
+  // The dialects this package reads (draft3 is in the suite and is not among them).
   for (const dialect of ['draft2020-12', 'draft2019-09', 'draft7', 'draft6', 'draft4', 'v1']) {
-    if (!fs.existsSync(path.join(S, dialect))) continue;
-    // optional/non-bmp-regex.json: patterns read in unicode mode (issue #94).
-    for (const sub of ['', 'optional/format', 'optional/non-bmp-regex.json']) {
-      let dir = path.join(S, dialect, sub);
-      let names;
-      if (sub.endsWith('.json')) { if (!fs.existsSync(dir)) continue; names = [path.basename(dir)]; dir = path.dirname(dir); }
-      else { if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue; names = fs.readdirSync(dir).filter((x) => x.endsWith('.json')); }
-      for (const f of names) {
-        for (const g of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-          if (JSON.stringify(g.schema).includes('localhost:1234')) continue;
-          // The dialect is said, as tests/run_suite.js says it: a group's schema rarely declares its own.
-          const schema = g.schema !== null && typeof g.schema === 'object' && !Array.isArray(g.schema) && !('$schema' in g.schema) ? { $schema: DIALECTS[dialect], ...g.schema } : g.schema;
-          await check(`${dialect}/${sub && !sub.endsWith('.json') ? sub + '/' : sub ? 'optional/' : ''}${f}: ${g.description}`, schema, g.tests.map((t) => t.data), stats, report, only);
-        }
+    // Every case at the top level, format assertion cases included; the format
+    // assertion cases of optional/; and optional/non-bmp-regex.json, patterns
+    // read in unicode mode (issue #94).
+    for (const sel of [{ which: 'all' }, { dir: 'optional', which: 'assertion' }, { dir: 'optional', only: (f) => f === 'non-bmp-regex.json' }]) {
+      for (const g of SUITE.cases(dialect, sel)) {
+        // No registry goes in: a case that needs an external document is left out.
+        if (g.externalSchemas || JSON.stringify(g.schema).includes('localhost:1234')) continue;
+        await check(`${dialect}/${g.file}: ${g.description}`, g.schema, g.tests.map((t) => t.data), stats, report, only);
       }
     }
   }
@@ -266,7 +267,7 @@ async function schemastore(root, stats, report, only) {
 
 async function run(opts) {
   await loadIr();
-  const stats = { schemas: 0, paths: {}, kinds: {}, first: {} }; const report = [];
+  const stats = { schemas: 0, paths: {}, kinds: {}, first: {}, knownSeen: [] }; const report = [];
   const only = opts.paths ? new Set(opts.paths) : null;
   EVERY = opts.every > 1 ? opts.every : 1; SEEN = 0;
   if (opts.suite !== false) await suite(stats, report, only);
@@ -284,13 +285,60 @@ function summary({ stats, report }) {
   return lines.join('\n');
 }
 
-module.exports = { run, summary, PATHS };
+// Which native engine this process can load, and what it found and refused.
+// The gate has no path of its own for the buffer APIs; with an engine loaded,
+// the JSON text path hands long text to it.
+function nativeState() {
+  const { env } = require(path.join(ROOT, 'lib/env'));
+  if (env('ATA_NO_NATIVE')) return { loaded: false, noNative: true, found: [] };
+  const loadNative = require(path.join(ROOT, 'lib/native-load'));
+  const names = [...new Set([false, true].map((musl) => loadNative.nativePackageName(process.platform, process.arch, musl)).filter(Boolean))];
+  const found = [];
+  const probe = (source, load) => { try { const b = load(); found.push({ source, version: typeof b.version === 'function' ? b.version() : null }); } catch {} };
+  for (const n of names) probe(n, () => require(n));
+  probe('local build', () => require(path.join(ROOT, 'build', 'Release', 'ata.node')));
+  const loaded = loadNative() !== null;
+  const used = loaded ? found.find((f) => f.version === ATA_VERSION) : undefined;
+  return { loaded, noNative: false, source: used ? used.source : null, found };
+}
+
+// What `--json <file>` writes: every count the summary prints, by path, and
+// what the run was given, for scripts/gate-report.js.
+function record({ stats, report }, opts) {
+  const fieldsName = (f) => (f === RICH ? 'rich' : f === MODULE ? 'module' : 'plain');
+  return {
+    format: 'ata-gate/1',
+    ata: ATA_VERSION,
+    node: process.version,
+    platform: process.platform,
+    arch: process.arch,
+    native: nativeState(),
+    given: { suite: opts.suite !== false, schemastore: opts.schemastore || null, paths: opts.paths || null, every: opts.every > 1 ? opts.every : 1 },
+    schemas: stats.schemas,
+    paths: Object.entries(stats.paths).map(([name, s]) => {
+      const P = PATHS[name];
+      return { name, fields: fieldsName(P.fields), ordered: P.ordered !== false, abortAllowed: !!P.abort, json: !!P.json, fills: !!P.fills, taken: s.taken, declined: s.declined, docs: s.docs, diffs: s.diffs, threw: s.threw, abort: s.abort, known: s.known || 0, unordered: s.unordered || 0 };
+    }),
+    kinds: Object.entries(stats.kinds).sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({ kind, n, first: stats.first[kind] })),
+    report,
+    known: Object.keys(KNOWN),
+    knownOrder: KNOWN_ORDER.slice(),
+    knownSeen: stats.knownSeen,
+  };
+}
+
+// `loadIr` and `cleanup` are for a test that builds PATHS on schemas of its
+// own: the first loads what the ir paths need, the second removes the
+// temporary directory the module paths write to, as run() does.
+module.exports = { run, summary, PATHS, loadIr, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
 
 if (require.main === module) {
   const argv = process.argv.slice(2);
   const arg = (n) => { const i = argv.indexOf(n); return i === -1 ? undefined : argv[i + 1]; };
-  run({ schemastore: arg('--schemastore'), paths: arg('--paths') ? arg('--paths').split(';') : undefined, suite: !argv.includes('--no-suite'), every: Number(arg('--every')) || 1 }).then((r) => {
+  const opts = { schemastore: arg('--schemastore'), paths: arg('--paths') ? arg('--paths').split(';') : undefined, suite: !argv.includes('--no-suite'), every: Number(arg('--every')) || 1 };
+  run(opts).then((r) => {
     console.log(summary(r));
+    if (arg('--json')) fs.writeFileSync(arg('--json'), JSON.stringify(record(r, opts), null, 2) + '\n');
     const bad = Object.values(r.stats.paths).reduce((n, s) => n + s.diffs + s.threw, 0);
     process.exit(bad === 0 ? 0 : 1);
   }, (e) => { console.error(e); process.exit(2); });

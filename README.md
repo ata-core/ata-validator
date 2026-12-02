@@ -101,7 +101,7 @@ The `ata-validator` package itself is pure JavaScript. The native accelerator (s
 npm install ata-validator --omit=optional
 ```
 
-or set `ATA_NO_NATIVE=1` at runtime. Typical schemas compile to specialized JS; shapes the compiler cannot represent (some `$dynamicRef`, cyclic `$ref`, unusual keyword interactions) fall back to an interpreted engine, so every schema validates in every environment. The pure-JS setup scores the same on the official suite as the native one, 1300 of 1300 Draft 2020-12 cases. The buffer and parallel APIs (`isValid` on raw buffers, `isValidPrepadded`, `isValidNDJSON`, `isValidParallel`, `countValid`, `batchIsValid`, `validateAndParse`) work without the addon too, answering through the same checks as `isValidJSON()`, slower than the addon: 177 ns against 92 for a small document on Node 25. In a browser, which has no `Buffer`, they throw and name the methods to use instead.
+or set `ATA_NO_NATIVE=1` at runtime. Typical schemas compile to specialized JS; shapes the compiler cannot represent (some `$dynamicRef`, cyclic `$ref`, unusual keyword interactions) fall back to an interpreted engine, so every schema validates in every environment. The pure-JS setup scores the same on the official suite as the native one, 1319 of 1319 Draft 2020-12 cases. The buffer and parallel APIs (`isValid` on raw buffers, `isValidPrepadded`, `isValidNDJSON`, `isValidParallel`, `countValid`, `batchIsValid`, `validateAndParse`) work without the addon too, answering through the same checks as `isValidJSON()`, slower than the addon: 177 ns against 92 for a small document on Node 25. In a browser, which has no `Buffer`, they throw and name the methods to use instead.
 
 In Cloudflare Workers and Vercel Edge, where generated code cannot run, `ata-validator`
 resolves to an entry without the code generator through the `workerd` and `edge-light` export
@@ -128,9 +128,9 @@ re-exports the npm one at the same version, and CI runs the official suite under
 details, and what Deno Deploy's refusal of dynamic code means for it, are in
 [docs/edge-runtimes.md](docs/edge-runtimes.md).
 
-Those four agree with `validate()` on all 3374 cases of the Draft 2020-12, draft-07 and v1 suites, the three dialects the buffer-path differential runs. The native walker behind them does not handle every shape (`contains`, `unevaluatedProperties`, `patternProperties`, tuple `items`, cross-document `$ref`, a few formats), so for schemas using one of those the buffer APIs parse the bytes and answer through `validate()`; the list is in `lib/buffer-gate.js`. Typical request schemas stay on the zero-copy path. `npm test` holds the disagreement count at zero.
+Those four agree with `validate()` on all 3581 cases of the Draft 2020-12, draft-07 and v1 suites, the three dialects the buffer-path differential runs. The native walker behind them does not handle every shape (`contains`, `unevaluatedProperties`, `patternProperties`, tuple `items`, cross-document `$ref`, a few formats), so for schemas using one of those the buffer APIs parse the bytes and answer through `validate()`; the list is in `lib/buffer-gate.js`. Typical request schemas stay on the zero-copy path. `npm test` holds the disagreement count at zero.
 
-Where `new Function` is refused altogether, on Cloudflare Workers, Deno Deploy or under a strict Content-Security-Policy, ata drops to the interpreted engine and scores the same 1300 of 1300 with code generation blocked. No flags, and on Workers no `nodejs_compat` either. See [docs/edge-runtimes.md](docs/edge-runtimes.md). Where generated code runs but slowly, as in an ahead-of-time compiled Bun executable, a module from `ata build` is plain JavaScript that imports nothing and calls no `new Function`: on Bun 1.4.0, import plus a first validation takes 0.66 ms with such a module against 10.70 ms with the runtime compiler (medians of 21 runs). [docs/proof-no-code-generation.md](docs/proof-no-code-generation.md) runs one schema in five of these places, Workers and a CSP page included, and shows the same answers from each.
+Where `new Function` is refused altogether, on Cloudflare Workers, Deno Deploy or under a strict Content-Security-Policy, ata drops to the interpreted engine and scores the same 1319 of 1319 with code generation blocked. No flags, and on Workers no `nodejs_compat` either. See [docs/edge-runtimes.md](docs/edge-runtimes.md). Where generated code runs but slowly, as in an ahead-of-time compiled Bun executable, a module from `ata build` is plain JavaScript that imports nothing and calls no `new Function`: on Bun 1.4.0, import plus a first validation takes 0.66 ms with such a module against 10.70 ms with the runtime compiler (medians of 21 runs). [docs/proof-no-code-generation.md](docs/proof-no-code-generation.md) runs one schema in five of these places, Workers and a CSP page included, and shows the same answers from each.
 
 Node has a switch for exactly that environment, so this takes thirty seconds to check for yourself, on ata or on whatever you use today:
 
@@ -659,12 +659,30 @@ const v = new Validator(schema, {
   schemas: [otherSchema],  // cross-schema $ref registry
   abortEarly: true,        // skip detailed error collection on failure (~4x faster on invalid data)
   engine: 'interpreter',   // eval-free interpreted engine only: for a schema from outside the trust boundary
+  patternFallback: 'reject', // refuse a pattern the linear-time engine cannot run, instead of a RegExp that can backtrack
 });
 ```
 
 `abortEarly` returns a shared `{ valid: false, errors: [{ message: 'validation failed' }] }` on failure instead of running the detailed error collector. Useful when the caller only needs a pass/fail decision (Fastify route guards, high-throughput gatekeepers, request rejection at the edge).
 
 `engine: 'interpreter'` keeps one validator off code generation: no `new Function`, no shared compile cache, the interpreted engine answers every call. The default turns a schema into JavaScript source, which is the right trade for a schema you wrote; a schema that arrives at runtime from a plugin or a tenant is input, and this option validates against it without ever executing anything derived from it. Same verdict, higher per-call cost; `ATA_FORCE_NAPI=1` does the same for a whole process.
+
+`patternFallback` decides what happens to a `pattern`, `patternProperties` key or `propertyNames` pattern that ata cannot show to run in linear time: one its linear-time regex engine cannot represent (a backreference, a lookaround, `\B`, `\c`, `\k`, a Unicode property escape, counted repeats past the engine's budget) and that is not proven linear on the platform RegExp either, the proof the code generator uses. `^\p{L}+$` is proven and runs as before; `^(\p{L}+)+$` is not. By default (`'platform'`) such a pattern runs on the platform RegExp, which can backtrack. `'reject'` makes the constructor throw, with the pattern and where it sits in the schema:
+
+```javascript
+new Validator({ properties: { a: { pattern: '^(a+)+\\1$' } } }, { patternFallback: 'reject' })
+// Error: patternFallback: the pattern "^(a+)+\\1$" at #/properties/a/pattern is outside
+// the linear-time engine and would run on a RegExp that can backtrack
+```
+
+A function hands those patterns to a matcher of your own, such as a binding to RE2. It is called once per pattern when the validator is built, with the pattern and the flags the RegExp would use, and returns an object whose `test(input)` returns a boolean; anything else throws. That validator then answers on the interpreted engine on every entry point, the buffer methods included:
+
+```javascript
+const RE2 = require('re2');
+const v = new Validator(toolSchema, { patternFallback: (source, flags) => new RE2(source, flags) });
+```
+
+Patterns the linear engine runs are not affected, and with no such pattern in the schema a validator compiles as it would without the option. The schema is scanned when the validator is built, every object in it, `default`, `const` and `enum` values included, since a `$ref` can point anywhere. The Node entry carries the option; a bundle for a page or a Worker adds it with `import 'ata-validator/pattern-fallback'` once (3442 bytes gzipped in a Workers bundle, 3393 in a browser bundle, most of it the linearity proof) and refuses it without that import. `ata build --pattern-fallback reject` and `build({ patternFallback: 'reject' })` fail an input with such a pattern. A function cannot be written into a compiled module, so `ata build`, the bundle methods and `Validator.fromStandalone()` throw for one.
 
 ### Build-time compile (`ata compile`)
 
@@ -1098,7 +1116,7 @@ Copy-paste recipes for the common frameworks. Most need 10-20 lines of glue. See
 
 ### Dialects
 
-`$schema` selects the dialect. Draft 2020-12 is the default; draft-07, draft-06, draft-04 and Draft 2019-09 are rewritten to the 2020-12 spelling on the way in (draft-06 as draft-07 without `if`/`then`/`else`, draft-04 as draft-06 with `id` for `$id` and without `const`, `contains` and `propertyNames`, 2019-09's tuple `items` and `$recursiveRef` as `prefixItems` and `$dynamicRef`); and `https://json-schema.org/v1` (or the dated `https://json-schema.org/v1/2026`) selects JSON Schema v1. The official suite passes in full on all six: 1300 of 1300 on 2020-12, 1259 of 1259 on 2019-09, 927 of 927 on draft-07, 839 of 839 on draft-06, 616 of 616 on draft-04 and 1147 of 1147 on v1, with code generation allowed and blocked. Draft-03 and earlier are not supported; draft-04's boolean `exclusiveMinimum`/`exclusiveMaximum` is read wherever it appears.
+`$schema` selects the dialect. Draft 2020-12 is the default; draft-07, draft-06, draft-04 and Draft 2019-09 are rewritten to the 2020-12 spelling on the way in (draft-06 as draft-07 without `if`/`then`/`else`, draft-04 as draft-06 with `id` for `$id` and without `const`, `contains` and `propertyNames`, 2019-09's tuple `items` and `$recursiveRef` as `prefixItems` and `$dynamicRef`); and `https://json-schema.org/v1` (or the dated `https://json-schema.org/v1/2026`) selects JSON Schema v1. The official suite passes in full on all six: 1319 of 1319 on 2020-12, 1292 of 1292 on 2019-09, 972 of 972 on draft-07, 878 of 878 on draft-06, 672 of 672 on draft-04 and 1290 of 1290 on v1, with code generation allowed and blocked. Draft-03 and earlier are not supported; draft-04's boolean `exclusiveMinimum`/`exclusiveMaximum` is read wherever it appears.
 
 Two things differ under v1. `propertyDependencies` selects a subschema by the value of a property rather than by its presence, which is what `dependentSchemas` does. And `$dynamicRef` no longer requires bookending: the reference resolves through the dynamic scope whether or not the schema it first lands on carries a matching `$dynamicAnchor`, so the outermost matching anchor still in scope wins. Everything else ata implements is identical under both dialects, so a schema that declares no `$schema` behaves exactly as before.
 
@@ -1110,7 +1128,7 @@ Both are implemented in the interpreted engine, so a v1 schema that uses `$dynam
 
 ### Known limitations
 
-Running the whole Draft 2020-12 suite with nothing excluded, `format` and `default` under specification semantics (`assertFormat: false`, `useDefaults: false`), gives 1300 of 1300 cases. Draft 2019-09 gives 1259 of 1259, draft 7 927 of 927, draft-06 839 of 839, draft-04 616 of 616. The v1 dialect gives 1147 of 1147. `npm run test:suite` reproduces all six.
+Running the whole Draft 2020-12 suite with nothing excluded, `format` and `default` under specification semantics (`assertFormat: false`, `useDefaults: false`), gives 1319 of 1319 cases. Draft 2019-09 gives 1292 of 1292, draft 7 972 of 972, draft-06 878 of 878, draft-04 672 of 672. The v1 dialect gives 1290 of 1290. `npm run test:suite` reproduces all six. The suite's format-assertion cases, run with `assertFormat: true`, pass in full on the five released dialects (763, 751, 683, 340 and 239 cases). Under v1, 737 of 745 pass. The other 8 ask `date-time` to take RFC 9557 suffixes such as `[Europe/London]`, which the v1 specification added and then removed again (json-schema-spec#1800); ata follows the specification. These figures are for the suite at `e2a68a1`.
 
 Areas that remain deliberate scope decisions for 1.x:
 

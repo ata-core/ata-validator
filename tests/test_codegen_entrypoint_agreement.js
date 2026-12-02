@@ -21,8 +21,6 @@
 // they answer differently on the same schema. Any two that both agree to compile
 // a schema must agree about every instance of it.
 
-const fs = require('fs')
-const path = require('path')
 const {
   compileToJS,
   compileToJSCodegen,
@@ -30,34 +28,10 @@ const {
   compileToJSCodegenWithErrors,
 } = require('../lib/js-compiler.js')
 
-const DIALECTS = {
-  'draft2020-12': 'https://json-schema.org/draft/2020-12/schema',
-  draft7: 'http://json-schema.org/draft-07/schema#',
-  v1: 'https://json-schema.org/v1',
-}
+const suite = require('./suite-loader')
+const DIALECTS = ['draft2020-12', 'draft7', 'v1']
 
 const VALID_RESULT = { valid: true, errors: [] }
-
-// The suite serves its remote schemas from http://localhost:1234/<relative path>.
-function loadRemotes() {
-  const registry = new Map()
-  ;(function collect(dir, prefix) {
-    if (!fs.existsSync(dir)) return
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name)
-      if (entry.isDirectory()) collect(full, prefix + entry.name + '/')
-      else if (entry.name.endsWith('.json')) {
-        try {
-          registry.set(
-            'http://localhost:1234/' + prefix + entry.name,
-            JSON.parse(fs.readFileSync(full, 'utf8')),
-          )
-        } catch {}
-      }
-    }
-  })(path.join(__dirname, 'suite/remotes'), '')
-  return registry
-}
 
 // Each entry point returns a different shape. Normalise to a boolean verdict,
 // or null when the call declined or could not answer on its own.
@@ -116,27 +90,21 @@ const ENTRY_POINTS = [
   },
 ]
 
-const remotes = loadRemotes()
 const disagreements = []
 let compiled = 0
 let declined = 0
 let checked = 0
 
-for (const [dialect, uri] of Object.entries(DIALECTS)) {
-  const dir = path.join(__dirname, 'suite/tests', dialect)
-  if (!fs.existsSync(dir)) continue
-
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
-    const groups = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'))
-
-    for (const group of groups) {
+for (const dialect of suite.HAVE_SUITE ? DIALECTS : []) {
+  for (const { file, cases } of suite.files(dialect)) {
+    for (const group of cases) {
       if (typeof group.schema !== 'object' || group.schema === null) continue
 
-      // The suite states the dialect by directory rather than in every schema.
-      const schema = '$schema' in group.schema ? group.schema : { ...group.schema, $schema: uri }
-
-      const map = new Map(remotes)
-      for (const id in group.registry || {}) map.set(id, group.registry[id])
+      // The loader has put the dialect in, and each case has its own external
+      // documents: the same retrieval URI can mean different documents in
+      // different cases.
+      const schema = group.schema
+      const map = suite.registryMap(group)
 
       // Build every entry point that agrees to take this schema.
       const built = []
@@ -180,6 +148,54 @@ for (const [dialect, uri] of Object.entries(DIALECTS)) {
             answers: answers.map((a) => `${a.name}=${a.valid}`).join('  '),
             expected: test.valid,
             schema: JSON.stringify(schema).slice(0, 150),
+          })
+        }
+      }
+    }
+  }
+}
+
+// References inside a registered document, reached through another one. Every
+// entry point once agreed here, on true: the reference that cannot be resolved
+// emitted no check in each of them that compiled, so agreement between them
+// showed nothing. These are held to the interpreted engine's answer as well.
+{
+  const { Validator } = require('..')
+  const doc = (ref) => ({ $id: 'https://example.com/agree/a.json', type: 'object', properties: { p: { $ref: ref } } })
+  const groups = [
+    ['unresolved relative pointer', doc('missing.json#/definitions/x'), []],
+    ['unresolved absolute pointer', doc('https://example.com/agree/missing.json#/definitions/x'), []],
+    ['pointer missing in a registered target', doc('missing.json#/definitions/zz'), [{ $id: 'https://example.com/agree/missing.json', definitions: { x: { type: 'string' } } }]],
+    ['file name matching another host', doc('b.json'), [{ $id: 'https://other.org/agree/b.json', type: 'string' }]],
+    ['mdxlintrc shape', { $schema: 'http://json-schema.org/draft-07/schema#', $id: 'https://example.com/agree/mdxlintrc.json', properties: { plugins: { $ref: 'remarkrc.json#/properties/plugins' } } }, []],
+  ]
+  // A fragment-only reference two documents from the root, which has a
+  // definition of that name and b.json does not.
+  groups.push(['local pointer two documents away', { $id: 'https://example.com/agree/a.json', properties: { p: { $ref: 'https://example.com/agree/b.json' } } },
+    [{ $id: 'https://example.com/agree/b.json', properties: { r: { $ref: '#/definitions/nope' } } }],
+    { definitions: { nope: { type: 'number' } }, properties: { q: { $ref: 'https://example.com/agree/a.json' } } }])
+  for (const [description, target, extra, root] of groups) {
+    const schema = root || { $ref: target.$id }
+    const map = new Map([[target.$id, target], ...extra.map((d) => [d.$id, d])])
+    const interp = new Validator(schema, { schemas: [target, ...extra], engine: 'interpreter' })
+    const docs = [{ p: 1 }, { p: 's' }, { plugins: 42 }, {}, { q: { p: { r: 1 } } }]
+    for (const entry of ENTRY_POINTS) {
+      let fn
+      try { fn = entry.build(schema, map) } catch { declined++; continue }
+      if (typeof fn !== 'function') { declined++; continue }
+      compiled++
+      for (const data of docs) {
+        let v
+        try { v = entry.verdict(fn, data) } catch { continue }
+        if (v === null) continue
+        checked++
+        const expected = interp.validate(data).valid
+        if (v !== expected) {
+          disagreements.push({
+            where: `registered documents :: ${description} :: ${JSON.stringify(data)}`,
+            answers: `${entry.name}=${v}  interpreter=${expected}`,
+            expected,
+            schema: JSON.stringify(target).slice(0, 150),
           })
         }
       }

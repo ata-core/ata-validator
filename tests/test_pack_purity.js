@@ -352,6 +352,61 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // members and the values under patternProperties, additionalProperties and
 // dependentSchemas (#116), lib/remove-additional.js and its notes.
 // Measured 664.7 KB.
-assert.ok(manifest.size < 666 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 668 KB for a silent accept fix, +1,476 B: references inside registered
+// documents resolved at their own base before code generation trusts them,
+// and the verdict and combined generators declining a reference they cannot
+// resolve. Measured 667.2 KB; 667.7 KB with the preprocess passes resolving
+// a relative $ref at its document's base and the cross-document cycle
+// declined (+508 B); 667.9 KB with a local definition re-entered on an
+// undetected cycle declined (+197 B).
+// 670 KB with the deep equality and code point fixes in the same release.
+// Measured 668.3 KB.
+// 672 KB with lib/defaults-safety.js, the static check that keeps a
+// validator's buffer APIs on the native walker when its defaults cannot
+// change a verdict. Measured 671.9 KB.
+// 675 KB with the sweep's fixes together in one tree. Measured 674.0 KB.
+// 671 KB for a silent accept fix, +2,363 B over that tree: a $ref that
+// resolves to nothing, reached where failing it in place could be inverted,
+// ends the whole validation (lib/negative-refs.js for the paths that cannot
+// end it). Measured 670.6 KB.
+// 677 KB with the sweep's fixes and the unresolved $ref fix together in
+// one tree. Measured 676.4 KB.
+// 671 KB with the patternFallback option (#131): lib/pattern-fallback.js,
+// the ata-validator/pattern-fallback entry, its types and its notes in the
+// README and the CHANGELOG. Measured 670.5 KB.
+// 682 KB with the sweep's fixes, the unresolved $ref fix and the
+// patternFallback option together in one tree. Measured 681.3 KB.
+// 674 KB with ata-validator/ir and ata-validator/kernels giving a pattern
+// the engine the Validator gives it: the linear engine as an ES module for
+// the modules the ir writes (lib/kernels/safe-re.mjs, a copy of
+// lib/safe-regex.js's engine without its comments, since the kernels reach
+// no CommonJS file), the interpreted engine's choice as one for the ir's
+// removeAdditional pass, and the code generator's choice in a file of its own
+// that both read (lib/pattern-choice.js). Measured 673.0 KB.
+// 689 KB with the sweep's fixes, the unresolved $ref fix, the
+// patternFallback option and the ir and kernels pattern engine together in
+// one tree. Measured 688.5 KB.
+// 690 KB with the code only some schemas or calls need read on first need
+// (lib/ref-bindings.js, Validator.fromStandalone in lib/aot.browser.js, the
+// buffer API choice in lib/buffer-gate.js): one file more, and moved code
+// packs a little worse apart. Measured 689.7 KB.
+// 695 KB with toOutput collecting annotations the way the suite's annotation
+// tests and Bowtie ask (pattern and additional properties, contains,
+// dependentSchemas, $ref and $dynamicRef, unevaluated*, unknown keywords),
+// in lib/output-format.js, which only a toOutput call loads. Measured 694.0 KB.
+// 697 KB with the core taking its platform files from the entry: lib/host.js,
+// its browser and edge forms, the buffer APIs' validate() path in a file of
+// its own (lib/buffer-slow.js) and lib/native-slot.js, five small files and
+// their notes, with the host written out in index.js, lite.js and
+// index.edge.js to keep their first read as it was, so a Workers bundle holds the same files however it is built.
+// Measured 696.97 KB (713,693 bytes).
+// 698 KB with the require() statements a bundler could drop written as a
+// binding and a call (11 sites). Measured 697.0 KB.
+// 703 KB with the uniqueItems collision settling in lib/unique-items.js and
+// its generated copies (lib/unique-items-source.js, lib/kernels/unique.mjs).
+// Measured 701.9 KB (718,780 bytes); 702.3 KB (719,153 bytes) with
+// dependentRequired and dependentSchemas reading a key holding undefined as
+// required does.
+assert.ok(manifest.size < 703 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

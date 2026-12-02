@@ -6,6 +6,15 @@
 // lib/codegen-engine.js, so that the edge entry (index.edge.js) and
 // ata-validator/lite can load the core without it.
 const core = require('./lib/validator-core.js');
+// What differs by platform, as lib/host.js has it. Written out here so a
+// process that requires the package reads one file less.
+const callable = (m) => (typeof m === 'function' ? m : m.default);
+core._internals.host = {
+  native: () => callable(require('./lib/native-load'))(),
+  attach: (self, native) => callable(require('./lib/native-attach.js'))(self, native),
+  installBufferApis: (self, name, native, keepsVerdict) => require('./lib/buffer-gate.js').installBufferApis(self, name, native, keepsVerdict),
+  interpreter: () => require('./lib/interpreter'),
+};
 const { env } = require('./lib/env');
 
 // Validation as the body arrives: `v.stream(opts)` is a record stream over the
@@ -28,6 +37,10 @@ const loadCodegen = () => {
   return engine;
 };
 core._setCodegenLoader(loadCodegen);
+// The patternFallback option, read when a validator asks for it.
+core._internals.pf = () => require('./lib/pattern-fallback.js');
+// Whether a preprocess pass can be left out of a buffer verdict.
+core._internals.kv = (v) => require('./lib/defaults-safety.js').keepsVerdict(v, core.Validator);
 const warm = setTimeout(loadCodegen, 0);
 if (typeof warm === 'object' && typeof warm.unref === 'function') warm.unref();
 
@@ -135,7 +148,8 @@ function attachSuggestions (errors, data) {
   }
   // AOT modules import nothing, so this is their only route to a frame. The
   // caller holds the original object and ran no preprocessing through here.
-  require('./lib/diagnostic-source').setDiagnosticSource(errors, { data, mutatesInput: false });
+  const source = require('./lib/diagnostic-source');
+  source.setDiagnosticSource(errors, { data, mutatesInput: false });
   return errors;
 }
 

@@ -1,6 +1,6 @@
 'use strict'
 
-// The official suite ships tests for the specification's own output format
+// The official suite shipped tests for the specification's own output format
 // under `tests/suite/output-tests/`, separate from the validation tests. They
 // check what a validator reports, not what it decides: the JSON Pointers in
 // `keywordLocation` and `instanceLocation`, and which annotations survive.
@@ -14,6 +14,10 @@
 // check is a validation of ata's output by ata, against a schema written by
 // the specification. The output schema for the release is registered first,
 // since the cases $ref it by URI.
+//
+// The unified suite layout dropped output-tests (upstream 8ef5253, #1221).
+// They are kept under tests/fixtures/output-tests as they were at 245a45a,
+// with the suite's license, so the checks below keep running.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -21,17 +25,12 @@ const assert = require('node:assert')
 const { Validator } = require('..')
 const { toOutput } = require('../lib/output-format')
 
-const SUITE = path.join(__dirname, 'suite', 'output-tests')
+const SUITE = path.join(__dirname, 'fixtures', 'output-tests')
 
 // `basic` is defined for these two. The v1 `list` format is deliberately not
 // run: it is still changing, and v1's own output schema does not define `list`
 // yet, so there is nothing stable to hold an implementation to.
 const DIALECTS = ['draft2019-09', 'draft2020-12']
-
-if (!fs.existsSync(SUITE)) {
-  console.log('output format: suite not checked out, skipped')
-  process.exit(0)
-}
 
 let passed = 0
 const failures = []
@@ -81,6 +80,30 @@ if (failures.length) {
   console.error(`FAIL output format: ${passed} of ${total} cases produce conforming output\n`)
   for (const f of failures) console.error('  ' + f + '\n')
   process.exit(1)
+}
+
+// lib/tools.mjs imports lib/output-format.js statically, so importing
+// index.bundle.mjs or index.browser.mjs in Node reads it. The annotation walk
+// (lib/output-format-impl.js) loads on the first toOutput call, not then.
+{
+  const { spawnSync } = require('node:child_process')
+  const { pathToFileURL } = require('node:url')
+  const root = path.resolve(__dirname, '..')
+  for (const entry of ['index.bundle.mjs', 'index.browser.mjs']) {
+    const src = `import { createRequire } from 'node:module'
+      const { Validator, toOutput } = await import(${JSON.stringify(pathToFileURL(path.join(root, entry)).href)})
+      const cache = createRequire(import.meta.url).cache
+      const loaded = () => Object.keys(cache).some((f) => f.endsWith('output-format-impl.js'))
+      const before = loaded()
+      const out = toOutput(new Validator({ type: 'object', title: 't' }), {})
+      console.log(JSON.stringify({ before, after: loaded(), out }))`
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8' })
+    assert.strictEqual(r.status, 0, r.stderr)
+    const { before, after, out } = JSON.parse(r.stdout.trim().split('\n').pop())
+    assert.strictEqual(before, false, `importing ${entry} loaded the output format's annotation walk`)
+    assert.strictEqual(after, true, `toOutput through ${entry} did not load lib/output-format-impl.js`)
+    assert.deepStrictEqual(out, { valid: true, annotations: [{ valid: true, keywordLocation: '/title', instanceLocation: '', annotation: 't' }] })
+  }
 }
 
 assert.ok(total > 0, 'no output tests were found to run')
