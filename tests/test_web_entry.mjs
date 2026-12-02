@@ -246,7 +246,7 @@ if (suite.HAVE_SUITE) {
   // The feature a refusal names is the one that ends it.
   {
     const { Validator: ByHint } = await import('../lib/core/entry.mjs?byhint')
-    for (const name of ['email', 'date-time', 'uuid', 'uri', 'uri-reference', 'iri', 'iri-reference', 'hostname', 'regex', 'json-pointer']) {
+    for (const name of ['email', 'date-time', 'uuid', 'uri', 'uri-reference', 'iri', 'iri-reference', 'hostname', 'regex', 'json-pointer', 'uri-template', 'relative-json-pointer', 'date', 'time', 'duration', 'ipv4', 'ipv6']) {
       const { Validator: One } = await import('../lib/core/entry.mjs?hint-' + name)
       const piece = /Validator\.use\((\w+)\)/.exec(call(() => new One({ format: name }).isValidObject('x')))[1]
       One.use(F(piece))

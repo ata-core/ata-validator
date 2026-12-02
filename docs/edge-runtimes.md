@@ -155,7 +155,7 @@ builds for one of them it says so through an export condition (`workerd`,
 `edge-light`), and from 2.0 `ata-validator` then resolves to the same entry a
 browser bundle gets: a Validator with one engine that generates no code. A
 Workers bundle whose only import is `import { Validator } from 'ata-validator'`
-(minified, gzip level 9) is 9,219 B on 2.0.0, the same bytes built with
+(minified, gzip level 9) is 9,225 B on 2.0.0, the same bytes built with
 wrangler's defaults (esbuild with the platform unset) and with esbuild's
 neutral platform. On 1.66.0 the neutral build was 68,579 B.
 
@@ -164,7 +164,7 @@ need, each from `ata-validator/features/<name>` with `Validator.use()`:
 `formats`, `uri`, `patterns`, `uniqueItems`, `defaults`, `draft7`,
 `metaschemas`. A schema that needs one that is not registered is refused by
 name on its first call. With all of them but the meta-schemas the bundle is
-23,169 B. `load()` of `ata-validator/load` fetches pieces for a schema where
+23,174 B. `load()` of `ata-validator/load` fetches pieces for a schema where
 the bundler splits chunks; a Worker is one file, so there it puts every piece
 in the bundle, and registering what the schemas need is the smaller build.
 
