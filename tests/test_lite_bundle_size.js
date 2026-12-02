@@ -331,13 +331,16 @@ const esbuild = require('esbuild')
 // 63380 (63372 measured): the native error table is registered by the
 // addon's loader, so its stand-in is gone, and the core takes its platform
 // files from this entry instead of requiring them; 162 bytes less.
-// 63990 (63972 measured): uniqueItems under hash collisions settles a
+// 64030 (64010 measured): uniqueItems under hash collisions settles a
 // bucket past 64 after the loop, pairwise up to 80 and by a sort over a total
-// order past that (lib/unique-items.js); 617 bytes over master's 63355.
-// 64360 (64341 measured): exact decimal multipleOf (lib/multiple-of.js:
-// the exact rule with BigInt, and one check per divisor that answers short
-// decimal and integer divisors without it); 369 bytes over master's 63972.
-const BUDGET = 64360
+// order past that (lib/unique-items.js), 617 bytes; dependentRequired and
+// dependentSchemas read a key holding undefined as required does, one more
+// read at each place the interpreter and the plans test the trigger or a
+// required name, 38 bytes on top.
+// 64380 (64364 measured): exact decimal multipleOf (lib/multiple-of.js: the exact
+// rule with BigInt, and one check per divisor that answers short decimal and
+// integer divisors without it); 354 bytes over master's 64010.
+const BUDGET = 64380
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

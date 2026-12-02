@@ -191,15 +191,16 @@ const root = path.resolve(__dirname, '..');
     // attachment, the buffer gate's shape list and the native error table;
     // 2084 bytes less. tests/test_edge_bundle_paths.js holds this build and
     // the one wrangler makes to the same files and answers.
-    // 67160 bytes (67143 measured): uniqueItems under hash collisions
+    // 67190 bytes (67174 measured): uniqueItems under hash collisions
     // settles a bucket past 64 after the loop, pairwise up to 80 and by a sort
-    // over a total order past that (lib/unique-items.js); 588 bytes over
-    // master's 66555.
-    // 67560 bytes (67536 measured): exact decimal multipleOf
+    // over a total order past that (lib/unique-items.js), 588 bytes over
+    // 66555; dependentRequired and dependentSchemas read a key holding
+    // undefined as required does, 31 bytes on top.
+    // 67590 bytes (67570 measured): exact decimal multipleOf
     // (lib/multiple-of.js: the exact rule with BigInt, and one check per
     // divisor that answers short decimal and integer divisors without it);
-    // 393 bytes over master's 67143.
-    assert.ok(size < 67560, `the Workers bundle is ${size} bytes gzipped, over 67560`);
+    // 396 bytes over master's 67174.
+    assert.ok(size < 67590, `the Workers bundle is ${size} bytes gzipped, over 67590`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

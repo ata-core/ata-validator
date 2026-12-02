@@ -118,6 +118,18 @@ for (const [i, s] of FORMS.entries()) assert.ok(await compare(s, DOCS, 'form ' +
   assert.ok(await compare(objs, docs.concat([{ e: { a: 1 } }, { c: [0] }, { e: { a: 2 } }, { c: [-0] }]), 'object enum and const'))
 }
 
+// dependentRequired and dependentSchemas are triggered by an own key only: an
+// inherited one stays out even on an object whose own `__proto__` property
+// makes it look plain to the prototype read.
+{
+  const spoof = Object.create({ a: 1 }); Object.defineProperty(spoof, '__proto__', { value: Object.prototype })
+  const docs = [spoof, { a: 1 }, { a: undefined }, { a: 1, b: undefined }, { a: 1, b: 2 }]
+  for (const schema of [{ dependentRequired: { a: ['b'] } }, { dependentSchemas: { a: false } }]) {
+    assert.ok(await compare(schema, docs, 'an inherited trigger'))
+    assert.ok(loadTable(tableModule(schema, {})).isValid(spoof), 'an inherited trigger applies nothing')
+  }
+}
+
 // Coverage must not shrink unnoticed.
 assert.ok(taken >= 1295, `the table took ${taken} suite groups`)
 console.log(`ok: the table backend, as a module and as a plan over the wire, answers as the module writer on ${taken} of ${groups} suite groups and ${FORMS.length} forms (${cases} cases; ${unplanned} runs with a pattern for the linear engine have a module and no plan)`)
