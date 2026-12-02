@@ -20,7 +20,8 @@ core._internals.host = {
   attach() {},
   installBufferApis(self, name) {
     if (typeof Buffer === 'undefined') throw new Error(`Native addon required for ${name}(). Use validate(), isValidObject() or validateJSON(), which do not need it.`);
-    require('./lib/buffer-slow.js').installSlowBufferApis(self);
+    const slow = require('./lib/buffer-slow.js');
+    slow.installSlowBufferApis(self);
   },
   interpreter() {
     if (interp === null) {

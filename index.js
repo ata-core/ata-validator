@@ -148,7 +148,8 @@ function attachSuggestions (errors, data) {
   }
   // AOT modules import nothing, so this is their only route to a frame. The
   // caller holds the original object and ran no preprocessing through here.
-  require('./lib/diagnostic-source').setDiagnosticSource(errors, { data, mutatesInput: false });
+  const source = require('./lib/diagnostic-source');
+  source.setDiagnosticSource(errors, { data, mutatesInput: false });
   return errors;
 }
 

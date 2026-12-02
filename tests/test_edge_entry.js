@@ -191,9 +191,9 @@ const root = path.resolve(__dirname, '..');
     // attachment, the buffer gate's shape list and the native error table;
     // 2084 bytes less. tests/test_edge_bundle_paths.js holds this build and
     // the one wrangler makes to the same files and answers.
-    // 67040 bytes (67030 measured): uniqueItems under hash collisions
+    // 67040 bytes (67026 measured): uniqueItems under hash collisions
     // sorts a bucket's indices by a total order over values once it holds more
-    // than 64 (lib/unique-items.js); 470 bytes.
+    // than 64 (lib/unique-items.js); 471 bytes over master's 66555.
     assert.ok(size < 67040, `the Workers bundle is ${size} bytes gzipped, over 67040`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');

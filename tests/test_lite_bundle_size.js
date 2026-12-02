@@ -331,9 +331,9 @@ const esbuild = require('esbuild')
 // 63380 (63372 measured): the native error table is registered by the
 // addon's loader, so its stand-in is gone, and the core takes its platform
 // files from this entry instead of requiring them; 162 bytes less.
-// 63870 (63854 measured): uniqueItems under hash collisions sorts a
+// 63870 (63850 measured): uniqueItems under hash collisions sorts a
 // bucket's indices by a total order over values once it holds more than 64
-// (lib/unique-items.js); 482 bytes.
+// (lib/unique-items.js); 495 bytes over master's 63355.
 const BUDGET = 63870
 
 const result = esbuild.buildSync({
