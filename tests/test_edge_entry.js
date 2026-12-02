@@ -191,11 +191,12 @@ const root = path.resolve(__dirname, '..');
     // attachment, the buffer gate's shape list and the native error table;
     // 2084 bytes less. tests/test_edge_bundle_paths.js holds this build and
     // the one wrangler makes to the same files and answers.
-    // 66610 bytes (66595 measured): dependentRequired and dependentSchemas
-    // read a key holding undefined as required does, one more read at each
-    // place the interpreter and the plans test the trigger or a required
-    // name; 40 bytes.
-    assert.ok(size < 66610, `the Workers bundle is ${size} bytes gzipped, over 66610`);
+    // 67190 bytes (67174 measured): uniqueItems under hash collisions
+    // settles a bucket past 64 after the loop, pairwise up to 80 and by a sort
+    // over a total order past that (lib/unique-items.js), 588 bytes over
+    // 66555; dependentRequired and dependentSchemas read a key holding
+    // undefined as required does, 31 bytes on top.
+    assert.ok(size < 67190, `the Workers bundle is ${size} bytes gzipped, over 67190`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

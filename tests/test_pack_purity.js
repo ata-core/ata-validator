@@ -402,9 +402,11 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // Measured 696.97 KB (713,693 bytes).
 // 698 KB with the require() statements a bundler could drop written as a
 // binding and a call (11 sites). Measured 697.0 KB.
-// 699 KB with dependentRequired and dependentSchemas reading a key holding
-// undefined as required does, on every engine (380 bytes, and the last
-// ceiling had 272 to spare). Measured 698.1 KB.
-assert.ok(manifest.size < 699 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 703 KB with the uniqueItems collision settling in lib/unique-items.js and
+// its generated copies (lib/unique-items-source.js, lib/kernels/unique.mjs).
+// Measured 701.9 KB (718,780 bytes); 702.3 KB (719,153 bytes) with
+// dependentRequired and dependentSchemas reading a key holding undefined as
+// required does.
+assert.ok(manifest.size < 703 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
