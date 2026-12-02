@@ -10,12 +10,14 @@
 // with Node's Validator on the official suite, rich errors and plain.
 //
 // From 2.0 those conditions resolve the 2.0 entry (index.v2.browser.mjs and
-// its require form, under the worker conditions too), where the rich error fields
-// and the json-schema.org meta-schemas are features a page registers. The
-// bundles here register both, and then every group must agree with Node. A
-// last bundle registers nothing: its errors must carry the fields of
-// `richErrors: false`, and what it lacks must be refused by name, never
-// answered without it.
+// its require form, under the worker conditions too): the Validator on the
+// web engine, where the rich error fields, the json-schema.org meta-schemas
+// and every piece only some schemas need (the format checks, the linear
+// pattern engine, the duplicate search, default filling) are features a page
+// registers. The bundles here register all of them, and then every group
+// must agree with Node. A last bundle registers nothing: its errors must
+// carry the fields of `richErrors: false`, and what it lacks must be refused
+// by name, never answered without it.
 //
 // What differs is documented and goes one way only. Without the idna import
 // no bundle carries IDNA2008: a schema that asserts `idn-hostname` or
@@ -41,9 +43,10 @@ fs.symlinkSync(root, path.join(dir, 'node_modules', 'ata-validator'), 'junction'
 
 const RICH = ['code', 'keyword', 'instancePath', 'schemaPath', 'params', 'message', 'expected', 'received', 'detail', 'suggestion', 'related', 'rank', 'docUrl']
 const PLAIN = ['keyword', 'instancePath', 'schemaPath', 'params', 'message']
-const USE = `import { richErrors } from 'ata-validator/features/richErrors'\nimport { metaschemas } from 'ata-validator/features/metaschemas'\nValidator.use(richErrors, metaschemas)\n`
+const NAMES = ['richErrors', 'metaschemas', 'formats', 'uri', 'patterns', 'uniqueItems', 'defaults', 'draft7']
+const USE = NAMES.map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + `Validator.use(${NAMES.join(', ')})\n`
 const ESM = (pre, use = USE) => `${pre}import { Validator } from 'ata-validator'\n${use}globalThis.__ata = { Validator }\n`
-const CJS = `const { Validator } = require('ata-validator')\nValidator.use(require('ata-validator/features/richErrors').richErrors, require('ata-validator/features/metaschemas').metaschemas)\nglobalThis.__ata = { Validator }\n`
+const CJS = `const { Validator } = require('ata-validator')\nValidator.use(${NAMES.map((n) => `require('ata-validator/features/${n}').${n}`).join(', ')})\nglobalThis.__ata = { Validator }\n`
 const WORKERD = { platform: 'neutral', conditions: ['workerd', 'worker', 'browser'], mainFields: ['browser', 'module', 'main'] }
 const CONFIGS = [
   { name: 'browser, import', src: ESM(''), idna: false, opts: { platform: 'browser' } },
@@ -121,7 +124,7 @@ function inNode (schema, docs, F, opts) {
           if (got === want) continue
           // A schema the bare entry refuses throws the same refusal on every call.
           const rows = got === 'ctor' ? [] : JSON.parse(got)
-          if (c.bare && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === rows[0][1] && r[1].startsWith('ata2: ') && !r[1].startsWith('ata2: format idn-'))) { refused.set(rows[0][1], (refused.get(rows[0][1]) || 0) + 1); continue }
+          if (c.bare && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === rows[0][1] && r[1].startsWith('ata2: '))) { refused.set(rows[0][1], (refused.get(rows[0][1]) || 0) + 1); continue }
           // Excused only as a different answer: a bundle that failed to build
           // the validator or threw on a document is never a documented difference.
           const answered = got !== 'ctor' && JSON.parse(got).every((r) => r[0] !== 'threw')
@@ -139,17 +142,22 @@ function inNode (schema, docs, F, opts) {
       assert.deepStrictEqual(thrown.map((e) => String(e && e.message)), [], c.name + ': no timer threw')
       assert.deepStrictEqual(differ, [], c.name + ': answers as Node does')
       if (c.idna) assert.strictEqual(hostnameOnly.size + idnRefused.size, 0)
-      else assert.ok(idnRefused.size > 0 && hostnameOnly.size > 0, c.name + ': the idn groups are refused and the xn-- names rejected')
+      else if (!c.bare) assert.ok(idnRefused.size > 0 && hostnameOnly.size > 0, c.name + ': the idn groups are refused and the xn-- names rejected')
       if (c.bare) {
-        // The suite at e2a68a1 keeps its references to a meta-schema in cases
-        // with external documents, which are left out above, so no group is
-        // refused here and the refusal is asked for by name.
-        assert.deepStrictEqual([...refused.keys()].filter((m) => m !== 'ata2: metaschemas, Validator.use(metaschemas)'), [], c.name + ': nothing but a reference to a meta-schema is refused')
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ \$ref: "https://json-schema.org/draft/2020-12/schema" }).validate({}); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: metaschemas, Validator.use(metaschemas)')
+        // Each refusal names the piece the schema needs and how a page gets
+        // it. The suite at e2a68a1 keeps its references to a meta-schema in
+        // cases with external documents, which are left out above, so that
+        // refusal is asked for by name.
+        const PIECE = /^ata2: (?:format [\w-]+, Validator\.use\(formats\)|(defaults|uniqueItems|patterns), Validator\.use\(\1\)) or load\(schema\) from 'ata-validator\/load'$/
+        assert.deepStrictEqual([...refused.keys()].filter((m) => !PIECE.test(m)), [], c.name + ': nothing but a missing piece is refused')
+        for (const piece of ['format email', 'format idn-hostname', 'defaults', 'uniqueItems']) assert.ok([...refused.keys()].some((m) => m.startsWith('ata2: ' + piece + ',')), c.name + ': a schema that needs ' + piece + ' is refused')
+        const HOW = " or load(schema) from 'ata-validator/load'"
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ \$ref: "https://json-schema.org/draft/2020-12/schema" }).validate({}); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: metaschemas, Validator.use(metaschemas)' + HOW)
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ pattern: "^(a+)+$" }).validate("a"); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: patterns, Validator.use(patterns)' + HOW)
         assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { richErrors: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: richErrors, Validator.use(richErrors)')
         assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { verbose: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: verbose, Validator.use(verbose)')
         assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { engine: "interpreter" }); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: option engine')
-        console.log(`ok: ${c.name}: ${compared - [...refused.values()].reduce((a, b) => a + b, 0)} group runs carry the fields of richErrors: false as Node does, ${[...refused.values()].reduce((a, b) => a + b, 0)} with a reference to a meta-schema are refused by name, as are richErrors: true, verbose and an unknown option`)
+        console.log(`ok: ${c.name}: ${compared - [...refused.values()].reduce((a, b) => a + b, 0)} group runs carry the fields of richErrors: false as Node does, ${[...refused.values()].reduce((a, b) => a + b, 0)} that need a piece are refused by name, as are a reference to a meta-schema, a pattern for the linear engine, richErrors: true, verbose and an unknown option`)
         continue
       }
       console.log(`ok: ${c.name}: ${compared} group runs agree with Node${c.idna ? '' : `, but, without the idna import, ${idnRefused.size} idn-hostname and idn-email groups refused by name and ${hostnameOnly.size} hostname groups whose xn-- names are rejected`}`)

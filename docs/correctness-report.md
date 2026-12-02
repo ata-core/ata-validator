@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.0 at commit `d90fe1a`. Node v25.2.1 on darwin-arm64.
-- Gate: 23 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.0 at commit `a99a392`. Node v25.2.1 on darwin-arm64.
+- Gate: 26 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
-- Native engine: loaded from local build, version 2.0.0-rc.0.
+- Native engine: not loaded. @ata-validator/native-darwin-arm64 reports version 1.65.0, and the package refuses an engine whose version is not its own (2.0.0-rc.0). The native paths did not run, and nothing below reports them as passing.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -46,6 +46,9 @@ The suite checkout is at the commit this tree pins.
 | v2 core + featuresFor, formats off | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
 | v2 core + featuresFor, formats given | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
 | v2 core + featuresFor, schemas map | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 0 |
+| web engine | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 0 |
+| web engine, schemas map | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 0 |
+| web engine, formats given | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 0 |
 | closure tree | rich | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
 | JSON text | rich | yes | 1945 | 0 | 25404 | 0 | 0 | 0 | 0 | 0 |
 | plain errors | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
@@ -76,6 +79,9 @@ The suite checkout is at the commit this tree pins.
 | v2 core + featuresFor, formats off | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
 | v2 core + featuresFor, formats given | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
 | v2 core + featuresFor, schemas map | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
+| web engine | plain | yes | 482 | 10 | 14492 | 0 | 0 | 0 | 0 | 0 |
+| web engine, schemas map | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
+| web engine, formats given | plain | yes | 482 | 10 | 14492 | 0 | 0 | 0 | 0 | 0 |
 | closure tree | rich | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
 | JSON text | rich | yes | 492 | 0 | 13028 | 0 | 0 | 0 | 0 | 0 |
 | plain errors | plain | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
@@ -147,7 +153,7 @@ Code generation attempts blocked: 1. Standard Schema check with code generation 
 
 ## Native engine
 
-The gate loaded the native engine from local build. With it loaded, the JSON text path hands long text to it. The gate has no path of its own for the buffer APIs (`isValid(buffer)`, `countValid`, `isValidParallel`, `isValidNDJSON`, `batchIsValid`).
+The native engine was not loaded. @ata-validator/native-darwin-arm64 reports version 1.65.0, and the package refuses an engine whose version is not its own (2.0.0-rc.0). The package uses its JavaScript engine in that case, and so did every run in this report. The native paths did not run: neither the native reading of JSON text nor the buffer APIs on the native walker are covered here.
 
 ## Sweep classes
 
@@ -188,12 +194,13 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Known open items
 
+- The native paths did not run (see Native engine).
 - The error order exception "unevaluatedItems with $dynamicRef (2020-12)" in `scripts/gate.js`.
 - The error order exception "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef" in `scripts/gate.js`.
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `d90fe1a`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `a99a392`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -212,7 +219,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "d90fe1a2f4be0868ef865933f570f16310f9d41b",
+  "commit": "a99a3927f162a7c802e46fdb202bd5b8782f738c",
   "version": "2.0.0-rc.0",
   "uncommitted": []
  },
@@ -240,17 +247,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "platform": "darwin",
    "arch": "arm64",
    "native": {
-    "loaded": true,
+    "loaded": false,
     "noNative": false,
-    "source": "local build",
+    "source": null,
     "found": [
      {
       "source": "@ata-validator/native-darwin-arm64",
       "version": "1.65.0"
-     },
-     {
-      "source": "local build",
-      "version": "2.0.0-rc.0"
      }
     ]
    },
@@ -376,6 +379,54 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "v2 core + featuresFor, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1945,
+     "declined": 0,
+     "docs": 26664,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "web engine",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1945,
+     "declined": 0,
+     "docs": 26664,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "web engine, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1945,
+     "declined": 0,
+     "docs": 26664,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "web engine, formats given",
      "fields": "plain",
      "ordered": true,
      "abortAllowed": false,
@@ -745,17 +796,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "platform": "darwin",
    "arch": "arm64",
    "native": {
-    "loaded": true,
+    "loaded": false,
     "noNative": false,
-    "source": "local build",
+    "source": null,
     "found": [
      {
       "source": "@ata-validator/native-darwin-arm64",
       "version": "1.65.0"
-     },
-     {
-      "source": "local build",
-      "version": "2.0.0-rc.0"
      }
     ]
    },
@@ -889,6 +936,54 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "taken": 484,
      "declined": 8,
      "docs": 14564,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "web engine",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 482,
+     "declined": 10,
+     "docs": 14492,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "web engine, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 484,
+     "declined": 8,
+     "docs": 14564,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "web engine, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 482,
+     "declined": 10,
+     "docs": 14492,
      "diffs": 0,
      "threw": 0,
      "abort": 0,

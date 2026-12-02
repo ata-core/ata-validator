@@ -4,7 +4,9 @@
 // matched without a require of the linear pattern engine (lib/safe-regex.js).
 // On the core that engine is the patterns feature: the Validator hands the one
 // it registered to buildDefaultsApplier. A key the platform RegExp takes, by
-// the test compilePattern makes (onPlatform, lib/engine-shared-core.js), is
+// the test compilePattern makes (onPlatform, lib/engine-shared-core.js, which
+// the Validator hands over as G.plain so that this file requires no engine:
+// the web entry hands over its own engine's copy of the test), is
 // matched there, as validation on the core matches it; any other is matched
 // as lib/defaults.js matches it, on the engine registered, and with none
 // registered the schema is refused (`ata2: patterns`) rather than given a
@@ -32,10 +34,9 @@ module.exports = {
 };
 `;
 
-const CORE = `const { onPlatform } = require("./engine-shared-core");
-const { refuse } = require("./groups");
+const CORE = `const { G, refuse } = require("./groups");
 function safeKeyMatcher(src, safe) {
-  if (onPlatform(src)) return keyPattern(src);
+  if (G.plain(src)) return keyPattern(src);
   if (!safe) refuse("patterns");
   try {
     return safe.compileSafe(src);

@@ -57,7 +57,7 @@ function patternRun (V, schema, first) {
 
 ;(async () => {
   const at = (f) => pathToFileURL(path.join(__dirname, '..', f)).href
-  const Browser = (await import(at('index.v2.browser.mjs'))).Validator
+  const Browser = (await import(at('index.v2.full.mjs'))).Validator
   const Edge = (await import(at('index.v2.edge.mjs'))).Validator
   assert.notStrictEqual(Browser, Edge, 'the edge entry has a class of its own')
   assert.strictEqual(new Browser({}).core, undefined, 'loading the edge entry leaves the browser entry on the small engine')

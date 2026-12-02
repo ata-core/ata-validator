@@ -10,7 +10,7 @@
 // - v1 writes `$dynamicRef` as the bare name of a `$dynamicAnchor`, read as
 //   that fragment; an error names the reference as written.
 //
-// The entries: index.v2.browser.mjs (the small engine), index.v2.edge.mjs
+// The entries: index.v2.full.mjs (the small engine), index.v2.edge.mjs
 // (the verdict core and the small engine, on each of its routes) and
 // index.v2.core.mjs with the features featuresFor() names. A core without
 // the feature a schema needs refuses it; it never answers without the check.
@@ -60,7 +60,7 @@ const ROUTES = [
 
 ;(async () => {
   const F = await import(url('index.v2.features.mjs'))
-  const browser = (await import(url('index.v2.browser.mjs'))).Validator
+  const browser = (await import(url('index.v2.full.mjs'))).Validator
   const edge = (await import(url('index.v2.edge.mjs'))).Validator
   // The full entries carry the schema-decided groups; these are options.
   browser.use(F.formatsOff, F.removeAdditional, F.codegen)

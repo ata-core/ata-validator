@@ -29,7 +29,7 @@ const { pathToFileURL } = require('node:url')
 
 const ROOT = path.join(__dirname, '..')
 const KIND = process.env.ATA_PF2_KIND || ''
-const ENTRY = { core: 'index.v2.core.mjs', browser: 'index.v2.browser.mjs', edge: 'index.v2.edge.mjs' }
+const ENTRY = { core: 'index.v2.core.mjs', browser: 'index.v2.full.mjs', edge: 'index.v2.edge.mjs' }
 const load = (f) => import(pathToFileURL(path.join(ROOT, f)).href)
 
 let passed = 0

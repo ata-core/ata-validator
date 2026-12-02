@@ -34,6 +34,8 @@ export interface WebOptions {
   safe?: (source: string) => { test(value: string): boolean };
   /** The uniqueItems duplicate search: the indexes of two equal items, or null. */
   dup?: (items: readonly unknown[]) => readonly [number, number] | null;
+  /** True where the caller rewrites the messages of a schema with the `errorMessage` keyword, which is refused otherwise. */
+  em?: boolean;
 }
 
 export type WebResult = { valid: true; data: unknown; errors: [] } | { valid: false; errors: WebError[] };

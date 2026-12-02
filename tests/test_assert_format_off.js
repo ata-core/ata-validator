@@ -206,7 +206,7 @@ async function main () {
     // The full entries take the option as the core does: refused by name
     // until the feature is registered, a schema with a format or without.
     // Each in a process of its own: here the two share one registry.
-    for (const file of ['index.v2.browser.mjs', 'index.v2.edge.mjs']) {
+    for (const file of ['index.v2.full.mjs', 'index.v2.edge.mjs']) {
       const probe = `
         import assert from 'node:assert'
         const { Validator } = await import(${JSON.stringify(url(file))})
@@ -227,7 +227,7 @@ async function main () {
       const r = spawnSync(process.execPath, ['--input-type=module', '-e', probe], { encoding: 'utf8' })
       assert.ok(r.status === 0 && /refused, then answered/.test(r.stdout), `${file} refuses assertFormat: false until formatsOff is registered:\n${r.stdout}${r.stderr}`)
     }
-    for (const [label, file] of [['2.0 browser entry', 'index.v2.browser.mjs'], ['2.0 edge entry', 'index.v2.edge.mjs']]) {
+    for (const [label, file] of [['2.0 browser entry', 'index.v2.full.mjs'], ['2.0 edge entry', 'index.v2.edge.mjs']]) {
       const V = (await import(url(file))).Validator
       V.use(features.metaschemas, features.formatsOff)
       add(label, declines(methods(V)))

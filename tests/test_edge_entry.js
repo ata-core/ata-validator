@@ -75,7 +75,7 @@ const root = path.resolve(__dirname, '..');
 }
 
 // From 2.0 the browser and the worker conditions of the package name the 2.0
-// browser entry (index.v2.browser.mjs); the
+// browser entry (index.v2.browser.mjs, the Validator on the web engine); the
 // 1.x edge entry (index.edge.mjs) is still in the package, and is bundled
 // here by its path with the conditions a Workers build uses, to keep the
 // size it had.
@@ -105,24 +105,23 @@ const root = path.resolve(__dirname, '..');
       for (const platform of ['neutral', undefined]) {
         const w2 = build([c, 'worker', 'browser'], platform, named);
         const in2 = shipped(w2);
-        assert.ok(in2.some((k) => /index\.v2\.browser\.mjs$/.test(k)), `the ${c} condition selects the 2.0 browser entry`);
-        assert.ok(!in2.some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core|lib\/core\/|regex-linear|idna-impl|native-message|enrich-error/.test(k)), `one engine, no code generator, no 1.x engine and no IDNA2008 in a ${c} bundle`);
+        // The entry file is one re-export, which leaves no bytes of its own.
+        assert.ok(Object.keys(Object.values(w2.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), `the ${c} condition selects the 2.0 browser entry`);
+        // The web engine, its pattern test and the Validator over them, and
+        // no other file of the package: every piece a schema may need is
+        // registered by the page or fetched by ata-validator/load.
+        assert.deepStrictEqual(in2.filter((k) => /(^|\/)lib\//.test(k)).map((k) => k.replace(/^.*lib\//, 'lib/')).sort(), ['lib/core/entry.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.mjs'], `the engine alone in a ${c} bundle`);
         sizes.add(gz(w2));
       }
     }
     sizes.add(gz(build(['browser'], 'browser', named)));
     assert.strictEqual(sizes.size, 1, `the root import is one size under browser, workerd and edge-light, neutral platform or unset: ${[...sizes].join(', ')}`);
     const size2 = [...sizes][0];
-    // 26900 bytes (26848 measured; 26668 before). The 180 are the refusal of
-    // idn-hostname and idn-email where IDNA2008 is absent (lib/need-idna.js),
-    // 4 of them the stand-in's answers (lib/idna.browser.js). The 1.x edge
-    // entry below is 68856.
-    // 26850 bytes (26838 measured): the stand-in for the native engine's
-    // code table is gone, since its loader registers the table
-    // (lib/native-slot.js), 45 bytes less, and the IDNA2008 stand-in looks
-    // for its registration again until it is there, 35 more.
-    assert.ok(size2 < 26850, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 26850`);
-    console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, one engine, no code generator`);
+    // 9200 bytes (9157 measured). It was 26838 on the small engine with
+    // every schema-decided group wired in (index.v2.full.mjs), which the web
+    // engine replaced as the entry. The 1.x edge entry below is 68856.
+    assert.ok(size2 < 9200, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 9200`);
+    console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, the web engine alone`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
     // (44154 measured; a wrangler build of the worker conditions was 43951).
@@ -139,7 +138,11 @@ const root = path.resolve(__dirname, '..');
       fs.writeFileSync(named, "import { Validator } from 'ata-validator/v2/plugin-core'\nglobalThis.V = Validator\n");
       const p = gz(build(['browser'], 'browser', named));
       // 15360: the same bytes after the change of mechanism.
-      assert.ok(p < 15360, `the plugin core is ${p} bytes gzipped, over 15360`);
+      // 15375 (15368 measured): the core hands the defaults pass its pattern
+      // test (G.plain, lib/groups.js), so that lib/defaults-core.js requires
+      // no engine and a page on the web entry carries the pass without
+      // lib/engine-shared-core.js, 5684 minified bytes there. 14 bytes here.
+      assert.ok(p < 15375, `the plugin core is ${p} bytes gzipped, over 15375`);
       console.log(`ok: the plugin core, ${p} bytes gzipped`);
       fs.writeFileSync(named, "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n");
     }
@@ -273,7 +276,7 @@ const root = path.resolve(__dirname, '..');
     // 68856 before, 1863 less. Master measures 66560 on its own tree.
     assert.ok(size < 67000, `the Workers bundle is ${size} bytes gzipped, over 67000`);
     const browser = build(['browser'], 'browser', named);
-    assert.ok(shipped(browser).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
+    assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and
     // webpack match and Node does not) reads index.bundle.mjs: the tools the

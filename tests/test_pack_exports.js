@@ -183,7 +183,11 @@ assert.deepStrictEqual([...new Set(missing)], [], 'files the exports need that t
   const full = require(path.join(root, 'lib/validator-full.js'));
   assert.deepStrictEqual(Object.keys(b), ['Validator']);
   assert.deepStrictEqual(Object.keys(e), ['Validator']);
-  assert.strictEqual(b.Validator, full.Validator, 'the browser require form is the class of lib/validator-full.js');
+  // The browser require form is the class of the ES module the import form
+  // gives (lib/core/entry.mjs), one class either way; the full Validator is
+  // index.v2.full.js.
+  assert.strictEqual(b.Validator, require(path.join(root, 'lib/core/entry.mjs')).Validator, 'the browser require form is the class of lib/core/entry.mjs');
+  assert.strictEqual(require(path.join(root, 'index.v2.full.js')).Validator, full.Validator, 'index.v2.full.js is the class of lib/validator-full.js');
   assert.ok(e.Validator.prototype instanceof full.Validator, 'the require form of ata-validator/v2/verdict-core extends it');
   assert.strictEqual(e.Validator.prototype.core, require(path.join(root, 'lib/core/feature.js')), 'with the verdict core');
   assert.strictEqual(new e.Validator({ type: 'string' }).validate(1).valid, false);

@@ -245,7 +245,7 @@ async function schemastore(root, stats, report, refs, every, offset) {
 
 async function run({ schemastoreDir = null, every = 1, offset = 0, mutate = null, suiteOn = true } = {}) {
   const { specialize, tableModule } = await import(pathToFileURL(path.join(ROOT, 'lib/ir/index.mjs')).href);
-  const { Validator: V2 } = await import(pathToFileURL(path.join(ROOT, 'index.v2.browser.mjs')).href);
+  const { Validator: V2 } = await import(pathToFileURL(path.join(ROOT, 'index.v2.full.mjs')).href);
   // On every 2.0 entry `assertFormat: false` is the formatsOff feature.
   V2.use((await import(pathToFileURL(path.join(ROOT, 'index.v2.features.mjs')).href)).formatsOff);
   const refs = { specialize, tableModule, V2, mutate };

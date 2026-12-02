@@ -121,6 +121,14 @@
       "types": "./features/*.d.ts",
       "default": "./lib/features/*.js"
     },
+    "./load": {
+      "types": "./load.d.ts",
+      "workerd": "./lib/core/load.mjs",
+      "edge-light": "./lib/core/load.mjs",
+      "browser": "./lib/core/load.mjs",
+      "import": "./load.mjs",
+      "require": "./load.js"
+    },
     "./v2/plugin-core": {
       "workerd": "./index.v2.core.mjs",
       "edge-light": "./index.v2.core.mjs",
@@ -304,6 +312,11 @@
     "index.edge.mjs",
     "index.v2.browser.mjs",
     "index.v2.browser.js",
+    "index.v2.full.mjs",
+    "index.v2.full.js",
+    "load.js",
+    "load.mjs",
+    "load.d.ts",
     "index.v2.edge.mjs",
     "index.v2.edge.js",
     "index.v2.core.mjs",

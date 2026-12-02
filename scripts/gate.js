@@ -202,7 +202,7 @@ function webPath(wrap, formats) {
   const refused = (e) => { if (/^ata2:/.test(String(e && e.message))) return null; throw e; };
   const make = (s) => (wrap && isDoc(s) ? wrapped(s, {}) : [s, {}]);
   const given = formats ? { formats } : {};
-  const V2 = () => { const V = require(path.join(ROOT, 'index.v2.browser.js')).Validator; V.use(require(path.join(ROOT, 'lib/features/metaschemas.js')).metaschemas); return V; };
+  const V2 = () => { const V = require(path.join(ROOT, 'index.v2.full.js')).Validator; V.use(require(path.join(ROOT, 'lib/features/metaschemas.js')).metaschemas); return V; };
   return {
     fields: WEB, keys: true, fills: true, async: true,
     refMake: (s) => { const [r, o] = make(s); try { const v = new (V2())(r, { ...o, ...given, richErrors: false, useDefaults: false }); v.isValidObject(null); return v; } catch (e) { return refused(e); } },

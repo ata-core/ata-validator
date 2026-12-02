@@ -38,6 +38,8 @@ const FILES = [
   "tests/test_core_heap.js",
   "tests/test_core_array_general.js",
   "tests/test_web_linear_sync.js",
+  "tests/test_web_pre_sync.js",
+  "tests/test_web_entry.mjs",
   "tests/test_web_engine.mjs",
   "tests/test_web_engine_mutation.mjs",
   "tests/test_validator_small_facts.js",

@@ -118,7 +118,7 @@ async function main () {
   }
 
   const imp = (f) => import(pathToFileURL(path.join(ROOT, f)).href)
-  v2('index.v2.browser.mjs', (await imp('index.v2.browser.mjs')).Validator)
+  v2('index.v2.full.mjs', (await imp('index.v2.full.mjs')).Validator)
   v2('index.v2.core.mjs', (await imp('index.v2.core.mjs')).Validator)
   v2('index.v2.edge.mjs', (await imp('index.v2.edge.mjs')).Validator)
 

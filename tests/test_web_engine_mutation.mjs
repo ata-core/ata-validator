@@ -14,7 +14,7 @@ import { compile } from '../lib/core/web.mjs'
 const require = createRequire(import.meta.url)
 const suite = require('./suite-loader.js')
 const { run, CONTEXTS } = require('./_schema_mutations.js')
-const { Validator } = require('../index.v2.browser.js')
+const { Validator } = require('../index.v2.full.js')
 const { metaschemas } = require('../lib/features/metaschemas.js')
 Validator.use(metaschemas)
 const meta = new Map(); metaschemas.add(meta)

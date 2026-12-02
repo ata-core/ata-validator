@@ -28,8 +28,9 @@ const v = new Validator({ type: 'string', format: 'idn-hostname' })
 console.log(JSON.stringify([typeof globalThis[Symbol.for('ata-validator.idna')], v.validate('${BAD}').valid, v.validate('${GOOD}').valid]))
 `
 const entries = {
-  esm: `import 'ata-validator/idna'\nimport { Validator } from 'ata-validator'\n${body}`,
-  cjs: `require('ata-validator/idna')\nconst { Validator } = require('ata-validator')\n${body}`,
+  // From 2.0 the browser entry holds no format check: the page registers them.
+  esm: `import 'ata-validator/idna'\nimport { Validator } from 'ata-validator'\nimport { formats } from 'ata-validator/features/formats'\nValidator.use(formats)\n${body}`,
+  cjs: `require('ata-validator/idna')\nconst { Validator } = require('ata-validator')\nValidator.use(require('ata-validator/features/formats').formats)\n${body}`,
 }
 
 try {

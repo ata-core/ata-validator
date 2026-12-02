@@ -89,7 +89,11 @@ fs.symlinkSync(root, path.join(dir, 'node_modules', 'ata-validator'), 'junction'
 // The last is registerDocuments(): the errors found in a registered document
 // come in that document's order (/b before /a) only when it ran, and in the
 // value's order (/a /b) when the statement was dropped.
+// The root import is the Validator on the web engine, where the format checks
+// are a feature the page registers: with them and without IDNA2008 the idn
+// formats are refused at each site.
 const PAGE = (spec) => `import { Validator } from '${spec}'
+${spec === 'ata-validator' ? "import { formats } from 'ata-validator/features/formats'\nValidator.use(formats)" : ''}
 const out = []
 const t = (f) => { try { out.push(f()) } catch (e) { out.push('threw ' + e.message) } }
 t(() => new Validator({ format: 'idn-hostname' }).validate('a').valid)
