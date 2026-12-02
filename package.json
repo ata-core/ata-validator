@@ -127,6 +127,10 @@
       "browser": "./index.v2.core.mjs",
       "default": "./index.v2.core.node.js"
     },
+    "./v2/web": {
+      "types": "./lib/core/web.d.ts",
+      "import": "./lib/core/web.mjs"
+    },
     "./v2/verdict-core": {
       "workerd": {
         "types": "./index.v2.d.ts",
