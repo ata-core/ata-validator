@@ -6,8 +6,9 @@ const { toStandaloneModule } = require('../build');
 const { multipleOfOk, divisorPair, multipleOfCheck } = require('../lib/multiple-of');
 const { compileToJS, compileToJSCodegen, compileToJSCodegenWithErrors, compileToJSCombined } = require('../lib/js-compiler');
 const { compileVerdict } = require('../lib/plan-source');
+const { createInterpreter } = require('../lib/interpreter');
 
-const EXPECTED_CHECKS = 21191;
+const EXPECTED_CHECKS = 21189;
 // Every assert goes through check(), so the final count shows the test ran
 // the checks it names and did not pass by doing nothing.
 let checks = 0;
@@ -104,9 +105,21 @@ const ulpStep = (x, steps) => {
   return v;
 };
 const withNeighbours = (x) => [x, ulpStep(x, 1), ulpStep(x, 2), ulpStep(x, -1), ulpStep(x, -2)];
+// mulberry32. The linear congruential generator used before repeats its low
+// k bits every 2^k draws, and each loop here draws the same number of values
+// a round, so a choice taken with % 2 (a sign, a branch, the parity of an
+// exponent) came out the same in every round.
+const mulberry = (s) => {
+  let t = s;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return (t ^ (t >>> 14)) >>> 0;
+};
 let dseed = 0x9e3779b9;
-const dnext = () => { dseed = (Math.imul(dseed, 1664525) + 1013904223) >>> 0; return dseed; };
+const dnext = () => { dseed = (dseed + 0x6d2b79f5) >>> 0; return mulberry(dseed); };
 let fastAcceptsExactRejects = 0;
+let fastPairs = 0;
+let noPairPairs = 0;
 let fastRejectsExactAccepts = 0;
 const acceptDiffs = [];
 const rejectDiffs = [];
@@ -159,6 +172,7 @@ for (const m of FAST_DIVISORS) {
     values.push(Number(`${dnext() % 2 ? '-' : ''}${digits.slice(0, point)}.${digits.slice(point)}`));
   }
   for (const d of values) {
+    fastPairs++;
     const fast = answer(d);
     const exact = multipleOfOk(d, m);
     if (fast === exact) continue;
@@ -177,6 +191,7 @@ for (const m of [1e-16, 7e-17, 1e21, 0.1234567890123456]) {
   const values = [0, -0, 1, m, 2 * m, 3 * m, 1.5 * m, 1e15, 1e15 + 1, 2 ** 53 - 1, 1e20, 1e21, 7e21, 1e308, 0.3, 3e-16, 3.5e-16];
   for (let i = 0; i < 200; i++) values.push(...withNeighbours(m * ((dnext() % 100000) + 1)));
   for (const d of values) {
+    noPairPairs++;
     const answers = [ok(d), t0.isValidObject(d), t0.validate(d).valid];
     const got = answers.every((a) => a === answers[0]) ? answers[0] : 'engines differ';
     const exact = multipleOfOk(d, m);
@@ -186,6 +201,8 @@ for (const m of [1e-16, 7e-17, 1e21, 0.1234567890123456]) {
     if (diffs.length < 5) diffs.push(`${d} % ${m} (no pair)`);
   }
 }
+check(fastPairs > 55000, true, `short path divisors ran on ${fastPairs} values`);
+check(noPairPairs > 3600, true, `divisors with no pair ran on ${noPairPairs} values`);
 check(fastAcceptsExactRejects, 0, `fast path ACCEPTS values the exact rule rejects (silent acceptance): ${acceptDiffs.join('; ')}`);
 check(fastRejectsExactAccepts, 0, `fast path rejects values the exact rule accepts: ${rejectDiffs.join('; ')}`);
 
@@ -287,6 +304,10 @@ const intEngines = (m) => {
   const ok = multipleOfCheck(m);
   const t0 = new Validator(schema, { engine: 'interpreter' });
   const ipNot = new Validator(NOT_TIER0(schema), { engine: 'interpreter' });
+  // The interpreter uses its closure tree only after TIER (1000) calls, so a
+  // tree is built here from the first call on.
+  const tree = createInterpreter(schema, { tier: 0 });
+  assert.ok(tree._fastRoot() !== null, `the closure tree compiles ${JSON.stringify(schema)}`);
   const cg = new Validator(schema);
   const closure = compileToJS(schema);
   const verdict = compileVerdict(schema, {});
@@ -303,6 +324,7 @@ const intEngines = (m) => {
     intRecord('tier 0 every call', d, m, t0.isValidObject(d));
     intRecord('interpreter validate', d, m, t0.validate(d).valid);
     intRecord('interpreter walk', d, m, ipNot.validate(d).valid);
+    intRecord('interpreter closure tree', d, m, tree.isValid(d));
     intRecord('codegen validate', d, m, cg.validate(d).valid);
     intRecord('closure compiler', d, m, closure(d));
     intRecord('plan-source', d, m, verdict.fn(d));
@@ -313,7 +335,7 @@ const intEngines = (m) => {
   };
   const warm = (d) => {
     intRecord('generated isValidObject', d, m, cg.isValidObject(d));
-    intRecord('interpreter closure tree', d, m, ipNot.isValidObject(d));
+    intRecord('interpreter isValidObject', d, m, ipNot.isValidObject(d));
   };
   return (values) => {
     for (const d of values) once(d);
@@ -410,7 +432,7 @@ check(intRejectsExactAccepts, 0, `integer divisor: an engine rejects values the 
 
 // Independent decimal reference over 20,000 pseudo-random pairs.
 let seed = 0x1234567;
-const next = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed; };
+const next = () => { seed = (seed + 0x6d2b79f5) >>> 0; return mulberry(seed); };
 const toRat = (x) => {
   const m = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(Math.abs(x)));
   const frac = m[2] || '';
@@ -438,13 +460,13 @@ for (let i = 0; i < 20000; i++) {
     m = Number(`${(next() % 9) + 1}e${(next() % 10) - 5}`);
     d = Number(`${(next() % 9) + 1}e${20 + (next() % 280)}`);
   } else {
-    const buf = new ArrayBuffer(8);
-    const u32 = new Uint32Array(buf);
-    const f64 = new Float64Array(buf);
-    u32[0] = next(); u32[1] = next();
-    d = f64[0];
-    u32[0] = next(); u32[1] = next();
-    m = f64[0];
+    // Little-endian whatever the host's byte order, so the corpus and the
+    // count below are the same on every machine.
+    const view = new DataView(new ArrayBuffer(8));
+    view.setUint32(0, next(), true); view.setUint32(4, next(), true);
+    d = view.getFloat64(0, true);
+    view.setUint32(0, next(), true); view.setUint32(4, next(), true);
+    m = view.getFloat64(0, true);
   }
   if (!Number.isFinite(d) || !Number.isFinite(m) || m === 0) continue;
   checks++;
