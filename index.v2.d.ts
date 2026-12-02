@@ -19,7 +19,12 @@ export interface ValidatorOptions {
   coerceTypes?: boolean | 'array';
   /** Needs `Validator.use(removeAdditional)`, from `ata-validator/features/removeAdditional`. */
   removeAdditional?: boolean;
-  /** When true (default), missing properties are filled in from their `default` before validation. */
+  /**
+   * When true (default), missing properties are filled in from their `default`
+   * before validation. On the browser and worker entry a schema with a
+   * `default` then needs `Validator.use(defaults)`, from
+   * `ata-validator/features/defaults`.
+   */
   useDefaults?: boolean;
   /**
    * When true (default), `format` is asserted. Set to false to treat it as an
@@ -75,8 +80,12 @@ export interface ValidatorConstructor {
   new <T = unknown>(schema: object | string | boolean, options?: ValidatorOptions): Validator<T>;
   /**
    * Register features for every Validator of the bundle, each imported from
-   * `ata-validator/features/<name>`. A validator that needs one that is not
-   * registered throws an Error starting with `ata2:` on its first call.
+   * `ata-validator/features/<name>`. On the browser and worker entry that
+   * includes the pieces only some schemas need: `formats`, `uri` (or one
+   * format's own file), `patterns`, `uniqueItems`, `defaults`, `draft7` and
+   * `metaschemas`. A validator that needs one that is not registered throws
+   * an Error starting with `ata2:` on its first call. `load` of
+   * `ata-validator/load` fetches the pieces a schema names instead.
    */
   use(...features: Feature[]): ValidatorConstructor;
   readonly prototype: Validator;

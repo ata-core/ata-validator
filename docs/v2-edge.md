@@ -1,5 +1,12 @@
 # The verdict core entry
 
+> The rows of this page were measured when the `browser`, `workerd` and
+> `edge-light` conditions resolved to the small engine with every
+> schema-decided group wired in (26,838 B). That Validator is
+> `index.v2.full.mjs` in the package now, and "the browser entry" below means
+> it. The conditions resolve to the web engine since (9,152 B, see
+> docs/migration-2.0.md), which these tables have not been measured against.
+
 `ata-validator/v2/verdict-core` (`index.v2.edge.mjs`, `index.v2.edge.js` for
 `require`) is the 2.0 Validator with two engines:
 
