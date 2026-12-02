@@ -201,7 +201,8 @@ if (suite.HAVE_SUITE) {
     ['a format', { type: 'string', format: 'email' }, 'x', 'ata2: format email, Validator.use(formats)' + HOW],
     ['an idn format', { format: 'idn-hostname' }, 'x', 'ata2: format idn-hostname, Validator.use(formats)' + HOW],
     ['a format behind a reference', { properties: { a: { $ref: '#/$defs/d' } }, $defs: { d: { format: 'date' } } }, {}, 'ata2: format date, Validator.use(formats)' + HOW],
-    ['a format under not', { not: { format: 'uri' } }, 1, 'ata2: format uri, Validator.use(formats)' + HOW],
+    ['a URI format under not', { not: { format: 'uri' } }, 1, 'ata2: format uri, Validator.use(uri)' + HOW],
+    ['an IRI reference', { format: 'iri-reference' }, 'x', 'ata2: format iri-reference, Validator.use(uri)' + HOW],
     ['uniqueItems', { uniqueItems: true }, [1, 1], 'ata2: uniqueItems, Validator.use(uniqueItems)' + HOW],
     ['a pattern for the linear engine', { pattern: '^(a+)+$' }, 'aaa', 'ata2: patterns, Validator.use(patterns)' + HOW],
     ['a patternProperties name for it', { patternProperties: { '^(a+)+$': {} } }, {}, 'ata2: patterns, Validator.use(patterns)' + HOW],
@@ -242,6 +243,32 @@ if (suite.HAVE_SUITE) {
   Bare.use(F('standardSchema'))
   const std = new Bare({ type: 'string' })['~standard']
   assert.deepStrictEqual([std.version, std.vendor, std.validate('a'), std.validate(1).issues.length], [1, 'ata-validator', { value: 'a' }, 1])
+  // The feature a refusal names is the one that ends it.
+  {
+    const { Validator: ByHint } = await import('../lib/core/entry.mjs?byhint')
+    for (const name of ['email', 'date-time', 'uuid', 'uri', 'uri-reference', 'iri', 'iri-reference', 'hostname', 'regex', 'json-pointer']) {
+      const { Validator: One } = await import('../lib/core/entry.mjs?hint-' + name)
+      const piece = /Validator\.use\((\w+)\)/.exec(call(() => new One({ format: name }).isValidObject('x')))[1]
+      One.use(F(piece))
+      assert.strictEqual(typeof new One({ format: name }).isValidObject('x'), 'boolean', `${name}: registering ${piece}, as the refusal says, answers`)
+    }
+    // Registered more than once, by several modules of a page: one step, not one per registration.
+    const d = F('defaults'); const calls = { n: 0 }
+    const text = JSON.stringify; JSON.stringify = function (...a) { calls.n++; return text.apply(this, a) }
+    try {
+      ByHint.use(d); new ByHint({ properties: { a: { default: 1 } } }).validate({}); const once = calls.n
+      ByHint.use(d, d); ByHint.use(d); calls.n = 0; const doc = {}; new ByHint({ properties: { a: { default: 1 } } }).validate(doc)
+      assert.strictEqual(calls.n, once, 'registering a feature again adds no work to a build')
+      assert.deepStrictEqual(doc, { a: 1 })
+    } finally { JSON.stringify = text }
+  }
+  // The idn formats by their own files, as featuresFor() names them: checked
+  // with IDNA2008 registered (it is, in this process).
+  {
+    const { Validator: Idn } = await import('../lib/core/entry.mjs?idn')
+    Idn.use(F('formatIdnHostname'), F('formatIdnEmail'))
+    assert.deepStrictEqual([new Idn({ format: 'idn-hostname' }).isValidObject('m\u00fcnchen.de'), new Idn({ format: 'idn-hostname' }).isValidObject('a..b'), new Idn({ format: 'idn-email' }).isValidObject('a@m\u00fcnchen.de')], [true, false, true])
+  }
   // One format's file registers that format and no other.
   Bare.use(F('formatEmail'))
   assert.strictEqual(new Bare({ format: 'email' }).isValidObject('nope'), false)
@@ -292,6 +319,8 @@ if (suite.HAVE_SUITE) {
   assert.deepStrictEqual(one({ type: 'object', properties: { e: { format: 'email' }, t: { type: 'array', uniqueItems: true }, n: { default: 1 } } }, [{ e: 'no' }, { t: [1, 1] }, {}]), [[[false, { e: 'no', n: 1 }], [false, { t: [1, 1], n: 1 }], [true, { n: 1 }]], ['defaults', 'formats', 'uniqueItems', 'uri']])
   assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ properties: { a: { default: 1 } } }], additionalItems: false }, [[{}], [{}, 1]]), [[[true, [{ a: 1 }]], [false, [{ a: 1 }, 1]]], ['defaults', 'draft7']], 'the rewrite is fetched for a default in an older spelling')
   assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ type: 'string' }] }, [['a'], [1]]), [[[true, ['a']], [false, [1]]], []], 'and not for a schema the engine reads alone')
+  // The idn formats by their own files with no IDNA2008 in the process: refused, naming the import.
+  assert.deepStrictEqual(run(`const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url + '/../lib/x.js')\nValidator.use(req('./features/formatIdnHostname.js').formatIdnHostname, req('./features/formatIdnEmail.js').formatIdnEmail)\nconst t = (n) => { try { return new Validator({ format: n }).isValidObject('a') } catch (e) { return e.message } }\nconsole.log(JSON.stringify([t('idn-hostname'), t('idn-email')]))`), ["ata2: format idn-hostname, import 'ata-validator/idna'", "ata2: format idn-email, import 'ata-validator/idna'"])
   // What no piece answers stays refused, and an error that is no refusal is the caller's.
   assert.deepStrictEqual(one({ type: 'string' }, [], { verbose: true })[0], 'threw ata2: verbose, Validator.use(verbose)')
   assert.deepStrictEqual(one({ type: 'string', errorMessage: 'no' }, [])[0], 'threw ata2: errorMessage')

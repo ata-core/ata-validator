@@ -466,12 +466,12 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 801 KB (818893 bytes, 799.7 KB) with ata-validator/v2/web merged in: the web
 // engine for the integrations' wrappers (lib/core/web.mjs,
 // lib/core/web-linear.mjs and lib/core/web.d.ts).
-// 809 KB (measured below) with the web engine as the browser and worker
+// 811 KB (measured below) with the web engine as the browser and worker
 // entry: the Validator over it (lib/core/entry.mjs), ata-validator/load
 // (lib/core/load.mjs, load.js, load.mjs, load.d.ts), the schema copy and the
 // rejection steps the option features share on it (lib/core/pre.js,
 // lib/core/post.js), each feature's own step there, and the full Validator
 // kept under its own name (index.v2.full.mjs, index.v2.full.js).
-assert.ok(manifest.size < 809 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+assert.ok(manifest.size < 811 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

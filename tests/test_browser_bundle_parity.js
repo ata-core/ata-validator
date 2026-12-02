@@ -148,7 +148,7 @@ function inNode (schema, docs, F, opts) {
         // it. The suite at e2a68a1 keeps its references to a meta-schema in
         // cases with external documents, which are left out above, so that
         // refusal is asked for by name.
-        const PIECE = /^ata2: (?:format [\w-]+, Validator\.use\(formats\)|(defaults|uniqueItems|patterns), Validator\.use\(\1\)) or load\(schema\) from 'ata-validator\/load'$/
+        const PIECE = /^ata2: (?:format (?!(?:u|i)ri)[\w-]+, Validator\.use\(formats\)|format [ui]ri(?:-reference)?, Validator\.use\(uri\)|(defaults|uniqueItems|patterns), Validator\.use\(\1\)) or load\(schema\) from 'ata-validator\/load'$/
         assert.deepStrictEqual([...refused.keys()].filter((m) => !PIECE.test(m)), [], c.name + ': nothing but a missing piece is refused')
         for (const piece of ['format email', 'format idn-hostname', 'defaults', 'uniqueItems']) assert.ok([...refused.keys()].some((m) => m.startsWith('ata2: ' + piece + ',')), c.name + ': a schema that needs ' + piece + ' is refused')
         const HOW = " or load(schema) from 'ata-validator/load'"
