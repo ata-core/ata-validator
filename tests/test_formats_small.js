@@ -69,6 +69,21 @@ const LEN = +(process.env.FORMATS_SMALL_LEN || 4);
     same('a@[IPv6:' + t + ']'); same('http://[' + t + ']/'); same('//[' + t + '%25eth0]:80')
   }
 
+  // IPv6 literals of 0 to 11 groups on each side of "::", ":", ":::" or
+  // nothing, with and without a dotted tail, with stray colons before and
+  // after, some groups too long, not hex or empty. The group count once
+  // skipped an address that starts with "::", so nine groups were accepted.
+  const G6 = ['1', 'abcd', '0', 'FFFF', '12345', 'g', ''];
+  const grp = (k, i) => Array.from({ length: k }, (_, j) => G6[(i + j) % (j === k - 1 && i % 5 === 0 ? 7 : 4)]).join(':');
+  for (let l = 0; l <= 11; l++) for (let r = 0; r <= 11; r++) for (const mid of ['::', ':', ':::', '']) for (const tail of ['', ':1.2.3.4', '1.2.3.4', ':1.2.3.256', ':1.2.3.4:1']) for (let i = 0; i < 8; i++) for (const pre of ['', ':', '::']) for (const post of ['', ':', '::']) {
+    const t = pre + grp(l, i) + mid + grp(r, i + 3) + tail + post;
+    same('a@[IPv6:' + t + ']'); same('http://[' + t + ']/'); same('x://u@[' + t + '%25en0]:1'); same('//[' + t + ']');
+  }
+  for (const s of ['http://[::1:2:3:4:5:6:7:8]/', '//[::1:2:3:4:5:6:7:8]', 'http://[::1:2:3:4:5:6:7:8%25en0]/', 'a@[IPv6:::a:b:c:d:e:f:1.2.3.4]']) {
+    same(s);
+    for (const [name, , b] of pairs) assert.strictEqual(b(s), false, `${name}: ${s} has one group too many after "::"`);
+  }
+
   // The suite's format assertion tests, in every dialect this package reads.
   if (suite.HAVE_SUITE) {
     for (const d of Object.keys(suite.DIALECTS)) {
