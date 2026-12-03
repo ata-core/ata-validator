@@ -409,7 +409,7 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // required does.
 // 709 KB with exact decimal multipleOf (lib/multiple-of.js, its kernels copy
 // lib/kernels/multiple-of.mjs, and the engines in lib/ that call it).
-// Measured 707.5 KB (724,499 bytes).
+// Measured 707.7 KB (724,732 bytes).
 assert.ok(manifest.size < 709 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

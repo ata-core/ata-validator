@@ -196,10 +196,10 @@ const root = path.resolve(__dirname, '..');
     // over a total order past that (lib/unique-items.js), 588 bytes over
     // 66555; dependentRequired and dependentSchemas read a key holding
     // undefined as required does, 31 bytes on top.
-    // 67590 bytes (67570 measured): exact decimal multipleOf
+    // 67590 bytes (67574 measured): exact decimal multipleOf
     // (lib/multiple-of.js: the exact rule with BigInt, and one check per
     // divisor that answers short decimal and integer divisors without it);
-    // 396 bytes over master's 67174.
+    // 396 bytes over master's 67178.
     assert.ok(size < 67590, `the Workers bundle is ${size} bytes gzipped, over 67590`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
