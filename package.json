@@ -164,9 +164,28 @@
       "default": "./stream.js"
     },
     "./lite": {
-      "types": "./lite.d.ts",
-      "import": "./lite.mjs",
-      "require": "./lite.js"
+      "workerd": {
+        "types": "./index.v2.d.ts",
+        "import": "./index.v2.browser.mjs",
+        "require": "./index.v2.browser.js"
+      },
+      "edge-light": {
+        "types": "./index.v2.d.ts",
+        "import": "./index.v2.browser.mjs",
+        "require": "./index.v2.browser.js"
+      },
+      "browser": {
+        "types": "./index.v2.d.ts",
+        "import": "./index.v2.browser.mjs",
+        "require": "./index.v2.browser.js"
+      },
+      "types": "./index.d.ts",
+      "import": {
+        "module": "./index.bundle.mjs",
+        "module-sync": "./index.node.mjs",
+        "default": "./index.mjs"
+      },
+      "require": "./index.js"
     },
     "./idna": {
       "types": "./idna.d.ts",

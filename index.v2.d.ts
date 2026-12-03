@@ -20,10 +20,11 @@ export interface ValidatorOptions {
   /** Needs `Validator.use(removeAdditional)`, from `ata-validator/features/removeAdditional`. */
   removeAdditional?: boolean;
   /**
-   * When true (default), missing properties are filled in from their `default`
-   * before validation. On the browser and worker entry a schema with a
-   * `default` then needs `Validator.use(defaults)`, from
-   * `ata-validator/features/defaults`.
+   * When true, missing properties are filled in from their `default` before
+   * validation, which needs `Validator.use(defaults)`, from
+   * `ata-validator/features/defaults`. Left out or false, a `default` is an
+   * annotation on the browser and worker entry and nothing is filled. The Node
+   * entries fill unless this is false.
    */
   useDefaults?: boolean;
   /**

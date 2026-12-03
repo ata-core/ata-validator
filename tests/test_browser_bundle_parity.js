@@ -114,7 +114,9 @@ function inNode (schema, docs, F, opts) {
       const refused = new Map()
       // With nothing registered the default errors are the plain ones, and
       // asking for the rich ones is refused.
-      const MODES = c.bare ? [[PLAIN, {}, { richErrors: false }], [PLAIN, { richErrors: false }, { richErrors: false }]] : [[RICH, {}, {}], [PLAIN, { richErrors: false }, { richErrors: false }]]
+      // The entry fills defaults only under `useDefaults: true`, and Node fills
+      // unless told not to: each is asked for the same thing.
+      const MODES = c.bare ? [[PLAIN, {}, { richErrors: false, useDefaults: false }], [PLAIN, { richErrors: false }, { richErrors: false, useDefaults: false }]] : [[RICH, { useDefaults: true }, {}], [PLAIN, { richErrors: false, useDefaults: true }, { richErrors: false }]]
       for (const [F, opts, nodeOpts] of MODES) {
         for (const grp of groups) {
           const want = inNode(grp.schema, grp.docs, F, nodeOpts)
@@ -148,14 +150,17 @@ function inNode (schema, docs, F, opts) {
         // it. The suite at e2a68a1 keeps its references to a meta-schema in
         // cases with external documents, which are left out above, so that
         // refusal is asked for by name.
-        const PIECE = /^ata2: (?:format (?![ui]ri(?:-reference)?,)[\w-]+, Validator\.use\(formats\)|format [ui]ri(?:-reference)?, Validator\.use\(uri\)|(defaults|uniqueItems|patterns), Validator\.use\(\1\)) or load\(schema\) from 'ata-validator\/load'$/
+        const USE = (f) => `, Validator.use(${f}) after import { ${f} } from 'ata-validator/features/${f}'`
+        const HOW = " (or load(schema) from 'ata-validator/load')"
+        const piece = (m) => { const x = /^ata2: (?:format ([\w-]+)|(uniqueItems|patterns))(.*)$/.exec(m); return x !== null && x[3] === USE(x[2] || (/^[ui]ri(-reference)?$/.test(x[1]) ? 'uri' : 'formats')) + HOW }
+        const PIECE = { test: piece }
         assert.deepStrictEqual([...refused.keys()].filter((m) => !PIECE.test(m)), [], c.name + ': nothing but a missing piece is refused')
-        for (const piece of ['format email', 'format idn-hostname', 'defaults', 'uniqueItems']) assert.ok([...refused.keys()].some((m) => m.startsWith('ata2: ' + piece + ',')), c.name + ': a schema that needs ' + piece + ' is refused')
-        const HOW = " or load(schema) from 'ata-validator/load'"
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ \$ref: "https://json-schema.org/draft/2020-12/schema" }).validate({}); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: metaschemas, Validator.use(metaschemas)' + HOW)
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ pattern: "^(a+)+$" }).validate("a"); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: patterns, Validator.use(patterns)' + HOW)
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { richErrors: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: richErrors, Validator.use(richErrors)')
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { verbose: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: verbose, Validator.use(verbose)')
+        for (const piece of ['format email', 'format idn-hostname', 'format uri', 'uniqueItems']) assert.ok([...refused.keys()].some((m) => m.startsWith('ata2: ' + piece + ',')), c.name + ': a schema that needs ' + piece + ' is refused')
+
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ \$ref: "https://json-schema.org/draft/2020-12/schema" }).validate({}); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: metaschemas' + USE('metaschemas') + HOW)
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ pattern: "^(a+)+$" }).validate("a"); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: patterns' + USE('patterns') + HOW)
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { richErrors: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: richErrors' + USE('richErrors'))
+        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { verbose: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: verbose' + USE('verbose'))
         assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { engine: "interpreter" }); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: option engine')
         console.log(`ok: ${c.name}: ${compared - [...refused.values()].reduce((a, b) => a + b, 0)} group runs carry the fields of richErrors: false as Node does, ${[...refused.values()].reduce((a, b) => a + b, 0)} that need a piece are refused by name, as are a reference to a meta-schema, a pattern for the linear engine, richErrors: true, verbose and an unknown option`)
         continue

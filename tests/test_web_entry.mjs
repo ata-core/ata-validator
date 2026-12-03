@@ -77,7 +77,10 @@ const MODES = [
 ]
 const st = { groups: 0, runs: 0, refused: 0, docs: 0 }
 function compare (A, B, label, schema, docs, opts, reg, added) {
-  const make = (V) => { const v = new V(schema, reg && !added ? { ...opts, schemas: reg } : opts); if (reg && added) for (const s of Object.values(reg)) { try { v.addSchema(s) } catch (e) { if (e.message !== 'Schema must have $id') throw e } } v.isValidObject(null); return v }
+  // The entry fills defaults only where it is asked to; the full Validator
+  // fills unless told not to. Each is asked for what the mode says.
+  const web = (V) => V === Web || V === WebRich
+  const make = (V) => { const o = web(V) ? { useDefaults: true, ...opts } : opts; const v = new V(schema, reg && !added ? { ...o, schemas: reg } : o); if (reg && added) for (const s of Object.values(reg)) { try { v.addSchema(s) } catch (e) { if (e.message !== 'Schema must have $id') throw e } } v.isValidObject(null); return v }
   let a, b, ea, eb
   try { a = make(A) } catch (e) { ea = e }
   try { b = make(B) } catch (e) { eb = e }
@@ -127,6 +130,12 @@ if (suite.HAVE_SUITE) {
     assert.throws(() => v.addSchema({ $id: 'https://e.com/b.json' }), /^Error: Cannot add schema after compilation/)
     assert.throws(() => new V({}, { schemas: [{}] }).validate(1), /^Error: Schema in schemas option must have \$id$/)
   }
+  // An id that is a pointer fragment is taken, as the full Validator takes it,
+  // beside documents given as a list and by name.
+  for (const given of [undefined, [{ $id: 'https://e.com/a.json', type: 'string' }], { a: { type: 'string' } }]) {
+    const out = [Web, Full].map((V) => { const v = new V({ properties: { p: { $ref: '#/definitions/x' }, q: { $ref: 'https://e.com/a.json' } } }, given ? { schemas: given } : undefined); v.addSchema({ $id: '#/definitions/x', type: 'integer' }); return [{ p: 'a' }, { p: 1 }, { q: 1 }].map((d) => { try { return JSON.stringify(v.validate(d)) } catch (e) { return 'threw ' + e.message } }) })
+    assert.deepStrictEqual(out[0], out[1], 'addSchema with a pointer-fragment $id, schemas ' + JSON.stringify(given))
+  }
   // A document registered twice: the later one stands, by `schemas` and by addSchema.
   const A1 = { $id: 'https://e.com/a.json', type: 'string' }; const A2 = { $id: 'https://e.com/a.json', type: 'number' }
   for (const V of [Web, Full]) {
@@ -171,7 +180,7 @@ if (suite.HAVE_SUITE) {
   // The passes in the Validator's order, removeAdditional, coerceTypes, then
   // defaults: a default is filled in after coercion and is not coerced.
   for (const opts of [{ coerceTypes: true }, { coerceTypes: true, removeAdditional: true }, { removeAdditional: true }]) same('pass order ' + JSON.stringify(opts), { type: 'object', properties: { a: { type: 'integer', default: '5' }, b: { type: 'number' } }, additionalProperties: false }, [{}, { a: '7', z: 1 }, { b: '2' }, { z: '1' }], opts)
-  assert.strictEqual(new Web({ properties: { a: { type: 'integer', default: '5' } } }, { coerceTypes: true }).validate({}).valid, false)
+  assert.strictEqual(new Web({ properties: { a: { type: 'integer', default: '5' } } }, { coerceTypes: true, useDefaults: true }).validate({}).valid, false)
   // errorMessage, with the feature registered on both.
   const EM = { type: 'object', properties: { a: { type: 'string', minLength: 3, errorMessage: { minLength: 'too short' } }, b: { type: 'number', errorMessage: 'not a number' } }, required: ['a'], errorMessage: { required: { a: 'a is needed' } } }
   for (const opts of [{}, { verbose: true }, { abortEarly: true }]) same('errorMessage ' + JSON.stringify(opts), EM, [{}, { a: 'x', b: 'q' }, { a: 1 }, { a: 'long' }], opts)
@@ -195,27 +204,28 @@ if (suite.HAVE_SUITE) {
 
 // ---- nothing registered: refused by name, never answered without the piece
 {
-  const HOW = " or load(schema) from 'ata-validator/load'"
+  const USE = (f) => `, Validator.use(${f}) after import { ${f} } from 'ata-validator/features/${f}'`
+  const HOW = (f) => USE(f) + " (or load(schema) from 'ata-validator/load')"
   const call = (f) => { try { return f() } catch (e) { return e.message } }
   const cases = [
-    ['a format', { type: 'string', format: 'email' }, 'x', 'ata2: format email, Validator.use(formats)' + HOW],
-    ['an idn format', { format: 'idn-hostname' }, 'x', 'ata2: format idn-hostname, Validator.use(formats)' + HOW],
-    ['a format behind a reference', { properties: { a: { $ref: '#/$defs/d' } }, $defs: { d: { format: 'date' } } }, {}, 'ata2: format date, Validator.use(formats)' + HOW],
-    ['a URI format under not', { not: { format: 'uri' } }, 1, 'ata2: format uri, Validator.use(uri)' + HOW],
-    ['an IRI reference', { format: 'iri-reference' }, 'x', 'ata2: format iri-reference, Validator.use(uri)' + HOW],
-    ['uniqueItems', { uniqueItems: true }, [1, 1], 'ata2: uniqueItems, Validator.use(uniqueItems)' + HOW],
-    ['a pattern for the linear engine', { pattern: '^(a+)+$' }, 'aaa', 'ata2: patterns, Validator.use(patterns)' + HOW],
-    ['a patternProperties name for it', { patternProperties: { '^(a+)+$': {} } }, {}, 'ata2: patterns, Validator.use(patterns)' + HOW],
-    ['a default', { properties: { a: { default: 1 } } }, {}, 'ata2: defaults, Validator.use(defaults)' + HOW],
-    ['a default in a registered document', { properties: { p: { $ref: 'https://e.com/d.json' } } }, {}, 'ata2: defaults, Validator.use(defaults)' + HOW, { schemas: [{ $id: 'https://e.com/d.json', properties: { n: { default: 7 } } }] }],
-    ['a reference to a meta-schema', { $ref: 'https://json-schema.org/draft/2020-12/schema' }, {}, 'ata2: metaschemas, Validator.use(metaschemas)' + HOW],
-    ['a reference to a meta-schema, defaults off', { $ref: 'http://json-schema.org/draft-07/schema#' }, {}, 'ata2: metaschemas, Validator.use(metaschemas)' + HOW, { useDefaults: false }],
-    ['errorMessage', { type: 'string', errorMessage: 'no' }, 1, 'ata2: errorMessage'],
-    ['richErrors: true', { type: 'string' }, 1, 'ata2: richErrors, Validator.use(richErrors)', { richErrors: true }],
-    ['verbose', { type: 'string' }, 1, 'ata2: verbose, Validator.use(verbose)', { verbose: true }],
-    ['coerceTypes', { type: 'string' }, 1, 'ata2: coerceTypes, Validator.use(coerceTypes)', { coerceTypes: true }],
-    ['removeAdditional', { type: 'string' }, 1, 'ata2: removeAdditional, Validator.use(removeAdditional)', { removeAdditional: true }],
-    ['assertFormat: false', { type: 'string' }, 1, 'ata2: formatsOff, Validator.use(formatsOff)', { assertFormat: false }],
+    ['a format', { type: 'string', format: 'email' }, 'x', 'ata2: format email' + HOW('formats')],
+    ['an idn format', { format: 'idn-hostname' }, 'x', 'ata2: format idn-hostname' + HOW('formats')],
+    ['a format behind a reference', { properties: { a: { $ref: '#/$defs/d' } }, $defs: { d: { format: 'date' } } }, {}, 'ata2: format date' + HOW('formats')],
+    ['a URI format under not', { not: { format: 'uri' } }, 1, 'ata2: format uri' + HOW('uri')],
+    ['an IRI reference', { format: 'iri-reference' }, 'x', 'ata2: format iri-reference' + HOW('uri')],
+    ['uniqueItems', { uniqueItems: true }, [1, 1], 'ata2: uniqueItems' + HOW('uniqueItems')],
+    ['a pattern for the linear engine', { pattern: '^(a+)+$' }, 'aaa', 'ata2: patterns' + HOW('patterns')],
+    ['a patternProperties name for it', { patternProperties: { '^(a+)+$': {} } }, {}, 'ata2: patterns' + HOW('patterns')],
+    ['useDefaults: true', { properties: { a: { default: 1 } } }, {}, 'ata2: defaults' + HOW('defaults'), { useDefaults: true }],
+    ['useDefaults: true on a schema with no default', { type: 'object' }, {}, 'ata2: defaults' + HOW('defaults'), { useDefaults: true }],
+    ['a reference to a meta-schema', { $ref: 'https://json-schema.org/draft/2020-12/schema' }, {}, 'ata2: metaschemas' + HOW('metaschemas')],
+    ['a reference to a meta-schema, defaults off', { $ref: 'http://json-schema.org/draft-07/schema#' }, {}, 'ata2: metaschemas' + HOW('metaschemas'), { useDefaults: false }],
+    ['errorMessage', { type: 'string', errorMessage: 'no' }, 1, 'ata2: errorMessage' + USE('errorMessages')],
+    ['richErrors: true', { type: 'string' }, 1, 'ata2: richErrors' + USE('richErrors'), { richErrors: true }],
+    ['verbose', { type: 'string' }, 1, 'ata2: verbose' + USE('verbose'), { verbose: true }],
+    ['coerceTypes', { type: 'string' }, 1, 'ata2: coerceTypes' + USE('coerceTypes'), { coerceTypes: true }],
+    ['removeAdditional', { type: 'string' }, 1, 'ata2: removeAdditional' + USE('removeAdditional'), { removeAdditional: true }],
+    ['assertFormat: false', { type: 'string' }, 1, 'ata2: formatsOff' + USE('formatsOff'), { assertFormat: false }],
   ]
   for (const [label, schema, doc, want, opts] of cases) {
     const v = new Bare(schema, opts)
@@ -226,9 +236,12 @@ if (suite.HAVE_SUITE) {
   }
   // The same words as data name no piece.
   assert.strictEqual(new Bare({ const: { format: 'email', uniqueItems: true } }).isValidObject({ format: 'email', uniqueItems: true }), true)
-  // A default with filling off, a pattern the platform runs in linear time,
-  // uniqueItems: false, and a format the caller gave a function for: answered.
-  assert.strictEqual(new Bare({ properties: { a: { default: 1 } } }, { useDefaults: false }).validate({}).valid, true)
+  // A `default` is an annotation: answered with no piece and the document
+  // left as it came, with the option left out or false. So are a pattern the
+  // platform runs in linear time, uniqueItems: false, and a format the
+  // caller gave a function for.
+  for (const o of [undefined, {}, { useDefaults: false }]) { const d = {}; assert.strictEqual(new Bare({ properties: { a: { default: 1 } } }, o).validate(d).valid, true); assert.deepStrictEqual(d, {}) }
+  { const d = {}; assert.strictEqual(new Bare({ $ref: 'https://e.com/d.json' }, { schemas: [{ $id: 'https://e.com/d.json', properties: { n: { default: 'x', type: 'integer' } } }] }).validate(d).valid, true); assert.deepStrictEqual(d, {}) }
   assert.strictEqual(new Bare({ pattern: '^[a-z]+$' }).isValidObject('A'), false)
   assert.strictEqual(new Bare({ uniqueItems: false }).isValidObject([1, 1]), true)
   assert.strictEqual(new Bare({ format: 'email' }, { formats: { email: (s) => s === 'me' } }).isValidObject('you'), false)
@@ -238,11 +251,14 @@ if (suite.HAVE_SUITE) {
   assert.throws(() => Bare.use({ name: 'nope' }), /^TypeError: Validator\.use: not an ata-validator feature$/)
   assert.throws(() => Bare.use(F('patternFallback')), /^Error: ata2: patternFallback on the browser entry$/)
   assert.throws(() => new Bare({}, { patternFallback: 'linear' }), /^Error: ata2: option patternFallback$/)
-  // Standard Schema is a feature here.
-  assert.strictEqual(call(() => new Bare({})['~standard']), 'ata2: standardSchema, Validator.use(standardSchema)')
-  Bare.use(F('standardSchema'))
-  const std = new Bare({ type: 'string' })['~standard']
-  assert.deepStrictEqual([std.version, std.vendor, std.validate('a'), std.validate(1).issues.length], [1, 'ata-validator', { value: 'a' }, 1])
+  // Standard Schema is in the entry: the same answers as the full Validator's.
+  for (const [schema, docs] of [[{ type: 'object', properties: { a: { type: 'array', items: { type: 'integer' } }, 'b/c': { type: 'string' }, '01': { type: 'string' } }, required: ['z'] }, [{ z: 1 }, {}, { z: 1, a: [1, 'x', 2.5], 'b/c': 1, '01': 2 }, 3]], [true, [1]], [false, [1]], [{ $schema: 'http://json-schema.org/draft-07/schema#', type: 'string' }, ['a', 1]]]) {
+    const a = new Bare(schema)['~standard'], b = new Full(schema)['~standard']
+    assert.deepStrictEqual([a.version, a.vendor, Object.isFrozen(a), Object.keys(a)], [b.version, b.vendor, Object.isFrozen(b), Object.keys(b)])
+    for (const d of docs) assert.deepStrictEqual(a.validate(d), b.validate(d), JSON.stringify(d))
+    for (const target of ['draft-2020-12', 'draft-07', 'openapi-3.0', undefined]) for (const k of ['input', 'output']) assert.deepStrictEqual(call(() => a.jsonSchema[k]({ target })), call(() => b.jsonSchema[k]({ target })), String(target))
+  }
+  { const v = new Bare({}); assert.strictEqual(v['~standard'], v['~standard']) }
   // The feature a refusal names is the one that ends it.
   {
     const { Validator: ByHint } = await import('../lib/core/entry.mjs?byhint')
@@ -256,8 +272,8 @@ if (suite.HAVE_SUITE) {
     const d = F('defaults'); const calls = { n: 0 }
     const text = JSON.stringify; JSON.stringify = function (...a) { calls.n++; return text.apply(this, a) }
     try {
-      ByHint.use(d); new ByHint({ properties: { a: { default: 1 } } }).validate({}); const once = calls.n
-      ByHint.use(d, d); ByHint.use(d); calls.n = 0; const doc = {}; new ByHint({ properties: { a: { default: 1 } } }).validate(doc)
+      ByHint.use(d); new ByHint({ properties: { a: { default: 1 } } }, { useDefaults: true }).validate({}); const once = calls.n
+      ByHint.use(d, d); ByHint.use(d); calls.n = 0; const doc = {}; new ByHint({ properties: { a: { default: 1 } } }, { useDefaults: true }).validate(doc)
       assert.strictEqual(calls.n, once, 'registering a feature again adds no work to a build')
       assert.deepStrictEqual(doc, { a: 1 })
     } finally { JSON.stringify = text }
@@ -272,26 +288,26 @@ if (suite.HAVE_SUITE) {
   // One format's file registers that format and no other.
   Bare.use(F('formatEmail'))
   assert.strictEqual(new Bare({ format: 'email' }).isValidObject('nope'), false)
-  assert.strictEqual(call(() => new Bare({ format: 'date' }).isValidObject('x')), 'ata2: format date, Validator.use(formats)' + HOW)
+  assert.strictEqual(call(() => new Bare({ format: 'date' }).isValidObject('x')), 'ata2: format date' + HOW('formats'))
   // Default filling registered and the older dialects' rewrite not: a schema
   // in the 2020-12 spelling is filled, and one the pass must read rewritten
   // is refused by name. The engine itself needs no rewrite for either.
   {
     const { Validator: NoRewrite } = await import('../lib/core/entry.mjs?norewrite')
     NoRewrite.use(F('defaults'), F('verbose'))
-    const d = {}; assert.strictEqual(new NoRewrite({ properties: { a: { default: 1 } } }).validate(d).valid, true); assert.deepStrictEqual(d, { a: 1 })
+    const d = {}; assert.strictEqual(new NoRewrite({ properties: { a: { default: 1 } } }, { useDefaults: true }).validate(d).valid, true); assert.deepStrictEqual(d, { a: 1 })
     const D7 = 'http://json-schema.org/draft-07/schema#'
-    const WANT = "ata2: draft7, Validator.use(draft7)" + HOW
+    const WANT = 'ata2: draft7' + HOW('draft7')
     for (const [label, schema, opts] of [
       ['a draft-07 tuple with a default', { $schema: D7, items: [{ properties: { a: { default: 1 } } }] }],
       ['nullable beside a default', { properties: { a: { type: 'string', nullable: true, default: null } } }],
       ['a draft-04 schema with a default', { $schema: 'http://json-schema.org/draft-04/schema#', properties: { a: { default: 1 } } }],
       ['verbose on a draft-07 tuple', { $schema: D7, items: [{ type: 'string' }] }, { verbose: true }],
     ]) {
-      const v = new NoRewrite(schema, opts)
+      const v = new NoRewrite(schema, opts || { useDefaults: true })
       for (const m of ['validate', 'isValidObject']) assert.strictEqual(call(() => v[m]([{}])), WANT, `${label}, ${m}`)
       // With filling off and no option feature, the engine answers it.
-      if (!opts) assert.strictEqual(typeof new NoRewrite(schema, { useDefaults: false }).isValidObject([{}]), 'boolean', label)
+      if (!opts) assert.strictEqual(typeof new NoRewrite(schema).isValidObject([{}]), 'boolean', label)
     }
     assert.strictEqual(new NoRewrite({ $schema: D7, items: [{ type: 'string' }] }).isValidObject([1]), false)
   }
@@ -309,21 +325,21 @@ if (suite.HAVE_SUITE) {
   const one = (schema, docs, opts) => run(`const v = await out(() => load(${JSON.stringify(schema)}, ${JSON.stringify(opts)}))\nconsole.log(JSON.stringify([typeof v === 'string' ? v : ${JSON.stringify(docs)}.map((d) => { const r = v.validate(d); return [r.valid, d] }), Object.keys(registered).sort()]))`)
   assert.deepStrictEqual(one({ type: 'object', required: ['a'] }, [{}, { a: 1 }]), [[[false, {}], [true, { a: 1 }]], []], 'a schema that names no piece loads none')
   assert.deepStrictEqual(one({ format: 'email' }, ['a@b.co', 'no']), [[[true, 'a@b.co'], [false, 'no']], ['formats', 'uri']])
-  assert.deepStrictEqual(one({ properties: { a: { default: 1 } } }, [{}]), [[[true, { a: 1 }]], ['defaults']])
-  assert.deepStrictEqual(one({ properties: { a: { default: 1 } } }, [{}], { useDefaults: false }), [[[true, {}]], []])
+  assert.deepStrictEqual(one({ properties: { a: { default: 1 } } }, [{}], { useDefaults: true }), [[[true, { a: 1 }]], ['defaults']])
+  assert.deepStrictEqual(one({ properties: { a: { default: 1 } } }, [{}]), [[[true, {}]], []], 'a default alone is an annotation and loads nothing')
   assert.deepStrictEqual(one({ uniqueItems: true }, [[1, 1], [1, 2]]), [[[false, [1, 1]], [true, [1, 2]]], ['uniqueItems']])
   assert.deepStrictEqual(one({ pattern: '^(a+)+$' }, ['aaa', 'b']), [[[true, 'aaa'], [false, 'b']], ['patterns']])
   assert.deepStrictEqual(one({ pattern: '^[a-z]+$' }, ['aaa', 'B']), [[[true, 'aaa'], [false, 'B']], []], 'a pattern the platform runs loads no engine')
-  assert.deepStrictEqual(one({ $ref: 'https://json-schema.org/draft/2020-12/schema' }, [{ type: 'string' }, { type: 3 }], { useDefaults: false }), [[[true, { type: 'string' }], [false, { type: 3 }]], ['formats', 'metaschemas', 'uniqueItems', 'uri']], 'the meta-schemas, and the formats and the duplicate search they name')
+  assert.deepStrictEqual(one({ $ref: 'https://json-schema.org/draft/2020-12/schema' }, [{ type: 'string' }, { type: 3 }]), [[[true, { type: 'string' }], [false, { type: 3 }]], ['formats', 'metaschemas', 'uniqueItems', 'uri']], 'the meta-schemas, and the formats and the duplicate search they name')
   assert.deepStrictEqual(one({ format: 'idn-hostname' }, ['münchen.de', 'a..b']), [[[true, 'münchen.de'], [false, 'a..b']], ['formats', 'uri']], 'IDNA2008 is fetched for an idn format')
-  assert.deepStrictEqual(one({ type: 'object', properties: { e: { format: 'email' }, t: { type: 'array', uniqueItems: true }, n: { default: 1 } } }, [{ e: 'no' }, { t: [1, 1] }, {}]), [[[false, { e: 'no', n: 1 }], [false, { t: [1, 1], n: 1 }], [true, { n: 1 }]], ['defaults', 'formats', 'uniqueItems', 'uri']])
-  assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ properties: { a: { default: 1 } } }], additionalItems: false }, [[{}], [{}, 1]]), [[[true, [{ a: 1 }]], [false, [{ a: 1 }, 1]]], ['defaults', 'draft7']], 'the rewrite is fetched for a default in an older spelling')
+  assert.deepStrictEqual(one({ type: 'object', properties: { e: { format: 'email' }, t: { type: 'array', uniqueItems: true }, n: { default: 1 } } }, [{ e: 'no' }, { t: [1, 1] }, {}], { useDefaults: true }), [[[false, { e: 'no', n: 1 }], [false, { t: [1, 1], n: 1 }], [true, { n: 1 }]], ['defaults', 'formats', 'uniqueItems', 'uri']])
+  assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ properties: { a: { default: 1 } } }], additionalItems: false }, [[{}], [{}, 1]], { useDefaults: true }), [[[true, [{ a: 1 }]], [false, [{ a: 1 }, 1]]], ['defaults', 'draft7']], 'the rewrite is fetched for a default in an older spelling')
   assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ type: 'string' }] }, [['a'], [1]]), [[[true, ['a']], [false, [1]]], []], 'and not for a schema the engine reads alone')
   // The idn formats by their own files with no IDNA2008 in the process: refused, naming the import.
   assert.deepStrictEqual(run(`const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url + '/../lib/x.js')\nValidator.use(req('./features/formatIdnHostname.js').formatIdnHostname, req('./features/formatIdnEmail.js').formatIdnEmail)\nconst t = (n) => { try { return new Validator({ format: n }).isValidObject('a') } catch (e) { return e.message } }\nconsole.log(JSON.stringify([t('idn-hostname'), t('idn-email')]))`), ["ata2: format idn-hostname, import 'ata-validator/idna'", "ata2: format idn-email, import 'ata-validator/idna'"])
   // What no piece answers stays refused, and an error that is no refusal is the caller's.
-  assert.deepStrictEqual(one({ type: 'string' }, [], { verbose: true })[0], 'threw ata2: verbose, Validator.use(verbose)')
-  assert.deepStrictEqual(one({ type: 'string', errorMessage: 'no' }, [])[0], 'threw ata2: errorMessage')
+  assert.ok(one({ type: 'string' }, [], { verbose: true })[0].startsWith('threw ata2: verbose, Validator.use(verbose) after import { verbose }'))
+  assert.ok(one({ type: 'string', errorMessage: 'no' }, [])[0].startsWith('threw ata2: errorMessage, Validator.use(errorMessages)'))
   assert.deepStrictEqual(one({ enum: 3 }, [])[0], 'threw invalid schema: "enum" must be an array')
   // On Node the same import builds the Validator there, which carries every piece.
   const node = spawnSync(process.execPath, ['--input-type=module', '-e', `import { load } from './load.mjs'\nconst v = await load({ type: 'object', properties: { e: { format: 'email' }, n: { default: 1 } } })\nconst d = { e: 'no' }\nconsole.log(JSON.stringify([v.validate(d).valid, d, (await import('./index.mjs')).Validator === v.constructor]))`], { cwd: dir, encoding: 'utf8' })

@@ -49,7 +49,9 @@ for (const file of ['index.mjs', 'index.node.mjs']) {
   // lite.js sat in the repository for months without an `exports` entry, so
   // `ata-validator/lite` could not be imported by anyone.
   for (const sub of ['build', 'compiled', 'compiled-verdict', 'aot', 'compat', 't', 'lite']) {
-    assert.strictEqual(require(`ata-validator/${sub}`), require(`../${sub}.js`), `ata-validator/${sub} resolves through the exports map`)
+    // From 2.0 `ata-validator/lite` is the main entry under every condition
+    // (lite.js stays in the package as a file).
+    assert.strictEqual(require(`ata-validator/${sub}`), require(sub === 'lite' ? '../index.js' : `../${sub}.js`), `ata-validator/${sub} resolves through the exports map`)
     const mod = await import(`ata-validator/${sub}`)
     assert.ok(mod && typeof mod === 'object', `ata-validator/${sub} imports through the exports map`)
   }
