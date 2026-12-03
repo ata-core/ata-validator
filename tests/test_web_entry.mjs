@@ -309,6 +309,15 @@ if (suite.HAVE_SUITE) {
   Bare.use(F('formatDuration'))
   assert.strictEqual(new Bare({ format: 'duration' }).isValidObject('nope'), false)
   assert.strictEqual(call(() => new Bare({ format: 'ipv6' }).isValidObject('x')), 'ata2: format ipv6' + HOW('formats'))
+  // An idn format whose own piece is missing names the formats feature, not
+  // IDNA2008, whichever other format pieces are registered.
+  for (const n of ['idn-hostname', 'idn-email']) assert.strictEqual(call(() => new Bare({ format: n }).isValidObject('x')), 'ata2: format ' + n + HOW('formats'), n)
+  {
+    const { Validator: Host } = await import('../lib/core/entry.mjs?idnhost')
+    Host.use(F('formatIdnHostname'))
+    assert.strictEqual(new Host({ format: 'idn-hostname' }).isValidObject('m\u00fcnchen.de'), true)
+    assert.strictEqual(call(() => new Host({ format: 'idn-email' }).isValidObject('x')), 'ata2: format idn-email' + HOW('formats'))
+  }
   // Default filling registered and the older dialects' rewrite not: a schema
   // in the 2020-12 spelling is filled, and one the pass must read rewritten
   // is refused by name. The engine itself needs no rewrite for either.
@@ -358,6 +367,10 @@ if (suite.HAVE_SUITE) {
   assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ type: 'string' }] }, [['a'], [1]]), [[[true, ['a']], [false, [1]]], []], 'and not for a schema the engine reads alone')
   // The idn formats by their own files with no IDNA2008 in the process: refused, naming the import.
   assert.deepStrictEqual(run(`const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url + '/../lib/x.js')\nValidator.use(req('./features/formatIdnHostname.js').formatIdnHostname, req('./features/formatIdnEmail.js').formatIdnEmail)\nconst t = (n) => { try { return new Validator({ format: n }).isValidObject('a') } catch (e) { return e.message } }\nconsole.log(JSON.stringify([t('idn-hostname'), t('idn-email')]))`), ["ata2: format idn-hostname, import 'ata-validator/idna'", "ata2: format idn-email, import 'ata-validator/idna'"])
+  // Without IDNA2008, the idn format whose piece is registered names the import, the other the formats feature.
+  assert.deepStrictEqual(run(`const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url + '/../lib/x.js')\nValidator.use(req('./features/formatIdnHostname.js').formatIdnHostname)\nconst t = (n) => { try { return new Validator({ format: n }).isValidObject('a') } catch (e) { return e.message } }\nconsole.log(JSON.stringify([t('idn-hostname'), t('idn-email')]))`), ["ata2: format idn-hostname, import 'ata-validator/idna'", "ata2: format idn-email, Validator.use(formats) after import { formats } from 'ata-validator/features/formats' (or load(schema) from 'ata-validator/load')"])
+  // A format piece registered beforehand does not stop load() from fetching an idn format's.
+  assert.deepStrictEqual(run(`const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url + '/../lib/x.js')\nValidator.use(req('./features/formatDuration.js').formatDuration)\nconst v = await out(() => load({ format: 'idn-hostname' }))\nconsole.log(JSON.stringify(typeof v === 'string' ? v : [v.validate('m\u00fcnchen.de').valid, v.validate('a..b').valid]))`), [true, false])
   // What no piece answers stays refused, and an error that is no refusal is the caller's.
   assert.ok(one({ type: 'string' }, [], { verbose: true })[0].startsWith('threw ata2: verbose, Validator.use(verbose) after import { verbose }'))
   assert.ok(one({ type: 'string', errorMessage: 'no' }, [])[0].startsWith('threw ata2: errorMessage, Validator.use(errorMessages)'))
