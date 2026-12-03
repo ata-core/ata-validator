@@ -412,6 +412,7 @@ const FILES = [
   "tests/test_shape_classifier.js",
   "tests/test_tier0.js",
   "tests/test_unique_items_collisions.js",
+  "tests/test_multiple_of_exact.js",
   "benchmark/bench_aot_size.mjs",
 ]
 

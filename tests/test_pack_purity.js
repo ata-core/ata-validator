@@ -407,6 +407,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // Measured 701.9 KB (718,780 bytes); 702.3 KB (719,153 bytes) with
 // dependentRequired and dependentSchemas reading a key holding undefined as
 // required does.
-assert.ok(manifest.size < 703 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 709 KB with exact decimal multipleOf (lib/multiple-of.js, its kernels copy
+// lib/kernels/multiple-of.mjs, and the engines in lib/ that call it).
+// Measured 707.7 KB (724,732 bytes).
+assert.ok(manifest.size < 709 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
