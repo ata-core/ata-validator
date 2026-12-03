@@ -77,6 +77,22 @@ if (mode === undefined) {
     acc[f] = yes.size
     assert.ok(yes.size >= FLOOR[f], `${f}: ${yes.size} distinct strings accepted of ${list.length}, under ${FLOOR[f]}`)
   }
+  // IPv6 literals in an address and in URIs: 0 to 11 groups on each side of
+  // "::", ":", ":::" or nothing, with and without a dotted tail, with stray
+  // colons before and after, some groups too long, not hex or empty. The
+  // email and uri checks once accepted nine groups after a leading "::".
+  const G6 = ['1', 'abcd', '0', 'FFFF', '12345', 'g', '']
+  const grp = (k, i) => Array.from({ length: k }, (_, j) => G6[(i + j) % (j === k - 1 && i % 5 === 0 ? 7 : 4)]).join(':')
+  let v6 = 0; let v6yes = 0
+  for (let l = 0; l <= 11; l++) for (let r = 0; r <= 11; r++) for (const mid of ['::', ':', ':::', '']) for (const tail of ['', ':1.2.3.4', '1.2.3.4', ':1.2.3.256', ':1.2.3.4:1']) for (let i = 0; i < 8; i++) for (const pre of ['', ':', '::']) for (const post of ['', ':', '::']) {
+    const t = pre + grp(l, i) + mid + grp(r, i + 3) + tail + post
+    for (const [f, s] of [['email', 'a@[IPv6:' + t + ']'], ['uri', 'http://[' + t + ']/'], ['uri', 'x://u@[' + t + '%25en0]:1']]) {
+      const w = old[f](s); const g = common[f](s); total++; v6++; if (w) v6yes++
+      if (w !== g) { bad++; if (bad <= 12) console.log('differ', f, JSON.stringify(s), 'pieces', w, 'entry', g) }
+    }
+  }
+  // 5,043 of 622,080 accepted when this was written; the floor is about four fifths.
+  assert.ok(v6yes >= 4000, `${v6yes} IPv6 literals accepted of ${v6}, under 4000`)
   assert.strictEqual(bad, 0, `${bad} strings answered otherwise`)
   console.log(`ok: ${mode === 'idna' ? 'with' : 'without'} IDNA2008, the entry's eight formats answer ${total} strings as the pieces do; distinct strings accepted ${JSON.stringify(acc)}`)
 }
