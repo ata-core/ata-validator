@@ -107,19 +107,19 @@ From 2.0, a browser bundle and a Workers or Vercel Edge bundle get a smaller Val
 does. The `browser`, `workerd` and `edge-light` export conditions all resolve to the 2.0 browser
 entry, which exports `Validator` alone and generates no code. For a page or a Worker whose only
 import is `import { Validator } from 'ata-validator'` (esbuild, minified, gzip level 9) the
-bundle is 10,626 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
+bundle is 10,603 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
 with esbuild's neutral platform. On 1.66.0 the browser first load was 58,843 B and a Workers
 bundle 68,579 B. That bundle is the engine and the eight common formats (`email`, `uri`,
 `date-time`, `date`, `time`, `uuid`, `ipv4`, `hostname`), so a schema that names only those is
 never refused. What only some schemas need is a piece the page registers, `Validator.use(formats)` with `import { formats } from 'ata-validator/features/formats'`
 and likewise `uri`, `patterns`, `uniqueItems`, `defaults`, `draft7` and `metaschemas`, or that
 `load(schema)` of `ata-validator/load` fetches for a schema that arrives at run time. With all of
-those but the meta-schemas registered the bundle is 24,274 B. A schema that needs a piece that is
+those but the meta-schemas registered the bundle is 24,272 B. A schema that needs a piece that is
 not registered is refused on its first call with the import line to add, never answered without
 it: any other `format`, `uniqueItems`, a pattern the platform RegExp does not run in linear time. A
 `default` is an annotation on those entries: it is filled in only under `useDefaults: true`, which
 needs the `defaults` piece, where Node fills defaults unless `useDefaults` is false. The bundle carries no IDNA2008 either: a schema that asserts `idn-hostname`
-or `idn-email` is refused by name until the bundle has `import 'ata-validator/idna'` (2,890 B).
+or `idn-email` is refused by name until the bundle has `import 'ata-validator/idna'` (2,891 B).
 
 On those entries an error has five fields (`keyword`, `instancePath`, `schemaPath`, `params`,
 `message`) until the page registers the rich ones, and a few options are features to register

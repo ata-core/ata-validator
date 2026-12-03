@@ -70,8 +70,8 @@ is `import { Validator } from 'ata-validator'`:
 
 | Bundle | 1.66.0 | 2.0.0 |
 |---|---:|---:|
-| browser, first load | 58,843 B | 10,626 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,626 B |
+| browser, first load | 58,843 B | 10,603 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,603 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
 `browser` field of `package.json` maps, so the bundle is the same bytes
@@ -86,8 +86,8 @@ pattern the platform RegExp cannot run in linear time, in every dialect.
 Anything else a schema names is a piece the page registers (the table under
 Pieces below), and a schema that needs one that is not registered is refused
 by name. With `formats`, `uri`, `patterns`, `uniqueItems`, `defaults` and
-`draft7` registered the bundle is 24,274 B, with `metaschemas` as well
-27,079 B, and `import 'ata-validator/idna'` adds 2,890 B. With those
+`draft7` registered the bundle is 24,272 B, with `metaschemas` as well
+27,070 B, and `import 'ata-validator/idna'` adds 2,891 B. With those
 registered the entry answers every group of the official suite, in all six
 dialects, as the Validator it replaced there does, by every method and under
 each option, and refuses the schemas that one refuses
@@ -180,23 +180,23 @@ thrown by the first
 that validator, and by every call after it. It is never answered without the
 piece.
 
-| Needed by | Refusal starts with | Import | Bytes added to the 10,626 B bundle |
+| Needed by | Refusal starts with | Import | Bytes added to the 10,603 B bundle |
 |---|---|---|---:|
-| a `format` the engine asserts, other than the eight the bundle carries | `ata2: format duration, Validator.use(formats)` | `ata-validator/features/formats` | 2,556 |
-| `uri-reference`, `iri`, `iri-reference` | `ata2: format uri-reference, Validator.use(uri)` | `ata-validator/features/uri` | 3,701 |
-| both | | `formats` and `uri` | 3,678 |
-| one format only | the same | `ata-validator/features/formatIpv6` and the like | ipv6 406 |
-| a pattern the platform RegExp does not run in linear time | `ata2: patterns, Validator.use(patterns)` | `ata-validator/features/patterns` | 3,530 |
-| `uniqueItems: true` | `ata2: uniqueItems, Validator.use(uniqueItems)` | `ata-validator/features/uniqueItems` | 1,275 |
-| `useDefaults: true` | `ata2: defaults, Validator.use(defaults)` | `ata-validator/features/defaults` | 4,605 |
-| default filling or an option feature on a schema in an older spelling (draft-07, draft-06, draft-04, 2019-09, `nullable`, boolean exclusive bounds) | `ata2: draft7, Validator.use(draft7)` | `ata-validator/features/draft7` | 1,915 alone, 1,253 beside `defaults` |
-| a `$ref` to a json-schema.org meta-schema | `ata2: metaschemas, Validator.use(metaschemas)` | `ata-validator/features/metaschemas` | 2,646 |
-| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname, import 'ata-validator/idna'` | `import 'ata-validator/idna'`, no `Validator.use` | 2,890 |
+| a `format` the engine asserts, other than the eight the bundle carries | `ata2: format duration, Validator.use(formats)` | `ata-validator/features/formats` | 2,577 |
+| `uri-reference`, `iri`, `iri-reference` | `ata2: format uri-reference, Validator.use(uri)` | `ata-validator/features/uri` | 3,715 |
+| both | | `formats` and `uri` | 3,693 |
+| one format only | the same | `ata-validator/features/formatIpv6` and the like | ipv6 401 |
+| a pattern the platform RegExp does not run in linear time | `ata2: patterns, Validator.use(patterns)` | `ata-validator/features/patterns` | 3,535 |
+| `uniqueItems: true` | `ata2: uniqueItems, Validator.use(uniqueItems)` | `ata-validator/features/uniqueItems` | 1,278 |
+| `useDefaults: true` | `ata2: defaults, Validator.use(defaults)` | `ata-validator/features/defaults` | 4,607 |
+| default filling or an option feature on a schema in an older spelling (draft-07, draft-06, draft-04, 2019-09, `nullable`, boolean exclusive bounds) | `ata2: draft7, Validator.use(draft7)` | `ata-validator/features/draft7` | 1,916 alone, 1,258 beside `defaults` |
+| a `$ref` to a json-schema.org meta-schema | `ata2: metaschemas, Validator.use(metaschemas)` | `ata-validator/features/metaschemas` | 2,647 |
+| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname, import 'ata-validator/idna'` | `import 'ata-validator/idna'`, no `Validator.use` | 2,891 |
 
 Measured on the packed tarball with esbuild 0.28.2, minified, gzip -9, for a
 page that imports the Validator, registers the piece and keeps the class.
 All of `formats`, `uri`, `patterns`, `uniqueItems`, `defaults` and `draft7`
-together add 13,648 B. A registered format piece replaces the bundle's own
+together add 13,669 B. A registered format piece replaces the bundle's own
 check of the formats it holds with its scanner, so a page has no reason to
 register `formatEmail`, `formatUri` or the pieces of the other six.
 
@@ -235,14 +235,14 @@ On Node, where the Validator carries everything, `load` resolves to
 What an option needs is refused by name until the page registers it, in the
 same way.
 
-| Needed by | Refusal | Import | Bytes added to the 10,626 B bundle |
+| Needed by | Refusal | Import | Bytes added to the 10,603 B bundle |
 |---|---|---|---:|
-| the rich error fields; `richErrors: true` | `ata2: richErrors, Validator.use(richErrors)` | `ata-validator/features/richErrors` | 10,160 |
-| `verbose: true` | `ata2: verbose, Validator.use(verbose)` | `ata-validator/features/verbose` | 5,220 |
-| `coerceTypes` | `ata2: coerceTypes, Validator.use(coerceTypes)` | `ata-validator/features/coerceTypes` | 8,758 |
-| `removeAdditional` | `ata2: removeAdditional, Validator.use(removeAdditional)` | `ata-validator/features/removeAdditional` | 8,786 |
-| the `errorMessage` keyword in a schema | `ata2: errorMessage, Validator.use(errorMessages)` | `ata-validator/features/errorMessages` | 5,395 |
-| `assertFormat: false` | `ata2: formatsOff, Validator.use(formatsOff)` | `ata-validator/features/formatsOff` | 2,814 |
+| the rich error fields; `richErrors: true` | `ata2: richErrors, Validator.use(richErrors)` | `ata-validator/features/richErrors` | 10,163 |
+| `verbose: true` | `ata2: verbose, Validator.use(verbose)` | `ata-validator/features/verbose` | 5,211 |
+| `coerceTypes` | `ata2: coerceTypes, Validator.use(coerceTypes)` | `ata-validator/features/coerceTypes` | 8,757 |
+| `removeAdditional` | `ata2: removeAdditional, Validator.use(removeAdditional)` | `ata-validator/features/removeAdditional` | 8,784 |
+| the `errorMessage` keyword in a schema | `ata2: errorMessage, Validator.use(errorMessages)` | `ata-validator/features/errorMessages` | 5,382 |
+| `assertFormat: false` | `ata2: formatsOff, Validator.use(formatsOff)` | `ata-validator/features/formatsOff` | 2,818 |
 
 Each figure is that feature alone. They share the code that makes the
 schema's rewritten copy, so two of them together add less than their sum.
