@@ -3,8 +3,9 @@ import type { Infer, JSONSchema } from './index.js';
 
 /**
  * A validator for a schema that arrives at run time. In a browser or worker
- * bundle the Validator's first load is the engine alone; `load` imports the
- * pieces this schema names (format checks, default filling, the duplicate
+ * bundle the Validator's first load is the engine and the eight common format
+ * checks; `load` imports the pieces this schema needs (other format checks,
+ * default filling, the duplicate
  * search, the meta-schemas, the linear pattern engine, IDNA2008), registers
  * them and resolves to the validator, built. On Node it resolves to
  * `new Validator(schema, options)`.
