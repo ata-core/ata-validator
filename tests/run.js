@@ -213,6 +213,7 @@ const FILES = [
   "tests/test_plain_name_id.js",
   "tests/test_ir_plain_name_id.mjs",
   "tests/test_ir_small_formats.mjs",
+  "tests/test_ir_page_module.mjs",
   "tests/test_kernels_rank_sync.js",
   "tests/test_ir_emit_deps_sync.js",
   "tests/test_kernels_pattern_sync.js",

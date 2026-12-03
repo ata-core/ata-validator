@@ -286,6 +286,10 @@ const PATHS = {
   } },
   'ir module': { fields: RICH, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, verdict: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
   'ir module, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, verdict: true, richErrors: false })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  // The module a page's build writes (the plugin, `ata build`): no verdict
+  // procedure, so isValid runs the error-gathering one with no list, and the
+  // smaller format checks.
+  'ir module, page build': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, richErrors: false, smallFormats: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
   'ir closures': { fields: RICH, fills: true, build: (s, o) => { try { return ir.compileClosures(s, { ...o }); } catch (e) { if (irRefused(e)) return null; throw e; } } },
   'ir table': { fields: RICH, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...o }); return t === null ? null : irData(t); } },
   'ir table, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...o, richErrors: false }); return t === null ? null : irData(t); } },

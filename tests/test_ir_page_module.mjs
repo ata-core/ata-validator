@@ -1,0 +1,72 @@
+// The module a page's build writes: specialize(schema, { richErrors: false,
+// smallFormats: true }), no verdict procedure. Three things keep it small,
+// and each has to leave every answer as the Validator's:
+//   - a schema of one procedure that reads only its value and its list takes
+//     those two parameters alone;
+//   - minLength of one or less, and maxLength of less than one, are settled
+//     by the string's length, and the module does not import the code point
+//     count;
+//   - an anyOf or a oneOf brings the sort of the errors only where one of its
+//     branches needs it.
+import assert from 'node:assert'
+import { createRequire } from 'node:module'
+import { specialize } from '../lib/ir/index.mjs'
+const require = createRequire(import.meta.url)
+const { Validator } = require('..')
+const kernels = new URL('../lib/kernels/index.mjs', import.meta.url).href
+const load = (src) => import('data:text/javascript,' + encodeURIComponent(src.replace(/(['"])ata-validator\/kernels\1/g, `'${kernels}'`)))
+const OPTS = { richErrors: false, smallFormats: true, useDefaults: false }
+
+let docs = 0; let refused = 0
+async function same (schema, list, name) {
+  const src = specialize(schema, OPTS)
+  const mod = await load(src)
+  const want = new Validator(schema, { richErrors: false, useDefaults: false })
+  for (const d of list) {
+    const w = want.validate(structuredClone(d)); const r = mod.validate(structuredClone(d))
+    assert.strictEqual(r.valid, w.valid, `${name}: valid on ${JSON.stringify(d)}`)
+    assert.strictEqual(mod.isValid(structuredClone(d)), w.valid, `${name}: isValid on ${JSON.stringify(d)}`)
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(r.errors)), JSON.parse(JSON.stringify(w.errors)), `${name}: errors on ${JSON.stringify(d)}`)
+    docs++; if (!w.valid) refused++
+  }
+  return src
+}
+
+const VALUES = [undefined, null, 0, -1, 1.5, 9, '', 'a', 'ab', '\u{1F600}', '\u{1F600}\u{1F600}', '\ud800', 'á', true, [], [1], ['x', 2], {}, { name: 'a' }, { name: '' }, { name: 1, age: -1, tags: [1, 'x', 2], more: 1 }, { name: 'a', age: 3, tags: ['x'] }, { name: '\u{1F600}', tags: Array(9).fill('t') }, Object.create({ name: 'a' })]
+
+// One procedure, two parameters.
+const PLAIN = { type: 'object', properties: { name: { type: 'string', minLength: 1 }, age: { type: 'integer', minimum: 0 }, tags: { type: 'array', items: { type: 'string' }, maxItems: 8 } }, required: ['name'], additionalProperties: false }
+{
+  const src = await same(PLAIN, VALUES, 'plain')
+  assert.match(src, /^function \w+\(d,e\)\{/m, 'one procedure takes (d,e)')
+  assert.ok(!src.includes('(d,e,s,P,V,SP,A)'), 'no procedure takes the full list')
+  assert.ok(!/\bcpLen\b/.test(src), 'minLength 1 does not import the code point count')
+  assert.ok(!/^import /m.test(src) || !/\bordered\b/.test(src.split('\n')[0]), 'no sort')
+}
+// A name that is one of the parameters' own, as a property and in a message.
+await same({ type: 'object', properties: { s: { const: 'P' }, A: { type: 'string', pattern: '^SP$' }, V: { enum: ['s', 'V'] } }, required: ['s', 'A'] }, [...VALUES, { s: 'P', A: 'SP', V: 'V' }, { s: 'p', A: 'sp', V: 'A' }, { A: 1 }], 'parameter names as data')
+// Two procedures keep the full list: the root calls the other with paths.
+{
+  const src = await same({ type: 'object', properties: { a: { $ref: '#/$defs/n' }, b: { $ref: '#/$defs/n' } }, $defs: { n: { type: 'object', properties: { next: { $ref: '#/$defs/n' }, v: { type: 'integer' } }, required: ['v'] } } }, [...VALUES, { a: { v: 1, next: { v: 'x' } }, b: { next: {} } }, { a: 1, b: { v: 1.5 } }], 'two procedures')
+  assert.ok(src.includes('(d,e,s,P,V,SP,A)'), 'a called procedure takes the full list')
+}
+
+// Length bounds by the length alone, each against the code point count.
+for (const [kw, n, counts] of [['minLength', 0, false], ['minLength', 1, false], ['minLength', 0.5, false], ['minLength', 2, true], ['minLength', 1.5, true], ['maxLength', 0, false], ['maxLength', 0.5, false], ['maxLength', 1, true], ['maxLength', 2, true]]) {
+  const src = await same({ type: 'string', [kw]: n }, VALUES, `${kw} ${n}`)
+  assert.strictEqual(/\bcpLen\b/.test(src), counts, `${kw} ${n}: the code point count is ${counts ? '' : 'not '}imported`)
+}
+
+// Branches: one error where the keyword stands, so no sort unless a branch needs it.
+const TITLED = { type: 'object', properties: { a: { type: 'string', minLength: 3 }, pick: { type: 'string', oneOf: [{ const: 'foo', title: 'Foo' }, { const: 'bar', title: 'Bar' }] }, any: { anyOf: [{ type: 'string', minLength: 2, pattern: '^x' }, { type: 'object', required: ['k', 'l'], properties: { k: { type: 'integer', minimum: 2 } } }] }, z: { type: 'integer', maximum: 3 } }, required: ['z'] }
+{
+  const src = await same(TITLED, [...VALUES, { pick: 'baz', a: 'x', z: 9, any: 'y' }, { z: 1, any: { k: 1 }, pick: 1 }, { any: 1, z: 'x', pick: 'foo', a: 1 }, { any: { k: 'x' }, pick: 'zzz' }, { z: 1, pick: 'foo', any: 'xx' }], 'titled branches')
+  assert.ok(!/\bordered\b/.test(src), 'a oneOf of constants brings no sort')
+}
+{
+  const src = await same({ type: 'object', properties: { list: { anyOf: [{ type: 'array', items: { type: 'string', minLength: 2, pattern: '^x' } }, { type: 'null' }] }, n: { type: 'integer' } } }, [...VALUES, { list: ['a', 1, 'xx', 'b'], n: 'x' }, { list: 3, n: 1 }, { list: null }], 'a branch that loops')
+  assert.ok(/\bordered\b/.test(src), 'a branch whose loop fails in two places brings the sort')
+}
+
+assert.ok(refused > docs / 3, `only ${refused} of ${docs} documents were refused`)
+console.log(`ok: the page module answers as the Validator, ${docs} documents, ${refused} refused`)
