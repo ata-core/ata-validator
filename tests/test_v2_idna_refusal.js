@@ -237,7 +237,7 @@ function withIdna (label, ctx, o) {
       assert.ok(bare.named.includes('index.v2.browser.mjs'), `${name}: resolves to the browser entry (${bare.named.filter((f) => /^index\./.test(f)).join(', ')})`)
       // The root import alone is the web engine, its pattern test, the
       // Validator over them and the eight common format checks it carries.
-      assert.deepStrictEqual(bare.files.filter((f) => /^lib\//.test(f)), ['lib/core/entry.mjs', 'lib/core/web-formats.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.mjs', 'lib/kernels/formats-small.mjs'], `${name}: the engine and the common formats`)
+      assert.deepStrictEqual(bare.files.filter((f) => /^lib\//.test(f)), ['lib/core/entry.mjs', 'lib/core/web-formats.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.mjs', 'lib/kernels/format-parts.mjs', 'lib/kernels/formats-small.mjs'], `${name}: the engine and the common formats`)
       // lib/formats.js and lib/idna.js are the 1.x files: the first requires
       // the second, which is IDNA2008 itself in a build that does not read the
       // `browser` field. The formats feature names the stand-in.

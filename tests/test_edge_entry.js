@@ -101,7 +101,7 @@ const root = path.resolve(__dirname, '..');
     // wrangler hands esbuild.
     const gz = (r) => require('zlib').gzipSync(r.outputFiles[0].contents, { level: 9 }).length;
     // The files of the package in the root import's bundle.
-    const ENTRY_FILES = ['lib/core/entry.mjs', 'lib/core/web-formats.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.mjs', 'lib/kernels/formats-small.mjs'];
+    const ENTRY_FILES = ['lib/core/entry.mjs', 'lib/core/web-formats.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.mjs', 'lib/kernels/format-parts.mjs', 'lib/kernels/formats-small.mjs'];
     const sizes = new Set();
     for (const c of ['workerd', 'edge-light']) {
       for (const platform of ['neutral', undefined]) {
@@ -120,13 +120,15 @@ const root = path.resolve(__dirname, '..');
     sizes.add(gz(build(['browser'], 'browser', named)));
     assert.strictEqual(sizes.size, 1, `the root import is one size under browser, workerd and edge-light, neutral platform or unset: ${[...sizes].join(', ')}`);
     const size2 = [...sizes][0];
-    // 10650 bytes (10626 measured; 12810 with the eight common formats as
+    // 10630 bytes (10603 measured; 10646 before the web formats shared their
+    // IPv4 and label strings with the small checks, 10626 before the IPv6,
+    // long URI and idn hint fixes; 12810 with the eight common formats as
     // their pieces' scanners, 9583 before the entry carried them, 9632 before the addSchema message lost its
     // second half and a format check was assigned where it was defined; 9232 before Standard Schema was put back into
     // the entry and each refusal named its import line). It was 26838 on the small engine with
     // every schema-decided group wired in (index.v2.full.mjs), which the web
     // engine replaced as the entry. The 1.x edge entry below is 68856.
-    assert.ok(size2 < 10650, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 10650`);
+    assert.ok(size2 < 10630, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 10630`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, the web engine and the common formats`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
