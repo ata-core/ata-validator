@@ -17,12 +17,13 @@ const path = require('node:path')
 const { gz, page, SETS, EXT } = require('../scripts/gen-format-sizes.js')
 const { NAMES, featureOf } = require('../lib/groups.js')
 
-// The estimate is a fit: on the sets here it has missed the smaller page by up
-// to 134 bytes (49 when the pieces were CommonJS modules), never by enough to
-// cross the groups at 4614fb1. As ES modules the per-name pieces are the
-// smaller page for every set of up to thirteen names, and the groups by at
-// most 125 bytes from fourteen.
-const TOLERANCE = 140
+// The estimate is a fit. As ES modules the per-name pieces are the smaller
+// page for every set of up to thirteen formats-family names, and there the
+// fit missed by up to 134 bytes, so featuresFor() weighs the formats group
+// only from fourteen names and the uri group only beside it; on the sets here
+// it then picks the smaller page within 0 bytes (49 at most when the pieces
+// were CommonJS modules and the fit chose everywhere).
+const TOLERANCE = 64
 // The core with the formats and uri groups at 4614fb1, gzip -9 by the same
 // build (18,339 + 4,079 by the lemire-core-1121 method; this build differs
 // from it by no code splitting).
