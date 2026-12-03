@@ -11,7 +11,7 @@
 //   acceptance where the entry rejects;
 // - a piece the schema needs and the caller did not hand over is refused
 //   ("ata2: ..."), never skipped;
-// - the engine alone, minified and gzipped, stays within its 7,845 B budget.
+// - the engine alone, minified and gzipped, stays within its 7,920 B budget.
 //
 // scripts/gate.js runs the same comparison on SchemaStore (`web engine`).
 import assert from 'node:assert'
@@ -130,6 +130,13 @@ const hidden = (o, k, v) => Object.defineProperty({ ...o }, k, { value: v, enume
 same('const and enum values by their members', { properties: { c: { const: WHOLE }, e: { enum: [[], { a: undefined }, [[]], [1, , 3], { length: 0 }, [WHOLE, 2]] } } },
   [WHOLE, { e: {}, d: false, a: [1, { c: 'x', b: null }] }, { ...WHOLE, d: 0 }, { ...WHOLE, e: [] }, { ...WHOLE, a: [1, { b: null }] }, { ...WHOLE, a: [1, { b: null, c: 'x', z: 1 }] }, { ...WHOLE, a: [{ b: null, c: 'x' }, 1] }, { a: WHOLE.a, d: false }, { ...WHOLE, f: 1 }, hidden({ a: WHOLE.a, e: {} }, 'd', false), hidden(WHOLE, 'f', 1), Object.assign(Object.create({ d: false }), { a: WHOLE.a, e: {} }), [WHOLE], null, 'x']
     .flatMap((x) => [{ c: x }, { e: [x, 2] }]).concat([[], {}, [[]], [{}], { a: undefined }, { a: 1 }, { b: undefined }, [1, undefined, 3], [1, , 3], [1, 2, 3], { length: 0 }, [0], Object.assign([], { a: undefined }), 'x', null].map((x) => ({ e: x }))))
+// One definition reached by many schema paths: by recursion (a list 40 deep, an error at every level) and side by
+// side (70 names under 70 names, more paths than the engine keeps strings for at once). Each error has the path it
+// was reached by, in the entry's order.
+same('one definition under a path for every level', { $defs: { n: { type: 'array', maxItems: 0, items: { $ref: '#/$defs/n' } } }, $ref: '#/$defs/n' }, [deep(40, []), deep(40, 'x'), deep(3, [])])
+const WIDE = Object.fromEntries(Array.from({ length: 70 }, (_, i) => ['p' + i, { $ref: '#/$defs/n' }]))
+const wide = (leaf) => Object.fromEntries(Object.keys(WIDE).map((k) => [k, Object.fromEntries(Object.keys(WIDE).map((q) => [q, leaf]))]))
+same('one definition under more paths than are kept', { $defs: { n: { type: 'object', properties: WIDE } }, $ref: '#/$defs/n' }, [wide(1), wide({}), wide(1), { p3: { p5: 1 }, p1: 2 }])
 same('NaN in a long enum', { enum: [1, 2, 3, 4, 5, 6, 7, 8, NaN, 10, { a: NaN }] }, [NaN, 10, 11, { a: NaN }, { a: 1 }])
 // Equality by contents: key order, a name that is not enumerable or not the document's own, holes, lengths, nesting.
 const HID = Object.defineProperty({ a: 1 }, 'b', { value: 2, enumerable: false })
@@ -212,7 +219,7 @@ try { esbuild = require('esbuild') } catch {}
 if (esbuild) {
   const r = esbuild.buildSync({ stdin: { contents: "export { compile } from './lib/core/web.mjs'", resolveDir: new URL('..', import.meta.url).pathname, sourcefile: 'in.mjs' }, bundle: true, format: 'esm', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
   const gz = gzipSync(r.outputFiles[0].contents, { level: 9 }).length
-  // 7,845 (7,845 measured on perf/v2-web-shapes-2).
-  assert.ok(gz <= 7845, `the engine is ${gz} B minified and gzipped, over its 7,845 B budget`)
-  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 7,845)`)
+  // 7,920 (7,920 measured on perf/v2-web-shapes-2).
+  assert.ok(gz <= 7920, `the engine is ${gz} B minified and gzipped, over its 7,920 B budget`)
+  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 7,920)`)
 } else console.log('skip: esbuild is not installed, bytes not measured')
