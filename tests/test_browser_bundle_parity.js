@@ -155,7 +155,7 @@ function inNode (schema, docs, F, opts) {
         const piece = (m) => { const x = /^ata2: (?:format ([\w-]+)|(uniqueItems|patterns))(.*)$/.exec(m); return x !== null && x[3] === USE(x[2] || (/^[ui]ri(-reference)?$/.test(x[1]) ? 'uri' : 'formats')) + HOW }
         const PIECE = { test: piece }
         assert.deepStrictEqual([...refused.keys()].filter((m) => !PIECE.test(m)), [], c.name + ': nothing but a missing piece is refused')
-        for (const piece of ['format email', 'format idn-hostname', 'format uri', 'uniqueItems']) assert.ok([...refused.keys()].some((m) => m.startsWith('ata2: ' + piece + ',')), c.name + ': a schema that needs ' + piece + ' is refused')
+        for (const piece of ['format duration', 'format idn-hostname', 'format uri-reference', 'uniqueItems']) assert.ok([...refused.keys()].some((m) => m.startsWith('ata2: ' + piece + ',')), c.name + ': a schema that needs ' + piece + ' is refused')
 
         assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ \$ref: "https://json-schema.org/draft/2020-12/schema" }).validate({}); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: metaschemas' + USE('metaschemas') + HOW)
         assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ pattern: "^(a+)+$" }).validate("a"); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: patterns' + USE('patterns') + HOW)
