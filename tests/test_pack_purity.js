@@ -472,6 +472,12 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // rejection steps the option features share on it (lib/core/pre.js,
 // lib/core/post.js), each feature's own step there, and the full Validator
 // kept under its own name (index.v2.full.mjs, index.v2.full.js).
-assert.ok(manifest.size < 811 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 821 KB (839493 bytes, 819.8 KB) with the format pieces as ES modules too:
+// lib/features/format<Name>.mjs, formats.mjs, uri.mjs, lib/fmt/*.mjs,
+// lib/uri-core.mjs and lib/idna.browser.mjs, the twins a page's import
+// resolves (scripts/gen-group-copies.js). A bundle holds their declarations
+// without a wrapper each: email adds 1,138 bytes to a page where the CommonJS
+// piece added 1,598, uri 1,581 for 1,963.
+assert.ok(manifest.size < 821 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

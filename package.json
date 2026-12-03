@@ -117,6 +117,16 @@
       "types": "./features/index.d.ts",
       "import": "./features/index.mjs"
     },
+    "./features/uri": {
+      "types": "./features/uri.d.ts",
+      "import": "./lib/features/uri.mjs",
+      "default": "./lib/features/uri.js"
+    },
+    "./features/format*": {
+      "types": "./features/format*.d.ts",
+      "import": "./lib/features/format*.mjs",
+      "default": "./lib/features/format*.js"
+    },
     "./features/*": {
       "types": "./features/*.d.ts",
       "default": "./lib/features/*.js"

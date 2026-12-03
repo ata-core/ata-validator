@@ -52,6 +52,19 @@ const CASES = {
   standardSchema: ['standardSchema.js', null, null, null],
 }
 
+// A format piece imported is the ES module twin of the CommonJS file
+// (scripts/gen-group-copies.js): the same name, the same check names, and
+// each check the same text.
+const twin = (name, a, b) => {
+  assert.notStrictEqual(a, b, name + ': the import is the ES module twin')
+  assert.ok(Object.isFrozen(a), name + ': frozen')
+  assert.strictEqual(a.name, b.name, name + ': registers under the same name')
+  assert.deepStrictEqual(Object.keys(a), Object.keys(b), name + ': the same members')
+  assert.deepStrictEqual(Object.keys(a.checks), Object.keys(b.checks), name + ': the same checks')
+  for (const k of Object.keys(a.checks)) assert.strictEqual(String(a.checks[k]), String(b.checks[k]), name + ': the check of ' + k + ' is the same text')
+  if (b.idna) assert.strictEqual(String(a.idna), String(b.idna), name + ': the same idna question')
+}
+
 ;(async () => {
   const index = await import('ata-validator/features')
   // The groups still register every name they hold, for a caller that has
@@ -59,6 +72,7 @@ const CASES = {
   for (const [g, names] of Object.entries(GROUPS)) {
     const m = await import('ata-validator/features/' + g)
     assert.strictEqual(require.resolve('ata-validator/features/' + g), path.join(ROOT, 'lib/features', g + '.js'), g + ': resolves to lib/features/' + g + '.js')
+    twin(g, m[g], require(path.join(ROOT, 'lib/features', g + '.js'))[g])
     for (const n of names) {
       assert.deepStrictEqual(index.featuresFor({ format: n }), [featureOf(n)], n + ': featuresFor() names ' + featureOf(n))
       const V = fresh()
@@ -73,9 +87,11 @@ const CASES = {
   for (const [name, [file, schema, opts, doc]] of Object.entries(CASES)) {
     const m = await import('ata-validator/features/' + name)
     assert.ok(m[name] && typeof m[name] === 'object', name + ': exported by name')
-    // The export is the CommonJS module itself, no layer over it.
+    // The export is the CommonJS module itself, no layer over it, or for a
+    // format piece its ES module twin.
     assert.strictEqual(require.resolve('ata-validator/features/' + name), path.join(ROOT, 'lib/features', name + '.js'), name + ': resolves to lib/features/' + name + '.js')
-    assert.strictEqual(m[name], require(path.join(ROOT, 'lib/features', file))[name], name + ': the feature of lib/features/' + file)
+    if (/^format[A-Z]/.test(name)) twin(name, m[name], require(path.join(ROOT, 'lib/features', file))[name])
+    else assert.strictEqual(m[name], require(path.join(ROOT, 'lib/features', file))[name], name + ': the feature of lib/features/' + file)
     const V = fresh()
     if (name === 'standardSchema') {
       // Never named by featuresFor(): the plugin decides it from where a
@@ -118,8 +134,9 @@ const CASES = {
     const r = await esbuild.build({ stdin: { contents: `export * from ${JSON.stringify(spec)}`, resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'browser', metafile: true, logLevel: 'silent' })
     return Object.keys(r.metafile.inputs).map((f) => f.replace(/^.*?lib\//, 'lib/'))
   }
-  const own = Object.fromEntries(Object.entries(CASES).map(([n, [f]]) => [n, 'lib/features/' + f]))
-  for (const g of Object.keys(GROUPS)) own[g] = 'lib/features/' + g + '.js'
+  // An import of a format piece takes its ES module twin.
+  const own = Object.fromEntries(Object.entries(CASES).map(([n, [f]]) => [n, 'lib/features/' + (/^format[A-Z]/.test(n) ? f.replace(/\.js$/, '.mjs') : f)]))
+  for (const g of Object.keys(GROUPS)) own[g] = 'lib/features/' + g + '.mjs'
   for (const name of Object.keys(own)) {
     const files = await carried('ata-validator/features/' + name)
     // A group is one module; the uri group reads the formats group's.
@@ -128,9 +145,9 @@ const CASES = {
   }
   // A per-name feature carries the shared parts its check reads, and no other.
   const parts = (files) => files.filter((f) => f.startsWith('lib/fmt/')).sort()
-  assert.deepStrictEqual(parts(await carried('ata-validator/features/formatDate')), ['lib/fmt/pair.js'])
+  assert.deepStrictEqual(parts(await carried('ata-validator/features/formatDate')), ['lib/fmt/pair.mjs'])
   assert.deepStrictEqual(parts(await carried('ata-validator/features/formatTime')), [])
-  assert.ok(!(await carried('ata-validator/features/formatUriReference')).includes('lib/fmt/URI_FAST.js'), 'formatUriReference leaves out URI_FAST')
+  assert.ok(!(await carried('ata-validator/features/formatUriReference')).includes('lib/fmt/URI_FAST.mjs'), 'formatUriReference leaves out URI_FAST')
   const files = await carried('ata-validator/features')
   for (const [other, f] of Object.entries(own)) assert.strictEqual(files.includes(f), other === 'draft7' || other === 'metaschemas' || other === 'formatsOff', `ata-validator/features and ${f}`)
   for (const f of ['lib/enrich-error.js', 'lib/fmt/ipv6.js', 'lib/unique-dup.js', 'lib/branch-collapse.js', 'lib/defaults.js', 'lib/mutators.js', 'lib/safe-regex.js']) assert.ok(!files.includes(f), 'ata-validator/features leaves out ' + f)

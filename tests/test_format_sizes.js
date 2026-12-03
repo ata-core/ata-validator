@@ -14,12 +14,15 @@ const assert = require('node:assert')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { gz, page, SETS } = require('../scripts/gen-format-sizes.js')
+const { gz, page, SETS, EXT } = require('../scripts/gen-format-sizes.js')
 const { NAMES, featureOf } = require('../lib/groups.js')
 
 // The estimate is a fit: on the sets here it has missed the smaller page by up
-// to 49 bytes, never by enough to cross the groups at 4614fb1.
-const TOLERANCE = 64
+// to 134 bytes (49 when the pieces were CommonJS modules), never by enough to
+// cross the groups at 4614fb1. As ES modules the per-name pieces are the
+// smaller page for every set of up to thirteen names, and the groups by at
+// most 125 bytes from fourteen.
+const TOLERANCE = 140
 // The core with the formats and uri groups at 4614fb1, gzip -9 by the same
 // build (18,339 + 4,079 by the lemire-core-1121 method; this build differs
 // from it by no code splitting).
@@ -29,10 +32,10 @@ const FORMATS_AND_URI_4614FB1 = 22418
   const { featuresFor } = await import('../features/index.mjs')
   const S = await import('../features/format-sizes.mjs')
   assert.deepStrictEqual(Object.keys(S.OWN).sort(), NAMES.map(featureOf).sort(), 'every per-name feature is measured')
-  assert.deepStrictEqual(Object.keys(S.PART).sort(), fs.readdirSync(path.join(__dirname, '../lib/fmt')).map((f) => f.replace(/\.js$/, '')).sort(), 'every shared part is measured')
+  assert.deepStrictEqual(Object.keys(S.PART).sort(), fs.readdirSync(path.join(__dirname, '../lib/fmt')).filter((f) => f.endsWith(EXT)).map((f) => f.slice(0, -EXT.length)).sort(), 'every shared part is measured')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-format-sizes-test-'))
   const cost = new Map()
-  const build = async (names) => { const k = names.slice().sort().join(','); if (!cost.has(k)) cost.set(k, (await gz(page(names.map((n) => [n, n + '.js'])), dir)).gz); return cost.get(k) }
+  const build = async (names) => { const k = names.slice().sort().join(','); if (!cost.has(k)) cost.set(k, (await gz(page(names.map((n) => [n, n + EXT])), dir)).gz); return cost.get(k) }
   // The fit's own sets, and mixes it was not fitted on.
   const sets = SETS()
   for (let i = 0; i < 16; i++) sets.push(NAMES.filter((_, j) => ((j * 5 + i * 11) % 17) < 4 + (i % 10)))

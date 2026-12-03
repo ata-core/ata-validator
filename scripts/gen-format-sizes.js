@@ -31,6 +31,11 @@ const { NAMES, featureOf } = require('../lib/groups.js');
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'features', 'format-sizes.mjs');
 
+// The format pieces as a page's import resolves them: their ES module twins
+// (scripts/gen-group-copies.js), under the `import` condition of
+// `ata-validator/features/format<Name>`, `formats` and `uri`.
+const EXT = '.mjs';
+
 async function gz (src, dir) {
   const r = await esbuild.build({ stdin: { contents: src, resolveDir: dir, sourcefile: 'page.mjs' }, bundle: true, write: false, format: 'esm', platform: 'browser', minify: true, metafile: true, logLevel: 'silent', define: { 'process.env.NODE_ENV': '"production"' } });
   return { gz: r.outputFiles.reduce((n, f) => n + zlib.gzipSync(f.contents, { level: 9 }).length, 0), inputs: Object.keys(r.metafile.inputs) };
@@ -63,31 +68,31 @@ async function measure () {
     // A part alone carries the parts it reads, so each is counted less
     // those, the ones it reads first.
     const alone = {}; const deps = {};
-    for (const f of fs.readdirSync(path.join(ROOT, 'lib/fmt')).sort()) {
-      const n = f.replace(/\.js$/, '');
+    for (const f of fs.readdirSync(path.join(ROOT, 'lib/fmt')).filter((x) => x.endsWith(EXT)).sort()) {
+      const n = f.slice(0, -EXT.length);
       const r = await gz(page([], `import * as p from ${lit('lib/fmt/' + f)}\nexport { p }\n`), dir);
       alone[n] = r.gz - floor;
-      deps[n] = r.inputs.filter((i) => /lib\/fmt\//.test(i)).map((i) => path.basename(i, '.js')).filter((x) => x !== n);
+      deps[n] = r.inputs.filter((i) => /lib\/fmt\//.test(i)).map((i) => path.basename(i, EXT)).filter((x) => x !== n);
     }
     const part = {};
     for (const n of Object.keys(alone).sort((x, y) => deps[x].length - deps[y].length || (x < y ? -1 : 1))) part[n] = alone[n] - deps[n].reduce((t, q) => t + part[q], 0);
     const own = {}; const parts = {};
     for (const name of NAMES) {
       const f = featureOf(name);
-      const r = await gz(page([[f, f + '.js']]), dir);
-      parts[f] = r.inputs.filter((i) => /lib\/fmt\//.test(i)).map((i) => path.basename(i, '.js')).sort();
+      const r = await gz(page([[f, f + EXT]]), dir);
+      parts[f] = r.inputs.filter((i) => /lib\/fmt\//.test(i)).map((i) => path.basename(i, EXT)).sort();
       own[f] = r.gz - floor - parts[f].reduce((n, p) => n + part[p], 0);
     }
     const group = {
-      formats: (await gz(page([['formats', 'formats.js']]), dir)).gz - floor,
-      uri: (await gz(page([['uri', 'uri.js']]), dir)).gz - floor,
-      both: (await gz(page([['formats', 'formats.js'], ['uri', 'uri.js']]), dir)).gz - floor,
+      formats: (await gz(page([['formats', 'formats' + EXT]]), dir)).gz - floor,
+      uri: (await gz(page([['uri', 'uri' + EXT]]), dir)).gz - floor,
+      both: (await gz(page([['formats', 'formats' + EXT], ['uri', 'uri' + EXT]]), dir)).gz - floor,
     };
     const t = { floor, own, part, parts, group };
     let num = 0; let den = 0;
     for (const set of SETS()) {
       const fs_ = set.map(featureOf);
-      const real = (await gz(page(fs_.map((f) => [f, f + '.js'])), dir)).gz - floor;
+      const real = (await gz(page(fs_.map((f) => [f, f + EXT])), dir)).gz - floor;
       const [a, m] = additive(t, fs_);
       num += (a - real) * (m - 1); den += (m - 1) * (m - 1);
     }
@@ -110,4 +115,4 @@ function render (t) {
 }
 
 if (require.main === module) measure().then((t) => { fs.writeFileSync(OUT, render(t)); console.log(JSON.stringify(t)); }).catch((e) => { console.error(e); process.exit(1); });
-module.exports = { measure, render, gz, page, OUT, SETS };
+module.exports = { measure, render, gz, page, OUT, SETS, EXT };

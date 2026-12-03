@@ -48,7 +48,8 @@ assert.deepStrictEqual(Object.keys(uri).sort(), [...URI].sort(), 'the uri group 
 // names carries each piece once.
 {
   const seen = new Map();
-  for (const f of fs.readdirSync(path.join(LIB, 'fmt')).map((x) => 'fmt/' + x).concat(NAMES.map((n) => 'features/' + featureOf(n) + '.js'))) {
+  // (An ES module twin declares what its CommonJS file does: looked at below.)
+  for (const f of fs.readdirSync(path.join(LIB, 'fmt')).filter((x) => x.endsWith('.js')).map((x) => 'fmt/' + x).concat(NAMES.map((n) => 'features/' + featureOf(n) + '.js'))) {
     for (const m of fs.readFileSync(path.join(LIB, f), 'utf8').matchAll(/^(?:function ([\w$]+)|(?:const|let|var) ([\w$]+) =)/gm)) {
       const d = m[1] || m[2];
       assert.ok(!seen.has(d), `${d} is declared in lib/${f} and lib/${seen.get(d)}`);
