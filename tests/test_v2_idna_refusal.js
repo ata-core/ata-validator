@@ -242,7 +242,8 @@ function withIdna (label, ctx, o) {
       // the second, which is IDNA2008 itself in a build that does not read the
       // `browser` field. The formats feature names the stand-in.
       for (const f of plain.files) assert.ok(f !== 'lib/formats.js' && f !== 'lib/idna.js', `${name}: ${f} is not in a bundle of the root import`)
-      assert.ok(plain.files.includes('lib/features/formats.js') && plain.files.includes('lib/idna.browser.js'), `${name}: the format checks and the stand-in`)
+      // An import takes the ES module twins of both (scripts/gen-group-copies.js).
+      assert.ok(plain.files.includes('lib/features/formats.mjs') && plain.files.includes('lib/idna.browser.mjs'), `${name}: the format checks and the stand-in`)
       for (const f of plain.files) assert.ok(!/^lib\/core\/(verdict|feature|engine)|regex-linear|idna-impl|native-message|native-codes|enrich-error|error-codes|suggestions|levenshtein|interpreter|js-compiler|codegen-engine|validator-core|validator-full|engine-full/.test(f), `${name}: ${f} is not in a bundle of the root import`)
       if (base === null) base = bare.files
       assert.deepStrictEqual(bare.files, base, `${name}: the same files as the browser build`)
