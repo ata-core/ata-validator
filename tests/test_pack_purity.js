@@ -478,6 +478,8 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // resolves (scripts/gen-group-copies.js). A bundle holds their declarations
 // without a wrapper each: email adds 1,138 bytes to a page where the CommonJS
 // piece added 1,598, uri 1,581 for 1,963.
-assert.ok(manifest.size < 821 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 822 KB (840989 bytes, 821.3 KB) with the eight common format checks the
+// browser and worker entry carries as expressions (lib/core/web-formats.mjs).
+assert.ok(manifest.size < 822 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
