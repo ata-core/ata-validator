@@ -22,6 +22,16 @@ const { bareStandard } = require('../lib/compiled-standard')
 const { streamValidator } = require('../stream')
 const Full = require('../index.v2.full.js').Validator
 const Small = require('../lib/validator-small.js').Validator
+// The plugin's core needs the defaults piece only when asked to fill: before
+// it is registered, a schema with a default is answered without the option
+// and refused with it.
+{
+  const s = { type: 'object', properties: { a: { type: 'string', default: 'x' } }, required: ['a'] }
+  const d = {}
+  assert.strictEqual(new Small(s).validate(d).valid, false, 'the core without the defaults piece answers a schema with a default')
+  assert.deepStrictEqual(d, {})
+  assert.throws(() => new Small(s, { useDefaults: true }).validate({}), /^Error: ata2: defaults/, 'and refuses useDefaults: true by name')
+}
 Small.use(require('../lib/features/defaults.js').defaults)
 
 const load = (src) => { const m = new Module('opt-in'); m.filename = path.join(__dirname, '..', 'opt-in.cjs'); m.paths = Module._nodeModulePaths(path.join(__dirname, '..')); m._compile(src, m.filename); return m.exports }
@@ -90,9 +100,6 @@ for (const [u, want] of [[undefined, { n: 1 }], [false, { n: 1 }], [true, { a: '
 holds('v2 full', (u) => new Full(schema, opt(u)), (v, d) => ({ valid: v.validate(d).valid, doc: d }))
 holds('v2 full isValidObject', (u) => new Full(schema, opt(u)), (v, d) => ({ valid: v.isValidObject(d), doc: d }))
 holds('v2 plugin core', (u) => new Small(schema, opt(u)), (v, d) => ({ valid: v.validate(d).valid, doc: d }))
-// The core needs the defaults piece only when asked to fill.
-const Bare = require('../index.v2.core.node.js').Validator
-assert.strictEqual(new Bare(schema).validate(sent()).valid, false, 'the bare core answers a schema with a default without the defaults piece')
 
 // The compiled-module wrappers, and the module's own exports.
 const src = build.compiledModuleFor(schema, { format: 'cjs' })
