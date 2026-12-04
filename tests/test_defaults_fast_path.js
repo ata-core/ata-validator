@@ -56,8 +56,8 @@ const show = (o) => JSON.stringify(o, (k, v) => (v === undefined ? '<undefined>'
   '|own:' + JSON.stringify(Object.getOwnPropertyNames(o).sort()) +
   '|proto:' + (Object.getPrototypeOf(o) === Object.prototype ? 'plain' : Object.getPrototypeOf(o) === null ? 'null' : 'custom')
 
-const generated = new Validator(schema)
-const closure = new Validator(schema, { engine: 'interpreter' })
+const generated = new Validator(schema, { useDefaults: true })
+const closure = new Validator(schema, { engine: 'interpreter', useDefaults: true })
 const A = docs(), B = docs()
 for (let i = 0; i < A.length; i++) {
   generated.validate(A[i])

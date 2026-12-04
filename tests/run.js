@@ -396,6 +396,7 @@ const FILES = [
   "tests/test_generated_function_split.js",
   "tests/test_lazy_positions.js",
   "tests/test_defaults_fast_path.js",
+  "tests/test_defaults_opt_in.js",
   "tests/test_draft6.js",
   "tests/test_draft2019.js",
   "tests/test_uneval_root_ref.js",

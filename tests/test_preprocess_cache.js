@@ -15,12 +15,12 @@ const { Validator } = require('..')
 const schema = { type: 'object', properties: { a: { type: 'integer', default: 1 }, b: { type: 'object', properties: { c: { type: 'string' } } } } }
 const run = (opts, doc, extra) => { const v = new Validator(schema, { ...opts, ...extra }); v.validate(doc); return { v, doc } }
 
-const a = run({ coerceTypes: true }, { b: { c: 5 } })
-const b = run({ coerceTypes: true }, {})
+const a = run({ coerceTypes: true, useDefaults: true }, { b: { c: 5 } })
+const b = run({ coerceTypes: true, useDefaults: true }, {})
 assert.strictEqual(a.v._applyDefaults, b.v._applyDefaults, 'same schema and options share the pass')
 assert.deepStrictEqual(a.doc, { b: { c: '5' }, a: 1 })
 
-const plain = run({}, { b: { c: 5 } })
+const plain = run({ useDefaults: true }, { b: { c: 5 } })
 assert.notStrictEqual(plain.v._applyDefaults, a.v._applyDefaults)
 assert.deepStrictEqual(plain.doc, { b: { c: 5 }, a: 1 }, 'no coercion without coerceTypes')
 
@@ -46,8 +46,8 @@ assert.strictEqual(lo._applyDefaults, hi._applyDefaults, 'the same shape compile
 const ref = { $ref: 'shared#' }
 const s1 = { $id: 'shared', type: 'object', properties: { n: { type: 'integer', default: 1 } } }
 const s2 = { $id: 'shared', type: 'object', properties: { n: { type: 'integer', default: 2 } } }
-const d1 = {}; new Validator(ref, { schemas: [s1] }).validate(d1)
-const d2 = {}; new Validator(ref, { schemas: [s2] }).validate(d2)
+const d1 = {}; new Validator(ref, { schemas: [s1], useDefaults: true }).validate(d1)
+const d2 = {}; new Validator(ref, { schemas: [s2], useDefaults: true }).validate(d2)
 assert.deepStrictEqual([d1, d2], [{ n: 1 }, { n: 2 }], 'referenced schemas are part of the key')
 
 console.log('ok: the generated preprocess pass is shared only where schema, references and options all match')

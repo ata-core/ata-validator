@@ -162,9 +162,11 @@ const HAND = ['^(/|\\./|[A-Za-z]:\\\\)?[^/]+$', '^[^\\u0000]*$', '^(?:a|bc)?x*$'
   // 3. The passes, and patterns the text does not show.
   const deep = '(x|y)+z'
   const pp = { properties: { a: { default: 1 } }, patternProperties: { [deep]: { properties: { b: { default: 2 } } } } }
-  assert.deepStrictEqual(featuresFor(pp).sort(), ['defaults', 'patterns'])
-  assert.throws(() => new (coreWith(['defaults']))(pp).validate({ xz: {} }), REFUSED, 'defaults: refused without patterns')
-  assert.strictEqual(answer(coreWith(['defaults', 'patterns']), pp, [{ xz: {} }, { yyz: {}, a: 3 }, { q: {} }]), answer(FULL, pp, [{ xz: {} }, { yyz: {}, a: 3 }, { q: {} }]), 'defaults: filled as the full entry')
+  // Defaults fill only under useDefaults: true.
+  const UD = { useDefaults: true }
+  assert.deepStrictEqual(featuresFor(pp, UD).sort(), ['defaults', 'patterns'])
+  assert.throws(() => new (coreWith(['defaults']))(pp, UD).validate({ xz: {} }), REFUSED, 'defaults: refused without patterns')
+  assert.strictEqual(answer(coreWith(['defaults', 'patterns']), pp, [{ xz: {} }, { yyz: {}, a: 3 }, { q: {} }], UD), answer(FULL, pp, [{ xz: {} }, { yyz: {}, a: 3 }, { q: {} }], UD), 'defaults: filled as the full entry')
   // The pass itself refuses, not only the question before it.
   const D = require('../lib/features/defaults.js').defaults
   assert.throws(() => D.buildDefaultsApplier(pp, null), REFUSED, 'defaults pass: refused with no engine')

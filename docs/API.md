@@ -60,7 +60,7 @@ new Validator(false).isValidObject(anything); // false
 |--------|------|---------|-------------|
 | `coerceTypes` | boolean | false | Convert types in-place. `"42"` becomes `42` for integer fields. |
 | `removeAdditional` | boolean | false | In every object a schema with `additionalProperties: false` applies to, remove the keys it does not declare in `properties` or match with `patternProperties`. It reaches nested `properties`, array `items` and `prefixItems`, a `$ref` into the same document, `allOf` members, and the values under `patternProperties`, `additionalProperties` and `dependentSchemas`. It does not remove inside `anyOf`, `oneOf`, `not` or `if`/`then`/`else`, where the branch that applies is known only after the check. |
-| `useDefaults` | boolean | true | Fill in `default` values on absent properties, in place, before validating, in every schema applied to the value: `properties`, a `$ref` into the same document, `allOf`, `items` and `prefixItems`, `additionalProperties`, `patternProperties` and `dependentSchemas`. `anyOf`, `oneOf`, `not` and `if`/`then`/`else` fill nothing. Set `false` to leave the input untouched. |
+| `useDefaults` | boolean | false | Fill in `default` values on absent properties, in place, before validating, in every schema applied to the value: `properties`, a `$ref` into the same document, `allOf`, `items` and `prefixItems`, `additionalProperties`, `patternProperties` and `dependentSchemas`. `anyOf`, `oneOf`, `not` and `if`/`then`/`else` fill nothing. Left out or `false`, the input is not changed. Before 2.0 this was on unless set to `false`. |
 | `engine` | `'auto'` \| `'interpreter'` | `'auto'` | `'interpreter'` keeps the schema off code generation: no `new Function`, no shared compile cache; the eval-free interpreted engine answers `validate()`, `isValidObject()` and `validateJSON()`. For a schema that arrives from outside the trust boundary. Any other value throws. Where the process runs code compiled ahead of time (under `bun build --compile --aot` and `bun run --aot`, Bun resolves the package's `"aot"` export condition to an entry that marks it; `ATA_ENGINE=interpreter` in the environment says the same for any host), a validator built without `engine` takes the interpreter: there the generated code is interpreted and the interpreted engine is compiled, 78 against 487 ns a document on Bun's compiler. `engine: 'auto'` by name keeps the generated code. |
 | `baseURI` | string | none | The URI the schema was retrieved from. Relative `$ref`s resolve against it when the schema declares no `$id` of its own, including a draft-07 root whose `$id` sits beside a `$ref` and is therefore ignored. An editor or loader that knows where a schema came from passes it here. |
 | `assertFormat` | boolean | true | Assert `format`. Set `false` to treat it as an annotation. |
@@ -387,8 +387,8 @@ the module ranks each error's path with the functions of
 A module of a schema that declares a `default` also exports
 `applyDefaults(data)`, the runtime's defaults pass (in a `bundleStandalone`
 bundle, a property of each validator), which `validate()` does not
-call: the runtime fills defaults before it checks unless `useDefaults` is off,
-and a module cannot see that option. `bundleStandalone` takes `coerceTypes`,
+call: the runtime fills defaults before it checks only under
+`useDefaults: true`, and a module cannot see that option. `bundleStandalone` takes `coerceTypes`,
 `removeAdditional` and `useDefaults: true` and runs the runtime's pass for
 them before each check; where that pass cannot be written into the module it
 throws rather than leave the option out.
@@ -710,10 +710,10 @@ v.validate(data); v.isValidObject(data); v.validateJSON(text); v.isValidJSON(tex
   defaults, error order and diagnostics follow the same document.
 
 `fromCompiled` answers the four methods as a `Validator` with default
-options does, errors and filled-in defaults included. It also takes
-`{ useDefaults: false }` as a third argument, for
-`new Validator(schema, { useDefaults: false })`: the input is then left as it
-is. Any other option throws, so a call that uses one stays on the runtime.
+options does, errors included, and leaves the input as it is. It also takes
+`{ useDefaults: true }` as a third argument, for
+`new Validator(schema, { useDefaults: true })`: each missing `default` is
+then filled in before the check, with the module's own `applyDefaults`. Any other option throws, so a call that uses one stays on the runtime.
 `compiledOptions` from `ata-validator/build` lists the options it takes; it is
 absent before 1.37.0, where only calls without options can be replaced. Two tests hold the
 equivalence: `tests/test_compiled_parity.js` over the official suite and

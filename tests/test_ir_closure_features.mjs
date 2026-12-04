@@ -17,7 +17,7 @@ const CASES = [
   [{ type: 'object', discriminator: { propertyName: 'k' }, oneOf: [{ properties: { k: { const: 'a' }, x: { type: 'string' } }, required: ['k'] }, { properties: { k: { const: 'b' }, y: { type: 'number' } }, required: ['k'] }] }, {}],
   [{ type: 'object', properties: { a: { type: 'string', nullable: true, minLength: 2 }, b: { type: 'integer', nullable: true }, c: { enum: ['x', 'y'], nullable: true } } }, {}],
   [{ type: 'object', properties: { n: { type: 'integer', minimum: 1 }, f: { type: 'number' }, b: { type: 'boolean' }, s: { type: 'string' }, inner: { type: 'object', properties: { m: { type: 'integer' } }, additionalProperties: false } }, additionalProperties: false }, { coerceTypes: true, removeAdditional: true }],
-  [{ type: 'object', properties: { n: { type: 'integer', default: 3 }, t: { type: 'string', errorMessage: 'text' } }, required: ['t'] }, { coerceTypes: true }],
+  [{ type: 'object', properties: { n: { type: 'integer', default: 3 }, t: { type: 'string', errorMessage: 'text' } }, required: ['t'] }, { coerceTypes: true, useDefaults: true }],
   // Custom formats: a new name, a built-in name replaced, a non-function ignored.
   [{ type: 'object', properties: { s: { format: 'short' }, a: { type: 'string', format: 'email' }, b: { format: 'email' }, c: { format: 'uuid' } } }, { formats: { short: (v) => v.length < 2, email: (v) => v !== 'x', uuid: /never/ } }],
   [{ type: 'object', properties: { s: { format: 'short' } } }, { formats: { short: () => 0 }, assertFormat: false }],

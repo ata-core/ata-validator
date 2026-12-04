@@ -41,7 +41,9 @@ const first = (V, s, o, d) => { const v = new V(s, o); v.validate(structuredClon
 ;(async () => {
   F = await import(pathToFileURL(path.join(__dirname, '..', 'index.v2.features.mjs')).href)
   const DIALECTS = { 'draft2020-12': 'https://json-schema.org/draft/2020-12/schema', 'draft2019-09': 'https://json-schema.org/draft/2019-09/schema', draft7: 'http://json-schema.org/draft-07/schema#', draft6: 'http://json-schema.org/draft-06/schema#', draft4: 'http://json-schema.org/draft-04/schema#', v1: 'https://json-schema.org/v1' }
-  const OPTS = [{}, { useDefaults: false }, { assertFormat: false }, { formats: { date: () => true, uri: () => true } }, { verbose: true }]
+  // A default fills only under useDefaults: true, so that mode is the one
+  // where featuresFor() names defaults.
+  const OPTS = [{}, { useDefaults: true }, { useDefaults: false }, { assertFormat: false }, { formats: { date: () => true, uri: () => true } }, { verbose: true }]
   let taken = 0; let refused = 0; let named = 0; let standard = 0
   const FULL = require('../lib/validator-full.js').Validator
   // The full entries' Validator, with the two features a suite schema can

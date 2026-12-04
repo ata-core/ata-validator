@@ -35,7 +35,7 @@ test('nullable on a root object schema allows null', () => {
 })
 
 test('nullable does not corrupt a default value that contains the key', () => {
-  const v = new Validator({ type: 'object', properties: { cfg: { type: 'object', default: { nullable: true } } } })
+  const v = new Validator({ type: 'object', properties: { cfg: { type: 'object', default: { nullable: true } } } }, { useDefaults: true })
   const data = {}
   v.validate(data)
   assert.deepStrictEqual(data.cfg, { nullable: true })
@@ -52,7 +52,7 @@ test('preprocessing does not crash on null data for a nullable object schema', (
 test('preprocessing with defaults does not crash on null data', () => {
   const v = new Validator(
     { type: ['object', 'null'], properties: { hello: { type: 'string', default: 'x' } } },
-    { coerceTypes: true }
+    { coerceTypes: true, useDefaults: true }
   )
   assert.strictEqual(v.validate(null).valid, true)
 })

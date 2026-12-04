@@ -23,8 +23,7 @@ export interface ValidatorOptions {
    * When true, missing properties are filled in from their `default` before
    * validation, which needs `Validator.use(defaults)`, from
    * `ata-validator/features/defaults`. Left out or false, a `default` is an
-   * annotation on the browser and worker entry and nothing is filled. The Node
-   * entries fill unless this is false.
+   * annotation and nothing is filled, on this entry as on the Node entries.
    */
   useDefaults?: boolean;
   /**

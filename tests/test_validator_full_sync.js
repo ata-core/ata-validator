@@ -16,6 +16,6 @@ assert.deepStrictEqual(new full(s).validate(['2020-01-01', '2020-01-01']).errors
 assert.strictEqual(new full(s).validate(['x']).errors[0].keyword, 'format');
 assert.strictEqual(new full(s).validate([]).errors[0].keyword, 'anyOf');
 assert.strictEqual(new full({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ type: 'string' }] }).validate([1]).valid, false, 'draft-07 rewritten');
-assert.deepStrictEqual(new full({ properties: { a: { default: 1 } } }).validate({}), { valid: true, data: { a: 1 }, errors: [] }, 'defaults filled');
+assert.deepStrictEqual(new full({ properties: { a: { default: 1 } } }, { useDefaults: true }).validate({}), { valid: true, data: { a: 1 }, errors: [] }, 'defaults filled');
 assert.throws(() => new core(s).validate([]), /^Error: ata2: /, 'the core still refuses what it was not given');
 console.log('ok: lib/validator-full.js matches lib/validator-small.js, and the full entry keeps its groups beside the core');

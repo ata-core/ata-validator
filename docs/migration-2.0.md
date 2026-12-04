@@ -1,15 +1,17 @@
 # Migrating to 2.0
 
 2.0 changes what `ata-validator` resolves to in a browser bundle and in a
-Workers or edge bundle. Code that runs in Node is not affected.
+Workers or edge bundle. Code that runs in Node keeps its imports; the one
+change there is that a `default` is filled in only under `useDefaults: true`
+([Defaults](#defaults)).
 
 ## Who has to change something
 
 | How the package is loaded | What it resolves to in 2.0 | Change needed |
 |---|---|---|
-| Node, `import` or `require` | `index.mjs`, `index.js`, as in 1.x | none |
-| A bundle for Node (the `module` condition) | `index.bundle.mjs`, as in 1.x | none |
-| The `aot` condition | `index.aot.mjs`, `index.aot.js`, as in 1.x | none |
+| Node, `import` or `require` | `index.mjs`, `index.js`, as in 1.x | `useDefaults: true` where a default must be filled in |
+| A bundle for Node (the `module` condition) | `index.bundle.mjs`, as in 1.x | the same |
+| The `aot` condition | `index.aot.mjs`, `index.aot.js`, as in 1.x | the same |
 | A browser bundle (the `browser` condition) | `index.v2.browser.mjs`, `index.v2.browser.js` for `require` | read on |
 | Cloudflare Workers and Vercel Edge (`workerd`, `edge-light`) | the same two files as the `browser` condition | read on |
 
@@ -203,12 +205,46 @@ rewritten copy. A schema in the 2020-12 spelling never needs it.
 
 ### Defaults
 
-On the browser and worker entry a `default` in a schema is an annotation. It
-is filled in only when the validator is built with `useDefaults: true`, which
-needs the `defaults` piece. With the option left out or false the document is
-left as it came and nothing is refused. The Node entries fill defaults unless
-`useDefaults` is false, as in 1.x, so a module that runs on both sides and
-relies on filling passes `useDefaults: true` and registers `defaults`.
+What changed: a `default` in a schema is an annotation on every entry. It is
+filled in only when the validator is built with `useDefaults: true`. With the
+option left out or false, validation does not change the document. 1.x
+filled defaults in Node unless `useDefaults` was false.
+
+This holds for the Node entries, `ata-validator/v1` (in Node the same module
+as the root import), `ata-validator/lite`, the edge entries,
+`ata-validator/v2/verdict-core` and `ata-validator/v2/plugin-core`,
+`Validator.fromStandalone`, the compiled-module wrappers
+(`ata-validator/compiled` and its siblings take `{ useDefaults: true }` or,
+for the bare wrappers, `true` as their last argument), `Validator#parse()`,
+and the `parse()` export of a module written by `toStandaloneModule`, which
+fills only when the Validator it was built from had the option. A `parse()`
+without the option copies the document as sent, and no longer declines a
+schema where a required property has a default. A module
+still exports `applyDefaults(data)` where its schema has a default, and
+`validate()` of a module never called it. Not yet changed: the writers of
+`ata-validator/ir` (`specialize`, `compileClosures`, `tablePlan` and the
+others, which the build plugin uses) still fill unless `useDefaults` is
+false, so pass the option explicitly there.
+
+Why: the specification treats `default` as an annotation, and a validator
+that rewrites its input when nobody asked for it surprises the caller. A
+document is now the same object, with the same keys, before and after it is
+checked.
+
+The fix is one option:
+
+```js
+const v = new Validator(schema, { useDefaults: true })
+```
+
+With it, the values filled in, their order and the answers are those of 1.x.
+Without it, a document that relied on a default to satisfy `required`, or a
+`const`, `enum` or `if` that reads the filled value, is now rejected or
+answered on the document as sent.
+
+On the browser and worker entry the option needs the `defaults` piece. A
+module that runs on both sides and relies on filling passes
+`useDefaults: true` and registers `defaults`.
 
 ### A schema that arrives at run time
 

@@ -22,8 +22,8 @@ const moduleFill = (schema) => {
   return m.exports.applyDefaults || null;
 };
 const fills = (schema) => ({
-  generated: (d) => { new Validator(schema).validate(d); return d; },
-  closure: (d) => { new Validator(schema, { engine: 'interpreter' }).validate(d); return d; },
+  generated: (d) => { new Validator(schema, { useDefaults: true }).validate(d); return d; },
+  closure: (d) => { new Validator(schema, { engine: 'interpreter', useDefaults: true }).validate(d); return d; },
   module: (d) => { const f = moduleFill(schema); if (f) f(d); return d; },
 });
 
@@ -99,7 +99,7 @@ for (let i = 0; i < 300; i++) {
   const schema = { $defs: { n: { type: 'object', properties: { c: { type: 'string', default: 'X' }, kid: { $ref: '#/$defs/n' } } } }, $ref: '#/$defs/n' };
   const d = {};
   d.kid = d;
-  new Validator(schema, { engine: 'interpreter' }).validate(d);
+  new Validator(schema, { engine: 'interpreter', useDefaults: true }).validate(d);
   assert.strictEqual(d.c, 'X');
 }
 
@@ -145,13 +145,13 @@ for (let i = 0; i < 300; i++) {
 
 // The closure pass tests document keys against patternProperties with the
 // engine validation uses, linear for the patterns it can take, not the
-// backtracking one: with useDefaults on by default, a key the validator
+// backtracking one: with useDefaults on, a key the validator
 // refuses in no time used to take seconds in the defaults pass first.
 {
   const schema = { type: 'object', patternProperties: { '^(a+)+$': { type: 'object', properties: { x: { type: 'number', default: 1 } } } } };
   const key = 'a'.repeat(28) + '!';
   for (const engine of [undefined, 'interpreter']) {
-    const v = new Validator(schema, { engine });
+    const v = new Validator(schema, { engine, useDefaults: true });
     v.validate({ a: {} });
     const t0 = process.hrtime.bigint();
     const r = v.validate({ [key]: {} });
@@ -160,7 +160,7 @@ for (let i = 0; i < 300; i++) {
     assert.ok(ms < 200, `${engine || 'codegen'}: a key of 28 a's took ${ms.toFixed(0)} ms through the defaults pass`);
   }
   // the matcher still answers as the pattern says
-  const d = new Validator(schema).validate({ aaa: {}, b: {} }).data;
+  const d = new Validator(schema, { useDefaults: true }).validate({ aaa: {}, b: {} }).data;
   assert.deepStrictEqual(d, { aaa: { x: 1 }, b: {} });
 }
 
@@ -190,7 +190,7 @@ for (let i = 0; i < 300; i++) {
     assert.deepStrictEqual(d, { x: 1 }, path);
     assert.ok(ms < 200, `${path}: a 22-deep allOf chain took ${ms.toFixed(0)} ms in the defaults pass`);
   }
-  const r = new Validator(build(12), { engine: 'interpreter' }).validate({});
+  const r = new Validator(build(12), { engine: 'interpreter', useDefaults: true }).validate({});
   assert.strictEqual(r.valid, true);
   assert.deepStrictEqual(r.data, { x: 1 });
 }
@@ -206,7 +206,7 @@ for (let i = 0; i < 300; i++) {
   const schema = { type: 'object', properties: props, $defs: { D: { type: 'object', properties: { v: { type: 'object', default: big } } } } };
   const src = require('../lib/codegen-engine').preprocessSource(schema, { useDefaults: true });
   assert.ok(src === null || src.length < 4 * big.blob.length, `the generated pass is ${src && src.length} characters`);
-  const r = new Validator(schema).validate({ p0: {}, p7: {} });
+  const r = new Validator(schema, { useDefaults: true }).validate({ p0: {}, p7: {} });
   assert.strictEqual(r.valid, true);
   assert.strictEqual(r.data.p0.v.blob, big.blob);
   assert.notStrictEqual(r.data.p0.v, r.data.p7.v, 'each fill is a fresh value');

@@ -377,12 +377,12 @@ async function entryChecks (kind) {
   })
   check('defaults under patternProperties follow the function', () => {
     const schema = { type: 'object', patternProperties: { [LOOKAHEAD]: { type: 'object', properties: { d: { default: 7 } } } } }
-    const v = new Validator(schema, { patternFallback: magic() })
+    const v = new Validator(schema, { useDefaults: true, patternFallback: magic() })
     const doc = { magic: {}, xy: {} }
     assert.strictEqual(v.validate(doc).valid, true)
     assert.deepStrictEqual(doc, { magic: { d: 7 }, xy: {} })
     const plain = { magic: {}, xy: {} }
-    new Validator(schema).validate(plain)
+    new Validator(schema, { useDefaults: true }).validate(plain)
     assert.deepStrictEqual(plain, { magic: {}, xy: { d: 7 } })
     // useDefaults: false fills nothing, with a matcher as without.
     const off = { magic: {}, xy: {} }
@@ -392,7 +392,7 @@ async function entryChecks (kind) {
     // coercion, then defaults.
     const all = { type: 'object', properties: { n: { type: 'number' }, d: { type: 'string', default: 'x' } }, patternProperties: { [LOOKAHEAD]: { type: 'object', properties: { d: { default: 7 } } } }, additionalProperties: false }
     const three = { n: '5', magic: {}, xy: {} }
-    assert.strictEqual(new Validator(all, { removeAdditional: true, coerceTypes: true, patternFallback: magic() }).validate(three).valid, true)
+    assert.strictEqual(new Validator(all, { removeAdditional: true, coerceTypes: true, useDefaults: true, patternFallback: magic() }).validate(three).valid, true)
     assert.deepStrictEqual(three, { n: 5, magic: { d: 7 }, d: 'x' })
   })
   check('coerceTypes with a pattern the function answers', () => {

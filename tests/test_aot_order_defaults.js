@@ -43,7 +43,7 @@ const shape = (errors) => JSON.stringify(errors.map((e) => [e.keyword, e.instanc
   const filled = structuredClone(data);
   mod.applyDefaults(filled);
   const runtime = structuredClone(data);
-  const r = new Validator(schema).validate(runtime);
+  const r = new Validator(schema, { useDefaults: true }).validate(runtime);
   assert.deepStrictEqual(filled, runtime, 'applyDefaults fills what the runtime fills');
   assert.strictEqual(mod.validate(filled).valid, r.valid);
   assert.match(toTypeScript(schema, { name: 'S', applyDefaults: /\nfunction applyDefaults\(/.test(src) }), /export declare function applyDefaults\(data: unknown\): void;/);
@@ -98,7 +98,7 @@ for (const dialect of ['draft2020-12', 'draft7']) {
       let c; try { c = compile(g.schema, { order: true }); } catch { c = null; }
       if (!c) continue;
       groups++;
-      const v = new Validator(g.schema);
+      const v = new Validator(g.schema, { useDefaults: true });
       for (const t of g.tests) {
         const d1 = structuredClone(t.data), d2 = structuredClone(t.data);
         const a = v.validate(d1);

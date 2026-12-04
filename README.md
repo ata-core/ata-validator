@@ -116,7 +116,7 @@ those but the meta-schemas registered the bundle is 23,934 B. A schema that need
 not registered is refused on its first call with the import line to add, never answered without
 it: a `format`, `uniqueItems`, a pattern the platform RegExp does not run in linear time. A
 `default` is an annotation on those entries: it is filled in only under `useDefaults: true`, which
-needs the `defaults` piece, where Node fills defaults unless `useDefaults` is false. The bundle carries no IDNA2008 either: a schema that asserts `idn-hostname`
+needs the `defaults` piece, and Node fills only under the same option. The bundle carries no IDNA2008 either: a schema that asserts `idn-hostname`
 or `idn-email` is refused by name until the bundle has `import 'ata-validator/idna'` (2,884 B beside `formats`).
 
 On those entries an error has five fields (`keyword`, `instancePath`, `schemaPath`, `params`,
@@ -174,7 +174,7 @@ Code already written with `new Validator(schema)` gets the same result from the 
 
 ## In the browser
 
-Add the bundler plugin. [`@ata-project/unplugin`](https://github.com/ata-core/unplugin-ata) compiles each `new Validator(schema)` whose schema it can read at build time, so the page carries that schema's checks and not the compiler. Your code does not change, and the answers, the errors and the filled defaults are the same.
+Add the bundler plugin. [`@ata-project/unplugin`](https://github.com/ata-core/unplugin-ata) compiles each `new Validator(schema)` whose schema it can read at build time, so the page carries that schema's checks and not the compiler. Your code does not change, and the answers, the errors and, under `useDefaults: true`, the filled defaults are the same. `ata-validator/ir`, which writes those modules, still fills a `default` when the option is left out, where the 2.0 runtime does not; pass `useDefaults` explicitly where a schema has one.
 
 ```js
 // vite.config.js
@@ -219,7 +219,7 @@ With an OpenAPI document the plugin writes the validators from it (`ata({ openap
 
 The form and the server decide alike. A validator the plugin compiles answers exactly as `new Validator(schema)` does on the server, the same schema read the same way, when the page is built with the same ata-validator version the server runs: on a nine-field signup schema (email, uri, a pattern, lengths counted in characters, a fixed set of fields) the compiled form and the server's validator disagreed on 0 of 50,000 generated documents, so a submit the page accepts is one the server accepts.
 
-A schema that arrives at run time (a form builder, a CMS, a schema served by the backend) can arrive as a plan instead. The server writes it with `tablePlan` from `ata-validator/ir`, which does the heavy work (references, dialects, normalization); the page reads it with `fromPlan` from `ata-validator/plan`, which carries the table interpreter and loads the format checks a plan names when it names them. Verdicts, errors and filled defaults are the server's for the same schema.
+A schema that arrives at run time (a form builder, a CMS, a schema served by the backend) can arrive as a plan instead. The server writes it with `tablePlan` from `ata-validator/ir`, which does the heavy work (references, dialects, normalization); the page reads it with `fromPlan` from `ata-validator/plan`, which carries the table interpreter and loads the format checks a plan names when it names them. Verdicts, errors and filled defaults are the server's for the same schema; `tablePlan` fills defaults unless `useDefaults` is false, so the server's own Validator for that schema takes `useDefaults: true`.
 
 ```js
 // server
@@ -506,12 +506,13 @@ const v = new Validator({
     role: { type: 'string', default: 'user' }
   },
   required: ['name', 'email']
-});
+}, { useDefaults: true });
 
 // Fast boolean check, compiled to JS
 v.isValidObject({ name: 'Mert', email: 'mert@example.com', age: 26 }); // true
 
-// Full validation with error details + defaults applied
+// Full validation with error details + defaults applied (useDefaults: true;
+// without it the input is left as it came)
 const result = v.validate({ name: 'Mert', email: 'mert@example.com' });
 // result.valid === true, data.role === 'user' (default applied)
 
@@ -733,7 +734,7 @@ CLI options:
 | `--order` | off | Hand errors out in the runtime's order (schema declaration order), not the order the collector found them in |
 | `--no-types` | off | Skip the `.d.mts` / `.d.cts` output |
 
-A module answers `validate()` as the runtime does, with two differences a caller reading the module directly should know. The runtime fills in `default` values before it checks (`useDefaults` is on unless turned off), and the module does not: where the schema declares a default the module exports `applyDefaults(data)`, the runtime's own pass, to call first. And the module returns its errors in the order its collector found them, which can put a field's `format` error before its `pattern` error, or behind a `$ref` a definition's `required` before its `properties`; `--order` sorts them as the runtime does. It is off by default because it costs bytes: 225 more gzipped for an eight-field form, about 1 KB for a small schema with references, whose key skeleton the module then carries, and 12.6% over 267 SchemaStore schemas. With both, a module matched the runtime's verdict, filled data and error list, in order, on every case of the official suites it compiles (1,500 groups, 5,324 cases across six dialects) and on 1,952 of SchemaStore's sample documents. `fromCompiled()` and modules that share the error runtime sort already and need neither.
+A module answers `validate()` as the runtime does, with two differences a caller reading the module directly should know. The runtime fills in `default` values before it checks under `useDefaults: true`, and the module does not: where the schema declares a default the module exports `applyDefaults(data)`, the runtime's own pass, to call first. And the module returns its errors in the order its collector found them, which can put a field's `format` error before its `pattern` error, or behind a `$ref` a definition's `required` before its `properties`; `--order` sorts them as the runtime does. It is off by default because it costs bytes: 225 more gzipped for an eight-field form, about 1 KB for a small schema with references, whose key skeleton the module then carries, and 12.6% over 267 SchemaStore schemas. With both, a module matched the runtime's verdict, filled data and error list, in order, on every case of the official suites it compiles (1,500 groups, 5,324 cases across six dialects) and on 1,952 of SchemaStore's sample documents. `fromCompiled()` and modules that share the error runtime sort already and need neither.
 
 For a project with many schemas, `ata build <glob>` compiles them all in one command:
 
@@ -1047,7 +1048,7 @@ fastify.register(require('fastify-ata'), {
 
 `fastify-ata/stream` (since fastify-ata 0.11.0) is a content-type parser that validates a JSON array body record by record as it arrives and ends the request at the first invalid record, so a bad import does not have to be read whole. Measured on a 100 MB body invalid at record 50: 564 ms and +569 MB of memory before, 11 ms and +2 MB after.
 
-`fastify-ata/plans` (since 0.12.0, needs ata-validator ^1.63.1) serves plans to pages. `app.register(require('fastify-ata/plans'), { plans: { signup: signupSchema } })` writes each plan once at startup with `tablePlan` and serves it at `GET /plans/<name>` with an ETag, `max-age=300`, 304 on a matching `If-None-Match` and 404 for an unknown name; `fastify.ataPlan(name)` is for handlers that embed it. The page reads it with `fromPlan` from `ata-validator/plan`, 6.2 KB gzipped on 1.63.1, and gets the same verdicts, errors and filled defaults as `new Validator(schema)` on the same ata version. A schema a plan cannot carry fails registration by name; on 1.63.1 that includes `anyOf`, `oneOf`, `patternProperties`, `propertyNames`, `contains`, `dependentSchemas` and `propertyDependencies`, which the next ata release carries.
+`fastify-ata/plans` (since 0.12.0, needs ata-validator ^1.63.1) serves plans to pages. `app.register(require('fastify-ata/plans'), { plans: { signup: signupSchema } })` writes each plan once at startup with `tablePlan` and serves it at `GET /plans/<name>` with an ETag, `max-age=300`, 304 on a matching `If-None-Match` and 404 for an unknown name; `fastify.ataPlan(name)` is for handlers that embed it. The page reads it with `fromPlan` from `ata-validator/plan`, 6.2 KB gzipped on 1.63.1, and gets the same verdicts, errors and filled defaults as `new Validator(schema, { useDefaults: true })` on the same ata version. A schema a plan cannot carry fails registration by name; on 1.63.1 that includes `anyOf`, `oneOf`, `patternProperties`, `propertyNames`, `contains`, `dependentSchemas` and `propertyDependencies`, which the next ata release carries.
 
 ### C++
 
@@ -1150,7 +1151,6 @@ Areas that remain deliberate scope decisions for 1.x:
 - **`contentEncoding` / `contentMediaType` / `contentSchema`** are annotation-only, as the spec permits, and are not validated.
 - **`minLength`/`maxLength`** count UTF-16 code units, not grapheme clusters.
 - **Infinite-loop detection** relies on a recursion depth guard that cuts off circular `$ref` chains.
-- **`default`** values are applied to validated data by default, where the spec treats `default` as a non-enforcing annotation. Pass `useDefaults: false` for the specification behavior.
 - **`format`** is asserted by default rather than treated as an annotation. Pass `assertFormat: false` for the specification behavior.
 
 If one of these blocks you, open an issue; scope decisions get revisited with real use cases.

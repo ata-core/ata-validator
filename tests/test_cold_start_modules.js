@@ -65,10 +65,10 @@ const plain = loadedBy(`
 assert.deepStrictEqual(plain.filter((f) => !EXPECTED.includes(f)), [], 'modules joined the cold path')
 assert.deepStrictEqual(EXPECTED.filter((f) => !plain.includes(f)), [], 'modules left the cold path; update the list')
 
-// With defaults the closure pass loads, where the generated pass is not
-// available, and still fills them in.
+// With defaults filled (useDefaults: true) the closure pass loads, where the
+// generated pass is not available, and still fills them in.
 const withDefaults = loadedBy(`
-  const v = new Validator({ type: 'object', properties: { page: { type: 'integer', default: 1 } } }, { engine: 'interpreter' })
+  const v = new Validator({ type: 'object', properties: { page: { type: 'integer', default: 1 } } }, { engine: 'interpreter', useDefaults: true })
   const d = {}
   v.validate(d)
   if (d.page !== 1) throw new Error('default not applied: ' + JSON.stringify(d))

@@ -280,7 +280,7 @@ check('removeAdditional keeps the keys the function matches, removes the rest', 
 })
 check('defaults under patternProperties follow the function', () => {
   const schema = { type: 'object', patternProperties: { [LOOKAHEAD]: { type: 'object', properties: { d: { default: 7 } } } } }
-  const v = new Validator(schema, { patternFallback: magic() })
+  const v = new Validator(schema, { useDefaults: true, patternFallback: magic() })
   const doc = { magic: {}, xy: {} }
   assert.strictEqual(v.validate(doc).valid, true)
   assert.deepStrictEqual(doc, { magic: { d: 7 }, xy: {} })

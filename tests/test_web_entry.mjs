@@ -62,6 +62,7 @@ const BASE = 'https://example.com/base/root.json'
 const MODES = [
   ['default', () => ({})],
   ['useDefaults: false', () => ({ useDefaults: false })],
+  ['useDefaults: true', () => ({ useDefaults: true })],
   ['richErrors: false', () => ({ richErrors: false })],
   ['abortEarly', () => ({ abortEarly: true })],
   ['baseURI', () => ({ baseURI: BASE })],
@@ -77,10 +78,9 @@ const MODES = [
 ]
 const st = { groups: 0, runs: 0, refused: 0, docs: 0 }
 function compare (A, B, label, schema, docs, opts, reg, added) {
-  // The entry fills defaults only where it is asked to; the full Validator
-  // fills unless told not to. Each is asked for what the mode says.
-  const web = (V) => V === Web || V === WebRich
-  const make = (V) => { const o = web(V) ? { useDefaults: true, ...opts } : opts; const v = new V(schema, reg && !added ? { ...o, schemas: reg } : o); if (reg && added) for (const s of Object.values(reg)) { try { v.addSchema(s) } catch (e) { if (e.message !== 'Schema must have $id') throw e } } v.isValidObject(null); return v }
+  // Both fill defaults only under `useDefaults: true`, so each side gets
+  // exactly the options the mode gives.
+  const make = (V) => { const v = new V(schema, reg && !added ? { ...opts, schemas: reg } : opts); if (reg && added) for (const s of Object.values(reg)) { try { v.addSchema(s) } catch (e) { if (e.message !== 'Schema must have $id') throw e } } v.isValidObject(null); return v }
   let a, b, ea, eb
   try { a = make(A) } catch (e) { ea = e }
   try { b = make(B) } catch (e) { eb = e }
@@ -175,11 +175,11 @@ if (suite.HAVE_SUITE) {
     ['nullable beside a default', { properties: { a: { type: 'string', nullable: true, default: null } } }],
     ['a reference to a meta-schema', { $ref: 'http://json-schema.org/draft-07/schema#' }],
   ]) {
-    for (const opts of [{}, { useDefaults: false }]) same(`defaults, ${label}, ${JSON.stringify(opts)}`, s, [{}, { a: 5 }, { p: {} }, [{}, undefined, {}], [{}], { a: 1 }, { type: 'x' }], opts, reg, false)
+    for (const opts of [{}, { useDefaults: false }, { useDefaults: true }]) same(`defaults, ${label}, ${JSON.stringify(opts)}`, s, [{}, { a: 5 }, { p: {} }, [{}, undefined, {}], [{}], { a: 1 }, { type: 'x' }], opts, reg, false)
   }
   // The passes in the Validator's order, removeAdditional, coerceTypes, then
   // defaults: a default is filled in after coercion and is not coerced.
-  for (const opts of [{ coerceTypes: true }, { coerceTypes: true, removeAdditional: true }, { removeAdditional: true }]) same('pass order ' + JSON.stringify(opts), { type: 'object', properties: { a: { type: 'integer', default: '5' }, b: { type: 'number' } }, additionalProperties: false }, [{}, { a: '7', z: 1 }, { b: '2' }, { z: '1' }], opts)
+  for (const opts of [{ coerceTypes: true, useDefaults: true }, { coerceTypes: true, removeAdditional: true, useDefaults: true }, { removeAdditional: true, useDefaults: true }]) same('pass order ' + JSON.stringify(opts), { type: 'object', properties: { a: { type: 'integer', default: '5' }, b: { type: 'number' } }, additionalProperties: false }, [{}, { a: '7', z: 1 }, { b: '2' }, { z: '1' }], opts)
   assert.strictEqual(new Web({ properties: { a: { type: 'integer', default: '5' } } }, { coerceTypes: true, useDefaults: true }).validate({}).valid, false)
   // errorMessage, with the feature registered on both.
   const EM = { type: 'object', properties: { a: { type: 'string', minLength: 3, errorMessage: { minLength: 'too short' } }, b: { type: 'number', errorMessage: 'not a number' } }, required: ['a'], errorMessage: { required: { a: 'a is needed' } } }
@@ -373,7 +373,7 @@ if (suite.HAVE_SUITE) {
   assert.ok(one({ type: 'string', errorMessage: 'no' }, [])[0].startsWith('threw ata2: errorMessage, Validator.use(errorMessages)'))
   assert.deepStrictEqual(one({ enum: 3 }, [])[0], 'threw invalid schema: "enum" must be an array')
   // On Node the same import builds the Validator there, which carries every piece.
-  const node = spawnSync(process.execPath, ['--input-type=module', '-e', `import { load } from './load.mjs'\nconst v = await load({ type: 'object', properties: { e: { format: 'email' }, n: { default: 1 } } })\nconst d = { e: 'no' }\nconsole.log(JSON.stringify([v.validate(d).valid, d, (await import('./index.mjs')).Validator === v.constructor]))`], { cwd: dir, encoding: 'utf8' })
+  const node = spawnSync(process.execPath, ['--input-type=module', '-e', `import { load } from './load.mjs'\nconst v = await load({ type: 'object', properties: { e: { format: 'email' }, n: { default: 1 } } }, { useDefaults: true })\nconst d = { e: 'no' }\nconsole.log(JSON.stringify([v.validate(d).valid, d, (await import('./index.mjs')).Validator === v.constructor]))`], { cwd: dir, encoding: 'utf8' })
   assert.strictEqual(node.status, 0, node.stderr)
   assert.deepStrictEqual(JSON.parse(node.stdout), [false, { e: 'no', n: 1 }, true])
   const cjs = spawnSync(process.execPath, ['-e', `require('./load.js').load({ format: 'email' }).then((v) => console.log(JSON.stringify([v.validate('no').valid, v.constructor === require('./index.js').Validator])))`], { cwd: dir, encoding: 'utf8' })
