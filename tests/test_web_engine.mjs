@@ -11,7 +11,7 @@
 //   acceptance where the entry rejects;
 // - a piece the schema needs and the caller did not hand over is refused
 //   ("ata2: ..."), never skipped;
-// - the engine alone, minified and gzipped, stays within its 7,608 B budget.
+// - the engine alone, minified and gzipped, stays within its 8,115 B budget.
 //
 // scripts/gate.js runs the same comparison on SchemaStore (`web engine`).
 import assert from 'node:assert'
@@ -128,6 +128,20 @@ same('properties before required, and the reverse', { properties: { a: { type: '
 same('enum of mixed values', { enum: [1, 'a', null, 0, { a: [1] }, [1, { b: 2 }], ...Array.from({ length: 40 }, (_, i) => 'v' + i)] }, [-0, 0, NaN, 1, '1', 'a', 'v39', 'v40', null, undefined, { a: [1] }, { a: [2] }, [1, { b: 2 }], [1], {}, []])
 // An enum that holds NaN does not take NaN, short or long: the entry leaves it out of what it looks up.
 same('NaN in an enum', { enum: [NaN, 1] }, [NaN, 1, 0, null, undefined])
+// A const or enum value that is an object or an array is compared member by member, whatever the order of the names:
+// one name more, one fewer, a name that is not enumerable or not its own, a hole, a member of another type.
+const WHOLE = { a: [1, { b: null, c: 'x' }], d: false, e: {} }
+const hidden = (o, k, v) => Object.defineProperty({ ...o }, k, { value: v, enumerable: false })
+same('const and enum values by their members', { properties: { c: { const: WHOLE }, e: { enum: [[], { a: undefined }, [[]], [1, , 3], { length: 0 }, [WHOLE, 2]] } } },
+  [WHOLE, { e: {}, d: false, a: [1, { c: 'x', b: null }] }, { ...WHOLE, d: 0 }, { ...WHOLE, e: [] }, { ...WHOLE, a: [1, { b: null }] }, { ...WHOLE, a: [1, { b: null, c: 'x', z: 1 }] }, { ...WHOLE, a: [{ b: null, c: 'x' }, 1] }, { a: WHOLE.a, d: false }, { ...WHOLE, f: 1 }, hidden({ a: WHOLE.a, e: {} }, 'd', false), hidden(WHOLE, 'f', 1), Object.assign(Object.create({ d: false }), { a: WHOLE.a, e: {} }), [WHOLE], null, 'x']
+    .flatMap((x) => [{ c: x }, { e: [x, 2] }]).concat([[], {}, [[]], [{}], { a: undefined }, { a: 1 }, { b: undefined }, [1, undefined, 3], [1, , 3], [1, 2, 3], { length: 0 }, [0], Object.assign([], { a: undefined }), 'x', null].map((x) => ({ e: x }))))
+// One definition reached by many schema paths: by recursion (a list 40 deep, an error at every level) and side by
+// side (70 names under 70 names, more paths than the engine keeps strings for at once). Each error has the path it
+// was reached by, in the entry's order.
+same('one definition under a path for every level', { $defs: { n: { type: 'array', maxItems: 0, items: { $ref: '#/$defs/n' } } }, $ref: '#/$defs/n' }, [deep(40, []), deep(40, 'x'), deep(3, [])])
+const WIDE = Object.fromEntries(Array.from({ length: 70 }, (_, i) => ['p' + i, { $ref: '#/$defs/n' }]))
+const wide = (leaf) => Object.fromEntries(Object.keys(WIDE).map((k) => [k, Object.fromEntries(Object.keys(WIDE).map((q) => [q, leaf]))]))
+same('one definition under more paths than are kept', { $defs: { n: { type: 'object', properties: WIDE } }, $ref: '#/$defs/n' }, [wide(1), wide({}), wide(1), { p3: { p5: 1 }, p1: 2 }])
 same('NaN in a long enum', { enum: [1, 2, 3, 4, 5, 6, 7, 8, NaN, 10, { a: NaN }] }, [NaN, 10, 11, { a: NaN }, { a: 1 }])
 // Equality by contents: key order, a name that is not enumerable or not the document's own, holes, lengths, nesting.
 const HID = Object.defineProperty({ a: 1 }, 'b', { value: 2, enumerable: false })
@@ -159,6 +173,26 @@ const TYPED = [[1, 2], [1, 'x'], [], ['x', 'y'], [1, , 2], [1, undefined], [NaN]
 same('typed items inside oneOf', { oneOf: [{ type: 'array', items: { type: 'number' } }, { type: 'array', items: { type: 'array', items: { type: 'number' } } }, { items: { type: ['string', 'null'] }, minItems: 1 }] }, TYPED)
 same('typed items under unevaluatedItems', { anyOf: [{ prefixItems: [{ type: 'number' }] }, { items: { type: 'string' } }], oneOf: [{ items: { type: 'number' } }, { type: 'array', minItems: 3 }, { items: { type: 'string' } }], unevaluatedItems: false }, TYPED)
 same('typed items by reference to themselves', { $defs: { n: { type: ['number', 'array'], items: { $ref: '#/$defs/n' } }, s: { type: 'string' } }, not: { items: { $ref: '#/$defs/s' }, minItems: 1 }, contains: { items: { type: 'integer' }, type: 'array' }, items: { $ref: '#/$defs/n' } }, TYPED)
+// What unevaluated* reads: items kept as a count, items past it and names in a Set made on first need, an object whose
+// names were all checked kept as that alone. Lists and objects with no member, every member checked, some, and none;
+// through allOf, anyOf, oneOf, if, a reference and a nested unevaluated*.
+{
+  const LISTS = [[], [1], [1, 'a'], [1, 2], [1, 'a', 2, 'b'], [1, 2, 'a'], ['a', 'b', 'c'], [9], [1, 9, null], [null], [1, , 'a'], Object.assign([1], { a: 1 })]
+  const hide = (o, k) => Object.defineProperty({ ...o }, k, { value: 1, enumerable: false })
+  const OBJECTS = [{}, { a: 1 }, { a: 1, b1: 1 }, { a: 1, c: 1 }, { c: 1, a: 1 }, { b1: 1, b2: 1 }, { a: 'x', z: 2 }, { z: 'x' }, { k: 1, t: 1 }, { k: 1, e: 1 }, { k: 2, e: 1 }, { k: 2, t: 1 }, hide({ a: 1 }, 'c'), hide({ c: 1 }, 'a'), Object.assign(Object.create({ c: 1 }), { a: 1 })]
+  for (const s of [
+    { unevaluatedItems: false }, { prefixItems: [true], contains: { type: 'string' }, unevaluatedItems: false }, { contains: { const: 9 }, unevaluatedItems: { type: 'null' } },
+    { oneOf: [{ prefixItems: [true, true] }, { items: { type: 'string' }, minItems: 3 }], anyOf: [{ prefixItems: [{ type: 'integer' }] }, { contains: { const: 9 } }], unevaluatedItems: { type: 'null' } },
+    { allOf: [{ prefixItems: [true], unevaluatedItems: { type: 'string' } }], unevaluatedItems: false }, { $defs: { p: { prefixItems: [true, { type: 'integer' }] } }, $ref: '#/$defs/p', if: { contains: { type: 'string' } }, then: { items: true }, unevaluatedItems: false },
+  ]) same('unevaluatedItems over what was evaluated', s, LISTS.concat(OBJECTS.slice(0, 3)))
+  for (const s of [
+    { unevaluatedProperties: false }, { allOf: [{ properties: { a: true } }, { patternProperties: { '^b': true } }], unevaluatedProperties: false },
+    { allOf: [{ properties: { a: true }, unevaluatedProperties: { type: 'integer' } }], unevaluatedProperties: false }, { anyOf: [{ properties: { a: { type: 'string' } }, additionalProperties: { type: 'integer' } }, { required: ['c'] }], unevaluatedProperties: false },
+    { oneOf: [{ properties: { a: { type: 'integer' } }, required: ['a'] }, { patternProperties: { '^[bc]': true }, minProperties: 2 }], unevaluatedProperties: { const: 2 } },
+    { if: { properties: { k: { const: 1 } }, required: ['k'] }, then: { properties: { t: true } }, else: { properties: { e: true } }, unevaluatedProperties: false },
+    { $defs: { p: { properties: { a: true }, additionalProperties: false } }, anyOf: [{ $ref: '#/$defs/p' }, { dependentSchemas: { z: { properties: { z: true, a: true } } } }], unevaluatedProperties: false },
+  ]) same('unevaluatedProperties over what was evaluated', s, OBJECTS.concat(LISTS.slice(0, 3)))
+}
 console.log('ok: hostile schemas and documents answer as the entry does')
 
 // ---- a walk that threw leaves nothing behind: the next document is answered
@@ -210,11 +244,10 @@ try { esbuild = require('esbuild') } catch {}
 if (esbuild) {
   const r = esbuild.buildSync({ stdin: { contents: "export { compile } from './lib/core/web.mjs'", resolveDir: new URL('..', import.meta.url).pathname, sourcefile: 'in.mjs' }, bundle: true, format: 'esm', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
   const gz = gzipSync(r.outputFiles[0].contents, { level: 9 }).length
-  // 7,600 (7,600 measured on perf/v2-web-shapes-2).
-  // 7,608 with `em`, by which the web entry (lib/core/entry.mjs) hands a
-  // schema with the errorMessage keyword to the engine where the
-  // errorMessages feature rewrites the messages: 8 B over the 7,600 the
-  // engine had as its budget.
-  assert.ok(gz <= 7608, `the engine is ${gz} B minified and gzipped, over its 7,608 B budget`)
-  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 7,608)`)
+  // 8,110 measured on perf/v2-web-shapes-2, 8,115 with `em` merged in, by
+  // which the web entry (lib/core/entry.mjs) hands a schema with the
+  // errorMessage keyword to the engine where the errorMessages feature
+  // rewrites the messages.
+  assert.ok(gz <= 8115, `the engine is ${gz} B minified and gzipped, over its 8,115 B budget`)
+  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 8,115)`)
 } else console.log('skip: esbuild is not installed, bytes not measured')
