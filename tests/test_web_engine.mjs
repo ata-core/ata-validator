@@ -11,7 +11,7 @@
 //   acceptance where the entry rejects;
 // - a piece the schema needs and the caller did not hand over is refused
 //   ("ata2: ..."), never skipped;
-// - the engine alone, minified and gzipped, stays within its 7,920 B budget.
+// - the engine alone, minified and gzipped, stays within its 8,110 B budget.
 //
 // scripts/gate.js runs the same comparison on SchemaStore (`web engine`).
 import assert from 'node:assert'
@@ -168,6 +168,26 @@ const TYPED = [[1, 2], [1, 'x'], [], ['x', 'y'], [1, , 2], [1, undefined], [NaN]
 same('typed items inside oneOf', { oneOf: [{ type: 'array', items: { type: 'number' } }, { type: 'array', items: { type: 'array', items: { type: 'number' } } }, { items: { type: ['string', 'null'] }, minItems: 1 }] }, TYPED)
 same('typed items under unevaluatedItems', { anyOf: [{ prefixItems: [{ type: 'number' }] }, { items: { type: 'string' } }], oneOf: [{ items: { type: 'number' } }, { type: 'array', minItems: 3 }, { items: { type: 'string' } }], unevaluatedItems: false }, TYPED)
 same('typed items by reference to themselves', { $defs: { n: { type: ['number', 'array'], items: { $ref: '#/$defs/n' } }, s: { type: 'string' } }, not: { items: { $ref: '#/$defs/s' }, minItems: 1 }, contains: { items: { type: 'integer' }, type: 'array' }, items: { $ref: '#/$defs/n' } }, TYPED)
+// What unevaluated* reads: items kept as a count, items past it and names in a Set made on first need, an object whose
+// names were all checked kept as that alone. Lists and objects with no member, every member checked, some, and none;
+// through allOf, anyOf, oneOf, if, a reference and a nested unevaluated*.
+{
+  const LISTS = [[], [1], [1, 'a'], [1, 2], [1, 'a', 2, 'b'], [1, 2, 'a'], ['a', 'b', 'c'], [9], [1, 9, null], [null], [1, , 'a'], Object.assign([1], { a: 1 })]
+  const hide = (o, k) => Object.defineProperty({ ...o }, k, { value: 1, enumerable: false })
+  const OBJECTS = [{}, { a: 1 }, { a: 1, b1: 1 }, { a: 1, c: 1 }, { c: 1, a: 1 }, { b1: 1, b2: 1 }, { a: 'x', z: 2 }, { z: 'x' }, { k: 1, t: 1 }, { k: 1, e: 1 }, { k: 2, e: 1 }, { k: 2, t: 1 }, hide({ a: 1 }, 'c'), hide({ c: 1 }, 'a'), Object.assign(Object.create({ c: 1 }), { a: 1 })]
+  for (const s of [
+    { unevaluatedItems: false }, { prefixItems: [true], contains: { type: 'string' }, unevaluatedItems: false }, { contains: { const: 9 }, unevaluatedItems: { type: 'null' } },
+    { oneOf: [{ prefixItems: [true, true] }, { items: { type: 'string' }, minItems: 3 }], anyOf: [{ prefixItems: [{ type: 'integer' }] }, { contains: { const: 9 } }], unevaluatedItems: { type: 'null' } },
+    { allOf: [{ prefixItems: [true], unevaluatedItems: { type: 'string' } }], unevaluatedItems: false }, { $defs: { p: { prefixItems: [true, { type: 'integer' }] } }, $ref: '#/$defs/p', if: { contains: { type: 'string' } }, then: { items: true }, unevaluatedItems: false },
+  ]) same('unevaluatedItems over what was evaluated', s, LISTS.concat(OBJECTS.slice(0, 3)))
+  for (const s of [
+    { unevaluatedProperties: false }, { allOf: [{ properties: { a: true } }, { patternProperties: { '^b': true } }], unevaluatedProperties: false },
+    { allOf: [{ properties: { a: true }, unevaluatedProperties: { type: 'integer' } }], unevaluatedProperties: false }, { anyOf: [{ properties: { a: { type: 'string' } }, additionalProperties: { type: 'integer' } }, { required: ['c'] }], unevaluatedProperties: false },
+    { oneOf: [{ properties: { a: { type: 'integer' } }, required: ['a'] }, { patternProperties: { '^[bc]': true }, minProperties: 2 }], unevaluatedProperties: { const: 2 } },
+    { if: { properties: { k: { const: 1 } }, required: ['k'] }, then: { properties: { t: true } }, else: { properties: { e: true } }, unevaluatedProperties: false },
+    { $defs: { p: { properties: { a: true }, additionalProperties: false } }, anyOf: [{ $ref: '#/$defs/p' }, { dependentSchemas: { z: { properties: { z: true, a: true } } } }], unevaluatedProperties: false },
+  ]) same('unevaluatedProperties over what was evaluated', s, OBJECTS.concat(LISTS.slice(0, 3)))
+}
 console.log('ok: hostile schemas and documents answer as the entry does')
 
 // ---- a walk that threw leaves nothing behind: the next document is answered
@@ -219,7 +239,7 @@ try { esbuild = require('esbuild') } catch {}
 if (esbuild) {
   const r = esbuild.buildSync({ stdin: { contents: "export { compile } from './lib/core/web.mjs'", resolveDir: new URL('..', import.meta.url).pathname, sourcefile: 'in.mjs' }, bundle: true, format: 'esm', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
   const gz = gzipSync(r.outputFiles[0].contents, { level: 9 }).length
-  // 7,920 (7,920 measured on perf/v2-web-shapes-2).
-  assert.ok(gz <= 7920, `the engine is ${gz} B minified and gzipped, over its 7,920 B budget`)
-  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 7,920)`)
+  // 8,110 (8,110 measured on perf/v2-web-shapes-2).
+  assert.ok(gz <= 8110, `the engine is ${gz} B minified and gzipped, over its 8,110 B budget`)
+  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 8,110)`)
 } else console.log('skip: esbuild is not installed, bytes not measured')

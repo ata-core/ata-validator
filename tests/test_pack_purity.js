@@ -453,6 +453,7 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 796 KB (813353 bytes, 794.3 KB): ata-validator/v2/web, the web engine for
 // the integrations' wrappers (lib/core/web.mjs, lib/core/web-linear.mjs and
 // lib/core/web.d.ts), which the tarball left out before.
-assert.ok(manifest.size < 796 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 797 KB: r29 unevaluated count/lazy Set in the web engine, measured 815,507 B, 2026-12-04.
+assert.ok(manifest.size < 797 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
