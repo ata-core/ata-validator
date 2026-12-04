@@ -91,6 +91,16 @@ server agree on every document only on the same version. The format checks and t
 them. On 1298 suite groups and 3140 SchemaStore runs a plan over JSON
 answers as the module writer does (`tests/test_ir_table.mjs`).
 
+The table and closure backends, and `specialize` with `smallFormats`, check
+`uri`, `uri-reference` and `email` with regular expressions
+(`ata-validator/kernels`: `fmt_uri_s`, `fmt_uri_reference_s`, `fmt_email_s`),
+which are smaller than the scanners the Validator uses. They have a limit the
+scanners do not: V8 runs out of stack on a URI of about 8.4 million characters
+or more, and the check throws `RangeError: Maximum call stack size exceeded`
+instead of answering. On Node 25.2.1, `fmt_uri_s('a:' + 'a'.repeat(n))` answers
+up to n = 8,312,500 and throws from n = 8,388,671. A value that long needs the
+Validator.
+
 A module (not a plan sent as data) also takes `strictRefs` and, with
 `holes: true`, `formats` given as functions: each is the check of its step,
 the module exports `setFormats(formats)`, which builds the plan from the

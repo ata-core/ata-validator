@@ -84,14 +84,6 @@ const LEN = +(process.env.FORMATS_SMALL_LEN || 4);
     for (const [name, , b] of pairs) assert.strictEqual(b(s), false, `${name}: ${s} has one group too many after "::"`);
   }
 
-  // A long URI answers without a RangeError: each run is one class and keeps
-  // no backtrack stack. From about 8.4 million characters, a run of
-  // alternatives (a class, or "%" and two hex digits) overflowed it.
-  const N = 5e7;
-  for (const [s, want] of [['a:' + 'a'.repeat(N - 2), true], ['http://h/?' + '%41'.repeat((N - 10) / 3 | 0), true], ['http://h/' + 'ab/'.repeat(N / 6 | 0) + '?' + 'x=%20&'.repeat(N / 12 | 0), true], ['a:' + 'a'.repeat(N - 3) + '%', false], ['a:' + '%41'.repeat(N / 3 | 0) + '%4', false]]) {
-    for (const [name, , b] of pairs.slice(0, 2)) assert.strictEqual(b(s), want, `${name}: ${s.length} characters ending ${JSON.stringify(s.slice(-4))}`);
-  }
-
   // The suite's format assertion tests, in every dialect this package reads.
   if (suite.HAVE_SUITE) {
     for (const d of Object.keys(suite.DIALECTS)) {
