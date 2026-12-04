@@ -120,7 +120,9 @@ const root = path.resolve(__dirname, '..');
     sizes.add(gz(build(['browser'], 'browser', named)));
     assert.strictEqual(sizes.size, 1, `the root import is one size under browser, workerd and edge-light, neutral platform or unset: ${[...sizes].join(', ')}`);
     const size2 = [...sizes][0];
-    // 9600 bytes (9587 measured, with no format checks: the eight common ones
+    // 10110 bytes (10100 measured with the web engine of
+    // perf/v2-web-shapes-2 merged in, 8115 of them the engine alone; 9587
+    // before, with no format checks: the eight common ones
     // are the formats and uri pieces again. 10603 with them as expressions,
     // 12810 with them as their pieces' scanners; 9583 before the entry carried
     // them and before the idn hint fix, 9632 before the addSchema message lost its
@@ -128,7 +130,7 @@ const root = path.resolve(__dirname, '..');
     // the entry and each refusal named its import line). It was 26838 on the small engine with
     // every schema-decided group wired in (index.v2.full.mjs), which the web
     // engine replaced as the entry. The 1.x edge entry below is 68856.
-    assert.ok(size2 < 9600, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 9600`);
+    assert.ok(size2 < 10110, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 10110`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, the web engine alone`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
