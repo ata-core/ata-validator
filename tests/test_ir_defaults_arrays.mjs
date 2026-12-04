@@ -32,13 +32,13 @@ const docs = () => [[], [1], [{}, 2], [[1], { x: 1 }], {}, { a: [], b: {} }, { o
 
 let checked = 0
 for (const s of schemas) {
-  const paths = { 'module writer': new Function('K', functionBody(specialize(s, { verdict: true })))(K), closures: compileClosures(s, {}) }
-  const t = tableModule(s, {})
-  if (t !== null) { paths.table = loadTable(t); paths['plan as JSON'] = await fromPlan(JSON.parse(JSON.stringify(tablePlan(s, {})))) }
+  const paths = { 'module writer': new Function('K', functionBody(specialize(s, { verdict: true, useDefaults: true })))(K), closures: compileClosures(s, { useDefaults: true }) }
+  const t = tableModule(s, { useDefaults: true })
+  if (t !== null) { paths.table = loadTable(t); paths['plan as JSON'] = await fromPlan(JSON.parse(JSON.stringify(tablePlan(s, { useDefaults: true })))) }
   for (const [name, m] of Object.entries(paths)) {
     docs().forEach((d, i) => {
       const want = docs()[i]
-      new Validator(s).validate(want)
+      new Validator(s, { useDefaults: true }).validate(want)
       m.validate(d)
       assert.strictEqual(show(d), show(want), `${name}, ${JSON.stringify(s).slice(0, 70)}: ${JSON.stringify(docs()[i])}`)
       checked++

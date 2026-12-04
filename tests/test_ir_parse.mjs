@@ -91,7 +91,7 @@ for (const [name, schema] of Object.entries(SCHEMAS)) {
 }
 assert.deepStrictEqual(hot, ['moltar', 'bounds', 'two nested', 'draft-04 bounds'], 'the hot path is written where it should be and nowhere else')
 // Refused with an ir: error, never a module without the copy or the fill.
-for (const [schema, o, re] of [[SCHEMAS.moltar, {}, /cloneSource/], [{ type: 'object', properties: { a: { type: 'string' } }, patternProperties: { '^x': { type: 'number' } } }, { cloneSource: cloneExprFor }, /copy/], [P({ a: { type: 'string', default: 'x' } }), { cloneSource: cloneExprFor }, /defaults/], [SCHEMAS.moltar, { cloneSource: cloneExprFor, only: 'isValid' }, /only/]]) {
+for (const [schema, o, re] of [[SCHEMAS.moltar, {}, /cloneSource/], [{ type: 'object', properties: { a: { type: 'string' } }, patternProperties: { '^x': { type: 'number' } } }, { cloneSource: cloneExprFor }, /copy/], [P({ a: { type: 'string', default: 'x' } }), { cloneSource: cloneExprFor, useDefaults: true }, /defaults/], [SCHEMAS.moltar, { cloneSource: cloneExprFor, only: 'isValid' }, /only/]]) {
   assert.throws(() => specialize(schema, { parse: true, ...o }), (e) => e.message.startsWith('ir: ') && re.test(e.message))
 }
 // The official suite, every dialect: each group whose copy is provable and has

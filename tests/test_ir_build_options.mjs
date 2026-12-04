@@ -295,11 +295,11 @@ try {
       'keyed by URI, a default behind the reference': [{ $ref: 'https://example.com/c.json#/definitions/y' }, { 'https://example.com/c.json': { definitions: { y: { type: 'object', properties: { z: { default: 'filled' } }, required: ['k'] } } } }, [{ k: 1 }, {}]],
     }
     for (const [name, [schema, schemas, docs]] of Object.entries(agree)) {
-      const m = await load(specialize(schema, { schemas, strictRefs: true, richErrors: false }))
+      const m = await load(specialize(schema, { schemas, strictRefs: true, richErrors: false, useDefaults: true }))
       for (const d of docs) {
         const a = structuredClone(d); const b = structuredClone(d); const c = structuredClone(d)
-        const want = new Validator(schema, { schemas, richErrors: false }).validate(a)
-        const v2 = new V2(schema, { schemas, richErrors: false }).validate(c)
+        const want = new Validator(schema, { schemas, richErrors: false, useDefaults: true }).validate(a)
+        const v2 = new V2(schema, { schemas, richErrors: false, useDefaults: true }).validate(c)
         const got = m.validate(b)
         assert.strictEqual(got.valid, want.valid, `${name} ${JSON.stringify(d)}`)
         assert.strictEqual(got.valid, v2.valid, `${name} ${JSON.stringify(d)} (2.0 entry)`)

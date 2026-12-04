@@ -44,6 +44,8 @@ Both take `richErrors`, `useDefaults`, `assertFormat`, `schemas` and
 cannot carry, the caller's functions: `keywords` (including those that read
 and change their data's context) and `formats`.
 
+A `default` is filled only under `useDefaults: true`, in every backend, as the
+`Validator` of 2.0 fills it; without it a default is an annotation.
 `specialize` writes its own default fill. Where it declines one (defaults
 under `additionalProperties` or `patternProperties`, or behind a recursive
 reference), the module carries the shared interpreted pass, unless the

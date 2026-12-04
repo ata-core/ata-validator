@@ -88,6 +88,9 @@ async function loadIr() {
 }
 const irModule = (src) => new Function('K', functionBody(src))(K);
 const irData = (src) => { const m = /^import \{([^}]*)\} from "[^"\n]*"\n/.exec(src); return new Function('K', `const {${m[1]}}=K\n` + src.slice(m[0].length).replace(/^export const\{isValid,validate\}=/m, 'const{isValid,validate}=') + 'return{isValid,validate}')(K); };
+// The IR backends fill defaults only under useDefaults: true. The reference
+// is the Validator with its own default, so they are built to do what it does.
+const IRD = (() => { const d = {}; new Validator({ type: 'object', properties: { a: { default: 1 } } }).validate(d); return { useDefaults: 'a' in d }; })();
 const irRefused = (e) => e && typeof e.message === 'string' && e.message.startsWith('ir:');
 
 // The 2.0 Validator's paths, from a bundle of one of its entries. `rich`: the
@@ -284,20 +287,20 @@ const PATHS = {
     const v = new Validator(s, o); const src = aot.toSchemaModule(v, { format: 'cjs', runtime: './ata-errors.cjs' });
     return src ? loadWithRuntime(src, 'ata-errors.cjs', errorRuntimeSource('cjs', ATA_VERSION, runtimeFeatures([stripAnnotationsKeepingDefaults(v._schemaObj)]), true)) : null;
   } },
-  'ir module': { fields: RICH, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, verdict: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
-  'ir module, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, verdict: true, richErrors: false })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir module': { fields: RICH, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...IRD, ...o, verdict: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir module, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...IRD, ...o, verdict: true, richErrors: false })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
   // The module a page's build writes (the plugin, `ata build`): no verdict
   // procedure, so isValid runs the error-gathering one with no list, and the
   // smaller format checks.
-  'ir module, page build': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, richErrors: false, smallFormats: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir module, page build': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...IRD, ...o, richErrors: false, smallFormats: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
   // The same page build when the page calls one method (`only`): the verdict
   // procedure alone as isValid, and validate gathering its errors in one pass.
-  'ir module, one export': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { const v = irModule(ir.specialize(s, { ...o, richErrors: false, smallFormats: true, only: 'isValid' })); const c = irModule(ir.specialize(s, { ...o, richErrors: false, smallFormats: true, only: 'validate' })); return { isValid: v.isValid, validate: c.validate }; } catch (e) { if (irRefused(e)) return null; throw e; } } },
-  'ir closures': { fields: RICH, fills: true, build: (s, o) => { try { return ir.compileClosures(s, { ...o }); } catch (e) { if (irRefused(e)) return null; throw e; } } },
-  'ir table': { fields: RICH, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...o }); return t === null ? null : irData(t); } },
-  'ir table, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...o, richErrors: false }); return t === null ? null : irData(t); } },
-  'ir plan as JSON': { fields: RICH, fills: true, async: true, build: async (s, o) => { const p = ir.tablePlan(s, { ...o }); return p === null ? null : plans.fromPlan(JSON.parse(JSON.stringify(p))); } },
-  'ir closure module': { fields: PLAIN, ref: { richErrors: false }, build: (s, o) => { const t = ir.closureModule(s, { ...o, richErrors: false }); return t === null ? null : irData(t); } },
+  'ir module, one export': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { const v = irModule(ir.specialize(s, { ...IRD, ...o, richErrors: false, smallFormats: true, only: 'isValid' })); const c = irModule(ir.specialize(s, { ...IRD, ...o, richErrors: false, smallFormats: true, only: 'validate' })); return { isValid: v.isValid, validate: c.validate }; } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir closures': { fields: RICH, fills: true, build: (s, o) => { try { return ir.compileClosures(s, { ...IRD, ...o }); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir table': { fields: RICH, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...IRD, ...o }); return t === null ? null : irData(t); } },
+  'ir table, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...IRD, ...o, richErrors: false }); return t === null ? null : irData(t); } },
+  'ir plan as JSON': { fields: RICH, fills: true, async: true, build: async (s, o) => { const p = ir.tablePlan(s, { ...IRD, ...o }); return p === null ? null : plans.fromPlan(JSON.parse(JSON.stringify(p))); } },
+  'ir closure module': { fields: PLAIN, ref: { richErrors: false }, build: (s, o) => { const t = ir.closureModule(s, { ...IRD, ...o, richErrors: false }); return t === null ? null : irData(t); } },
 };
 
 // Differences that are known and written down where they are made, by the

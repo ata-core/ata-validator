@@ -18,7 +18,10 @@ let texts = 0, differ = 0, refusedBoth = 0, refusedOne = 0
 for (const dialect of Object.keys(suite.DIALECTS)) for (const [files, assertFormat] of [[suite.files(dialect), false], [['', 'optional'].flatMap((d) => suite.files(dialect, { dir: d, which: 'assertion' })), true]]) for (const { file, cases } of files) for (const g of cases) for (const o of SETS) {
   const opts = { assertFormat, schemas: suite.registry(g), metaschemas: METASCHEMAS, ...o }
   let a, b, ea = null, eb = null
-  try { a = now(g.schema, opts) } catch (e) { ea = e.message }
+  // A default is filled only under useDefaults: true since 2.0; the earlier
+  // tree filled without the option, so this side asks for it where the set
+  // does not say.
+  try { a = now(g.schema, { useDefaults: true, ...opts }) } catch (e) { ea = e.message }
   try { b = then(g.schema, opts) } catch (e) { eb = e.message }
   if (ea !== null || eb !== null) { if (ea === eb) refusedBoth++; else { refusedOne++; if (refusedOne <= 5) console.log('REFUSAL DIFFERS', dialect, file, g.description, JSON.stringify(o), ea, '|', eb) } continue }
   texts++; if (a !== b) { differ++; if (differ <= 5) console.log('TEXT DIFFERS', dialect, file, g.description, JSON.stringify(o)) }

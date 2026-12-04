@@ -20,9 +20,9 @@ const SCHEMAS = {
 const DOCS = [{}, { name: 'a' }, { n: 1 }, { a: {} }, { a: { b: [{}, { c: 2 }, 1] } }, { size: 1 }, { kind: 'small' }, { kind: 'big' }, { p: {}, q: {} }, { p: { v: 'x' } }, { xa: {}, xb: 1, b: 1 }, { u: {} }, { u: 'x' }, { u: 1 }, { k3: 'x', k19: 1 }, 1, null, [], 'x', Object.create({ name: 'a' })]
 let checked = 0; const forms = new Set(); const refused = []
 for (const [name, schema] of Object.entries(SCHEMAS)) for (const richErrors of [false, true]) for (const fillSource of [defaultsSource, undefined]) {
-  const want = new Validator(schema, { richErrors })
+  const want = new Validator(schema, { richErrors, useDefaults: true })
   let v, c
-  try { v = specialize(schema, { from: kernels, richErrors, only: 'isValid', fillSource }); c = specialize(schema, { from: kernels, richErrors, only: 'validate', fillSource }) } catch (e) { if (!/^ir: /.test(e.message)) throw e; refused.push(name + ': ' + e.message); continue }
+  try { v = specialize(schema, { from: kernels, richErrors, only: 'isValid', fillSource, useDefaults: true }); c = specialize(schema, { from: kernels, richErrors, only: 'validate', fillSource, useDefaults: true }) } catch (e) { if (!/^ir: /.test(e.message)) throw e; refused.push(name + ': ' + e.message); continue }
   forms.add((/function FILL/.test(v) ? 'source' : /buildDefaultsApplier/.test(v) ? 'shared' : /^function f\d+\(d\)/m.test(v) ? 'own' : 'none') + (/^export\{/m.test(v) ? '+bare' : ''))
   const mv = await load(v), mc = await load(c)
   for (const d of DOCS) {

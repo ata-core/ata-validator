@@ -33,6 +33,7 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.join(__dirname, '..');
 process.env.ATA_NO_SMALL_TWIN = '1';
 const { Validator } = require(ROOT);
+const FILLS = (() => { const d = {}; new Validator({ type: 'object', properties: { a: { default: 1 } } }).validate(d); return 'a' in d })();
 
 const DIALECTS = {
   'draft2020-12': 'https://json-schema.org/draft/2020-12/schema',
@@ -87,7 +88,9 @@ async function check(name, schema, docs, optionSets, stats, report, refs) {
     catch { stats.runtimeRefuses++; continue; }
     let v2Plain = null;
     try { v2Plain = new refs.V2(own(), { ...opts, richErrors: false }); v2Plain.validate({}); } catch { v2Plain = null; }
-    const irOpts = { ...opts, holes: true, strictRefs: true };
+    // The IR fills defaults only under useDefaults: true; built to do what the
+    // reference Validator does by default.
+    const irOpts = { useDefaults: FILLS, ...opts, holes: true, strictRefs: true };
     for (const backend of ['module', 'table']) {
       const S = stats[backend];
       let plainSrc, richSrc;

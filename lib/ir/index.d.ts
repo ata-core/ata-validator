@@ -7,7 +7,7 @@ import { Plan } from '../kernels/plan';
 export interface IROptions {
   /** ata's rich error shape (default true), or the plain one. */
   richErrors?: boolean;
-  /** Fill defaults (default true). */
+  /** Fill defaults (default false: a `default` is an annotation unless this is true). */
   useDefaults?: boolean;
   /** Assert `format` (default true). */
   assertFormat?: boolean;

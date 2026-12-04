@@ -95,7 +95,7 @@ for (const s of [{ anyOf: [{ type: 'string' }] }, { $ref: '#/$defs/a', $defs: { 
   assert.strictEqual(closureModule(s, { richErrors: false }), null, 'refuses ' + JSON.stringify(s))
 }
 assert.strictEqual(closureModule({ type: 'string' }, {}), null, 'rich errors are refused')
-assert.strictEqual(closureModule({ properties: { a: { default: 1 } } }, { richErrors: false }), null, 'a default to fill is refused')
+assert.strictEqual(closureModule({ properties: { a: { default: 1 } } }, { richErrors: false, useDefaults: true }), null, 'a default to fill is refused')
 assert.strictEqual(closureModule({ type: 'string' }, { richErrors: false, coerceTypes: true }), null, 'another option is refused')
 
 assert.ok(taken > 300, `the suite: ${taken} of ${groups} groups taken`)
