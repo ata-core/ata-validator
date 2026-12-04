@@ -64,7 +64,15 @@ errors, can pass `only` and get a module of that one export:
 
 - `only: 'isValid'` writes the verdict procedure alone. Where it reads
   nothing but its value it is the export itself
-  (`export{v10 as isValid}`), its temporaries declared once.
+  (`export{v10 as isValid}`), its temporaries declared once with `var`.
+  On a small object it is written to fit the bytecode size V8 inlines at a
+  call (460 bytes on Node 24 and 25): the required names are tested by one
+  call over a list, and `Object.prototype` and the tests of a closed object's
+  names are module constants. Bundled without minifying, a seven-property
+  object with a nested one is 304 bytes of bytecode and 438 with both closed,
+  where it was 520 and 755 (`tests/test_ir_verdict_inline.mjs` holds the
+  module as written, 316 and 458, under the limit). `verdict: true` keeps both exports
+  and none of these forms.
 - `only: 'validate'` writes `validate` alone. Where the module is one
   procedure with plain errors and paths known when it is written, that
   procedure gathers the errors in one pass and makes the list at the first
@@ -91,10 +99,10 @@ with esbuild 0.28.2 and gzipped at level 9:
 
 | page | before | `only` |
 |---|---:|---:|
-| `validate`, email format | 1,288 B | 1,076 B |
-| `validate`, no format | 728 B | 712 B |
-| `isValid` (before: `verdict: true`), email format | 905 B | 665 B |
-| `isValid` (before: `verdict: true`), no format | 397 B | 338 B |
+| `validate`, email format | 1,288 B | 1,080 B |
+| `validate`, no format | 728 B | 716 B |
+| `isValid` (before: `verdict: true`), email format | 905 B | 667 B |
+| `isValid` (before: `verdict: true`), no format | 397 B | 342 B |
 
 A schema with `errorMessage` is written too: the message an error takes is
 chosen when the module is written, from the error's schemaPath, as
@@ -102,7 +110,7 @@ chosen when the module is written, from the error's schemaPath, as
 the message and not the schema. That needs every schemaPath known then: an
 error of a procedure reached through a `$ref`, or of a branch of `anyOf` or
 `oneOf`, refuses the schema with an `ir:` error. The login form with its four
-messages as `errorMessage` is 1,119 B as a `validate` page, 965 B with
+messages as `errorMessage` is 1,123 B as a `validate` page, 967 B with
 `fields: ['message']`.
 
 ### parse

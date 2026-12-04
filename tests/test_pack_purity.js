@@ -487,6 +487,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // which a page that names one check bundles alone, and the gate's 28th path in the correctness report. Measured 843852 bytes.
 // 827 KB with the module writer's parse (lib/ir/emit.mjs parseModule) and the
 // code point count that stops at its bound (cpAtLeast). Measured 846545 bytes.
-assert.ok(manifest.size < 827 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 828 KB with the verdict of one export written to stay inside V8's inlining
+// size (a helper for the required names, module constants, var locals) and its
+// documentation. Measured 847418 bytes.
+assert.ok(manifest.size < 828 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

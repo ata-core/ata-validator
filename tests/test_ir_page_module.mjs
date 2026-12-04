@@ -75,7 +75,7 @@ const TITLED = { type: 'object', properties: { a: { type: 'string', minLength: 3
   const LOGIN = { type: 'object', properties: { email: { type: 'string', minLength: 1, format: 'email' }, password: { type: 'string', minLength: 8 } }, required: ['email', 'password'] }
   const v = specialize(LOGIN, { ...OPTS, only: 'isValid' })
   assert.ok(/^export\{\w+ as isValid\}$/m.test(v) && !/\bvalidate\b/.test(v) && !/NONE/.test(v), 'only isValid: one export, the verdict procedure itself')
-  assert.strictEqual((v.match(/^function \w+\(d\)\{let [\w,]+\n/gm) || []).length, 1, 'only isValid: the temporaries are declared once, at the top')
+  assert.strictEqual((v.match(/^function \w+\(d\)\{var [\w,]+\n/gm) || []).length, 1, 'only isValid: the temporaries are declared once, at the top')
   assert.ok(!/\{const /.test(v), 'only isValid: no block per value')
   const c = specialize(LOGIN, { ...OPTS, only: 'validate' })
   assert.ok(/^export function validate\(d\)\{const e=\w+\(d\);/m.test(c) && !/\bisValid\b/.test(c), 'only validate: one export, one pass')

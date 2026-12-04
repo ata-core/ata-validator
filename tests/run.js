@@ -228,6 +228,7 @@ const FILES = [
   "tests/test_ir_page_defaults.mjs",
   "tests/test_ir_error_message.mjs",
   "tests/test_ir_parse.mjs",
+  "tests/test_ir_verdict_inline.mjs",
   "tests/test_ir_error_path.mjs",
   "tests/test_ir_self_cycle.mjs",
   "tests/test_ir_build_options.mjs",

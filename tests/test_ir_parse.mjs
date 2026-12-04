@@ -60,7 +60,7 @@ const show = (r) => JSON.stringify(r, (k, v) => typeof v === 'number' && !Number
 let checked = 0; const hot = []
 for (const [name, schema] of Object.entries(SCHEMAS)) {
   const src = specialize(schema, { parse: true, cloneSource: cloneExprFor, useDefaults: false })
-  if (src.includes('Object.getPrototypeOf(d))===Object.prototype)')) hot.push(name)
+  if (/^export function parse\(d\)\{if\(/m.test(src)) hot.push(name)
   const viaImport = await load(src)
   const viaBody = new Function('K', functionBody(src))(K) // eslint-disable-line no-new-func
   assert.deepStrictEqual(Object.keys(viaBody), ['parse'])
@@ -113,7 +113,7 @@ if (suite.HAVE_SUITE) {
     const f = join(dir, 'm' + (files++) + '.cjs'); writeFileSync(f, old)
     const ref = require(f).parse
     const m = await load(src); groups++
-    if (src.includes('Object.getPrototypeOf(d))===Object.prototype)')) hotGroups++
+    if (/^export function parse\(d\)\{if\(/m.test(src)) hotGroups++
     for (const t of g.tests) { const r = run(m.parse, structuredClone(t.data)); const w = run(ref, structuredClone(t.data)); assert.strictEqual(show(r), show(w), `${dialect} ${g.description} / ${t.description}`); cases++ }
   }
 }

@@ -40,9 +40,17 @@ export interface SpecializeOptions extends IROptions {
   /** A `$ref` or `$dynamicRef` that resolves to nothing throws an `ir:` error instead of failing every value that reaches it. */
   strictRefs?: boolean;
   /**
+   * Also write the verdict procedure (a function that only answers true or false) and run `isValid` on it, where
+   * without it `isValid` runs the errors procedure with no list. Both methods are exported. The forms `only` writes
+   * (the verdict as the export, its own-name test as one call, `var` locals) are not applied here.
+   */
+  verdict?: boolean;
+  /**
    * A module of one export for a page that calls one method: `'isValid'` writes the verdict procedure alone,
    * `'validate'` writes `validate` alone, gathering its errors in one pass where the module allows it. Without it
-   * the module exports both.
+   * the module exports both. A verdict written for `'isValid'` is kept small enough for V8 to inline at its call on
+   * small objects (the required names tested by one call over a list, `Object.prototype` and the known-name tests as
+   * module constants, `var` locals): the fastest form for a caller that needs only the answer.
    */
   only?: 'isValid' | 'validate';
   /** With `richErrors: false`, the fields each error carries, in this order of the plain shape. Default: all five. */
