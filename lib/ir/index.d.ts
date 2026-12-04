@@ -47,6 +47,14 @@ export interface SpecializeOptions extends IROptions {
   only?: 'isValid' | 'validate';
   /** With `richErrors: false`, the fields each error carries, in this order of the plain shape. Default: all five. */
   fields?: Array<'keyword' | 'instancePath' | 'schemaPath' | 'params' | 'message'>;
+  /**
+   * A module of one export, `parse(data)`: an Error named AtaValidationError for a document the schema refuses,
+   * otherwise a new object holding only the declared properties. Needs `cloneSource`; refused (an `ir:` error) with
+   * `only`, `fields`, `schemas` or a default to fill.
+   */
+  parse?: boolean;
+  /** For `parse`: a function of the schema returning the copy as an expression over `data`, or null. `cloneExprFor` of lib/clone-emit.js is one. */
+  cloneSource?: (schema: JSONSchema) => string | null;
 }
 
 /** Options the closures take beyond IROptions: what a module cannot carry. */

@@ -84,8 +84,8 @@ const LEN = +(process.env.FORMATS_SMALL_LEN || 4);
     for (const [name, , b] of pairs) assert.strictEqual(b(s), false, `${name}: ${s} has one group too many after "::"`);
   }
 
-  // The email expression is one under the i flag, with the dotted quad and
-  // the "::" forms counted in one lookahead: address literals from tokens,
+  // The email expression is one under the i flag, the address split by its
+  // own "@" and the caps in code: address literals from tokens,
   // every dotted string over a digit alphabet as an IPv4 literal and as two
   // IPv6 tails, lengths around the caps, and every BMP code unit in each
   // position class (a character the i flag might fold to an ASCII one).

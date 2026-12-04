@@ -51,23 +51,20 @@ const REF = '^(?:' + SCHEME + '(?://' + AUTH + '(?:/' + PATH + ')?|(?!//)' + PAT
 // One expression under the i flag, the address split by the expression's own
 // "@": the domain holds none, so it is the last one, which is where the two
 // length caps (in code, with the "@" found first) measure from. Without the u
-// flag a non-ASCII character never folds to an ASCII one.
+// flag a non-ASCII character never folds to an ASCII one. The address literal
+// is the one above, its hex written once for both cases.
 // The dot-atom's characters (the scanner's mask) as ranges.
 const A = "[!#-'*+\\-/-9=?A-Z^-~]"
 const LOCAL = '(?:' + A + '+(?:\\.' + A + '+)*|"(?:[ !#-\\[\\]-~]|\\\\[ -~])*")'
 const EH = '[\\da-f]{1,4}'
+const ET = (n) => '(?!(?:[\\da-f.]+(?::+|(?=[\\]%]))){' + n + '})'
+const EG = EH + '(?::' + EH + ')*'
+const EIP6 = '(?:(?:' + EH + ':){7}' + EH + '|(?:' + EH + ':){6}' + V4 + '|::(?:(?:' + EH + '(?::' + EH + '){0,6})?|(?:' + EH + ':){0,5}' + V4 + ')|' + ET(8) + EG + '::(?:' + EG + ')?|' + ET(7) + EG + '::(?:' + EH + ':)*' + V4 + ')'
 const LABEL = '[a-z\\d](?:[a-z\\d-]{0,61}[a-z\\d])?'
-// A dotted quad as four numbers each followed by a dot or a word boundary.
-const EV4 = '(?:(?:25[0-5]|(?:2[0-4]|1\\d|[1-9])?\\d)\\.?\\b){4}'
-// Eight groups or fewer with one "::", in one counter: the lookahead skips
-// leading colons and counts a group, or a dotted quad as two (its first number
-// and dot, then the rest), so one "::" form serves both tails.
-const ET = '(?!:*(?:[\\da-f]+(?::+|\\.[\\d.]*?\\.|(?=\\]))){8})'
-const EIP6 = '(?:(?:' + EH + ':){6}(?:' + EH + ':' + EH + '|' + EV4 + ')|' + ET + '(?:' + EH + '(?::' + EH + ')*)?::(?:(?:' + EH + ':)*(?:' + EH + '|' + EV4 + '))?)'
 // The hostname comes before the address literal: V8 keeps the first registers
 // of an expression in machine registers, and the label's counter read slower
 // when it fell outside them.
-const DOMAIN = '(?:' + LABEL + '(?:\\.' + LABEL + ')*|\\[(?:ipv6:' + EIP6 + '|' + EV4 + ')\\])'
+const DOMAIN = '(?:' + LABEL + '(?:\\.' + LABEL + ')*|\\[(?:ipv6:' + EIP6 + '|' + V4 + ')\\])'
 const EMAIL = '^' + LOCAL + '@' + DOMAIN + '$'
 
 const lit = (src, flags = '') => { const re = new RegExp(src, flags); return '/' + re.source + '/' + re.flags }
