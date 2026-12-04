@@ -3,7 +3,7 @@
 // (--max-inlined-bytecode-size, 460 on Node 24 and 25). A verdict over it is
 // called, not inlined, and a seven-property object with a nested one read 1.5x
 // the time of one under it. Measured with node --print-bytecode on Node
-// 24.19.0 and 25.2.1: 340 and 458 bytes for the first two objects below (328
+// 24.19.0 and 25.2.1: 316 and 458 bytes for the first two objects below (304
 // and 438 bundled). Asserted on those majors only; another engine or version
 // may draw the line elsewhere.
 import assert from 'node:assert'

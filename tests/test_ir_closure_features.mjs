@@ -8,7 +8,6 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { Validator } = require('../index.js')
 const { compile } = await import('../lib/ir/run.mjs')
-const FILLS = (() => { const d = {}; new (require('..').Validator)({ type: 'object', properties: { a: { default: 1 } } }).validate(d); return 'a' in d })()
 
 const CASES = [
   [{ type: 'string', minLength: 3, errorMessage: 'too short' }, {}],
@@ -80,8 +79,9 @@ const dump = (d) => { try { return JSON.stringify(d) } catch { return String(d) 
 let failed = 0; let checked = 0
 for (const [schema, opts] of CASES) {
   const ata = new Validator(schema, opts)
-  // The IR fills defaults only under useDefaults: true; the Validator by its own default.
-  const ir = compile(schema, { useDefaults: FILLS, ...opts })
+  // Both fill defaults only under useDefaults: true, which the case with a
+  // default passes.
+  const ir = compile(schema, opts)
   for (let i = 0; i < 3000; i++) {
     const doc = rnd(4) === 0 ? value(3) : (() => { const o = {}; for (let j = rnd(6); j > 0; j--) o[KEYS[rnd(KEYS.length)]] = value(1); return o })()
     const a = structuredClone(doc); const b = structuredClone(doc)

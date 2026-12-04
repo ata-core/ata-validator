@@ -70,9 +70,9 @@ errors, can pass `only` and get a module of that one export:
   (460 bytes on Node 24 and 25), it is written to fit: the required names are tested by one
   call over a list, and `Object.prototype` and the tests of a closed object's
   names are module constants. Bundled without minifying, a seven-property
-  object with a nested one is 328 bytes of bytecode and 438 with both closed,
+  object with a nested one is 304 bytes of bytecode and 438 with both closed,
   where it was 520 and 755 (`tests/test_ir_verdict_inline.mjs` holds the
-  module as written, 340 and 458, under the limit). `verdict: true` keeps both exports
+  module as written, 316 and 458, under the limit). `verdict: true` keeps both exports
   and none of these forms, and `only: 'validate'` is written without them.
 - `only: 'validate'` writes `validate` alone. Where the module is one
   procedure with plain errors and paths known when it is written, that
