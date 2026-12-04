@@ -4,8 +4,8 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.0 at commit `7bb8793`. Node v25.2.1 on darwin-arm64.
-- Gate: 29 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.0 at commit `d9e8d0f`. Node v25.2.1 on darwin-arm64.
+- Gate: 28 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - Native engine: not loaded. @ata-validator/native-darwin-arm64 reports version 1.65.0, and the package refuses an engine whose version is not its own (2.0.0-rc.0). The native paths did not run, and nothing below reports them as passing.
@@ -40,11 +40,9 @@ The suite checkout is at the commit this tree pins.
 |---|---|---|---|---|---|---|---|---|---|---|
 | interpreted engine | rich | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
 | generated code, warm | rich | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 0 |
-| interpreted engine, defaults | rich | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
-| generated code, defaults | rich | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 0 |
-| small engine | rich | yes | 1771 | 174 | 24564 | 0 | 0 | 0 | 0 | 1 |
+| small engine | rich | yes | 1777 | 168 | 24654 | 0 | 0 | 0 | 0 | 1 |
 | v2 core + featuresFor | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
-| v2 core + featuresFor, defaults | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, no defaults | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
 | v2 core + featuresFor, formats off | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
 | v2 core + featuresFor, formats given | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 1 |
 | v2 core + featuresFor, schemas map | plain | yes | 1945 | 0 | 26664 | 0 | 0 | 0 | 0 | 0 |
@@ -62,6 +60,7 @@ The suite checkout is at the commit this tree pins.
 | ir module | rich | yes | 1938 | 7 | 26556 | 0 | 0 | 0 | 0 | 2 |
 | ir module, plain errors | plain | yes | 1938 | 7 | 26556 | 0 | 0 | 0 | 0 | 2 |
 | ir module, page build | plain | yes | 1938 | 7 | 26556 | 0 | 0 | 0 | 0 | 2 |
+| ir module, one export | plain | yes | 1938 | 7 | 26556 | 0 | 0 | 0 | 0 | 2 |
 | ir closures | rich | yes | 1940 | 5 | 26576 | 0 | 0 | 0 | 0 | 2 |
 | ir table | rich | yes | 1685 | 260 | 23504 | 0 | 0 | 0 | 0 | 0 |
 | ir table, plain errors | plain | yes | 1685 | 260 | 23504 | 0 | 0 | 0 | 0 | 0 |
@@ -76,11 +75,9 @@ The suite checkout is at the commit this tree pins.
 |---|---|---|---|---|---|---|---|---|---|---|
 | interpreted engine | rich | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
 | generated code, warm | rich | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
-| interpreted engine, defaults | rich | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
-| generated code, defaults | rich | yes | 492 | 0 | 14756 | 0 | 0 | 0 | 0 | 0 |
-| small engine | rich | yes | 477 | 15 | 14448 | 0 | 0 | 0 | 0 | 0 |
+| small engine | rich | yes | 481 | 11 | 14516 | 0 | 0 | 0 | 0 | 0 |
 | v2 core + featuresFor | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
-| v2 core + featuresFor, defaults | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor, no defaults | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
 | v2 core + featuresFor, formats off | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
 | v2 core + featuresFor, formats given | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
 | v2 core + featuresFor, schemas map | plain | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
@@ -98,6 +95,7 @@ The suite checkout is at the commit this tree pins.
 | ir module | rich | yes | 483 | 9 | 14548 | 0 | 0 | 0 | 0 | 0 |
 | ir module, plain errors | plain | yes | 483 | 9 | 14548 | 0 | 0 | 0 | 0 | 0 |
 | ir module, page build | plain | yes | 483 | 9 | 14548 | 0 | 0 | 0 | 0 | 0 |
+| ir module, one export | plain | yes | 483 | 9 | 14548 | 0 | 0 | 0 | 0 | 0 |
 | ir closures | rich | yes | 484 | 8 | 14564 | 0 | 0 | 0 | 0 | 0 |
 | ir table | rich | yes | 442 | 50 | 13092 | 0 | 0 | 0 | 0 | 0 |
 | ir table, plain errors | plain | yes | 442 | 50 | 13092 | 0 | 0 | 0 | 0 | 0 |
@@ -112,10 +110,9 @@ None. No path gave an answer that differs from the Validator's, and no path thre
 
 - Error order, for a suite group whose description ends in "unevaluatedItems with $dynamicRef (2020-12)". A `$ref` to an embedded resource that holds a `$dynamicRef`: the errors name paths in two resources and neither engine ranks them, so generated code and the interpreted walk list the same errors in a different order. The verdict and the set of errors agree. Open, not decided.
   - interpreted engine, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
-  - interpreted engine, defaults, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - small engine, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - v2 core + featuresFor, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
-  - v2 core + featuresFor, defaults, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - v2 core + featuresFor, no defaults, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - v2 core + featuresFor, formats off, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - v2 core + featuresFor, formats given, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - closure tree, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
@@ -125,11 +122,13 @@ None. No path gave an answer that differs from the Validator's, and no path thre
   - ir module, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, plain errors, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, page build, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - ir module, one export, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir closures, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
 - Error order, for a suite group whose description ends in "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef". A `$ref` to an embedded resource that holds a `$dynamicRef`: the errors name paths in two resources and neither engine ranks them, so generated code and the interpreted walk list the same errors in a different order. The verdict and the set of errors agree. Open, not decided.
   - ir module, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir module, plain errors, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir module, page build, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
+  - ir module, one export, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir closures, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
 
 ## Official test suite
@@ -209,7 +208,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `7bb8793`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `d9e8d0f`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -228,7 +227,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "7bb8793029aabf100d1dabd6a564bd5b01b6583e",
+  "commit": "d9e8d0f47ae93ddfc9dd469cfcd4c9ef8bbcd23a",
   "version": "2.0.0-rc.0",
   "uncommitted": []
  },
@@ -307,47 +306,15 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "unordered": 0
     },
     {
-     "name": "interpreted engine, defaults",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 1945,
-     "declined": 0,
-     "docs": 26664,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 1,
-     "unordered": 0
-    },
-    {
-     "name": "generated code, defaults",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 1945,
-     "declined": 0,
-     "docs": 26664,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
      "name": "small engine",
      "fields": "rich",
      "ordered": true,
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1771,
-     "declined": 174,
-     "docs": 24564,
+     "taken": 1777,
+     "declined": 168,
+     "docs": 24654,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -371,7 +338,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "unordered": 0
     },
     {
-     "name": "v2 core + featuresFor, defaults",
+     "name": "v2 core + featuresFor, no defaults",
      "fields": "plain",
      "ordered": true,
      "abortAllowed": false,
@@ -659,6 +626,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "unordered": 0
     },
     {
+     "name": "ir module, one export",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1938,
+     "declined": 7,
+     "docs": 26556,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 2,
+     "unordered": 0
+    },
+    {
      "name": "ir closures",
      "fields": "rich",
      "ordered": true,
@@ -754,12 +737,6 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
-     "path": "interpreted engine, defaults",
-     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
-     "tag": "array",
-     "what": "errors"
-    },
-    {
      "path": "small engine",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
@@ -772,7 +749,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
-     "path": "v2 core + featuresFor, defaults",
+     "path": "v2 core + featuresFor, no defaults",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
      "what": "errors"
@@ -832,6 +809,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "ir module, one export",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "ir closures",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
@@ -851,6 +834,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "path": "ir module, page build",
+     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, one export",
      "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
      "tag": "array",
      "what": "errors"
@@ -922,47 +911,15 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "unordered": 0
     },
     {
-     "name": "interpreted engine, defaults",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 492,
-     "declined": 0,
-     "docs": 14756,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "generated code, defaults",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 492,
-     "declined": 0,
-     "docs": 14756,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
      "name": "small engine",
      "fields": "rich",
      "ordered": true,
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 477,
-     "declined": 15,
-     "docs": 14448,
+     "taken": 481,
+     "declined": 11,
+     "docs": 14516,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -986,7 +943,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "unordered": 0
     },
     {
-     "name": "v2 core + featuresFor, defaults",
+     "name": "v2 core + featuresFor, no defaults",
      "fields": "plain",
      "ordered": true,
      "abortAllowed": false,
@@ -1259,6 +1216,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "ir module, page build",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 483,
+     "declined": 9,
+     "docs": 14548,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, one export",
      "fields": "plain",
      "ordered": true,
      "abortAllowed": false,

@@ -174,7 +174,7 @@ Code already written with `new Validator(schema)` gets the same result from the 
 
 ## In the browser
 
-Add the bundler plugin. [`@ata-project/unplugin`](https://github.com/ata-core/unplugin-ata) compiles each `new Validator(schema)` whose schema it can read at build time, so the page carries that schema's checks and not the compiler. Your code does not change, and the answers, the errors and, under `useDefaults: true`, the filled defaults are the same. `ata-validator/ir`, which writes those modules, still fills a `default` when the option is left out, where the 2.0 runtime does not; pass `useDefaults` explicitly where a schema has one.
+Add the bundler plugin. [`@ata-project/unplugin`](https://github.com/ata-core/unplugin-ata) compiles each `new Validator(schema)` whose schema it can read at build time, so the page carries that schema's checks and not the compiler. Your code does not change, and the answers, the errors and, under `useDefaults: true`, the filled defaults are the same. `ata-validator/ir`, which writes those modules, fills a `default` under the same rule as the runtime: only with `useDefaults: true`.
 
 ```js
 // vite.config.js
@@ -219,7 +219,7 @@ With an OpenAPI document the plugin writes the validators from it (`ata({ openap
 
 The form and the server decide alike. A validator the plugin compiles answers exactly as `new Validator(schema)` does on the server, the same schema read the same way, when the page is built with the same ata-validator version the server runs: on a nine-field signup schema (email, uri, a pattern, lengths counted in characters, a fixed set of fields) the compiled form and the server's validator disagreed on 0 of 50,000 generated documents, so a submit the page accepts is one the server accepts.
 
-A schema that arrives at run time (a form builder, a CMS, a schema served by the backend) can arrive as a plan instead. The server writes it with `tablePlan` from `ata-validator/ir`, which does the heavy work (references, dialects, normalization); the page reads it with `fromPlan` from `ata-validator/plan`, which carries the table interpreter and loads the format checks a plan names when it names them. Verdicts, errors and filled defaults are the server's for the same schema; `tablePlan` fills defaults unless `useDefaults` is false, so the server's own Validator for that schema takes `useDefaults: true`.
+A schema that arrives at run time (a form builder, a CMS, a schema served by the backend) can arrive as a plan instead. The server writes it with `tablePlan` from `ata-validator/ir`, which does the heavy work (references, dialects, normalization); the page reads it with `fromPlan` from `ata-validator/plan`, which carries the table interpreter and loads the format checks a plan names when it names them. Verdicts, errors and filled defaults are the server's for the same schema; `tablePlan`, like the Validator, fills defaults only under `useDefaults: true`.
 
 ```js
 // server

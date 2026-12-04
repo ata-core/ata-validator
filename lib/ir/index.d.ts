@@ -7,7 +7,7 @@ import { Plan } from '../kernels/plan';
 export interface IROptions {
   /** ata's rich error shape (default true), or the plain one. */
   richErrors?: boolean;
-  /** Fill defaults (default true). */
+  /** Fill defaults (default false: a `default` is an annotation unless this is true). */
   useDefaults?: boolean;
   /** Assert `format` (default true). */
   assertFormat?: boolean;
@@ -39,6 +39,30 @@ export interface SpecializeOptions extends IROptions {
   holes?: boolean;
   /** A `$ref` or `$dynamicRef` that resolves to nothing throws an `ir:` error instead of failing every value that reaches it. */
   strictRefs?: boolean;
+  /**
+   * Also write the verdict procedure (a function that only answers true or false) and run `isValid` on it, where
+   * without it `isValid` runs the errors procedure with no list. Both methods are exported. The forms `only` writes
+   * (the verdict as the export, its own-name test as one call, module constants) are not applied here.
+   */
+  verdict?: boolean;
+  /**
+   * A module of one export for a page that calls one method: `'isValid'` writes the verdict procedure alone,
+   * `'validate'` writes `validate` alone, gathering its errors in one pass where the module allows it. Without it
+   * the module exports both. A verdict written for `'isValid'` is kept small enough for V8 to inline at its call on
+   * small objects (the required names tested by one call over a list, `Object.prototype` and the known-name tests as
+   * module constants, `var` locals where it walks a closed object's names): the fastest form for a caller that needs only the answer.
+   */
+  only?: 'isValid' | 'validate';
+  /** With `richErrors: false`, the fields each error carries, in this order of the plain shape. Default: all five. */
+  fields?: Array<'keyword' | 'instancePath' | 'schemaPath' | 'params' | 'message'>;
+  /**
+   * A module of one export, `parse(data)`: an Error named AtaValidationError for a document the schema refuses,
+   * otherwise a new object holding only the declared properties. Needs `cloneSource`; refused (an `ir:` error) with
+   * `only`, `fields`, `schemas` or a default to fill.
+   */
+  parse?: boolean;
+  /** For `parse`: a function of the schema returning the copy as an expression over `data`, or null. `cloneExprFor` of lib/clone-emit.js is one. */
+  cloneSource?: (schema: JSONSchema) => string | null;
 }
 
 /** Options the closures take beyond IROptions: what a module cannot carry. */
