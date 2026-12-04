@@ -290,6 +290,9 @@ const PATHS = {
   // procedure, so isValid runs the error-gathering one with no list, and the
   // smaller format checks.
   'ir module, page build': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, richErrors: false, smallFormats: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  // The same page build when the page calls one method (`only`): the verdict
+  // procedure alone as isValid, and validate gathering its errors in one pass.
+  'ir module, one export': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { const v = irModule(ir.specialize(s, { ...o, richErrors: false, smallFormats: true, only: 'isValid' })); const c = irModule(ir.specialize(s, { ...o, richErrors: false, smallFormats: true, only: 'validate' })); return { isValid: v.isValid, validate: c.validate }; } catch (e) { if (irRefused(e)) return null; throw e; } } },
   'ir closures': { fields: RICH, fills: true, build: (s, o) => { try { return ir.compileClosures(s, { ...o }); } catch (e) { if (irRefused(e)) return null; throw e; } } },
   'ir table': { fields: RICH, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...o }); return t === null ? null : irData(t); } },
   'ir table, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...o, richErrors: false }); return t === null ? null : irData(t); } },

@@ -39,6 +39,14 @@ export interface SpecializeOptions extends IROptions {
   holes?: boolean;
   /** A `$ref` or `$dynamicRef` that resolves to nothing throws an `ir:` error instead of failing every value that reaches it. */
   strictRefs?: boolean;
+  /**
+   * A module of one export for a page that calls one method: `'isValid'` writes the verdict procedure alone,
+   * `'validate'` writes `validate` alone, gathering its errors in one pass where the module allows it. Without it
+   * the module exports both.
+   */
+  only?: 'isValid' | 'validate';
+  /** With `richErrors: false`, the fields each error carries, in this order of the plain shape. Default: all five. */
+  fields?: Array<'keyword' | 'instancePath' | 'schemaPath' | 'params' | 'message'>;
 }
 
 /** Options the closures take beyond IROptions: what a module cannot carry. */

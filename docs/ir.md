@@ -27,6 +27,46 @@ const source = specialize(schema, { richErrors: true })
 // export function validate(d){...}
 ```
 
+### A page that calls one method
+
+A page that only asks whether a document is valid, or only lists its
+errors, can pass `only` and get a module of that one export:
+
+- `only: 'isValid'` writes the verdict procedure alone. Where it reads
+  nothing but its value it is the export itself
+  (`export{v10 as isValid}`), its temporaries declared once.
+- `only: 'validate'` writes `validate` alone. Where the module is one
+  procedure with plain errors and paths known when it is written, that
+  procedure gathers the errors in one pass and makes the list at the first
+  error, so an invalid document is walked once instead of twice. The errors
+  procedure is also written smaller: the object test is written in rather
+  than imported, the keywords a failed single type guards go in its `else`,
+  and a required property reads the presence its property's block tested.
+  The errors, every field and their order, are the `Validator`'s.
+- `fields`, with plain errors, keeps only the listed fields of each error
+  (`['message']` for a page that shows the messages and reads nothing else).
+
+Without `only` and `fields` the module is the text earlier versions wrote.
+On valibot.dev's login form (two strings, an email format and two
+`minLength`), plain errors, `smallFormats`, no defaults, bundled and minified
+with esbuild 0.28.2 and gzipped at level 9:
+
+| page | before | `only` |
+|---|---:|---:|
+| `validate`, email format | 1,288 B | 985 B |
+| `validate`, no format | 728 B | 684 B |
+| `isValid` (before: `verdict: true`), email format | 905 B | 597 B |
+| `isValid` (before: `verdict: true`), no format | 397 B | 338 B |
+
+A schema with `errorMessage` is written too: the message an error takes is
+chosen when the module is written, from the error's schemaPath, as
+`lib/error-messages.js` chooses it for the `Validator`, so the module carries
+the message and not the schema. That needs every schemaPath known then: an
+error of a procedure reached through a `$ref`, or of a branch of `anyOf` or
+`oneOf`, refuses the schema with an `ir:` error. The login form with its four
+messages as `errorMessage` is 1,026 B as a `validate` page, 872 B with
+`fields: ['message']`.
+
 `compileClosures(schema, options)` builds closures in memory, without `eval`
 or `new Function`, so it runs under a Content Security Policy that blocks code
 generation.
@@ -175,7 +215,9 @@ holds the choice to never being the larger bundle.
 A schema or option outside what a backend covers throws an error whose
 message starts with `ir:`. A caller falls back on that; the plugin keeps its
 previous compiled module. The module writer refuses custom keywords, custom
-formats, `errorMessage`, `coerceTypes`, `removeAdditional`, `verbose`,
+formats, an `errorMessage` whose error's schemaPath is not known when the
+module is written (behind a `$ref`, in a branch of `anyOf` or `oneOf`),
+`coerceTypes`, `removeAdditional`, `verbose`,
 `abortEarly`, and a v1 `$dynamicRef` that resolves only on the dynamic
 scope. Both refuse `coerceTypes` or `removeAdditional` together with a
 reference to a meta-schema.

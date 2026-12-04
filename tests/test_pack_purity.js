@@ -482,6 +482,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // browser and worker entry carries as expressions (lib/core/web-formats.mjs).
 // 839830 bytes once they left the entry for the formats and uri pieces again.
 // 841282 bytes with the web engine of perf/v2-web-shapes-2 (b469642) merged in.
-assert.ok(manifest.size < 822 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 825 KB with the module writer's page modes (lib/ir/emit.mjs `only`, `fields`,
+// errorMessage written in) and the small format checks generated as literals,
+// which a page that names one check bundles alone, and the gate's 28th path in the correctness report. Measured 843852 bytes.
+assert.ok(manifest.size < 825 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

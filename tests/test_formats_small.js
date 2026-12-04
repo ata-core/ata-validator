@@ -84,6 +84,35 @@ const LEN = +(process.env.FORMATS_SMALL_LEN || 4);
     for (const [name, , b] of pairs) assert.strictEqual(b(s), false, `${name}: ${s} has one group too many after "::"`);
   }
 
+  // The email expression is one under the i flag, with the dotted quad and
+  // the "::" forms counted in one lookahead: address literals from tokens,
+  // every dotted string over a digit alphabet as an IPv4 literal and as two
+  // IPv6 tails, lengths around the caps, and every BMP code unit in each
+  // position class (a character the i flag might fold to an ASCII one).
+  const sameE = (t) => { const x = big.fmt_email(t); const y = small.fmt_email_s(t); checked++; if (x !== y) assert.fail(`email: ${JSON.stringify(t)} is ${x} in the scanner and ${y} here`); };
+  {
+    const TOK = ['0', 'ffff', 'AbCd', '12345', 'g', ':', '::', '1.2.3.4', '255.255.255.255', '256.1.1.1', '01.2.3.4', '1.2.3', '.'];
+    const pre = ['IPv6:', 'ipv6:', '', 'IPv6', 'IPv4:'];
+    const G = ['0', 'ffff', 'AbCd'];
+    for (let groups = 0; groups <= 11; groups++) for (let at = -1; at <= groups; at++) for (const tail of ['', '1.2.3.4', '255.0.09.1', '1.2.3', '1.2.3.4.5', '300.1.1.1']) for (const lead of ['', ':']) for (const trail of ['', ':']) {
+      const parts = Array.from({ length: groups }, (_, i) => G[i % 3]);
+      let body = at < 0 ? parts.join(':') : parts.slice(0, Math.max(at, 0)).join(':') + '::' + parts.slice(Math.max(at, 0)).join(':');
+      if (tail) body += (body && !body.endsWith(':') ? ':' : '') + tail;
+      for (const p of pre) { sameE('a@[' + p + lead + body + trail + ']'); sameE('a@[' + p + lead + body + trail); sameE('a@[' + p + body + '%25x]'); }
+    }
+    let sd = 7; const rn = (k) => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return (sd >>> 12) % k; };
+    for (let i = 0, n = +(process.env.FORMATS_SMALL_GEN || 200000) * 2; i < n; i++) { let b = ''; for (let k = rn(10); k >= 0; k--) b += TOK[rn(TOK.length)]; sameE('a@[' + pre[rn(pre.length)] + b + ']'); }
+    const DA = ['0', '1', '2', '5', '6', '9', '.'];
+    const walkD = (t, k) => { sameE('a@[' + t + ']'); sameE('a@[IPv6:::' + t + ']'); sameE('a@[IPv6:1:2:3:4:5:6:' + t + ']'); if (k) for (const c of DA) walkD(t + c, k - 1); };
+    walkD('', 7);
+    for (let a = 0; a < 300; a++) for (const lz of ['', '0', '00']) { sameE(`a@[${lz}${a}.1.1.1]`); sameE(`a@[1.1.1.${lz}${a}]`); sameE(`a@[IPv6:::1.${lz}${a}.1.1]`); }
+    for (let l = 60; l <= 68; l++) for (const dom of ['b.c', 'x'.repeat(63) + '.c', '[1.2.3.4]']) { sameE('x'.repeat(l) + '@' + dom); sameE('"' + 'x'.repeat(l - 2) + '"@' + dom); sameE('"' + '@'.repeat(l - 2) + '"@' + dom); }
+    for (let l = 248; l <= 258; l++) { const lab = []; let left = l; while (left > 0) { const k = Math.min(63, left); lab.push('x'.repeat(k)); left -= k + 1; } const dom = lab.join('.'); sameE('a@' + dom); sameE('a@' + dom + 'y'); sameE('x'.repeat(64) + '@' + dom); sameE('"a@b"@' + dom); }
+    for (let l = 60; l <= 66; l++) { sameE('a@' + 'x'.repeat(l)); sameE('a@b.' + 'x'.repeat(l) + '.c'); sameE('a@' + 'x'.repeat(l - 1) + '-'); sameE('a@-' + 'x'.repeat(l - 1)); }
+    for (let c = 0; c < 0x10000; c++) { const ch = String.fromCharCode(c); for (const t of [ch + '@b', 'a' + ch + 'b@c', '"' + ch + '"@c', '"\\' + ch + '"@c', 'a@' + ch, 'a@b' + ch + 'c', 'a@[IPv6:::' + ch + ']', 'a@[1.2.3.' + ch + ']', 'a@[' + ch + 'Pv6:::1]', 'a@[I' + ch + 'v6:::1]', 'a@[IP' + ch + '6:::1]', 'a@b\n' + ch, ch]) sameE(t); }
+    for (const t of ['', '@', 'a@', '@b', 'a@b', 'a@b@c', '"a@b"@c', 'a@b\n', 'a\n@b', 'a@b.', 'a@.b', 'a.@b', '.a@b', 'a..b@c', '"a"b@c', '"a\\"@c', '"a""b"@c', 'a@[', 'a@[]', 'a@[IPv6:]', 'a@[IPv6:::]', 'a@[IPv6::::]', 'a@[::1]', 'a@[IPv6:1::2::3]', 'a@b]', 'a@[1.2.3.4]x', 'a@x[1.2.3.4]', 'a b@c', '"a b"@c', '"\t"@c', 'a@[IPv6:1:2:3:4:5:6:7:8]', 'a@[IPv6:1:2:3:4:5:6:7::]', 'a@[IPv6:::2:3:4:5:6:7:8]', 'a@[IPv6:1:2:3:4:5:6:7:8:9]', 'a@[IPv6:1:2:3:4:5::1.2.3.4]', 'a@[IPv6:1:2:3:4:5:6::1.2.3.4]', 'a@[IPv6:1.2.3.4]', 'a@[IPv6:1.2.3.4::]', 'a@[IPv6:::1.2.3.4:1]', 'a@[IPv6:1:2:3:4:5:6:7:1.2.3.4]']) sameE(t);
+  }
+
   // The suite's format assertion tests, in every dialect this package reads.
   if (suite.HAVE_SUITE) {
     for (const d of Object.keys(suite.DIALECTS)) {
