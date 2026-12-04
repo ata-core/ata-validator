@@ -41,8 +41,27 @@ const docsFor = (good) => {
     const h = structuredClone(good); Object.defineProperty(h, k, { get () { return good[k] }, enumerable: true }); out.push(h)
     if (good[k] && typeof good[k] === 'object') for (const k2 of Object.keys(good[k])) for (const v of [undefined, 'q', 3, null, {}]) out.push({ ...structuredClone(good), [k]: { ...good[k], [k2]: v } })
   }
+  // Objects that are not plain but carry the fields: an array re-prototyped to
+  // Object.prototype (which passes a prototype probe), an array with the
+  // fields as extra own keys, typed arrays, a Map and a Date given the
+  // fields. At the root and in place of each nested object.
+  for (const make of LOOKALIKES) {
+    out.push(make(structuredClone(good)))
+    for (const k of Object.keys(good)) if (good[k] && typeof good[k] === 'object') out.push({ ...structuredClone(good), [k]: make(structuredClone(good[k])) })
+  }
   return out
 }
+const LOOKALIKES = [
+  (o) => Object.setPrototypeOf(Object.assign([], o), Object.prototype),
+  (o) => Object.assign([], o),
+  (o) => Object.assign([1, 2], o),
+  (o) => Object.assign(new Uint8Array(2), o),
+  (o) => Object.setPrototypeOf(Object.assign(new Float64Array(1), o), Object.prototype),
+  (o) => Object.assign(new Map(), o),
+  (o) => Object.setPrototypeOf(Object.assign(new Map(), o), Object.prototype),
+  (o) => Object.assign(new Date(0), o),
+  (o) => Object.setPrototypeOf(Object.assign(new Date(0), o), Object.prototype),
+]
 const GOOD = {
   moltar: { number: 1, negNumber: -1, maxNumber: Number.MAX_VALUE, string: 'string', longString: 'Lorem ipsum '.repeat(120), boolean: true, deeplyNested: { foo: 'bar', num: 1, bool: false } },
   bounds: { name: 'ab', age: 3, score: 0.5, ok: true },
