@@ -11,7 +11,7 @@ const VERDICT_DISAGREES = Object.freeze({
 });
 
 function verdictOf(mod, useDefaults) {
-  const fill = useDefaults !== false && typeof mod.applyDefaults === 'function' ? mod.applyDefaults : null;
+  const fill = useDefaults === true && typeof mod.applyDefaults === 'function' ? mod.applyDefaults : null;
   return fill ? (d) => { fill(d); return mod.isValid(d); } : mod.isValid;
 }
 

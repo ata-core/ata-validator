@@ -114,6 +114,7 @@ add('plain errors', methods(Validator, { richErrors: false }))
 add('abortEarly', methods(Validator, { abortEarly: true }))
 add('coerceTypes', { validate: methods(Validator, { coerceTypes: true }).validate, isValidObject: methods(Validator, { coerceTypes: true }).isValidObject })
 add('removeAdditional', { validate: methods(Validator, { removeAdditional: true }).validate })
+add('useDefaults on', { validate: methods(Validator, { useDefaults: true }).validate })
 add('useDefaults off', { validate: methods(Validator, { useDefaults: false }).validate })
 add('buffer', buffers())
 add('ata-validator/lite', methods(require(path.join(ROOT, 'lite.js')).Validator))
@@ -318,7 +319,7 @@ async function main () {
   // What is data stays: a const or enum value with a `format` key, a default
   // that is filled, and the parameters under a data keyword.
   {
-    const v = new Validator({ properties: { c: { const: { format: 'uri' } }, e: { enum: [{ format: 'x' }] }, d: { type: 'object', default: { format: 'kept' } } } }, { assertFormat: false })
+    const v = new Validator({ properties: { c: { const: { format: 'uri' } }, e: { enum: [{ format: 'x' }] }, d: { type: 'object', default: { format: 'kept' } } } }, { assertFormat: false, useDefaults: true })
     assert.strictEqual(v.validate({ c: { format: 'uri' }, e: { format: 'x' } }).valid, true, 'a const and an enum value keep their format key')
     assert.strictEqual(v.validate({ c: {} }).valid, false, 'the const is still compared whole')
     assert.strictEqual(v.validate({ e: {} }).valid, false, 'the enum is still compared whole')

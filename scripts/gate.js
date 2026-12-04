@@ -109,7 +109,9 @@ function v2Paths(bundle, label, rich) {
     [label + ', plain errors']: { fields: PLAIN, ref: { richErrors: false }, fills: true, async: true, build: v2({ richErrors: false }) },
     // Without the rich fields, the messages are still the Validator's default ones.
     ...(rich ? {} : { [label + ', messages']: { fields: PLAIN.slice(), fills: true, async: true, build: v2(undefined) } }),
-    [label + ', no defaults']: { fields: F, keys, ref: R({ useDefaults: false }), fills: true, async: true, build: v2({ useDefaults: false }) },
+    // A default is filled only when asked for; the paths without the option
+    // are held to a document left as it came.
+    [label + ', defaults']: { fields: F, keys, ref: R({ useDefaults: true }), fills: true, async: true, build: v2({ useDefaults: true }) },
     [label + ', formats off']: { fields: F, keys, ref: R({ assertFormat: false }), fills: true, async: true, build: v2({ assertFormat: false }) },
     [label + ', verbose']: { fields: VF, keys, ref: R({ verbose: true }), fills: true, async: true, build: v2({ verbose: true }) },
     [label + ', abortEarly']: { fields: MODULE, ref: { abortEarly: true, engine: 'interpreter' }, fills: true, async: true, build: v2({ abortEarly: true }) },
@@ -220,7 +222,7 @@ const FULL = ['errorMessages', 'metaschemas', 'coerceTypes', 'removeAdditional',
 const FMT = { date: (x) => /^\d{4}-\d\d-\d\d$/.test(x), uri: (x) => x.includes(':'), email: (x) => x.includes('@') };
 const CORE_PATHS = {
   'v2 core + featuresFor': corePath({}),
-  'v2 core + featuresFor, no defaults': corePath({ useDefaults: false }),
+  'v2 core + featuresFor, defaults': corePath({ useDefaults: true }),
   'v2 core + featuresFor, formats off': corePath({ assertFormat: false }),
   'v2 core + featuresFor, formats given': corePath({ formats: FMT }),
   'v2 core + featuresFor, schemas map': corePath({}, true),
@@ -235,6 +237,11 @@ const CORE_PATHS = {
 const PATHS = {
   'interpreted engine': { fields: RICH, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, engine: 'interpreter' }); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
   'generated code, warm': { fields: RICH, fills: true, build: (s, o) => { const v = new Validator(s, o); for (let i = 0; i < 80; i++) v.isValidObject(i % 2 ? {} : []); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
+  // Under `useDefaults: true`, held to the Validator that fills: the
+  // interpreted engine and the generated pass, each against the Validator
+  // with the option.
+  'interpreted engine, defaults': { fields: RICH, ref: { useDefaults: true }, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, useDefaults: true, engine: 'interpreter' }); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
+  'generated code, defaults': { fields: RICH, ref: { useDefaults: true }, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, useDefaults: true }); for (let i = 0; i < 80; i++) v.isValidObject(i % 2 ? {} : []); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
   // The small engine (lib/engine-small.js) in the walk's place under the
   // Validator: not wired into the package yet, so it is put there for the
   // build of this one instance. Declined where it takes no part (createSmall
@@ -284,17 +291,17 @@ const PATHS = {
     const v = new Validator(s, o); const src = aot.toSchemaModule(v, { format: 'cjs', runtime: './ata-errors.cjs' });
     return src ? loadWithRuntime(src, 'ata-errors.cjs', errorRuntimeSource('cjs', ATA_VERSION, runtimeFeatures([stripAnnotationsKeepingDefaults(v._schemaObj)]), true)) : null;
   } },
-  'ir module': { fields: RICH, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, verdict: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
-  'ir module, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, verdict: true, richErrors: false })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir module': { fields: RICH, ref: { useDefaults: true }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { useDefaults: true, ...o, verdict: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir module, plain errors': { fields: PLAIN, ref: { richErrors: false, useDefaults: true }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { useDefaults: true, ...o, verdict: true, richErrors: false })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
   // The module a page's build writes (the plugin, `ata build`): no verdict
   // procedure, so isValid runs the error-gathering one with no list, and the
   // smaller format checks.
-  'ir module, page build': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { ...o, richErrors: false, smallFormats: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
-  'ir closures': { fields: RICH, fills: true, build: (s, o) => { try { return ir.compileClosures(s, { ...o }); } catch (e) { if (irRefused(e)) return null; throw e; } } },
-  'ir table': { fields: RICH, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...o }); return t === null ? null : irData(t); } },
-  'ir table, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { const t = ir.tableModule(s, { ...o, richErrors: false }); return t === null ? null : irData(t); } },
-  'ir plan as JSON': { fields: RICH, fills: true, async: true, build: async (s, o) => { const p = ir.tablePlan(s, { ...o }); return p === null ? null : plans.fromPlan(JSON.parse(JSON.stringify(p))); } },
-  'ir closure module': { fields: PLAIN, ref: { richErrors: false }, build: (s, o) => { const t = ir.closureModule(s, { ...o, richErrors: false }); return t === null ? null : irData(t); } },
+  'ir module, page build': { fields: PLAIN, ref: { richErrors: false, useDefaults: true }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { useDefaults: true, ...o, richErrors: false, smallFormats: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir closures': { fields: RICH, ref: { useDefaults: true }, fills: true, build: (s, o) => { try { return ir.compileClosures(s, { useDefaults: true, ...o }); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir table': { fields: RICH, ref: { useDefaults: true }, fills: true, build: (s, o) => { const t = ir.tableModule(s, { useDefaults: true, ...o }); return t === null ? null : irData(t); } },
+  'ir table, plain errors': { fields: PLAIN, ref: { richErrors: false, useDefaults: true }, fills: true, build: (s, o) => { const t = ir.tableModule(s, { useDefaults: true, ...o, richErrors: false }); return t === null ? null : irData(t); } },
+  'ir plan as JSON': { fields: RICH, ref: { useDefaults: true }, fills: true, async: true, build: async (s, o) => { const p = ir.tablePlan(s, { useDefaults: true, ...o }); return p === null ? null : plans.fromPlan(JSON.parse(JSON.stringify(p))); } },
+  'ir closure module': { fields: PLAIN, ref: { richErrors: false, useDefaults: true }, build: (s, o) => { const t = ir.closureModule(s, { useDefaults: true, ...o, richErrors: false }); return t === null ? null : irData(t); } },
 };
 
 // Differences that are known and written down where they are made, by the

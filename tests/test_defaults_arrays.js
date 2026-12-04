@@ -9,7 +9,9 @@
 // engine left that `not` error out where the interpreted engine reported it
 // (SchemaStore's sil-kit-participant-configuration, found 2026-11-08 by the
 // all-paths differential). Held here: arrays come back as they were sent, and
-// objects inside arrays are still filled.
+// objects inside arrays are still filled. Filling is opt-in, so every
+// validator here passes `useDefaults: true`; without it the array checks
+// would hold trivially.
 
 const assert = require('node:assert')
 const { Validator } = require('..')
@@ -39,7 +41,7 @@ for (const [name, schema] of Object.entries(schemas)) {
   for (const [pname, run] of Object.entries(paths)) {
     for (const engine of [undefined, 'interpreter']) {
       for (const d of docs()) {
-        const v = new Validator(schema, engine ? { engine } : {})
+        const v = new Validator(schema, engine ? { engine, useDefaults: true } : { useDefaults: true })
         const before = JSON.stringify(d)
         run(v, d)
         const walk = (x) => { if (Array.isArray(x)) { assert.deepStrictEqual(Object.keys(x), x.map((_, i) => String(i)), `${name}, ${pname}, ${engine || 'default'}: an array of ${before} took a named key`); x.forEach(walk) } else if (x && typeof x === 'object') Object.values(x).forEach(walk) }
@@ -52,7 +54,7 @@ for (const [name, schema] of Object.entries(schemas)) {
 
 // Objects inside an array are still filled, on both engines and in a module.
 const items = schemas['properties under items']
-for (const opts of [{}, { engine: 'interpreter' }]) {
+for (const opts of [{ useDefaults: true }, { engine: 'interpreter', useDefaults: true }]) {
   const v = new Validator(items, opts)
   const d = [{}, [1], { A: 5 }]
   v.validate(d)
@@ -60,7 +62,7 @@ for (const opts of [{}, { engine: 'interpreter' }]) {
   assert.deepStrictEqual(Object.keys(d[1]), ['0'], 'an array element is not')
   assert.deepStrictEqual(d[2], { A: 5 }, 'a present key is kept')
 }
-const mod = load(toStandaloneModule(new Validator(items), { format: 'cjs' }))
+const mod = load(toStandaloneModule(new Validator(items, { useDefaults: true }), { format: 'cjs' }))
 if (typeof mod.applyDefaults === 'function') {
   const d = [{}, [1]]
   mod.applyDefaults(d)

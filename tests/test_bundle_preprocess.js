@@ -115,7 +115,7 @@ assert.throws(() => toStandaloneModule({ type: 'array', items: { type: 'integer'
   const filled = structuredClone(d)
   fns[0].applyDefaults(filled)
   const runtime = structuredClone(d)
-  assert.strictEqual(new Validator(schemas[0]).validate(runtime).valid, true)
+  assert.strictEqual(new Validator(schemas[0], { useDefaults: true }).validate(runtime).valid, true)
   assert.deepStrictEqual(filled, runtime, 'applyDefaults fills what the runtime fills')
   assert.strictEqual(fns[0](filled).valid, true)
   const plain = load(bundleStandalone([{ $id: 'p', type: 'object', properties: { a: { type: 'string' } } }]))[0]

@@ -162,11 +162,12 @@ ata:
 ```js
 const v = new Validator(schema, {
   coerceTypes: true,
+  useDefaults: true,
   removeAdditional: true,
 })
 ```
 
-Default values declared via `default` in a schema are applied automatically by `validate(data)` when they are absent.
+With `useDefaults: true`, a `default` declared in the schema is filled in by `validate(data)` where the property is absent. Without it the input is left as it came, as with the reference's own default.
 
 ### Multiple schemas and `$ref`
 

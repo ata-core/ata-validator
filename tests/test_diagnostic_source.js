@@ -54,12 +54,16 @@ const schema = { type: 'object', required: ['name'], properties: { name: { type:
   console.log('ok: non-mutating schema is marked safe');
 }
 
-// A schema carrying a default DOES mutate, because useDefaults is on by
-// default. Frames must not be synthesized from data that gained a key the
-// caller never sent.
+// A schema carrying a default DOES mutate under useDefaults: true. Frames must
+// not be synthesized from data that gained a key the caller never sent.
+// Without the option the default is not filled and the input is left as sent.
 {
   const withDefault = { type: 'object', properties: { a: { type: 'string', default: 'INJ' }, b: { type: 'integer' } } };
-  const v = new Validator(withDefault, { allErrors: true });
+  const plain = { b: 'nope' };
+  const plainBefore = structuredClone(plain);
+  new Validator(withDefault, { allErrors: true }).validate(plain);
+  assert.deepStrictEqual(plain, plainBefore, 'without useDefaults the input is unchanged');
+  const v = new Validator(withDefault, { allErrors: true, useDefaults: true });
   const d = { b: 'nope' };
   v.validate(d);
   assert.strictEqual(v._mutatesInput, true, 'a default makes the validator mutating');

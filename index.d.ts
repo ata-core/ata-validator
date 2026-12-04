@@ -391,10 +391,11 @@ export interface ValidatorOptions {
   coerceTypes?: boolean;
   removeAdditional?: boolean;
   /**
-   * When true (default), missing properties are filled in from their `default`
-   * before validation. Set to false to leave the instance untouched, which is
-   * what the specification describes: `default` is an annotation and never
-   * affects whether an instance is valid.
+   * When true, missing properties are filled in from their `default`, in
+   * place, before validation. Left out or false (the default from 2.0), the
+   * instance is not changed, which is what the specification describes:
+   * `default` is an annotation and never affects whether an instance is
+   * valid. 1.x filled unless this was false.
    */
   useDefaults?: boolean;
   /**
@@ -548,7 +549,7 @@ export interface Validator<T = unknown> {
   /** Add a schema to the registry for cross-schema $ref resolution */
   addSchema(schema: object): void;
 
-  /** Validate data, returns result with errors. Applies defaults, coerceTypes, removeAdditional. */
+  /** Validate data, returns result with errors. Applies defaults (under `useDefaults: true`), coerceTypes, removeAdditional. */
   validate(data: unknown): ValidationResult<T>;
 
   /** Fast boolean check via JS codegen or tier 0 interpreter. No error collection. */
@@ -579,7 +580,7 @@ export interface Validator<T = unknown> {
 
   /**
    * Validate, then return a copy holding only the properties the schema declares, with defaults
-   * filled. The input is not modified. Throws an error named `AtaValidationError`, with `errors`,
+   * filled under `useDefaults: true`. The input is not modified. Throws an error named `AtaValidationError`, with `errors`,
    * when the value is invalid, and a `TypeError` where the kept key set cannot be proven from the
    * schema (a $ref it cannot inline, patternProperties, an object that allows unknown keys) or the
    * validator rewrites input (`coerceTypes`, custom keywords). Same result as the `parse` export of

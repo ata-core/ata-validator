@@ -58,10 +58,10 @@ const cases = [
 let checks = 0
 for (const [name, schema, docs] of cases) {
   for (const rich of [false, true]) {
-    const plan = tablePlan(schema, { richErrors: rich })
+    const plan = tablePlan(schema, { richErrors: rich, useDefaults: true })
     assert.notStrictEqual(plan, null, `${name}: the plan writer refused it`)
     const page = rich ? await fromRich(JSON.parse(JSON.stringify(plan))) : await fromPlan(JSON.parse(JSON.stringify(plan)))
-    const engine = new Validator(schema, { richErrors: rich })
+    const engine = new Validator(schema, { richErrors: rich, useDefaults: true })
     for (const d of docs) {
       const a = structuredClone(d); const b = structuredClone(d)
       assert.strictEqual(shape(page.validate(a), a), shape(engine.validate(b), b), `${name} (${rich ? 'rich' : 'plain'}): ${JSON.stringify(d)}`)
@@ -78,9 +78,9 @@ const loadModule = (src) => new Function('K', functionBody(src))(K)
 let backends = 0
 for (const [name, schema, docs] of cases) {
   for (const rich of [false, true]) {
-    const engine = new Validator(schema, { richErrors: rich })
-    const mod = loadModule(specialize(schema, { richErrors: rich }))
-    const clo = compileClosures(schema, { richErrors: rich })
+    const engine = new Validator(schema, { richErrors: rich, useDefaults: true })
+    const mod = loadModule(specialize(schema, { richErrors: rich, useDefaults: true }))
+    const clo = compileClosures(schema, { richErrors: rich, useDefaults: true })
     for (const d of docs) {
       const a = structuredClone(d); const b = structuredClone(d); const c = structuredClone(d)
       const want = shape(engine.validate(a), a)

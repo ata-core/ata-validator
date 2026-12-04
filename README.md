@@ -116,7 +116,7 @@ those but the meta-schemas registered the bundle is 23,934 B. A schema that need
 not registered is refused on its first call with the import line to add, never answered without
 it: a `format`, `uniqueItems`, a pattern the platform RegExp does not run in linear time. A
 `default` is an annotation on those entries: it is filled in only under `useDefaults: true`, which
-needs the `defaults` piece, where Node fills defaults unless `useDefaults` is false. The bundle carries no IDNA2008 either: a schema that asserts `idn-hostname`
+needs the `defaults` piece, and Node fills only under the same option. The bundle carries no IDNA2008 either: a schema that asserts `idn-hostname`
 or `idn-email` is refused by name until the bundle has `import 'ata-validator/idna'` (2,884 B beside `formats`).
 
 On those entries an error has five fields (`keyword`, `instancePath`, `schemaPath`, `params`,
@@ -506,12 +506,13 @@ const v = new Validator({
     role: { type: 'string', default: 'user' }
   },
   required: ['name', 'email']
-});
+}, { useDefaults: true });
 
 // Fast boolean check, compiled to JS
 v.isValidObject({ name: 'Mert', email: 'mert@example.com', age: 26 }); // true
 
-// Full validation with error details + defaults applied
+// Full validation with error details + defaults applied (useDefaults: true;
+// without it the input is left as it came)
 const result = v.validate({ name: 'Mert', email: 'mert@example.com' });
 // result.valid === true, data.role === 'user' (default applied)
 
@@ -733,7 +734,7 @@ CLI options:
 | `--order` | off | Hand errors out in the runtime's order (schema declaration order), not the order the collector found them in |
 | `--no-types` | off | Skip the `.d.mts` / `.d.cts` output |
 
-A module answers `validate()` as the runtime does, with two differences a caller reading the module directly should know. The runtime fills in `default` values before it checks (`useDefaults` is on unless turned off), and the module does not: where the schema declares a default the module exports `applyDefaults(data)`, the runtime's own pass, to call first. And the module returns its errors in the order its collector found them, which can put a field's `format` error before its `pattern` error, or behind a `$ref` a definition's `required` before its `properties`; `--order` sorts them as the runtime does. It is off by default because it costs bytes: 225 more gzipped for an eight-field form, about 1 KB for a small schema with references, whose key skeleton the module then carries, and 12.6% over 267 SchemaStore schemas. With both, a module matched the runtime's verdict, filled data and error list, in order, on every case of the official suites it compiles (1,500 groups, 5,324 cases across six dialects) and on 1,952 of SchemaStore's sample documents. `fromCompiled()` and modules that share the error runtime sort already and need neither.
+A module answers `validate()` as the runtime does, with two differences a caller reading the module directly should know. The runtime fills in `default` values before it checks under `useDefaults: true`, and the module does not: where the schema declares a default the module exports `applyDefaults(data)`, the runtime's own pass, to call first. And the module returns its errors in the order its collector found them, which can put a field's `format` error before its `pattern` error, or behind a `$ref` a definition's `required` before its `properties`; `--order` sorts them as the runtime does. It is off by default because it costs bytes: 225 more gzipped for an eight-field form, about 1 KB for a small schema with references, whose key skeleton the module then carries, and 12.6% over 267 SchemaStore schemas. With both, a module matched the runtime's verdict, filled data and error list, in order, on every case of the official suites it compiles (1,500 groups, 5,324 cases across six dialects) and on 1,952 of SchemaStore's sample documents. `fromCompiled()` and modules that share the error runtime sort already and need neither.
 
 For a project with many schemas, `ata build <glob>` compiles them all in one command:
 
@@ -1150,7 +1151,6 @@ Areas that remain deliberate scope decisions for 1.x:
 - **`contentEncoding` / `contentMediaType` / `contentSchema`** are annotation-only, as the spec permits, and are not validated.
 - **`minLength`/`maxLength`** count UTF-16 code units, not grapheme clusters.
 - **Infinite-loop detection** relies on a recursion depth guard that cuts off circular `$ref` chains.
-- **`default`** values are applied to validated data by default, where the spec treats `default` as a non-enforcing annotation. Pass `useDefaults: false` for the specification behavior.
 - **`format`** is asserted by default rather than treated as an annotation. Pass `assertFormat: false` for the specification behavior.
 
 If one of these blocks you, open an issue; scope decisions get revisited with real use cases.

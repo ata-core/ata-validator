@@ -75,8 +75,12 @@ const pick = (fields) => (e) => fields.map((k) => e[k]);
 const show = (r) => JSON.stringify(r);
 
 async function check(name, schema, docs, optionSets, stats, report, refs) {
-  for (const [label, opts] of optionSets) {
+  for (const [label, given] of optionSets) {
     const key = `${name} [${label}]`;
+    // The IR writers fill a default unless `useDefaults` is false, and the
+    // runtime only under `useDefaults: true`: an option set that leaves it
+    // out gives both sides the fill, so the two are compared on it.
+    const opts = given.useDefaults === undefined ? { ...given, useDefaults: true } : given;
     let rtPlain, rtRich;
     // Each runtime from its own copy of the schema: validators of one schema
     // object share its registered documents (lib/schema-order.js), and two

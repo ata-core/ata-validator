@@ -169,7 +169,7 @@ need, each from `ata-validator/features/<name>` with `Validator.use()`:
 with `draft7` for `useDefaults: true`. A schema that needs one that is not
 registered is refused on its first call, and the refusal names the import
 line to add. A `default` in a schema is an annotation there: it is filled in
-only under `useDefaults: true`, where Node fills unless told not to. With all of them but the meta-schemas the bundle is
+only under `useDefaults: true`, as on Node. With all of them but the meta-schemas the bundle is
 23,934 B. `load()` of `ata-validator/load` fetches pieces for a schema where
 the bundler splits chunks; a Worker is one file, so there it puts every piece
 in the bundle, and registering what the schemas need is the smaller build.

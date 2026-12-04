@@ -36,7 +36,7 @@ const GROUPS = { formats: NAMES.filter((n) => !URI.includes(n)), uri: URI }
 const CASES = {
   ...Object.fromEntries(NAMES.map((n) => [featureOf(n), [featureOf(n) + '.js', { format: n }, {}, 'x y']])),
   draft7: ['draft7.js', { $schema: 'http://json-schema.org/draft-07/schema#', items: [{ type: 'string' }] }, {}, [1]],
-  defaults: ['defaults.js', { properties: { a: { default: 1 } } }, {}, {}],
+  defaults: ['defaults.js', { properties: { a: { default: 1 } } }, { useDefaults: true }, {}],
   uniqueItems: ['uniqueItems.js', { uniqueItems: true }, {}, [1, 1]],
   branchCollapse: ['branchCollapse.js', { anyOf: [{ type: 'string' }] }, {}, 1],
   patterns: ['patterns.js', { pattern: '(a+)+b' }, {}, 'aab'],
@@ -118,6 +118,9 @@ const twin = (name, a, b) => {
       assert.strictEqual(await new V({ type: 'string' })._tierUp(), true, 'codegen: registered, a validator tiers up')
       continue
     }
+    // A default is an annotation unless the caller asks for filling, so
+    // featuresFor() names defaults only under useDefaults: true.
+    if (name === 'defaults') assert.ok(!index.featuresFor(schema).includes(name), name + ': not named without useDefaults: true')
     // The others a schema needs come from their own exports too.
     const names = index.featuresFor(schema, opts)
     assert.ok(names.includes(name), name + ': named by featuresFor: ' + names)

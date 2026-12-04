@@ -5,7 +5,7 @@
 // alone, found no "default" there, and answered from the compiled function
 // before the fill: `{}` against a required property with a default was valid
 // to validate() and invalid to isValidObject(), and the object was left
-// unfilled. Both now fill and agree, on both engines.
+// unfilled. Both now fill and agree, on both engines, under `useDefaults: true`.
 
 const assert = require('assert');
 const { Validator } = require('..');
@@ -28,7 +28,7 @@ for (const [schema, data, filled] of CASES) {
   for (const engine of [undefined, 'interpreter']) {
     const label = `${JSON.stringify(schema)} ${engine || 'default'}`;
     for (const order of [['isValidObject', 'validate'], ['validate', 'isValidObject']]) {
-      const v = new Validator(schema, { schemas: [ext], engine });
+      const v = new Validator(schema, { schemas: [ext], engine, useDefaults: true });
       for (const m of order) {
         const d = structuredClone(data);
         const r = v[m](d);
@@ -37,7 +37,7 @@ for (const [schema, data, filled] of CASES) {
         checks += 2;
       }
     }
-    assert.strictEqual(new Validator(schema, { schemas: [ext], engine }).isValidJSON(JSON.stringify(data)), true, `isValidJSON ${label}`);
+    assert.strictEqual(new Validator(schema, { schemas: [ext], engine, useDefaults: true }).isValidJSON(JSON.stringify(data)), true, `isValidJSON ${label}`);
     checks++;
     // useDefaults: false leaves the object alone and rejects it.
     const off = new Validator(schema, { schemas: [ext], engine, useDefaults: false });

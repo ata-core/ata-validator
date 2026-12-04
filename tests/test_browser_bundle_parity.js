@@ -114,9 +114,11 @@ function inNode (schema, docs, F, opts) {
       const refused = new Map()
       // With nothing registered the default errors are the plain ones, and
       // asking for the rich ones is refused.
-      // The entry fills defaults only under `useDefaults: true`, and Node fills
-      // unless told not to: each is asked for the same thing.
-      const MODES = c.bare ? [[PLAIN, {}, { richErrors: false, useDefaults: false }], [PLAIN, { richErrors: false }, { richErrors: false, useDefaults: false }]] : [[RICH, { useDefaults: true }, {}], [PLAIN, { richErrors: false, useDefaults: true }, { richErrors: false }]]
+      // Both fill defaults only under `useDefaults: true`. The bundles that
+      // register the defaults feature ask for it on both sides, so filling
+      // stays compared; the bare bundle has no defaults feature and asks for
+      // none.
+      const MODES = c.bare ? [[PLAIN, {}, { richErrors: false }], [PLAIN, { richErrors: false }, { richErrors: false }]] : [[RICH, { useDefaults: true }, { useDefaults: true }], [PLAIN, { richErrors: false, useDefaults: true }, { richErrors: false, useDefaults: true }]]
       for (const [F, opts, nodeOpts] of MODES) {
         for (const grp of groups) {
           const want = inNode(grp.schema, grp.docs, F, nodeOpts)

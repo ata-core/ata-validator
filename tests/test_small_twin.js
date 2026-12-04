@@ -49,8 +49,9 @@ const again = new Validator(schema(3));
 again.validate(good(3));
 assert.ok(!onTwin(again), 'a cached schema took the twin');
 
-// A schema with defaults fills them, which the twin does not do: it compiles.
-const filled = new Validator({ type: 'object', properties: { a: { type: 'string', default: 'x' } } });
+// A schema with defaults fills them under useDefaults: true, which the twin
+// does not do: it compiles.
+const filled = new Validator({ type: 'object', properties: { a: { type: 'string', default: 'x' } } }, { useDefaults: true });
 const doc = {};
 filled.validate(doc);
 assert.ok(!onTwin(filled), 'a schema with defaults took the twin');
