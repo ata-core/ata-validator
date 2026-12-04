@@ -359,7 +359,9 @@ const esbuild = require('esbuild')
 // gzip made 162 less of it there and 146 more here; the other 37 are the
 // IDNA2008 stand-in looking for its registration again until it is there
 // (lib/idna.browser.js).
-const BUDGET = 63890
+// 63930 (63918 measured): the hostname walk on a class table and the email
+// local part read to 65 characters at most (lib/formats.js).
+const BUDGET = 63930
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

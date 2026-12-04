@@ -20,7 +20,8 @@ const suite = require('./suite-loader.js')
 
 const twins = []
 for (const dir of ['fmt', 'features', '.']) for (const f of fs.readdirSync(path.join(LIB, dir))) if (f.endsWith('.mjs') && fs.existsSync(path.join(LIB, dir, f.replace(/\.mjs$/, '.js'))) && (dir !== '.' || f === 'uri-core.mjs' || f === 'idna.browser.mjs')) twins.push(path.join(dir, f))
-assert.ok(twins.length >= 33, `only ${twins.length} twins found`)
+// 32 since isDigit is read by the IPv6 check alone and sits in its module.
+assert.ok(twins.length >= 32, `only ${twins.length} twins found`)
 
 // The statements: no comment, no blank line, no line that only imports or exports.
 const body = (text) => text.replace(/require\('[^']+'\)\./g, '').split('\n').map((l) => l.replace(/\s+$/, ''))

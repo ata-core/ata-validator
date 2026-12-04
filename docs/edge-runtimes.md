@@ -45,6 +45,10 @@ No compatibility flags. `nodejs_compat` is **not** required.
 ```js
 // src/index.js
 import { Validator } from 'ata-validator'
+import { formats } from 'ata-validator/features/formats'
+
+// The email format is a check of the formats piece, which a Worker registers.
+Validator.use(formats)
 
 const v = new Validator({
   type: 'object',
@@ -155,19 +159,18 @@ builds for one of them it says so through an export condition (`workerd`,
 `edge-light`), and from 2.0 `ata-validator` then resolves to the same entry a
 browser bundle gets: a Validator with one engine that generates no code. A
 Workers bundle whose only import is `import { Validator } from 'ata-validator'`
-(minified, gzip level 9) is 10,603 B on 2.0.0, the same bytes built with
+(minified, gzip level 9) is 9,587 B on 2.0.0, the same bytes built with
 wrangler's defaults (esbuild with the platform unset) and with esbuild's
 neutral platform. On 1.66.0 the neutral build was 68,579 B.
 
-That bundle is the engine and the eight common formats (`email`, `uri`,
-`date-time`, `date`, `time`, `uuid`, `ipv4`, `hostname`). A Worker registers
-the pieces its schemas need beyond those, each from `ata-validator/features/<name>` with `Validator.use()`:
+That bundle is the engine alone. A Worker registers the pieces its schemas
+need, each from `ata-validator/features/<name>` with `Validator.use()`:
 `formats`, `uri`, `patterns`, `uniqueItems`, `metaschemas`, and `defaults`
 with `draft7` for `useDefaults: true`. A schema that needs one that is not
 registered is refused on its first call, and the refusal names the import
 line to add. A `default` in a schema is an annotation there: it is filled in
 only under `useDefaults: true`, where Node fills unless told not to. With all of them but the meta-schemas the bundle is
-24,272 B. `load()` of `ata-validator/load` fetches pieces for a schema where
+23,412 B. `load()` of `ata-validator/load` fetches pieces for a schema where
 the bundler splits chunks; a Worker is one file, so there it puts every piece
 in the bundle, and registering what the schemas need is the smaller build.
 

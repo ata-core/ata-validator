@@ -8,10 +8,8 @@
 //   verdicts, every field of every error in order, and the document after the
 //   passes. Under each option, and with each option feature registered.
 // - A schema either side refuses is refused by both.
-// - With nothing registered, the eight common formats the entry carries
-//   answer as the full Validator does on the suite's format tests, a schema
-//   that needs a piece is refused by name, on every call, and a schema that
-//   needs none answers.
+// - With nothing registered, a schema that needs a piece is refused by name,
+//   on every call, a format among them, and a schema that needs none answers.
 // - ata-validator/load fetches what a schema names and nothing else.
 //
 // scripts/gate.js holds the same entry to the 1.x Validator from a bundle
@@ -210,11 +208,13 @@ if (suite.HAVE_SUITE) {
   const HOW = (f) => USE(f) + " (or load(schema) from 'ata-validator/load')"
   const call = (f) => { try { return f() } catch (e) { return e.message } }
   const cases = [
-    ['a format', { type: 'string', format: 'duration' }, 'x', 'ata2: format duration' + HOW('formats')],
+    ['a format', { type: 'string', format: 'email' }, 'x', 'ata2: format email' + HOW('formats')],
+    ['another format', { type: 'string', format: 'duration' }, 'x', 'ata2: format duration' + HOW('formats')],
     ['an idn format', { format: 'idn-hostname' }, 'x', 'ata2: format idn-hostname' + HOW('formats')],
     ['a format behind a reference', { properties: { a: { $ref: '#/$defs/d' } }, $defs: { d: { format: 'ipv6' } } }, {}, 'ata2: format ipv6' + HOW('formats')],
-    ['a format beside a common one', { properties: { a: { format: 'email' }, b: { format: 'json-pointer' } } }, {}, 'ata2: format json-pointer' + HOW('formats')],
-    ['a URI format under not', { not: { format: 'uri-reference' } }, 1, 'ata2: format uri-reference' + HOW('uri')],
+    ['a date format behind a reference', { properties: { a: { $ref: '#/$defs/d' } }, $defs: { d: { format: 'date' } } }, {}, 'ata2: format date' + HOW('formats')],
+    ['a URI format under not', { not: { format: 'uri' } }, 1, 'ata2: format uri' + HOW('uri')],
+    ['a URI reference under not', { not: { format: 'uri-reference' } }, 1, 'ata2: format uri-reference' + HOW('uri')],
     ['an IRI reference', { format: 'iri-reference' }, 'x', 'ata2: format iri-reference' + HOW('uri')],
     ['uniqueItems', { uniqueItems: true }, [1, 1], 'ata2: uniqueItems' + HOW('uniqueItems')],
     ['a pattern for the linear engine', { pattern: '^(a+)+$' }, 'aaa', 'ata2: patterns' + HOW('patterns')],
@@ -265,7 +265,7 @@ if (suite.HAVE_SUITE) {
   // The feature a refusal names is the one that ends it.
   {
     const { Validator: ByHint } = await import('../lib/core/entry.mjs?byhint')
-    for (const name of ['uri-reference', 'iri', 'iri-reference', 'regex', 'json-pointer', 'uri-template', 'relative-json-pointer', 'duration', 'ipv6']) {
+    for (const name of ['email', 'date-time', 'uuid', 'uri', 'uri-reference', 'iri', 'iri-reference', 'hostname', 'regex', 'json-pointer', 'uri-template', 'relative-json-pointer', 'date', 'time', 'duration', 'ipv4', 'ipv6']) {
       const { Validator: One } = await import('../lib/core/entry.mjs?hint-' + name)
       const piece = /Validator\.use\((\w+)\)/.exec(call(() => new One({ format: name }).isValidObject('x')))[1]
       One.use(F(piece))
@@ -288,22 +288,19 @@ if (suite.HAVE_SUITE) {
     Idn.use(F('formatIdnHostname'), F('formatIdnEmail'))
     assert.deepStrictEqual([new Idn({ format: 'idn-hostname' }).isValidObject('m\u00fcnchen.de'), new Idn({ format: 'idn-hostname' }).isValidObject('a..b'), new Idn({ format: 'idn-email' }).isValidObject('a@m\u00fcnchen.de')], [true, false, true])
   }
-  // The eight common formats answer with nothing registered, as the full
-  // Validator answers the suite's format tests, verdicts and errors.
+  // The eight common formats are pieces too: with nothing registered each is
+  // refused on the first call, also behind a reference and in a document
+  // under `schemas`, and on every later call: never answered without it.
   {
-    const { Validator: Plain } = await import('../lib/core/entry.mjs?common')
-    let n = 0
+    const { Validator: None } = await import('../lib/core/entry.mjs?none')
     for (const name of ['email', 'uri', 'date-time', 'date', 'time', 'uuid', 'ipv4', 'hostname']) {
-      for (const d of ['draft2020-12', 'draft2019-09', 'draft7', 'draft6', 'draft4']) {
-        for (const g of suite.formatCases(d, name)) {
-          const a = new Plain(g.schema); const b = new Full(g.schema)
-          for (const t of g.tests) { assert.deepStrictEqual(answers(a, t.data), answers(b, t.data), `${name} ${d} ${JSON.stringify(t.data)}`); n++ }
-        }
-      }
-      assert.strictEqual(new Plain({ format: name }).isValidObject(1), true, name)
+      const want = 'ata2: format ' + name + HOW(name == 'uri' ? 'uri' : 'formats')
+      assert.strictEqual(call(() => new None({ format: name }).isValidObject('x')), want, name)
+      assert.strictEqual(call(() => new None({ $ref: '#/$defs/d', $defs: { d: { format: name } } }).validate('x')), want, name + ' behind a reference')
+      assert.strictEqual(call(() => new None({ $ref: 'https://e.x/d' }, { schemas: [{ $id: 'https://e.x/d', format: name }] }).isValidObject('x')), want, name + ' in an added document')
+      const v = new None({ format: name })
+      for (let i = 0; i < 2; i++) assert.strictEqual(call(() => v.isValidObject(1)), want, name + ' refused again')
     }
-    assert.ok(n > 400, `${n} format tests`)
-    console.log(`ok: with nothing registered the eight common formats answer ${n} format tests of five dialects as the full Validator`)
   }
   // One format's file registers that format and no other.
   Bare.use(F('formatDuration'))
@@ -353,7 +350,7 @@ if (suite.HAVE_SUITE) {
   }
   const one = (schema, docs, opts) => run(`const v = await out(() => load(${JSON.stringify(schema)}, ${JSON.stringify(opts)}))\nconsole.log(JSON.stringify([typeof v === 'string' ? v : ${JSON.stringify(docs)}.map((d) => { const r = v.validate(d); return [r.valid, d] }), Object.keys(registered).sort()]))`)
   assert.deepStrictEqual(one({ type: 'object', required: ['a'] }, [{}, { a: 1 }]), [[[false, {}], [true, { a: 1 }]], []], 'a schema that names no piece loads none')
-  assert.deepStrictEqual(one({ format: 'email' }, ['a@b.co', 'no']), [[[true, 'a@b.co'], [false, 'no']], []], 'a common format loads nothing')
+  assert.deepStrictEqual(one({ format: 'email' }, ['a@b.co', 'no']), [[[true, 'a@b.co'], [false, 'no']], ['formats', 'uri']])
   assert.deepStrictEqual(one({ format: 'duration' }, ['P1D', 'no']), [[[true, 'P1D'], [false, 'no']], ['formats', 'uri']])
   assert.deepStrictEqual(one({ properties: { a: { default: 1 } } }, [{}], { useDefaults: true }), [[[true, { a: 1 }]], ['defaults']])
   assert.deepStrictEqual(one({ properties: { a: { default: 1 } } }, [{}]), [[[true, {}]], []], 'a default alone is an annotation and loads nothing')
@@ -362,7 +359,7 @@ if (suite.HAVE_SUITE) {
   assert.deepStrictEqual(one({ pattern: '^[a-z]+$' }, ['aaa', 'B']), [[[true, 'aaa'], [false, 'B']], []], 'a pattern the platform runs loads no engine')
   assert.deepStrictEqual(one({ $ref: 'https://json-schema.org/draft/2020-12/schema' }, [{ type: 'string' }, { type: 3 }]), [[[true, { type: 'string' }], [false, { type: 3 }]], ['formats', 'metaschemas', 'uniqueItems', 'uri']], 'the meta-schemas, and the formats and the duplicate search they name')
   assert.deepStrictEqual(one({ format: 'idn-hostname' }, ['münchen.de', 'a..b']), [[[true, 'münchen.de'], [false, 'a..b']], ['formats', 'uri']], 'IDNA2008 is fetched for an idn format')
-  assert.deepStrictEqual(one({ type: 'object', properties: { e: { format: 'email' }, t: { type: 'array', uniqueItems: true }, n: { default: 1 } } }, [{ e: 'no' }, { t: [1, 1] }, {}], { useDefaults: true }), [[[false, { e: 'no', n: 1 }], [false, { t: [1, 1], n: 1 }], [true, { n: 1 }]], ['defaults', 'uniqueItems']])
+  assert.deepStrictEqual(one({ type: 'object', properties: { e: { format: 'email' }, t: { type: 'array', uniqueItems: true }, n: { default: 1 } } }, [{ e: 'no' }, { t: [1, 1] }, {}], { useDefaults: true }), [[[false, { e: 'no', n: 1 }], [false, { t: [1, 1], n: 1 }], [true, { n: 1 }]], ['defaults', 'formats', 'uniqueItems', 'uri']])
   assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ properties: { a: { default: 1 } } }], additionalItems: false }, [[{}], [{}, 1]], { useDefaults: true }), [[[true, [{ a: 1 }]], [false, [{ a: 1 }, 1]]], ['defaults', 'draft7']], 'the rewrite is fetched for a default in an older spelling')
   assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ type: 'string' }] }, [['a'], [1]]), [[[true, ['a']], [false, [1]]], []], 'and not for a schema the engine reads alone')
   // The idn formats by their own files with no IDNA2008 in the process: refused, naming the import.
