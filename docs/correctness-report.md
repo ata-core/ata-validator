@@ -4,7 +4,7 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.0 at commit `bd6d058`, with uncommitted changes to `CHANGELOG.md`, `docs/ir.md`, `lib/ir/emit.mjs`, `lib/ir/front.mjs`, `lib/ir/index.d.ts`, `lib/kernels/format-parts.mjs`, `lib/kernels/formats-small.mjs`, `scripts/gate.js`, `scripts/gen-kernels-formats-small.js`, `tests/ir_sametext.mjs`, `tests/run.js`, `tests/test_formats_small.js`, `tests/test_ir_error_message.mjs`, `tests/test_ir_page_defaults.mjs`, `tests/test_ir_page_modes.mjs`, `tests/test_ir_page_module.mjs`, `tests/test_ir_page_split.mjs`, `tests/test_kernels_formats_small_sync.js`, `tests/test_pack_purity.js`. Node v25.2.1 on darwin-arm64.
+- Tree: ata-validator 2.0.0-rc.0 at commit `d9e8d0f`. Node v25.2.1 on darwin-arm64.
 - Gate: 28 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
@@ -208,7 +208,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `bd6d058`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `d9e8d0f`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -227,29 +227,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "bd6d0586442d2adcea0b7189b1914867e0e854e1",
+  "commit": "d9e8d0f47ae93ddfc9dd469cfcd4c9ef8bbcd23a",
   "version": "2.0.0-rc.0",
-  "uncommitted": [
-   "CHANGELOG.md",
-   "docs/ir.md",
-   "lib/ir/emit.mjs",
-   "lib/ir/front.mjs",
-   "lib/ir/index.d.ts",
-   "lib/kernels/format-parts.mjs",
-   "lib/kernels/formats-small.mjs",
-   "scripts/gate.js",
-   "scripts/gen-kernels-formats-small.js",
-   "tests/ir_sametext.mjs",
-   "tests/run.js",
-   "tests/test_formats_small.js",
-   "tests/test_ir_error_message.mjs",
-   "tests/test_ir_page_defaults.mjs",
-   "tests/test_ir_page_modes.mjs",
-   "tests/test_ir_page_module.mjs",
-   "tests/test_ir_page_split.mjs",
-   "tests/test_kernels_formats_small_sync.js",
-   "tests/test_pack_purity.js"
-  ]
+  "uncommitted": []
  },
  "corpora": {
   "suite": {
