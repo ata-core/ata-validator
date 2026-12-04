@@ -73,11 +73,14 @@ errors, can pass `only` and get a module of that one export:
   than imported, the keywords a failed single type guards go in its `else`,
   and a required property reads the presence its property's block tested.
   The errors, every field and their order, are the `Validator`'s.
-- Both count a string's code points for `minLength` and `maxLength` only as
-  far as the bound needs (`cpAtLeast` in `ata-validator/kernels`): a string
-  with no surrogate stops at the unit that settles it, so a 13-character
-  password under `minLength: 8` reads 3 units where the full count read 13.
-  It costs about 28 bytes over the full count in a bundle.
+- `only: 'validate'` counts a string's code points for `minLength` and
+  `maxLength` only as far as the bound needs (`cpAtLeast` in
+  `ata-validator/kernels`): a string with no surrogate stops at the unit that
+  settles it, so a 13-character password under `minLength: 8` reads 3 units
+  where the full count reads 13. On the login form's valid document that row
+  read 21.2 ns against 30.4 for today's `validate`. A string that starts with a
+  surrogate pays the full count after one more test, so `only: 'isValid'`
+  keeps the full count.
 - `fields`, with plain errors, keeps only the listed fields of each error
   (`['message']` for a page that shows the messages and reads nothing else).
 
@@ -88,10 +91,10 @@ with esbuild 0.28.2 and gzipped at level 9:
 
 | page | before | `only` |
 |---|---:|---:|
-| `validate`, email format | 1,288 B | 1,035 B |
+| `validate`, email format | 1,288 B | 1,076 B |
 | `validate`, no format | 728 B | 712 B |
-| `isValid` (before: `verdict: true`), email format | 905 B | 646 B |
-| `isValid` (before: `verdict: true`), no format | 397 B | 363 B |
+| `isValid` (before: `verdict: true`), email format | 905 B | 665 B |
+| `isValid` (before: `verdict: true`), no format | 397 B | 338 B |
 
 A schema with `errorMessage` is written too: the message an error takes is
 chosen when the module is written, from the error's schemaPath, as
@@ -99,7 +102,7 @@ chosen when the module is written, from the error's schemaPath, as
 the message and not the schema. That needs every schemaPath known then: an
 error of a procedure reached through a `$ref`, or of a branch of `anyOf` or
 `oneOf`, refuses the schema with an `ir:` error. The login form with its four
-messages as `errorMessage` is 1,073 B as a `validate` page, 920 B with
+messages as `errorMessage` is 1,119 B as a `validate` page, 965 B with
 `fields: ['message']`.
 
 ### parse
