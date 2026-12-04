@@ -133,9 +133,12 @@ The verdict procedure and the copy decide every document. Where the schema
 is an object of required properties of the simple types with their bounds,
 or such objects nested, `parse` first reads a plain object's values once,
 tests them with the verdict's own expressions and returns them as the copy;
-anything it does not take goes to the verdict and the copy. On moltar's
-document this path reads 7.36 ns a call in moltar's loop (median of 9 processes), 7.66 ns
-without it.
+anything it does not take goes to the verdict and the copy. An array
+re-prototyped to `Object.prototype` is refused there by an `Array.isArray`
+test at each object. What the path saves is not settled: on one loop over a
+single document of seven properties and a nested object (3 million calls,
+median of 21 processes, Node 25.2.1) the module read 7.4 ns a call with it and
+3.8 ns with it taken out.
 
 ### The table backend
 
