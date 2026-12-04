@@ -51,6 +51,7 @@ export interface SpecializeOptions extends IROptions {
    * the module exports both. A verdict written for `'isValid'` is kept small enough for V8 to inline at its call on
    * small objects (the required names tested by one call over a list, `Object.prototype` and the known-name tests as
    * module constants, `var` locals where it walks a closed object's names): the fastest form for a caller that needs only the answer.
+   * Only `'isValid'` writes this inlinable form; `'validate'` and `verdict: true` are written without it.
    */
   only?: 'isValid' | 'validate';
   /** With `richErrors: false`, the fields each error carries, in this order of the plain shape. Default: all five. */

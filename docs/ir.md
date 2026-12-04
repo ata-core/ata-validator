@@ -73,7 +73,7 @@ errors, can pass `only` and get a module of that one export:
   object with a nested one is 328 bytes of bytecode and 438 with both closed,
   where it was 520 and 755 (`tests/test_ir_verdict_inline.mjs` holds the
   module as written, 340 and 458, under the limit). `verdict: true` keeps both exports
-  and none of these forms.
+  and none of these forms, and `only: 'validate'` is written without them.
 - `only: 'validate'` writes `validate` alone. Where the module is one
   procedure with plain errors and paths known when it is written, that
   procedure gathers the errors in one pass and makes the list at the first
@@ -94,14 +94,14 @@ errors, can pass `only` and get a module of that one export:
   (`['message']` for a page that shows the messages and reads nothing else).
 
 Without `only` and `fields` the module is the text earlier versions wrote.
-On valibot.dev's login form (two strings, an email format and two
+On a login form (two strings, an email format and two
 `minLength`), plain errors, `smallFormats`, no defaults, bundled and minified
 with esbuild 0.28.2 and gzipped at level 9:
 
 | page | before | `only` |
 |---|---:|---:|
-| `validate`, email format | 1,288 B | 1,075 B |
-| `validate`, no format | 728 B | 709 B |
+| `validate`, email format | 1,288 B | 1,071 B |
+| `validate`, no format | 728 B | 706 B |
 | `isValid` (before: `verdict: true`), email format | 905 B | 661 B |
 | `isValid` (before: `verdict: true`), no format | 397 B | 336 B |
 
@@ -111,7 +111,7 @@ chosen when the module is written, from the error's schemaPath, as
 the message and not the schema. That needs every schemaPath known then: an
 error of a procedure reached through a `$ref`, or of a branch of `anyOf` or
 `oneOf`, refuses the schema with an `ir:` error. The login form with its four
-messages as `errorMessage` is 1,118 B as a `validate` page, 964 B with
+messages as `errorMessage` is 1,113 B as a `validate` page, 960 B with
 `fields: ['message']`.
 
 ### parse

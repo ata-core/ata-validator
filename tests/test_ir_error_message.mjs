@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url)
 const { Validator } = require('..')
 const kernels = new URL('../lib/kernels/index.mjs', import.meta.url).href
 const load = (src) => import('data:text/javascript,' + encodeURIComponent(src.replace(/(['"])ata-validator\/kernels\1/g, `'${kernels}'`)))
-// valibot.dev's login form, its four messages as errorMessage.
+// A login form, its four messages as errorMessage.
 const LOGIN = { type: 'object', properties: { email: { type: 'string', allOf: [{ minLength: 1, errorMessage: 'Please enter your email.' }, { format: 'email', errorMessage: 'The email address is badly formatted.' }] }, password: { type: 'string', allOf: [{ minLength: 1, errorMessage: 'Please enter your password.' }, { minLength: 8, errorMessage: 'Your password must have 8 characters or more.' }] } }, required: ['email', 'password'] }
 const VALUES = [undefined, null, 0, '', 'a', true, [], {}, { email: '', password: '' }, { email: 'ada', password: 'short' }, { email: 'ada@example.com', password: 'correct horse' }, { email: 1, password: null }, { email: 'a@b.co', password: '\u{1F600}'.repeat(4) }, { email: 'a@localhost', password: '12345678' }, { name: 1, age: -1, tags: [1, 'x', 2], more: 1 }, { name: 'a', age: 3 }, { name: '', kind: 'c', age: 1.5 }, { name: 'abcdef', kind: 3, age: 200, extra: 1 }, { any: 5 }, { any: 'y' }, { any: { k: 1 } }, { pick: 'baz' }, { kind: 'c' }, { kind: 'c', name: 'x' }, { age: 20 }, { kind: 'c', age: 20 }, Object.create({ name: 'a' })]
 const SCHEMAS = {
