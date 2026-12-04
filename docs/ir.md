@@ -86,8 +86,10 @@ errors, can pass `only` and get a module of that one export:
   `maxLength` only as far as the bound needs (`cpAtLeast` in
   `ata-validator/kernels`): a string with no surrogate stops at the unit that
   settles it, so a 13-character password under `minLength: 8` reads 3 units
-  where the full count reads 13. On the login form's valid document that row
-  read 21.2 ns against 30.4 for today's `validate`. A string that starts with a
+  where the full count reads 13. On the login form's valid document, email
+  format and `smallFormats` included, the `validate` page with `only` read
+  47.5 ns against 58.2 without it (Node 25.2.1, medians of 15 processes); that
+  row holds the whole procedure, not the count alone. A string that starts with a
   surrogate pays the full count after one more test, so `only: 'isValid'`
   keeps the full count.
 - `fields`, with plain errors, keeps only the listed fields of each error
