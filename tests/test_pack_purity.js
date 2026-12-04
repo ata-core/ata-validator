@@ -490,6 +490,8 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 828 KB with the verdict of one export written to stay inside V8's inlining
 // size (a helper for the required names, module constants, var locals) and its
 // documentation. Measured 847418 bytes.
-assert.ok(manifest.size < 828 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 829 KB with the choice of those forms by the verdict's size and the closed
+// walk test cases. Measured 848108 bytes.
+assert.ok(manifest.size < 829 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
