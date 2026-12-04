@@ -215,11 +215,16 @@ as the root import), `ata-validator/lite`, the edge entries,
 `ata-validator/v2/verdict-core` and `ata-validator/v2/plugin-core`,
 `Validator.fromStandalone`, the compiled-module wrappers
 (`ata-validator/compiled` and its siblings take `{ useDefaults: true }` or,
-for the bare wrappers, `true` as their last argument), and the `parse()`
-export of a module written by `ata build` or `toStandaloneModule`, which
-fills only when the Validator it was built from had the option. A module
+for the bare wrappers, `true` as their last argument), `Validator#parse()`,
+and the `parse()` export of a module written by `toStandaloneModule`, which
+fills only when the Validator it was built from had the option. A `parse()`
+without the option copies the document as sent, and no longer declines a
+schema where a required property has a default. A module
 still exports `applyDefaults(data)` where its schema has a default, and
-`validate()` of a module never called it.
+`validate()` of a module never called it. Not yet changed: the writers of
+`ata-validator/ir` (`specialize`, `compileClosures`, `tablePlan` and the
+others, which the build plugin uses) still fill unless `useDefaults` is
+false, so pass the option explicitly there.
 
 Why: the specification treats `default` as an annotation, and a validator
 that rewrites its input when nobody asked for it surprises the caller. A
