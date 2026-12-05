@@ -91,7 +91,7 @@ assert.ok(compared > 4000, `compared ${compared}`)
 // name own.
 const closedSchema = () => ({ type: 'object', required: ['a', 'b'], additionalProperties: false, properties: { a: { type: 'string' }, b: { type: 'integer' } } })
 const formOf = (e) => { setTargetEngine(e); try { return toStandaloneModule(new Validator(closedSchema(), {}), { format: 'esm' }) } finally { setTargetEngine(prev) } }
-assert.ok(/for\(var _k in d\)if\(_k!=="a"&&_k!=="b"&&\(_pk\d+\|\|_hop\.call\(d,_k\)\)\)return false/.test(formOf('v8')), formOf('v8'))
+assert.ok(/for\(var _k in d\)if\(_k!=="a"&&_k!=="b"&&_hop\.call\(d,_k\)\)return false/.test(formOf('v8')), formOf('v8'))
 assert.ok(/if\(Object\.getOwnPropertyNames\(d\)\.length!==2&&!_xk\(d,\["a","b"\]\)\)return false/.test(formOf('jsc')), formOf('jsc'))
 assert.ok(/const _ks\d+=Object\.keys\(d\);if\(_ks\d+\.length!==2\|\|!\(_ks\d+\[0\]==="a"&&_ks\d+\[1\]==="b"\)\)\{.*if\(!_hall\(d,\["a","b"\]\)\)return false\}\}/.test(formOf('jsc-aot')), formOf('jsc-aot'))
 // The same forms with dependentRequired and dependentSchemas beside the

@@ -72,7 +72,7 @@ assert.strictEqual(({}).y, undefined)
 // The pass is the read-first form, and keys Object.prototype carries ask
 // hasOwn first.
 const src = generated._applyDefaults.toString()
-assert.ok(/\(d\["a"\]===undefined\|\|!_pk\d+&&!Object\.hasOwn\(d,"a"\)\)/.test(src), 'plain key is tested by a read before hasOwn')
+assert.ok(/\(d\["a"\]===undefined\|\|!\(_pk\d+&&!\("a" in Object\.prototype\)\)&&!Object\.hasOwn\(d,"a"\)\)/.test(src), 'plain key is tested by a read before hasOwn, Object.prototype asked at the call')
 assert.ok(/if\(\(!Object\.hasOwn\(d,"constructor"\)\|\|d\["constructor"\]===undefined\)\)/.test(src), 'a key Object.prototype has asks hasOwn first')
 assert.ok(/if\(\(!Object\.hasOwn\(d,"__proto__"\)\|\|d\["__proto__"\]===undefined\)\)Object\.defineProperty/.test(src), '__proto__ asks hasOwn first and keeps defineProperty')
 assert.ok(!/if\(Object\.hasOwn\(d,"nested"\)\)\{/.test(src), 'the descent into a nested object reads first too')

@@ -504,7 +504,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 853,932 bytes measured with the closed-object fix merged in: its key walk
 // in lib/js-compiler.js, the closure tree's collecting walk in
 // lib/plan-compiler.js, the per-engine verdict text in lib/aot-impl.js and
-// their documentation.
-assert.ok(manifest.size <= 853932, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// their documentation. 854,914 with the object-kinds fix: Object.prototype
+// asked for a name at the call in the generated code, the modules and the
+// closure engines, the prototype read with Object.getPrototypeOf, and why.
+assert.ok(manifest.size <= 854914, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

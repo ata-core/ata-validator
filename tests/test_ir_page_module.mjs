@@ -82,7 +82,9 @@ const TITLED = { type: 'object', properties: { a: { type: 'string', minLength: 3
   assert.ok(c.includes('(e??=[]).push(') && !/\bisObj\b/.test(c), 'only validate: the list is made at the first error, the object test written in')
   const n = specialize({ type: 'string', maxLength: 3 }, { ...OPTS, only: 'isValid' })
   assert.ok(!/\bPN\b/.test(n), 'only: no prototype probe where nothing reads it')
-  assert.ok(/\bPN\b/.test(specialize({ type: 'string', maxLength: 3 }, OPTS)), 'without only the module is as before, the probe line included')
+  // The prototype is read with Object.getPrototypeOf, which no own property
+  // named __proto__ answers for, so no module carries the probe line.
+  assert.ok(!/\bPN\b/.test(specialize({ type: 'string', maxLength: 3 }, OPTS)), 'without only: no probe line either')
   for (const [m, docsOf] of [[v, 'isValid'], [c, 'validate']]) {
     const mod = await load(m); const want = new Validator(LOGIN, { richErrors: false, useDefaults: false })
     for (const d of [...VALUES, { email: 'a@b.co', password: '12345678' }, { email: 'ada', password: 1 }, { email: '', password: '\u{1F600}'.repeat(5) }]) {
