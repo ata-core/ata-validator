@@ -87,10 +87,11 @@ if (failures.length) {
 // (lib/output-format-impl.js) loads on the first toOutput call, not then.
 {
   const { spawnSync } = require('node:child_process')
+  const { pathToFileURL } = require('node:url')
   const root = path.resolve(__dirname, '..')
   for (const entry of ['index.bundle.mjs', 'index.browser.mjs']) {
     const src = `import { createRequire } from 'node:module'
-      const { Validator, toOutput } = await import(${JSON.stringify(path.join(root, entry))})
+      const { Validator, toOutput } = await import(${JSON.stringify(pathToFileURL(path.join(root, entry)).href)})
       const cache = createRequire(import.meta.url).cache
       const loaded = () => Object.keys(cache).some((f) => f.endsWith('output-format-impl.js'))
       const before = loaded()
