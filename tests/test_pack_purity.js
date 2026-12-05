@@ -492,6 +492,15 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // documentation. Measured 847418 bytes.
 // 829 KB with the choice of those forms by the verdict's size and the closed
 // walk test cases. Measured 848108 bytes.
-assert.ok(manifest.size < 829 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 853,872 bytes, the exact size measured, with the 1.x fixes since 1.66.0
+// brought over (848,437 before): the uniqueItems collision settling in
+// lib/unique-items.js and its three generated copies (lib/unique-dup.js,
+// lib/unique-items-source.js, lib/kernels/unique.mjs), 4,360 bytes; the
+// output format's annotation walk in a file of its own
+// (lib/output-format-impl.js) and tier 0's lazy formats, 387;
+// dependentRequired and dependentSchemas reading a key holding undefined as
+// required does, with DURATION_RE exported once, 435; useDefaults filling
+// such a key, 236; the ledger check in package.json's release:check, 17.
+assert.ok(manifest.size <= 853872, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

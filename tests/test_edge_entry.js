@@ -130,6 +130,8 @@ const root = path.resolve(__dirname, '..');
     // the entry and each refusal named its import line). It was 26838 on the small engine with
     // every schema-decided group wired in (index.v2.full.mjs), which the web
     // engine replaced as the entry. The 1.x edge entry below is 68856.
+    // 10106 measured with the 1.x fixes since 1.66.0 brought over
+    // (dependentRequired and dependentSchemas in lib/core/web.mjs).
     assert.ok(size2 < 10110, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 10110`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, the web engine alone`);
     // The Validator with the verdict core as a second engine is an export of
@@ -143,7 +145,12 @@ const root = path.resolve(__dirname, '..');
       // 44170 (44160 measured) with the two changes noted above. 44190
       // (44182 measured) with the hostname walk on a class table and the
       // email local part read to 65 characters at most (lib/formats.js).
-      assert.ok(gz(a) < 44190, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44190`);
+      // 44810 (44799 measured) with the 1.x fixes since 1.66.0 brought over:
+      // uniqueItems under hash collisions settles a bucket past 64 after the
+      // loop (lib/unique-dup.js, which the verdict core carries), 570 bytes;
+      // dependentRequired and dependentSchemas read a key holding undefined
+      // as required does, 40; useDefaults fills such a key, 7.
+      assert.ok(gz(a) < 44810, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44810`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
@@ -154,7 +161,10 @@ const root = path.resolve(__dirname, '..');
       // test (G.plain, lib/groups.js), so that lib/defaults-core.js requires
       // no engine and a page on the web entry carries the pass without
       // lib/engine-shared-core.js, 5684 minified bytes there. 14 bytes here.
-      assert.ok(p < 15375, `the plugin core is ${p} bytes gzipped, over 15375`);
+      // 15390 (15383 measured; 15366 before): dependentRequired and
+      // dependentSchemas read a key holding undefined as required does in
+      // the small engine (lib/engine-small.js), brought from 1.x.
+      assert.ok(p < 15390, `the plugin core is ${p} bytes gzipped, over 15390`);
       console.log(`ok: the plugin core, ${p} bytes gzipped`);
       fs.writeFileSync(named, "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n");
     }
@@ -288,7 +298,13 @@ const root = path.resolve(__dirname, '..');
     // 68856 before, 1863 less. Master measures 66560 on its own tree.
     // 67030 bytes (67019 measured): the hostname walk on a class table and
     // the email local part read to 65 characters at most (lib/formats.js).
-    assert.ok(size < 67030, `the Workers bundle is ${size} bytes gzipped, over 67030`);
+    // 67660 bytes (67649 measured): the 1.x fixes since 1.66.0 brought over,
+    // which master measures at 67174 on its own tree: uniqueItems under hash
+    // collisions settles a bucket past 64 after the loop, pairwise up to 80
+    // and by a sort over a total order past that (lib/unique-items.js);
+    // dependentRequired and dependentSchemas read a key holding undefined as
+    // required does; useDefaults fills such a key. 630 bytes over 67019.
+    assert.ok(size < 67660, `the Workers bundle is ${size} bytes gzipped, over 67660`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

@@ -361,7 +361,14 @@ const esbuild = require('esbuild')
 // (lib/idna.browser.js).
 // 63930 (63918 measured): the hostname walk on a class table and the email
 // local part read to 65 characters at most (lib/formats.js).
-const BUDGET = 63930
+// 64530 (64513 measured): the 1.x fixes since 1.66.0 brought over, which
+// master measures at 64010 on its own tree: uniqueItems under hash collisions
+// settles a bucket past 64 after the loop, pairwise up to 80 and by a sort
+// over a total order past that (lib/unique-items.js), 565 bytes;
+// dependentRequired and dependentSchemas read a key holding undefined as
+// required does, 20; useDefaults fills such a key, 4; the three 1.66.1
+// fixes brought before them (tier 0, toOutput), 5.
+const BUDGET = 64530
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],
