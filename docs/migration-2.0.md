@@ -183,10 +183,10 @@ piece.
 
 | Needed by | Refusal starts with | Import | Bytes added to the 10,106 B bundle |
 |---|---|---|---:|
-| a `format` the engine asserts | `ata2: format email, Validator.use(formats)` | `ata-validator/features/formats` | 2,693 |
-| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri, Validator.use(uri)` | `ata-validator/features/uri` | 3,831 |
-| both | | `formats` and `uri` | 3,825 |
-| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,155, uri 1,572, date-time 451, date 202, time 363, uuid 191, hostname 358, ipv4 88, ipv6 416 |
+| a `format` the engine asserts | `ata2: format email, Validator.use(formats)` | `ata-validator/features/formats` | 2,661 |
+| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri, Validator.use(uri)` | `ata-validator/features/uri` | 3,770 |
+| both | | `formats` and `uri` | 3,759 |
+| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,116, uri 1,530, date-time 451, date 202, time 363, uuid 191, hostname 358, ipv4 88, ipv6 416 |
 | a pattern the platform RegExp does not run in linear time | `ata2: patterns, Validator.use(patterns)` | `ata-validator/features/patterns` | 3,540 |
 | `uniqueItems: true` | `ata2: uniqueItems, Validator.use(uniqueItems)` | `ata-validator/features/uniqueItems` | 1,853 |
 | `useDefaults: true` | `ata2: defaults, Validator.use(defaults)` | `ata-validator/features/defaults` | 4,599 |
@@ -197,7 +197,7 @@ piece.
 Measured on the packed tarball with esbuild 0.28.2, minified, gzip -9, for a
 page that imports the Validator, registers the piece and keeps the class.
 All of `formats`, `uri`, `patterns`, `uniqueItems`, `defaults` and `draft7`
-together add 14,351 B.
+together add 14,287 B.
 
 The engine reads every dialect with no piece: `draft7` is for the passes
 over the document and the features that show the schema, which work on a

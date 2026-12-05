@@ -102,9 +102,9 @@ with esbuild 0.28.2 and gzipped at level 9:
 
 | page | before | `only` |
 |---|---:|---:|
-| `validate`, email format | 1,288 B | 1,071 B |
+| `validate`, email format | 1,288 B | 1,014 B |
 | `validate`, no format | 728 B | 706 B |
-| `isValid` (before: `verdict: true`), email format | 905 B | 661 B |
+| `isValid` (before: `verdict: true`), email format | 905 B | 606 B |
 | `isValid` (before: `verdict: true`), no format | 397 B | 336 B |
 
 A schema with `errorMessage` is written too: the message an error takes is
@@ -113,7 +113,7 @@ chosen when the module is written, from the error's schemaPath, as
 the message and not the schema. That needs every schemaPath known then: an
 error of a procedure reached through a `$ref`, or of a branch of `anyOf` or
 `oneOf`, refuses the schema with an `ir:` error. The login form with its four
-messages as `errorMessage` is 1,113 B as a `validate` page, 960 B with
+messages as `errorMessage` is 1,056 B as a `validate` page, 902 B with
 `fields: ['message']`.
 
 ### parse

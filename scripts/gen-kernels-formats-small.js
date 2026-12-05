@@ -7,38 +7,51 @@
 // from (`a + b` of two names), so an email-only page carried the uri parts.
 // tests/test_kernels_formats_small_sync.js holds the file to this script.
 //
+// All three are written with the `i` flag and every class in lower case,
+// which makes them shorter and lets gzip share their parts on a page that
+// carries more than one. Without the `u` flag a character matches a class
+// under `i` only through its upper-case form, and no character past ASCII has
+// an ASCII one there, so each class still holds exactly the ASCII letters it
+// held in both cases. With `u` it would not: the Kelvin sign and the long s
+// fold into `[a-z]`. tests/test_formats_small_reference.js holds the three to
+// the answers they gave before this was written.
+//
 // node scripts/gen-kernels-formats-small.js [--check]; required from a test it checks.
 const fs = require('node:fs')
 const path = require('node:path')
 
-// A dotted IPv4 address.
-const V4 = '(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)'
+// A dotted IPv4 address. An octet is 250 to 255, or 200 to 249, 100 to 199,
+// 10 to 99 or a digit.
+const OCT = '(?:25[0-5]|(?:2[0-4]|1\\d|[1-9])?\\d)'
+const V4 = '(?:' + OCT + '\\.){3}' + OCT
+
+// An IPv6 address: eight groups (or six and a dotted IPv4 address), or fewer
+// with one "::" standing for at least one group (the IPv4 address counts as
+// two). The address ends at a "]" or, in a uri, at the "%" of a zone. An
+// address that starts with "::" has its own form, where the groups after it
+// are counted by the repetition itself (at most seven, or five and the IPv4
+// address). The others are counted by a lookahead before them: T(n) fails
+// where n groups, each followed by colons or by the end, are ahead. The forms
+// are tried in this order for speed: an address with an IPv4 tail matched by a
+// form without one first, or counted by a lookahead before the plain forms,
+// read up to twice as slow.
+const H = '[a-f\\d]{1,4}'
+const G = H + '(?::' + H + ')*'
+const T = (n, end) => '(?!(?:[a-f\\d.]+(?::+|(?=' + end + '))){' + n + '})'
+const IP6 = (end) => '(?:' + H + ':){6}(?:' + H + ':' + H + '|' + V4 + ')|::(?:(?:' + H + '(?::' + H + '){0,6})?|(?:' + H + ':){0,5}' + V4 + ')|' + T(8, end) + G + '::(?:' + G + ')?|' + T(7, end) + G + '::(?:' + H + ':)*' + V4
 
 // ---- uri and uri-reference -------------------------------------------------
 // U: unreserved and sub-delims; X: a percent-encoded octet.
-const U = "A-Za-z0-9\\-._~!$&'()*+,;="
-const X = '%[0-9A-Fa-f]{2}'
+const U = "a-z\\d\\-._~!$&'()*+,;="
+const X = '%[a-f\\d]{2}'
 // An IP literal: IPv6, with a zone (%25 and at least one character), or
 // IPvFuture.
-const H = '[0-9A-Fa-f]{1,4}'
-// How many groups precede the "]" or "%" that ends the address: T(n) fails
-// where there are n or more. It counts from a hex digit, so it stands only
-// before the forms that start with a group.
-const T = (n) => '(?!(?:[0-9A-Fa-f.]+(?::+|(?=[\\]%]))){' + n + '})'
-const G = H + '(?::' + H + ')*'
-// Eight groups, or six and a dotted IPv4 address, or fewer with one "::"
-// standing for at least one group (the IPv4 address counts as two). An address
-// that starts with "::" has its own form, where the groups after it are counted
-// by the repetition itself (at most seven, or five and the IPv4 address): the
-// lookahead never saw them, and nine groups after "::" used to pass. It comes
-// before the lookahead forms, so "::1" is matched without one.
-const IP6 = '(?:(?:' + H + ':){7}' + H + '|(?:' + H + ':){6}' + V4 + '|::(?:(?:' + H + '(?::' + H + '){0,6})?|(?:' + H + ':){0,5}' + V4 + ')|' + T(8) + G + '::(?:' + G + ')?|' + T(7) + G + '::(?:' + H + ':)*' + V4 + ')'
-const LIT = '\\[(?:' + IP6 + '(?:%25(?:[' + U + ']|' + X + ')+)?|[vV][0-9A-Fa-f]+\\.[' + U + ':]+)\\]'
+const LIT = '\\[(?:(?:' + IP6('[\\]%]') + ')(?:%25(?:[' + U + ']|' + X + ')+)?|v[a-f\\d]+\\.[' + U + ':]+)\\]'
 // authority: userinfo@ once, then an IP literal or a reg-name, then a port.
-const AUTH = '(?:(?:[' + U + ':]|' + X + ')*@)?(?:' + LIT + '|(?:[' + U + ']|' + X + ')*)(?::[0-9]*)?'
+const AUTH = '(?:(?:[' + U + ':]|' + X + ')*@)?(?:' + LIT + '|(?:[' + U + ']|' + X + ')*)(?::\\d*)?'
 const PATH = '(?:[' + U + ':@/]|' + X + ')*'
 const TAIL = '(?:\\?(?:[' + U + ':@/?]|' + X + ')*)?(?:#(?:[' + U + ':@/?]|' + X + ')*)?$'
-const SCHEME = '[A-Za-z][A-Za-z0-9+.\\-]*:'
+const SCHEME = '[a-z][a-z\\d+.\\-]*:'
 // uri: a scheme, then an authority and a path that is empty or starts with
 // "/", or a path that does not start with "//".
 const URI = '^' + SCHEME + '(?://' + AUTH + '(?:/' + PATH + ')?|(?!//)' + PATH + ')' + TAIL
@@ -47,19 +60,18 @@ const URI = '^' + SCHEME + '(?://' + AUTH + '(?:/' + PATH + ')?|(?!//)' + PATH +
 const REF = '^(?:' + SCHEME + '(?://' + AUTH + '(?:/' + PATH + ')?|(?!//)' + PATH + ')|//' + AUTH + '(?:/' + PATH + ')?|/(?!/)' + PATH + '|(?:[' + U + '@]|' + X + ')+(?:/' + PATH + ')?|)' + TAIL
 
 // ---- email -----------------------------------------------------------------
-// The address split at its last "@"; the local part (at most 64 characters) a
-// dot-atom or a quoted string, the domain (at most 253) a hostname of labels
-// of 1 to 63 letters, digits and inner hyphens, or an IPv4 or "IPv6:" literal.
-// The dot-atom's characters are the scanner's mask. The hostname comes first
-// of the two: V8 keeps the first registers of an expression in machine
-// registers, and with the address literal first the label's own counter fell
-// outside them and a long hostname read 3% slower.
-const A = "[!#$%&'*+\\-/0-9=?A-Z^_`a-z{|}~]"
-const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
-const LOCAL = '^(?:' + A + '+(?:\\.' + A + '+)*|"(?:[ !#-\\[\\]-~]|\\\\[ -~])*")$'
-const DOMAIN = '^(?:' + LABEL + '(?:\\.' + LABEL + ')*|\\[(?:[iI][pP][vV]6:' + IP6 + '|' + V4 + ')\\])$'
+// One expression over the whole address: a local part (a dot-atom or a quoted
+// string), "@", and a domain (a hostname of labels of 1 to 63 letters, digits
+// and inner hyphens, or an IPv4 or "IPv6:" literal). No domain holds an "@",
+// so a match splits the address at its last one, where the scanner does; the
+// caps on the two halves (64 and 253) are tested in code. The dot-atom's
+// characters are the scanner's mask, written as ranges.
+const A = "[!#-'*+\\-/-9=?^-~]"
+const LABEL = '[a-z\\d](?:[-a-z\\d]{0,61}[a-z\\d])?'
+const ELIT = '\\[(?:ipv6:(?:' + IP6('\\]') + ')|' + V4 + ')\\]'
+const EMAIL = '^(?:' + A + '+(?:\\.' + A + '+)*|"(?:[ !#-\\[\\]-~]|\\\\[ -~])*")@(?:' + LABEL + '(?:\\.' + LABEL + ')*|' + ELIT + ')$'
 
-const lit = (src, flags = '') => { const re = new RegExp(src, flags); return '/' + re.source + '/' + re.flags }
+const lit = (src) => { const re = new RegExp(src, 'i'); return '/' + re.source + '/' + re.flags }
 const text = `// Generated by scripts/gen-kernels-formats-small.js. Do not edit.
 // The uri, uri-reference and email formats as regular expressions, for a
 // bundle where bytes count more than nanoseconds: the table backend's plans
@@ -71,12 +83,11 @@ const URI = ${lit(URI)}
 const REF = ${lit(REF)}
 export const fmt_uri_s = (s) => URI.test(s)
 export const fmt_uri_reference_s = (s) => REF.test(s)
-// email: the address split at its last "@", the local part (at most 64
-// characters) a dot-atom or a quoted string, the domain (at most 253) a
-// hostname or an IPv4 or "IPv6:" literal.
-const LOCAL = ${lit(LOCAL)}
-const DOMAIN = ${lit(DOMAIN)}
-export const fmt_email_s = (s) => { const a = s.lastIndexOf('@'); return a > 0 && a <= 64 && s.length - a <= 254 && LOCAL.test(s.slice(0, a)) && DOMAIN.test(s.slice(a + 1)) }
+// email: a local part of at most 64 characters, a dot-atom or a quoted
+// string, "@", and a domain of at most 253, a hostname or an IPv4 or "IPv6:"
+// literal.
+const EMAIL = ${lit(EMAIL)}
+export const fmt_email_s = (s) => { const a = s.lastIndexOf('@'); return a > 0 && a < 65 && s.length - a < 255 && EMAIL.test(s) }
 `
 const out = path.join(__dirname, '..', 'lib', 'kernels', 'formats-small.mjs')
 if (process.argv.includes('--check') || require.main !== module) {

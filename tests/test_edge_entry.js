@@ -150,6 +150,9 @@ const root = path.resolve(__dirname, '..');
       // loop (lib/unique-dup.js, which the verdict core carries), 570 bytes;
       // dependentRequired and dependentSchemas read a key holding undefined
       // as required does, 40; useDefaults fills such a key, 7.
+      // 44742 measured with the email local-part table and the uri walk's
+      // class table built from strings, the hex digits a bit of it
+      // (lib/formats.js, lib/uri-core.js).
       assert.ok(gz(a) < 44810, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44810`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
