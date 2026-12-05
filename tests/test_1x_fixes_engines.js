@@ -47,6 +47,11 @@ const DEPENDENT = [
   [{ $schema: D7, dependencies: { a: false } }, { a: undefined }, true],
   [{ type: 'object', properties: { a: {} }, dependentSchemas: { a: { properties: { b: {} } } }, unevaluatedProperties: false }, { a: undefined, b: 1 }, false],
   [{ type: 'object', properties: { a: {} }, dependentSchemas: { a: { properties: { b: {} } } }, unevaluatedProperties: false }, { a: 1, b: 1 }, true],
+  // properties and dependentRequired apply to objects: an array is not
+  // looked into by name (the closure fallback did, compileToJS).
+  [{ dependentRequired: { length: ['b'] } }, [1], true],
+  [{ properties: { 0: { type: 'integer' } } }, ['x'], true],
+  [{ properties: { length: { type: 'string' } } }, [1, 2], true],
   // Controls: an own key with a value triggers and satisfies.
   [{ type: 'object', dependentRequired: { a: ['b'] } }, { a: 1 }, false],
   [{ type: 'object', dependentRequired: { a: ['b'] } }, { a: null, b: 0 }, true],
