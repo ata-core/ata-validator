@@ -429,7 +429,8 @@ self-contained module. `toCompactModule(validator, { errorRuntime })` and
 `bun build --compile --aot`, and beside each a `.bun.ts`. The module takes
 the form for JavaScriptCore compiled ahead of time: a closed object's keys
 are read once with `Object.keys` and compared with the declared list in
-order, where a module written on Node for V8 uses for...in. The runtime
+order, where a module written on Node for V8 walks them with for...in (up
+to eight names; above that it counts the object's own names). The runtime
 compiler writes for the engine it runs on, and `setTargetEngine('v8' | 'jsc'
 | 'jsc-aot' | null)` from `ata-validator/lib/js-compiler` (also
 `bunTarget.setTargetEngine` in `ata-validator/build`) changes that for a

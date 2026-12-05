@@ -979,8 +979,8 @@ So, in order of preference:
    writes it with a closed object's keys read once and compared with the
    declared list in order (on a ten-item order with 1024 distinct documents,
    10% of them invalid, 105 to 107 ns under the compiler against 223 for the
-   form V8 gets; on V8 the module keeps for...in, on Bun's JIT a plain count,
-   each the cheaper form there), and answers a rejection with the one-pass
+   form V8 gets; on V8 the module keeps for...in up to eight names, on Bun's
+   JIT the count of own names, each the cheaper form there), and answers a rejection with the one-pass
    error function (189 ns with the error list on that order, against 724
    with the older collector), the form every other build takes only with
    `--one-pass` since it is 20% larger gzipped. Beside the module it writes
