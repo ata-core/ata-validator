@@ -504,10 +504,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 853,932 bytes measured with the closed-object fix merged in: its key walk
 // in lib/js-compiler.js, the closure tree's collecting walk in
 // lib/plan-compiler.js, the per-engine verdict text in lib/aot-impl.js and
-// their documentation. 854,914 with the object-kinds fix: Object.prototype
+// their documentation. 855,802 with the object-kinds fix (Object.prototype
 // asked for a name at the call in the generated code, the modules and the
-// closure engines, the prototype read with Object.getPrototypeOf, and why.
-assert.ok(manifest.size <= 854914, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// closure engines, and why) and features/groups.d.ts.
+assert.ok(manifest.size <= 855802, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
