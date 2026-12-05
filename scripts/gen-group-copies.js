@@ -292,7 +292,7 @@ function render () {
   const uq = read('unique-items.js');
   if (!/^var _uqpI = 0;$/m.test(uq)) throw new Error('gen-group-copies: lib/unique-items.js no longer declares _uqpI as before');
   const deq = HEAD('unique-items.js') + take('unique-items.js', ['_deq']) + '\n\nmodule.exports = { _deq };\n';
-  const dup = HEAD('unique-items.js') + "const { _deq } = require('./deq');\n\n" + take('unique-items.js', ['_uqh', '_uq']) + '\n\nvar _uqpI = 0;\n' +
+  const dup = HEAD('unique-items.js') + "const { _deq } = require('./deq');\n\n" + take('unique-items.js', ['_uqh', '_uqrank', '_uqcmp', '_uqruns', '_uq']) + '\n\nvar _uqpI = 0;\n' +
     take('unique-items.js', ['_uqp', 'allDistinct', 'duplicatePair']) + '\n\nmodule.exports = { ' + UQ_REST.join(', ') + ' };\n';
   const copies = formatsCopies().out;
   return { 'deq.js': deq, 'unique-dup.js': dup, 'formats-full.js': formatsFull(), ...copies, ...twins(copies) };
