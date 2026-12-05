@@ -288,7 +288,10 @@ const root = path.resolve(__dirname, '..');
     // 68856 before, 1863 less. Master measures 66560 on its own tree.
     // 67030 bytes (67019 measured): the hostname walk on a class table and
     // the email local part read to 65 characters at most (lib/formats.js).
-    assert.ok(size < 67030, `the Workers bundle is ${size} bytes gzipped, over 67030`);
+    // 67040 bytes (67037 measured): a closed object's key check proves the
+    // key set where it counted keys, and the closure tree's collecting walk
+    // reads a hidden required name by name.
+    assert.ok(size < 67040, `the Workers bundle is ${size} bytes gzipped, over 67040`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

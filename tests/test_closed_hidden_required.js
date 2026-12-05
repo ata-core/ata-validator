@@ -1,18 +1,25 @@
 'use strict'
-// A closed object whose listed names are all required can be checked by
+// A closed object whose listed names are all required used to be checked by
 // counting its keys: when every required name is there and the object
 // enumerates exactly that many keys, nothing is extra. That holds only when
-// the required names it found are among the keys it enumerates. A required
-// name held non-enumerable (or inherited, or a hidden getter) is found by its
-// name and not counted, and one extra enumerable key then made the count come
-// out right: the object was accepted with a key additionalProperties: false
-// forbids.
+// the required names found are among the keys enumerated. A required name held
+// non-enumerable (or a hidden getter) is found by its name and not counted,
+// and one extra enumerable key then made the count come out right: the object
+// was accepted with a key additionalProperties: false forbids.
 //
-// Every document here is built in the process, as JSON text cannot carry a
-// hidden or inherited name. Each is answered by every path the gate knows
-// (scripts/gate.js PATHS) and by the entries and module forms the gate does not
-// build, and compared with a reference that validates the document as JSON
-// sees it: JSON.parse(JSON.stringify(doc)) through the interpreted engine.
+// The reference is the rule the engines follow for a value built in the
+// process, written out here rather than taken from an engine: a keyword that
+// looks a property up by name sees every own property of the object,
+// enumerable or not; a keyword that enumerates the object's keys sees only its
+// own enumerable keys; inherited properties are absent. So a hidden required
+// name is there for `required`, and additionalProperties rejects any own
+// enumerable key that is not declared. Removal and defaults descend into the
+// object and never delete, overwrite or redefine a hidden property: the
+// removing answer is the verdict plus every own property of the document,
+// enumerable or not, after the call.
+//
+// Each document is answered by every path the gate knows (scripts/gate.js
+// PATHS) and by the entries and module forms the gate does not build.
 // Documents are built afresh for every call: a clone would drop the hidden
 // and inherited names and the test would check nothing.
 //
@@ -57,56 +64,103 @@ const closed = (n, how = 'ap') => {
   else if (how === 'untyped') { delete s.type; s.additionalProperties = false }
   return s
 }
-const SIZES = [1, 2, 5, 10, 11, 12, 16]
+// 8 and 9 sit either side of the verdict generator's change of form (CHAIN_MAX
+// in lib/js-compiler.js), 15 and 16 either side of the module's name lookup.
+const SIZES = [1, 2, 5, 7, 8, 9, 10, 11, 12, 15, 16]
 const SHAPES = []
+// `ref`: the verdict under the rule above. `remove`: what removeAdditional
+// deletes, own enumerable undeclared keys of a closed object reached through
+// properties, items or $ref (not inside oneOf, and not for
+// unevaluatedProperties, which removal does not read).
 for (const how of ['ap', 'uneval', 'pattern', 'untyped']) {
   for (const n of SIZES) {
     const inner = closed(n, how)
-    SHAPES.push({ label: `${how} n=${n} root`, schema: inner, at: (d) => d })
-    SHAPES.push({ label: `${how} n=${n} nested`, schema: { type: 'object', properties: { a: inner, b: { type: 'integer' } }, required: ['a', 'b'], additionalProperties: false }, at: (d) => ({ a: d, b: 1 }) })
-    SHAPES.push({ label: `${how} n=${n} items`, schema: { type: 'array', items: inner }, at: (d) => [okDoc(n), d] })
+    const ok = (d) => closedOk(d, n, how)
+    const rm = (d) => removeIn(d, n, how)
+    SHAPES.push({ label: `${how} n=${n} root`, n, schema: inner, at: (d) => d, ref: ok, remove: rm })
+    SHAPES.push({ label: `${how} n=${n} nested`, n, schema: { type: 'object', properties: { a: inner, b: { type: 'integer' } }, required: ['a', 'b'], additionalProperties: false }, at: (d) => ({ a: d, b: 1 }), ref: (o) => isObj(o) && Object.hasOwn(o, 'a') && Object.hasOwn(o, 'b') && Number.isInteger(o.b) && Object.keys(o).every((k) => k === 'a' || k === 'b') && ok(o.a), remove: (o) => rm(o.a) })
+    SHAPES.push({ label: `${how} n=${n} items`, n, schema: { type: 'array', items: inner }, at: (d) => [okDoc(n), d], ref: (a) => Array.isArray(a) && a.every(ok), remove: (a) => a.forEach(rm) })
   }
 }
 // A branch: oneOf of two closed objects that differ in their names.
-SHAPES.push({ label: 'oneOf of closed', schema: { oneOf: [closed(3), { type: 'object', properties: { q: { type: 'string' } }, required: ['q'], additionalProperties: false }] }, at: (d) => d })
-SHAPES.push({ label: 'allOf + uneval', schema: { allOf: [{ properties: { p0: { type: 'integer' }, p1: { type: 'integer' } }, required: ['p0', 'p1'] }], unevaluatedProperties: false, type: 'object' }, at: (d) => d, n: 2 })
+const qOk = (d) => isObj(d) && Object.hasOwn(d, 'q') && typeof d.q === 'string' && Object.keys(d).every((k) => k === 'q')
+SHAPES.push({ label: 'oneOf of closed', n: 3, schema: { oneOf: [closed(3), { type: 'object', properties: { q: { type: 'string' } }, required: ['q'], additionalProperties: false }] }, at: (d) => d, ref: (d) => (closedOk(d, 3, 'ap') ? 1 : 0) + (qOk(d) ? 1 : 0) === 1, remove: () => {} })
+SHAPES.push({ label: 'allOf + uneval', n: 2, schema: { allOf: [{ properties: { p0: { type: 'integer' }, p1: { type: 'integer' } }, required: ['p0', 'p1'] }], unevaluatedProperties: false, type: 'object' }, at: (d) => d, ref: (d) => closedOk(d, 2, 'uneval'), remove: () => {} })
 // A definition behind $ref.
-SHAPES.push({ label: '$ref to closed', schema: { $defs: { c: closed(5) }, type: 'object', properties: { r: { $ref: '#/$defs/c' } }, required: ['r'] }, at: (d) => ({ r: d }) })
+SHAPES.push({ label: '$ref to closed', n: 5, schema: { $defs: { c: closed(5) }, type: 'object', properties: { r: { $ref: '#/$defs/c' } }, required: ['r'] }, at: (d) => ({ r: d }), ref: (o) => isObj(o) && Object.hasOwn(o, 'r') && closedOk(o.r, 5, 'ap'), remove: (o) => removeIn(o.r, 5, 'ap') })
+
+// The closed object held under a hidden name: `required` and `properties`
+// find it by name and check it, and removal descends into it and deletes its
+// extra keys while the hidden name itself stays as it was.
+for (const n of [1, 5, 9, 12]) {
+  const inner = closed(n)
+  const hideAt = (o, k) => { const x = o[k]; delete o[k]; return Object.defineProperty(o, k, { value: x, enumerable: false }) }
+  SHAPES.push({ label: `ap n=${n} nested under a hidden name`, n, schema: { type: 'object', properties: { a: inner, b: { type: 'integer' } }, required: ['a', 'b'], additionalProperties: false }, at: (d) => hideAt({ a: d, b: 1 }, 'a'), ref: (o) => isObj(o) && Object.hasOwn(o, 'a') && Object.hasOwn(o, 'b') && Number.isInteger(o.b) && Object.keys(o).every((k) => k === 'a' || k === 'b') && closedOk(o.a, n, 'ap'), remove: (o) => removeIn(o.a, n, 'ap') })
+  SHAPES.push({ label: `$ref n=${n} under a hidden name`, n, schema: { $defs: { c: inner }, type: 'object', properties: { r: { $ref: '#/$defs/c' } }, required: ['r'] }, at: (d) => hideAt({ r: d }, 'r'), ref: (o) => isObj(o) && Object.hasOwn(o, 'r') && closedOk(o.r, n, 'ap'), remove: (o) => removeIn(o.r, n, 'ap') })
+}
 
 function okDoc (n) { const d = {}; for (const k of names(n)) d[k] = 1; return d }
+function isObj (d) { return typeof d === 'object' && d !== null && !Array.isArray(d) }
+// The closed object under the rule: each required name its own property (by
+// name, enumerable or not) holding an integer; each own enumerable key
+// declared, or under `pattern` a string at a key matching ^x_.
+function closedOk (d, n, how) {
+  if (!isObj(d)) return how === 'untyped' && !Array.isArray(d)
+  const ks = names(n)
+  if (!ks.every((k) => Object.hasOwn(d, k) && Number.isInteger(d[k]))) return false
+  return Object.keys(d).every((k) => ks.includes(k) || (how === 'pattern' && /^x_/.test(k) && typeof d[k] === 'string'))
+}
+function removeIn (d, n, how) {
+  if (!isObj(d) || how === 'uneval') return
+  const ks = names(n)
+  for (const k of Object.keys(d)) if (!ks.includes(k) && !(how === 'pattern' && /^x_/.test(k))) delete d[k]
+}
+// Every own property of a document, enumerable or not, with its attributes:
+// what a removing or defaulting call left, hidden properties included.
+function sig (x) {
+  if (typeof x !== 'object' || x === null) return JSON.stringify(x)
+  const parts = []
+  for (const k of Object.getOwnPropertyNames(x)) {
+    if (Array.isArray(x) && k === 'length') continue
+    const p = Object.getOwnPropertyDescriptor(x, k)
+    parts.push(`${JSON.stringify(k)}${p.enumerable ? '' : '~'}${p.writable === false ? '!' : ''}:${p.get ? 'get' : sig(p.value)}`)
+  }
+  return (Array.isArray(x) ? '[' : '{') + parts.join(',') + (Array.isArray(x) ? ']' : '}')
+}
 
 // ---- documents --------------------------------------------------------------
 // Each kind: (n) => object. `extra`: the object carries one more enumerable
 // key than its enumerable required names, so its key count may equal n.
+const hide = (d, k) => Object.defineProperty(d, k, { value: 1, enumerable: false })
 const KINDS = {
-  // Rejected under either reading of a hidden name: the extra key is one a
-  // closed object forbids.
-  'hidden required + extra': (n) => { const d = okDoc(n); delete d.p0; d.zz = 1; return Object.defineProperty(d, 'p0', { value: 1, enumerable: false }) },
-  'hidden required (last) + extra': (n) => { const d = okDoc(n); const k = 'p' + (n - 1); delete d[k]; d.zz = 1; return Object.defineProperty(d, k, { value: 1, enumerable: false }) },
-  'two hidden + two extra': (n) => { const d = okDoc(n); if (n < 2) { delete d.p0; d.zz = 1; return Object.defineProperty(d, 'p0', { value: 1, enumerable: false }) } delete d.p0; delete d.p1; d.zz = 1; d.zy = 1; Object.defineProperty(d, 'p0', { value: 1, enumerable: false }); return Object.defineProperty(d, 'p1', { value: 1, enumerable: false }) },
+  // Rejected: the extra key is one a closed object forbids.
+  'hidden required + extra': (n) => { const d = okDoc(n); delete d.p0; d.zz = 1; return hide(d, 'p0') },
+  'hidden required (last) + extra': (n) => { const d = okDoc(n); const k = 'p' + (n - 1); delete d[k]; d.zz = 1; return hide(d, k) },
+  'two hidden + two extra': (n) => { const d = okDoc(n); if (n < 2) { delete d.p0; d.zz = 1; return hide(d, 'p0') } delete d.p0; delete d.p1; d.zz = 1; d.zy = 1; hide(d, 'p0'); return hide(d, 'p1') },
   'hidden getter + extra': (n) => { const d = okDoc(n); delete d.p0; d.zz = 1; return Object.defineProperty(d, 'p0', { get: () => 1, enumerable: false }) },
   'inherited required + extra': (n) => { const own = okDoc(n); delete own.p0; own.zz = 1; return Object.assign(Object.create({ p0: 1 }), own) },
-  'null prototype, hidden + extra': (n) => { const d = Object.assign(Object.create(null), okDoc(n)); delete d.p0; d.zz = 1; return Object.defineProperty(d, 'p0', { value: 1, enumerable: false }) },
-  'class instance, hidden + extra': (n) => { const d = Object.assign(new (class X {})(), okDoc(n)); delete d.p0; d.zz = 1; return Object.defineProperty(d, 'p0', { value: 1, enumerable: false }) },
-  // Accepted under either reading: a hidden key that is not listed is not
-  // part of the JSON view and is not enumerated.
+  'null prototype, hidden + extra': (n) => { const d = Object.assign(Object.create(null), okDoc(n)); delete d.p0; d.zz = 1; return hide(d, 'p0') },
+  'class instance, hidden + extra': (n) => { const d = Object.assign(new (class X {})(), okDoc(n)); delete d.p0; d.zz = 1; return hide(d, 'p0') },
+  // Accepted: a hidden required name is there for `required`, and nothing
+  // the object enumerates is extra.
+  'hidden required, no extra': (n) => { const d = okDoc(n); delete d.p0; return hide(d, 'p0') },
+  'hidden required (last), no extra': (n) => { const d = okDoc(n); const k = 'p' + (n - 1); delete d[k]; return hide(d, k) },
+  'hidden getter, no extra': (n) => { const d = okDoc(n); delete d.p0; return Object.defineProperty(d, 'p0', { get: () => 1, enumerable: false }) },
+  'null prototype, hidden, no extra': (n) => { const d = Object.assign(Object.create(null), okDoc(n)); delete d.p0; return hide(d, 'p0') },
+  'class instance, hidden, no extra': (n) => { const d = Object.assign(new (class X {})(), okDoc(n)); delete d.p0; return hide(d, 'p0') },
+  'hidden required + key matching a pattern': (n) => { const d = okDoc(n); delete d.p0; d.x_a = 's'; return hide(d, 'p0') },
+  // Accepted: a hidden key that is not listed is not enumerated.
   'hidden extra only': (n) => Object.defineProperty(okDoc(n), 'zz', { value: 1, enumerable: false }),
+  'hidden required + hidden extra': (n) => { const d = okDoc(n); delete d.p0; hide(d, 'p0'); return Object.defineProperty(d, 'zz', { value: 1, enumerable: false }) },
   'plain valid': (n) => okDoc(n),
   // A key walk must not depend on the order or the prototype of a valid object.
   'valid, keys reversed': (n) => { const d = {}; for (const k of names(n).reverse()) d[k] = 1; return d },
   'valid, null prototype': (n) => Object.assign(Object.create(null), okDoc(n)),
   'valid, class instance': (n) => Object.assign(new (class Y {})(), okDoc(n)),
   'valid, prototype with an enumerable key': (n) => Object.assign(Object.create({ zz: 1 }), okDoc(n)),
-  // Rejected under either reading: an inherited name is absent.
+  // Rejected: an inherited name is absent.
   'inherited required, no extra': (n) => { const own = okDoc(n); delete own.p0; return Object.assign(Object.create({ p0: 1 }), own) },
   'plain extra': (n) => Object.assign(okDoc(n), { zz: 1 }),
-}
-// Where the two readings of a hidden name differ (a hidden required name and
-// nothing else): the JSON view rejects, by-name keywords seeing every own
-// property accepts. Reported, not asserted.
-const OPEN = {
-  'hidden required, no extra': (n) => { const d = okDoc(n); delete d.p0; return Object.defineProperty(d, 'p0', { value: 1, enumerable: false }) },
-  'hidden required + key matching a pattern': (n) => { const d = okDoc(n); delete d.p0; d.x_a = 's'; return Object.defineProperty(d, 'p0', { value: 1, enumerable: false }) },
 }
 
 // ---- paths -----------------------------------------------------------------
@@ -117,11 +171,11 @@ async function entries () {
   const plain = (V, o) => (s) => { const v = new V(s, o); return { isValid: (d) => v.isValidObject(d), validate: (d) => v.validate(d).valid } }
   add('Validator', (s) => { const v = new Validator(s); return { isValid: (d) => v.isValidObject(d), validate: (d) => v.validate(d).valid, parse: (d) => { try { v.parse(d); return true } catch (e) { if (/not available/.test(String(e && e.message))) return null; if (e && Array.isArray(e.errors)) return false; throw e } }, standard: (d) => !v['~standard'].validate(d).issues } })
   add('Validator warm', (s) => { const v = new Validator(s); for (let i = 0; i < 120; i++) v.isValidObject(i % 2 ? {} : []); return { isValid: (d) => v.isValidObject(d), validate: (d) => v.validate(d).valid } })
-  // Removal: the answer is the verdict and what is left of the document as
-  // JSON, held to the interpreted engine given the same document (its own
-  // reference, see main).
-  const removing = (o) => (s) => { const v = new Validator(s, { removeAdditional: true, ...o }); return { removed: (d) => { const ok = v.isValidObject(d); return ok && JSON.stringify(d) } } }
+  // Removal: the answer is the verdict and every own property of the
+  // document after the call (sig), hidden ones included.
+  const removing = (o) => (s) => { const v = new Validator(s, { removeAdditional: true, ...o }); return { removed: (d) => { const ok = v.isValidObject(d); return ok && sig(d) } } }
   add('Validator removeAdditional', removing({}))
+  add('Validator removeAdditional interpreter', removing({ engine: 'interpreter' }))
   add('Validator useDefaults', plain(Validator, { useDefaults: true }))
   add('Validator interpreter', plain(Validator, { engine: 'interpreter' }))
   const imp = (f) => import(pathToFileURL(path.join(ROOT, f)).href)
@@ -164,45 +218,64 @@ async function entries () {
 
 // ---- run -------------------------------------------------------------------
 
+// Defaults beside a hidden name: every declared property carries a default,
+// and the hidden one is there by name, so nothing is written to it.
+function defaultsCheck () {
+  let checks = 0; const bad = []
+  for (const how of ['ap', 'pattern', 'untyped']) {
+    for (const n of [1, 5, 8, 9, 12]) {
+      const schema = closed(n, how)
+      for (const k of names(n)) schema.properties[k].default = 7
+      // At the root, and under a hidden name the passes descend into.
+      const wrapped = { type: 'object', properties: { a: schema }, required: ['a'] }
+      const under = (d) => Object.defineProperty({}, 'a', { value: d, enumerable: false })
+      for (const [s, at, inner] of [[schema, (d) => d, (o) => o], [wrapped, under, (o) => o.a]]) {
+      for (const opts of [{ useDefaults: true }, { useDefaults: true, removeAdditional: true }, { useDefaults: true, engine: 'interpreter' }, { useDefaults: true, removeAdditional: true, engine: 'interpreter' }]) {
+        const v = new Validator(s, opts)
+        for (const kname of ['hidden required, no extra', 'hidden required + extra', 'hidden getter + extra', 'hidden getter, no extra', 'hidden required + hidden extra']) {
+          for (let r = 0; r < 3; r++) {
+            const d = at(KINDS[kname](n))
+            const exp = at(KINDS[kname](n))
+            if (opts.removeAdditional) removeIn(inner(exp), n, how)
+            const want = closedOk(inner(exp), n, how) && sig(exp)
+            const got = v.isValidObject(d) && sig(d)
+            checks++
+            if (got !== want) bad.push(`defaults ${JSON.stringify(opts)} | ${how} n=${n}${s === wrapped ? ' under a hidden name' : ''} | ${kname}: want ${want}, got ${got}`)
+          }
+        }
+      }
+      }
+    }
+  }
+  return { checks, bad }
+}
+
 async function main () {
   const E = await entries()
   const cleanup = E._cleanup; delete E._cleanup
   let checks = 0; let diffs = 0; let built = 0; const builtBy = new Map()
-  const byEntry = new Map(); const first = new Map(); const open = new Map()
-  // ATA_DUMP_OPEN=<file>: every answer on the open-reading documents, to
-  // compare two trees line by line.
-  const dump = REPORT && process.env.ATA_DUMP_OPEN ? [] : null
-  for (const { label, schema, at, n: nOver } of SHAPES) {
-    const n = nOver || Number(/n=(\d+)/.exec(label)?.[1] || (label.startsWith('oneOf') ? 3 : 5))
-    const ref = new Validator(schema, { engine: 'interpreter' })
-    const remRef = new Validator(schema, { engine: 'interpreter', removeAdditional: true })
+  const byEntry = new Map(); const first = new Map()
+  for (const { label, schema, at, n, ref, remove } of SHAPES) {
     for (const [ename, mk] of Object.entries(E)) {
       let p
       try { p = await mk(schema) } catch (e) { if (REPORT) console.log(`build threw: ${ename} | ${label}: ${String(e.message).slice(0, 100)}`); continue }
       if (!p) continue
       built++; builtBy.set(ename, (builtBy.get(ename) || 0) + 1)
-      for (const [kname, kind] of Object.entries({ ...KINDS, ...OPEN })) {
+      for (const [kname, kind] of Object.entries(KINDS)) {
         if (kname.includes('pattern') && !label.startsWith('pattern')) continue
-        if (OPEN[kname] && !REPORT) continue
-        const want = ref.isValidObject(JSON.parse(JSON.stringify(at(kind(n)))))
-        const wantRemoved = (() => { const d = at(kind(n)); return remRef.isValidObject(d) && JSON.stringify(d) })()
+        const want = ref(at(kind(n)))
+        // A path that takes JSON text answers the document JSON can carry,
+        // which has no hidden or inherited name.
+        const wantJson = ref(JSON.parse(JSON.stringify(at(kind(n)))))
+        const wantRemoved = (() => { const d = at(kind(n)); remove(d); return ref(d) && sig(d) })()
         for (const [m, f] of Object.entries(p)) {
           if (typeof f !== 'function') continue
-          // Removal is not a question of how a hidden name is read when the
-          // interpreted engine answers it: held to that engine on the same document.
-          const exp = m === 'removed' ? wantRemoved : want
-          // Twice: a path may change form after its first call.
+          const exp = m === 'removed' ? wantRemoved : ename.endsWith('JSON text') ? wantJson : want
+          // Three times: a path may change form after its first calls.
           for (let r = 0; r < 3; r++) {
             let got
             try { got = f(at(kind(n))) } catch (e) { got = 'threw: ' + String(e && e.message).slice(0, 80) }
             if (got === null) continue
-            // A removing path that refuses where the interpreted engine removes
-            // and accepts: the two readings of a hidden name again (the JSON
-            // view has the required name missing). Reported, not asserted; an
-            // accept that leaves a forbidden key is asserted below.
-            if (m === 'removed' && got === false && exp !== false && kname !== 'plain extra' && kname !== 'plain valid') { const k = `${ename}.${m}`; open.set(k, (open.get(k) || 0) + 1); continue }
-            if (OPEN[kname] && dump) dump.push(`${ename}.${m}|${label}|${kname}|${r}|${got}`)
-            if (OPEN[kname]) { if (got !== exp) { const k = `${ename}.${m}`; open.set(k, (open.get(k) || 0) + 1) } continue }
             checks++
             if (got !== exp) {
               diffs++
@@ -217,23 +290,23 @@ async function main () {
     }
   }
   if (cleanup) cleanup()
-  if (dump) require('node:fs').writeFileSync(process.env.ATA_DUMP_OPEN, dump.join('\n') + '\n')
+  const dc = defaultsCheck()
+  checks += dc.checks; diffs += dc.bad.length
+  for (const b of dc.bad) if (!first.has(b)) first.set(b, '')
   if (REPORT) {
     console.log(`entries ${Object.keys(E).length}, built ${built}, checks ${checks}, differences ${diffs}`)
     for (const [k, c] of [...byEntry].sort()) console.log(`  ${k}: ${c}`)
     for (const [k, v] of first) console.log(`  first ${k} | ${v}`)
-    console.log('open reading (hidden required, no extra), answers other than the JSON view:')
-    for (const [k, c] of [...open].sort()) console.log(`  ${k}: ${c}`)
   }
   // A path that built nothing would pass by checking nothing.
   const none = Object.keys(E).filter((e) => !builtBy.get(e))
   if (none.length) { console.error(`FAIL closed object, hidden required name: no schema built on ${none.join(', ')}`); process.exit(1) }
   if (diffs) {
     if (!REPORT) for (const [k, v] of [...first].slice(0, 20)) console.error(`  ${k} | ${v}`)
-    console.error(`FAIL closed object, hidden required name: ${diffs} of ${checks} answers differ from the JSON view`)
+    console.error(`FAIL closed object, hidden required name: ${diffs} of ${checks} answers differ from the rule`)
     process.exit(1)
   }
-  console.log(`ok closed object, hidden required name: ${checks} answers across ${built} built paths agree with the JSON view${NO_EVAL ? ' (eval blocked)' : ''}`)
+  console.log(`ok closed object, hidden required name: ${checks} answers across ${Object.keys(E).length} entries (${built} built paths) follow the rule${NO_EVAL ? ' (eval blocked)' : ''}`)
   if (!NO_EVAL && !REPORT) {
     // The same documents where code generation is unavailable.
     const r = require('node:child_process').spawnSync(process.execPath, [__filename, '--no-eval'], { stdio: 'inherit' })

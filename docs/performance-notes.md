@@ -387,5 +387,21 @@ emitted source rather than on a wall-clock ratio: an earlier version of it
 asserted a timing bound that the quadratic shape could pass and the fix could
 fail.
 
+A closed object whose declared names are all required was checked by counting
+its keys, and that count was wrong as a proof: a required name held
+non-enumerable is there for `required`, which looks names up, and is not
+counted, so one extra key made the count come out right. The check is now a
+walk that asks each enumerated key whether it is declared, which no count
+does for free. Three things kept its cost down. On V8 the walk is a chain of
+literal compares in a for...in, which TurboFan reads as pointer compares on
+the enumerated keys; the same compares against names loaded from an array,
+a switch on the key's length or first character, and `propertyIsEnumerable`
+on each name all measured slower. Above eight names the count of own names
+(`Object.getOwnPropertyNames`) settles it, since every declared name is own.
+And a nested closed object is its own function: the walk's bytecode had taken
+a seven-name parent, which sat at 459 bytes, past the 460 V8 inlines. What is
+left is the walk itself, 1.10x to 1.29x on the closed-object rows of seven to
+fifteen names (CHANGELOG.md has the rows).
+
 `date` and `ipv4` format checks read the string once: 45.7 to 14.2 ns and 54.5 to
 27.1 ns. `uuid` measured 57.3 against 59.4 and kept its regular expression.

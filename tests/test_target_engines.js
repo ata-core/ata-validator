@@ -79,16 +79,46 @@ for (const dialect of DIALECTS) {
   }
 }
 setTargetEngine(prev)
-fs.rmSync(dir, { recursive: true, force: true })
 if (diffs.length) {
   console.error(diffs.slice(0, 20).join('\n'))
   assert.fail(`${diffs.length} answers differ between engine forms`)
 }
 assert.ok(compared > 4000, `compared ${compared}`)
-// The jsc-aot form is in use where it should be: a closed, all-required object.
-setTargetEngine('jsc-aot')
-const closed = toStandaloneModule(new Validator({ type: 'object', required: ['a', 'b'], additionalProperties: false, properties: { a: { type: 'string' }, b: { type: 'integer' } } }, {}), { format: 'esm' })
-setTargetEngine(prev)
-assert.ok(/const _ks\d+=Object\.keys\(d\);if\(_ks\d+\.length!==2\)return false;if\(!\(_ks\d+\[0\]==="a"&&_ks\d+\[1\]==="b"\)\)/.test(closed), closed)
+// Each form is in use where it should be: a closed, all-required object. On
+// V8 a for...in walk asking each key whether it is declared; on
+// JavaScriptCore the number of own names, with the key walk only when it is
+// off; under jsc-aot the key list in order, else every key declared and every
+// name own.
+const closedSchema = () => ({ type: 'object', required: ['a', 'b'], additionalProperties: false, properties: { a: { type: 'string' }, b: { type: 'integer' } } })
+const formOf = (e) => { setTargetEngine(e); try { return toStandaloneModule(new Validator(closedSchema(), {}), { format: 'esm' }) } finally { setTargetEngine(prev) } }
+assert.ok(/for\(var _k in d\)if\(_k!=="a"&&_k!=="b"&&\(_pk\d+\|\|_hop\.call\(d,_k\)\)\)return false/.test(formOf('v8')), formOf('v8'))
+assert.ok(/if\(Object\.getOwnPropertyNames\(d\)\.length!==2&&!_xk\(d,\["a","b"\]\)\)return false/.test(formOf('jsc')), formOf('jsc'))
+assert.ok(/const _ks\d+=Object\.keys\(d\);if\(_ks\d+\.length!==2\|\|!\(_ks\d+\[0\]==="a"&&_ks\d+\[1\]==="b"\)\)\{.*if\(!_hall\(d,\["a","b"\]\)\)return false\}\}/.test(formOf('jsc-aot')), formOf('jsc-aot'))
+
+// One validator (and one schema object, which `new Validator(schema)` maps to
+// the same validator) written for each engine in turn, in every order: each
+// module is that engine's form and loads. The verdict's text used to be the
+// first engine's, beside the second engine's helpers: the module declared
+// _PN twice and did not load.
+const orders = [['v8', 'jsc', 'jsc-aot'], ['jsc-aot', 'v8', 'jsc'], ['jsc', 'jsc-aot', 'v8']]
+const hidden = () => Object.defineProperty({ b: 1 }, 'a', { value: 's', enumerable: false })
+for (const order of orders) {
+  const schema = { type: 'object', properties: { a: { type: 'string' }, b: { type: 'integer' }, c: closedSchema() }, required: ['a', 'b'], additionalProperties: false }
+  const v = new Validator(schema)
+  v.isValidObject({ a: 's', b: 1 })
+  for (const e of order) {
+    setTargetEngine(e)
+    let src
+    try { src = toStandaloneModule(new Validator(schema), { format: 'cjs' }) } finally { setTargetEngine(prev) }
+    assert.strictEqual((src.match(/const _PN=/g) || []).length, 1, `${order.join(',')} ${e}: _PN declared once`)
+    assert.ok(e === 'v8' ? src.includes('for(var _k in d)') : e === 'jsc' ? src.includes('Object.getOwnPropertyNames(') : src.includes('_ks') && !src.includes('Object.getOwnPropertyNames('), `${order.join(',')} ${e}: the ${e} form`)
+    const m = load(src)
+    assert.strictEqual(m.isValid({ a: 's', b: 1 }), true)
+    assert.strictEqual(m.isValid({ a: 's', b: 1, z: 1 }), false)
+    assert.strictEqual(m.isValid(hidden()), true, `${e}: a hidden required name is there by name`)
+    assert.strictEqual(m.isValid(Object.assign(hidden(), { z: 1 })), false, `${e}: an extra key beside a hidden required name`)
+  }
+}
 assert.throws(() => setTargetEngine('wasm'), /unknown target engine/)
+fs.rmSync(dir, { recursive: true, force: true })
 console.log(`ok: three engine forms agree on ${compared} answers over ${groups} suite groups (${unbuilt} not built standalone)`)
