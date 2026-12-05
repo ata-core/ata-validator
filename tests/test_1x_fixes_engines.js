@@ -128,7 +128,25 @@ async function main () {
     'v2 verdict core entry': vpath(Ve),
     'v2 verdict core entry, tiered up': vpath(Ve, true),
     'v2 plugin core entry': vpath(Vc),
+    // The generator entry points called directly, each answering on its own:
+    // validate() takes its verdict from the verdict function, so the error
+    // generator's own verdict and the closure fallback (compileToJS) were
+    // never compared. Dependent cases only; they report no uniqueItems pair.
+    ...directPaths(),
     'v1 compat': { fills: false, build: (s) => { const a = new Compat({ strict: false, validateSchema: false }); const f = a.compile(s); return { validate: (d) => ({ valid: f(d), errors: f.errors || [] }), isValid: (d) => f(d) } } },
+  }
+
+  function directPaths () {
+    const jc = require(path.join(ROOT, 'lib/js-compiler.js'))
+    const VALID = { valid: true, errors: [] }
+    const out = {}
+    out['compileToJS (closure fallback)'] = { direct: true, build: (s) => { const f = jc.compileToJS(s, null, null); return typeof f === 'function' ? { isValid: (d) => f(d), validate: (d) => ({ valid: f(d), errors: [] }) } : null } }
+    for (const eng of ['v8', 'jsc', 'jsc-aot']) {
+      const under = (g) => { const prev = jc.setTargetEngine(eng); try { return g() } finally { jc.setTargetEngine(prev) } }
+      out[`compileToJSCodegenWithErrors, its own verdict, ${eng}`] = { direct: true, build: (s) => { const f = under(() => jc.compileToJSCodegenWithErrors(s, null, null, { runtimeShape: true })); return typeof f === 'function' ? { isValid: (d) => f(d, true).valid, validate: (d) => f(d, true) } : null } }
+      out[`compileToJSCombined, runtime shape, ${eng}`] = { direct: true, build: (s) => { const f = under(() => jc.compileToJSCombined(s, VALID, null, null, { runtimeShape: true })); return typeof f === 'function' ? { isValid: (d) => f(d).valid, validate: (d) => f(d) } : null } }
+    }
+    return out
   }
 
   // Verdicts.
@@ -138,6 +156,7 @@ async function main () {
   for (const [name, P] of Object.entries(PATHS)) {
     counted[name] = 0
     for (const [group, schema, doc, want, pair] of verdictCases) {
+      if (P.direct && group !== 'dependent') continue
       let p
       try { p = P.async ? await P.build(schema, undefined) : P.build(schema, undefined) } catch (e) { if (/^ata2: /.test(String(e && e.message))) continue; fail(`${name} | ${group} | build threw ${e && e.message} | ${show(schema)}`); continue }
       if (p === null) continue
@@ -219,7 +238,7 @@ async function main () {
 
   for (const [name, n] of Object.entries(counted)) if (n === 0) fail(`${name} took no case`)
   // Every path that took the uniqueItems cases compared a reported pair.
-  for (const name of Object.keys(PATHS)) if (counted[name] > DEPENDENT.length && !pairs[name]) fail(`${name} compared no uniqueItems pair`)
+  for (const name of Object.keys(PATHS)) if (!PATHS[name].direct && counted[name] > DEPENDENT.length && !pairs[name]) fail(`${name} compared no uniqueItems pair`)
   gate.cleanup()
   if (failures.length) {
     const by = {}

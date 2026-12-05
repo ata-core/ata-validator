@@ -22,6 +22,13 @@ const path = require('node:path')
 
 const ROOT = path.join(__dirname, 'suite', 'validation', 'tests')
 const HAVE_SUITE = fs.existsSync(ROOT)
+// A missing suite (not checked out, or an old copy in another layout) fails
+// every test that reads it: about twenty of them skipped their suite part on
+// this flag and printed ok having compared nothing. ATA_ALLOW_NO_SUITE=1 lets
+// a checkout without it load this file, for running one test by hand.
+if (!HAVE_SUITE && process.env.ATA_ALLOW_NO_SUITE !== '1') {
+  throw new Error('tests/suite/validation/tests is missing: git submodule update --init tests/suite (pinned in the index); ATA_ALLOW_NO_SUITE=1 to load without it')
+}
 
 // The suite's release numbers. v1 is not released yet, and the suite marks
 // the cases written for it, and for anything specified but unreleased, 9999.

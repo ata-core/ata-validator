@@ -36,7 +36,7 @@ class C { constructor () { this.number = 1; this.a = 'x'; this.name = 'ab' } }
 const docsFor = (good) => {
   const out = [good, structuredClone(good), { ...good, extra: 1 }, {}, null, 1, 'x', [], [good], Object.assign(Object.create(null), structuredClone(good)), Object.assign(new C(), structuredClone(good)), Object.assign(Object.create(structuredClone(good)), {})]
   for (const k of Object.keys(good)) {
-    for (const v of [undefined, null, 'text', '', 1.5, -1, 0, NaN, Infinity, true, {}, [], E.repeat(3), 'abcdef', 151, 150, 2]) out.push({ ...structuredClone(good), [k]: v })
+    for (const v of [undefined, null, 'text', '', 1.5, -1, 0, NaN, Infinity, true, {}, [], E.repeat(3), E, 'a' + E, E.repeat(5), E.repeat(6), 'abcdef', 151, 150, 2]) out.push({ ...structuredClone(good), [k]: v })
     const g = structuredClone(good); delete g[k]; out.push(g)
     const h = structuredClone(good); Object.defineProperty(h, k, { get () { return good[k] }, enumerable: true }); out.push(h)
     if (good[k] && typeof good[k] === 'object') for (const k2 of Object.keys(good[k])) for (const v of [undefined, 'q', 3, null, {}]) out.push({ ...structuredClone(good), [k]: { ...good[k], [k2]: v } })
@@ -136,5 +136,6 @@ if (suite.HAVE_SUITE) {
     for (const t of g.tests) { const r = run(m.parse, structuredClone(t.data)); const w = run(ref, structuredClone(t.data)); assert.strictEqual(show(r), show(w), `${dialect} ${g.description} / ${t.description}`); cases++ }
   }
 }
+assert.ok(groups > 0 && cases > 0, `parse compared ${groups} suite groups and ${cases} cases: nothing from the suite`)
 console.log(`ok: parse as the compiled module's on ${groups} suite groups (${hotGroups} with the hot path), ${cases} cases`)
 console.log(`ok: parse answers as the verdict and the copy on ${checked} documents; hot path on ${hot.join(', ')}`)

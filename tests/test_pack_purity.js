@@ -509,4 +509,12 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // closure engines, the prototype read with Object.getPrototypeOf, and why.
 assert.ok(manifest.size <= 854914, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
+// Every module the `./features/*` subpath reaches carries its types:
+// ata-validator/features/groups resolved without them.
+{
+  const fs = require('node:fs');
+  const untyped = fs.readdirSync(path.join(root, 'lib/features')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).filter((n) => !files.includes(`features/${n}.d.ts`));
+  assert.deepStrictEqual(untyped, [], `features without a .d.ts in the pack: ${untyped.join(', ')}`);
+}
+
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

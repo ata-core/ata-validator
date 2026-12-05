@@ -53,7 +53,18 @@ const ENTRY_POINTS = [
     },
   },
   {
+    // The shape every caller builds (validator-core, codegen-engine, aot-impl).
     name: 'compileToJSCombined',
+    build: (schema, map) => compileToJSCombined(schema, VALID_RESULT, map, null, { runtimeShape: true }),
+    verdict: (fn, data) => {
+      const r = fn(data)
+      return r && typeof r === 'object' && typeof r.valid === 'boolean' ? r.valid : null
+    },
+  },
+  {
+    // The default shape no caller builds, held too: it accepted a required
+    // key holding undefined while the shape above refused it.
+    name: 'compileToJSCombined, default shape',
     build: (schema, map) => compileToJSCombined(schema, VALID_RESULT, map),
     verdict: (fn, data) => {
       const r = fn(data)

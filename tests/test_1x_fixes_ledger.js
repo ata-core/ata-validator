@@ -78,7 +78,13 @@ for (const ref of ['master', 'origin/master']) {
   try { git('rev-parse', '--verify', '--quiet', ref + '^{commit}'); base = ref; break } catch {}
 }
 if (base === null) {
-  console.log('test_1x_fixes_ledger: skipped the 1.x commit check, no master ref in this checkout; the ledger itself checked')
+  // Only a shallow clone may go without the ref. release:check runs from a
+  // full checkout (no CI job runs it); a full checkout with no master ref
+  // would pass a release having compared nothing.
+  let shallow = false
+  try { shallow = git('rev-parse', '--is-shallow-repository') === 'true' } catch {}
+  assert.ok(shallow, 'no master or origin/master ref in this full checkout: fetch master (git fetch origin master:master) so the 1.x commits can be checked')
+  console.log('test_1x_fixes_ledger: skipped the 1.x commit check in a shallow clone, no master ref; the ledger itself checked')
 } else {
   const mb = git('merge-base', 'HEAD', base)
   const commits = git('log', '--no-merges', '--format=%H %s', `${mb}..${base}`).split('\n').filter(Boolean)
