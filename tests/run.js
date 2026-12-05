@@ -249,6 +249,7 @@ const FILES = [
   "tests/test_metaschemas_generated.js",
   "tests/test_gate_suite.js",
   "tests/test_closed_hidden_required.js",
+  "tests/test_object_kinds.js",
   "tests/test_lone_surrogate_ref.js",
   "tests/test_assert_format_off.js",
   "tests/test_compiled_plain_order.js",
