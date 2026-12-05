@@ -99,6 +99,21 @@ for (const n of [1, 5, 9, 12]) {
   SHAPES.push({ label: `$ref n=${n} under a hidden name`, n, schema: { $defs: { c: inner }, type: 'object', properties: { r: { $ref: '#/$defs/c' } }, required: ['r'] }, at: (d) => hideAt({ r: d }, 'r'), ref: (o) => isObj(o) && Object.hasOwn(o, 'r') && closedOk(o.r, n, 'ap'), remove: (o) => removeIn(o.r, n, 'ap') })
 }
 
+// dependentRequired and dependentSchemas beside a closed all-required object.
+// Both look their trigger up by name, so a hidden trigger is there, and a
+// trigger holding undefined is absent, as `required` reads it (1.x b304447).
+// An enumerable key holding undefined is still a key additionalProperties
+// enumerates.
+const present = (d, k) => Object.hasOwn(d, k) && d[k] !== undefined
+for (const n of [1, 2, 7, 9, 12]) {
+  const dr = closed(n); dr.dependentRequired = { p0: ['p' + (n - 1)], zz: ['p0'] }
+  SHAPES.push({ label: `ap n=${n} dependentRequired`, n, schema: dr, at: (d) => d, ref: (d) => closedOk(d, n, 'ap'), remove: (d) => removeIn(d, n, 'ap') })
+  const ds = closed(n); ds.dependentSchemas = { zz: { required: ['qq'] }, p0: { properties: { p0: { minimum: 0 } } } }
+  SHAPES.push({ label: `ap n=${n} dependentSchemas`, n, schema: ds, at: (d) => d, ref: (d) => closedOk(d, n, 'ap') && !present(d, 'zz') && d.p0 >= 0, remove: (d) => removeIn(d, n, 'ap') })
+  const dsn = { type: 'object', properties: { a: ds, b: { type: 'integer' } }, required: ['a', 'b'], additionalProperties: false }
+  SHAPES.push({ label: `ap n=${n} dependentSchemas nested`, n, schema: dsn, at: (d) => ({ a: d, b: 1 }), ref: (o) => isObj(o) && Object.keys(o).every((k) => k === 'a' || k === 'b') && closedOk(o.a, n, 'ap') && !present(o.a, 'zz') && o.a.p0 >= 0, remove: (o) => removeIn(o.a, n, 'ap') })
+}
+
 function okDoc (n) { const d = {}; for (const k of names(n)) d[k] = 1; return d }
 function isObj (d) { return typeof d === 'object' && d !== null && !Array.isArray(d) }
 // The closed object under the rule: each required name its own property (by
@@ -161,6 +176,15 @@ const KINDS = {
   // Rejected: an inherited name is absent.
   'inherited required, no extra': (n) => { const own = okDoc(n); delete own.p0; return Object.assign(Object.create({ p0: 1 }), own) },
   'plain extra': (n) => Object.assign(okDoc(n), { zz: 1 }),
+  // Keys holding undefined. A required name holding one is absent; an
+  // undeclared one is a key additionalProperties enumerates; a hidden one is
+  // neither enumerated nor present.
+  'required holding undefined': (n) => Object.assign(okDoc(n), { p0: undefined }),
+  'hidden required holding undefined': (n) => { const d = okDoc(n); delete d.p0; return Object.defineProperty(d, 'p0', { value: undefined, enumerable: false }) },
+  'hidden writable required holding undefined': (n) => { const d = okDoc(n); delete d.p0; return Object.defineProperty(d, 'p0', { value: undefined, enumerable: false, writable: true, configurable: true }) },
+  'extra holding undefined': (n) => Object.assign(okDoc(n), { zz: undefined }),
+  'hidden extra holding undefined': (n) => Object.defineProperty(okDoc(n), 'zz', { value: undefined, enumerable: false }),
+  'hidden required + extra holding undefined': (n) => { const d = okDoc(n); delete d.p0; d.zz = undefined; return hide(d, 'p0') },
 }
 
 // ---- paths -----------------------------------------------------------------
@@ -232,13 +256,20 @@ function defaultsCheck () {
       for (const [s, at, inner] of [[schema, (d) => d, (o) => o], [wrapped, under, (o) => o.a]]) {
       for (const opts of [{ useDefaults: true }, { useDefaults: true, removeAdditional: true }, { useDefaults: true, engine: 'interpreter' }, { useDefaults: true, removeAdditional: true, engine: 'interpreter' }]) {
         const v = new Validator(s, opts)
-        for (const kname of ['hidden required, no extra', 'hidden required + extra', 'hidden getter + extra', 'hidden getter, no extra', 'hidden required + hidden extra']) {
+        for (const kname of ['hidden required, no extra', 'hidden required + extra', 'hidden getter + extra', 'hidden getter, no extra', 'hidden required + hidden extra', 'required holding undefined', 'extra holding undefined']) {
           for (let r = 0; r < 3; r++) {
             const d = at(KINDS[kname](n))
             const exp = at(KINDS[kname](n))
             if (opts.removeAdditional) removeIn(inner(exp), n, how)
-            const want = closedOk(inner(exp), n, how) && sig(exp)
-            const got = v.isValidObject(d) && sig(d)
+            // useDefaults fills a key holding undefined (1.x 251a31a). A
+            // hidden name holding undefined is not among these kinds: the
+            // fill passes write it, and whether they should is not settled.
+            for (const k of names(n)) { const p = Object.getOwnPropertyDescriptor(inner(exp), k); if (p && p.enumerable && 'value' in p && p.value === undefined) inner(exp)[k] = 7 }
+            // The hidden p0 is held as it was whatever the verdict.
+            const hid = (o) => { const p = Object.getOwnPropertyDescriptor(inner(o), 'p0'); return p && !p.enumerable ? '|' + sig(Object.defineProperty({}, 'p0', p)) : '' }
+            const want = (closedOk(inner(exp), n, how) && sig(exp)) + hid(exp)
+            let got
+            try { got = (v.isValidObject(d) && sig(d)) + hid(d) } catch (e) { got = 'threw: ' + String(e && e.message).slice(0, 80) }
             checks++
             if (got !== want) bad.push(`defaults ${JSON.stringify(opts)} | ${how} n=${n}${s === wrapped ? ' under a hidden name' : ''} | ${kname}: want ${want}, got ${got}`)
           }

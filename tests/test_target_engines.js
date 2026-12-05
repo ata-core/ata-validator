@@ -94,6 +94,15 @@ const formOf = (e) => { setTargetEngine(e); try { return toStandaloneModule(new 
 assert.ok(/for\(var _k in d\)if\(_k!=="a"&&_k!=="b"&&\(_pk\d+\|\|_hop\.call\(d,_k\)\)\)return false/.test(formOf('v8')), formOf('v8'))
 assert.ok(/if\(Object\.getOwnPropertyNames\(d\)\.length!==2&&!_xk\(d,\["a","b"\]\)\)return false/.test(formOf('jsc')), formOf('jsc'))
 assert.ok(/const _ks\d+=Object\.keys\(d\);if\(_ks\d+\.length!==2\|\|!\(_ks\d+\[0\]==="a"&&_ks\d+\[1\]==="b"\)\)\{.*if\(!_hall\(d,\["a","b"\]\)\)return false\}\}/.test(formOf('jsc-aot')), formOf('jsc-aot'))
+// The same forms with dependentRequired and dependentSchemas beside the
+// closed object: those keywords read their trigger by name and do not move
+// the key check off the walk.
+for (const extra of [{ dependentRequired: { a: ['b'], zz: ['a'] } }, { dependentSchemas: { zz: { required: ['qq'] } } }]) {
+  const formWith = (e) => { setTargetEngine(e); try { return toStandaloneModule(new Validator({ ...closedSchema(), ...extra }, {}), { format: 'esm' }) } finally { setTargetEngine(prev) } }
+  assert.ok(/for\(var _k in d\)if\(_k!=="a"&&_k!=="b"/.test(formWith('v8')), formWith('v8'))
+  assert.ok(/Object\.getOwnPropertyNames\(d\)\.length!==2&&!_xk\(d,\["a","b"\]\)/.test(formWith('jsc')), formWith('jsc'))
+  assert.ok(/const _ks\d+=Object\.keys\(d\);if\(_ks\d+\.length!==2/.test(formWith('jsc-aot')), formWith('jsc-aot'))
+}
 
 // One validator (and one schema object, which `new Validator(schema)` maps to
 // the same validator) written for each engine in turn, in every order: each
