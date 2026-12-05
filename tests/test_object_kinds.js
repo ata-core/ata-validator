@@ -251,7 +251,13 @@ function casesFor (shape) {
 // reads for names it does not own is found only by an own-property test at
 // every name, and an array hole read through a polluted Array.prototype only
 // by one at every element; both wait for a ruling on what exactness may cost.
-const KNOWN = new Set(['proxy answering reads for names it does not own', 'proxy answering a read for one name it does not own', 'polluted Array.prototype index, array hole'])
+// An own data property named __proto__ holding Object.prototype, put there
+// with defineProperty over a prototype that carries the names, passes the
+// prototype test the generated code reads through the __proto__ accessor;
+// Object.getPrototypeOf would see through it and cost a call per object (6 to
+// 7 ns a level on Node 24, the accessor is inlined). JSON text cannot make it:
+// an own __proto__ from JSON.parse holds a parsed value, never Object.prototype.
+const KNOWN = new Set(['proxy answering reads for names it does not own', 'proxy answering a read for one name it does not own', 'polluted Array.prototype index, array hole', 'own __proto__ by defineProperty, prototype with the name'])
 // A default written where the prototype holds an accessor of that name with
 // no setter: the engines assign, which throws or is refused, where the rule
 // would write an own property. Counted apart; never a wrong accept.
@@ -396,6 +402,29 @@ async function main () {
             else if (!got && wantOk) bump(ename, c.kind, 'wr', where, shape)
             else if (wantSig !== gotSig) bump(ename, c.kind, 'wf', `${where}: want ${wantSig}, got ${gotSig}`, shape)
           }
+        }
+      }
+    }
+  }
+  // Optimized code: each entry answers a plain object many times, then
+  // Object.prototype is polluted with a name the document lacks. A test the
+  // optimizing compiler folds from the prototype's shape must be undone when
+  // the shape changes.
+  {
+    const shape = SHAPES.find((x) => x.label === 'open n=3 nested')
+    for (const [ename, mk] of Object.entries(E)) {
+      let p
+      try { p = await mk(structuredClone(shape.schema)) } catch { continue }
+      if (!p) continue
+      for (const [m, f] of Object.entries(p).filter(([, f]) => typeof f === 'function')) {
+        const docs = Array.from({ length: 8 }, () => shape.at(shape.ok()))
+        try { for (let i = 0; i < 30000; i++) f(docs[i & 7]) } catch {}
+        for (const how of ['data', 'hidden', 'getter']) {
+          const undo = pollute(['OP', 'p1', how, 1])
+          let got
+          try { got = f(shape.at(without(shape.ok(), 'p1'))) } catch (e) { got = 'threw' } finally { undo() }
+          checks++
+          if (got === true) bump(ename, `optimized, then polluted Object.prototype (${how})`, 'wa', `${shape.label} ${m}`)
         }
       }
     }
