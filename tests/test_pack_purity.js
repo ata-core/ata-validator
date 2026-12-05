@@ -501,6 +501,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // dependentRequired and dependentSchemas reading a key holding undefined as
 // required does, with DURATION_RE exported once, 435; useDefaults filling
 // such a key, 236; the ledger check in package.json's release:check, 17.
-assert.ok(manifest.size <= 853872, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 853,932 bytes measured with the closed-object fix merged in: its key walk
+// in lib/js-compiler.js, the closure tree's collecting walk in
+// lib/plan-compiler.js, the per-engine verdict text in lib/aot-impl.js and
+// their documentation.
+assert.ok(manifest.size <= 853932, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

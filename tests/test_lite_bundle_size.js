@@ -368,6 +368,7 @@ const esbuild = require('esbuild')
 // dependentRequired and dependentSchemas read a key holding undefined as
 // required does, 20; useDefaults fills such a key, 4; the three 1.66.1
 // fixes brought before them (tier 0, toOutput), 5.
+// 64508 measured with the closed object's key walk merged in.
 const BUDGET = 64530
 
 const result = esbuild.buildSync({

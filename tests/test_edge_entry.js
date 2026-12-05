@@ -304,6 +304,7 @@ const root = path.resolve(__dirname, '..');
     // and by a sort over a total order past that (lib/unique-items.js);
     // dependentRequired and dependentSchemas read a key holding undefined as
     // required does; useDefaults fills such a key. 630 bytes over 67019.
+    // 67649 measured again with the closed object's key walk merged in.
     assert.ok(size < 67660, `the Workers bundle is ${size} bytes gzipped, over 67660`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
