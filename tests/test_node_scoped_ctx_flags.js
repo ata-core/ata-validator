@@ -166,6 +166,9 @@ function bothEngines (schema, cases, label) {
     // Value expression to its prototype-flag local; withPlain sets an entry
     // for one node and restores the previous one in a finally.
     'plainOf',
+    // Value expression to the property its prototype test reads first; set
+    // and restored by withPlain beside plainOf.
+    'firstKeyOf',
     // The removeAdditional node set, fixed for the whole compile.
     'removeNodes',
     // The combined generator's subtree guards: how much verdict source they
