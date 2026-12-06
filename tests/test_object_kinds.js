@@ -252,12 +252,9 @@ function casesFor (shape) {
 // every name, and an array hole read through a polluted Array.prototype only
 // by one at every element; both wait for a ruling on what exactness may cost.
 // An own data property named __proto__ holding Object.prototype, put there
-// with defineProperty over a prototype that carries the names, passes the
-// prototype test the generated code reads through the __proto__ accessor;
-// Object.getPrototypeOf would see through it and cost a call per object (6 to
-// 7 ns a level on Node 24, the accessor is inlined). JSON text cannot make it:
-// an own __proto__ from JSON.parse holds a parsed value, never Object.prototype.
-const KNOWN = new Set(['proxy answering reads for names it does not own', 'proxy answering a read for one name it does not own', 'polluted Array.prototype index, array hole', 'own __proto__ by defineProperty, prototype with the name'])
+// with defineProperty over a prototype that carries the names, is held: every
+// path reads the prototype with Object.getPrototypeOf, which sees through it.
+const KNOWN = new Set(['proxy answering reads for names it does not own', 'proxy answering a read for one name it does not own', 'polluted Array.prototype index, array hole'])
 // A default written where the prototype holds an accessor of that name with
 // no setter: the engines assign, which throws or is refused, where the rule
 // would write an own property. Counted apart; never a wrong accept.
