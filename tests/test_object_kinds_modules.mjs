@@ -108,6 +108,48 @@ const isPlain = (v) => v && typeof v === 'object' && !Array.isArray(v) && !(v in
 const rekind = (d, f, nested) => { if (!isPlain(d)) return d; if (!nested) return f(d); const k = Object.keys(d).find((k) => isPlain(d[k]) || (Array.isArray(d[k]) && isPlain(d[k][0]))); if (!k) return null; const c = { ...d }; c[k] = Array.isArray(d[k]) ? [f(d[k][0]), ...d[k].slice(1)] : f(d[k]); return c }
 const answer = (f) => (d) => { try { return f(d) } catch (e) { return 'threw: ' + String(e && e.message).slice(0, 60) } }
 
+// ---- throwing getters: reported, not held ----------------------------------
+// A property whose getter throws, always or from its second read on, own or
+// inherited (on the object's prototype), at the root and on the first nested
+// object, on the first and on the last declared name. Each answer gets a fresh
+// object, so a getter that throws on its second read counts this answer's
+// reads only. The modules and the Validator do not agree on these yet (one
+// throws where the other answers), so the differences are reported and do not
+// fail the test until there is a ruling.
+const THROW = () => { throw new Error('getter threw') }
+const secondRead = (v) => { let n = 0; return () => { if (n++) throw new Error('getter threw on a second read'); return v } }
+const without = (o, k) => { const r = { ...o }; delete r[k]; return r }
+const GETTERS = {
+  'own getter throws': (o, k) => Object.defineProperty({ ...o }, k, { get: THROW, enumerable: true, configurable: true }),
+  'own getter throws from its second read': (o, k) => Object.defineProperty({ ...o }, k, { get: secondRead(o[k]), enumerable: true, configurable: true }),
+  'inherited getter throws': (o, k) => Object.assign(Object.create(Object.defineProperty({}, k, { get: THROW, enumerable: true, configurable: true })), without(o, k)),
+  'inherited getter throws from its second read': (o, k) => Object.assign(Object.create(Object.defineProperty({}, k, { get: secondRead(o[k]), enumerable: true, configurable: true })), without(o, k)),
+}
+const placeGetter = (d, kind, nested, which) => {
+  const apply = (o) => { const ks = Object.keys(o); return GETTERS[kind](o, which === 'first' ? ks[0] : ks[ks.length - 1]) }
+  if (!nested) return apply(d)
+  const k = Object.keys(d).find((k) => isPlain(d[k]) || (Array.isArray(d[k]) && isPlain(d[k][0]))); if (!k) return null
+  const c = { ...d }; c[k] = Array.isArray(d[k]) ? [apply(d[k][0]), ...d[k].slice(1)] : apply(d[k]); return c
+}
+function getters () {
+  let total = 0; let differ = 0; const per = {}
+  for (const [name, { schema, docs }] of Object.entries(SETS)) {
+    const eng = new Validator(structuredClone(schema))
+    const fns = Object.entries(build(schema))
+    for (const d of docs) for (const kind of Object.keys(GETTERS)) for (const nested of [false, true]) for (const which of ['first', 'last']) {
+      const mk = () => placeGetter(d, kind, nested, which)
+      if (mk() === null) continue
+      let want; try { want = eng.validate(mk()).valid } catch { want = 'threw' }
+      for (const [form, f] of fns) {
+        total++
+        let got; try { got = f(mk()) } catch { got = 'threw' }
+        if (got !== want) { differ++; const key = `${kind}, ${form}`; per[key] = (per[key] || 0) + 1 }
+      }
+    }
+  }
+  return { total, differ, per }
+}
+
 // ---- run -------------------------------------------------------------------
 
 function run (only) {
@@ -175,5 +217,7 @@ if (process.env.KINDS_POLLUTE) {
     console.error(`FAIL object kinds in modules: ${r.bad} of ${r.total} answers differ on ${Object.keys(KINDS).length} kinds, ${pb} of ${pt} with a polluted Object.prototype`)
     process.exit(1)
   }
+  const g = getters()
+  if (g.differ) console.log(`  not held, awaiting a ruling: throwing getters: ${g.differ} of ${g.total} answers differ from the Validator (${Object.entries(g.per).map(([k, n]) => `${k} ${n}`).join('; ')})`)
   console.log(`ok object kinds in modules: ${r.total} answers on ${Object.keys(KINDS).length} kinds and ${pt} with a polluted Object.prototype, ${Object.keys(FORMS).length} module forms of ${Object.keys(SETS).length} schemas, follow the rule`)
 }
