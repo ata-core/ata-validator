@@ -506,11 +506,11 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // lib/plan-compiler.js, the per-engine verdict text in lib/aot-impl.js and
 // their documentation. 855,802 with the object-kinds fix (Object.prototype
 // asked for a name at the call in the generated code, the modules and the
-// closure engines, and why) and features/groups.d.ts. 857,119 with the
+// closure engines, and why) and features/groups.d.ts. 857,177 with the
 // prototype read through Object.getPrototypeOf after a property read in every
-// path, the names asked once per verdict, the closed walk of its own and
-// their documentation.
-assert.ok(manifest.size <= 857119, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// path, the names asked once per verdict, the closed walk of its own, the
+// parse copy's own test by hasOwnProperty alone and their documentation.
+assert.ok(manifest.size <= 857177, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
