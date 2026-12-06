@@ -98,8 +98,9 @@ let i = 0
 // down for a stretch slows both sides.
 // 3.0 since the prototype is read with Object.getPrototypeOf: the cases above
 // give the combined function's site several object layouts, where the call no
-// longer folds to a constant, and it read 2.45x to 2.58x (1.82x to 1.86x with
-// the __proto__ accessor, which an own data property named __proto__ fools).
+// longer folds to a constant, and it read 2.45x to 2.60x in six runs (1.82x
+// to 1.86x with the __proto__ accessor, which an own data property named
+// __proto__ fools).
 const BUDGET = 3.0
 const combinedValid = () => combined(docs[(i++) % 100]).valid
 const verdictValid = () => verdict(docs[(i++) % 100])
