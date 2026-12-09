@@ -239,6 +239,8 @@ const FILES = [
   "tests/test_kernels_esm_only.js",
   "tests/test_ir_table.mjs",
   "tests/test_ir_closures.mjs",
+  "tests/test_ir_nodes.mjs",
+  "tests/test_ir_nodes_kernel_sync.js",
   "tests/test_ir_pick.mjs",
   "tests/test_ir_defaults_arrays.mjs",
   "tests/test_schema_code_injection_ir.mjs",

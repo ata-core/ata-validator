@@ -1,7 +1,8 @@
 // The IR compiler (lib/ir) against the current engine on generated
 // documents: a seeded generator, schemas that exercise every keyword family
 // ($ref and recursion, $dynamicRef, annotations, branches, defaults), both
-// backends, rich and plain errors, defaults filled and compared. Two known
+// backends and the nodes form (on the schemas it takes, the fields it gives),
+// rich and plain errors, defaults filled and compared. Two known
 // divergences of the current engine are counted apart and bounded:
 // infinite numbers under a union or no type (it skips the numeric bounds),
 // and error order through a URI $ref into another resource (its sort cannot
@@ -13,6 +14,8 @@ const COUNT = Number(process.env.IR_DIFF_COUNT || 1500)
 
 const { compileClosures } = await import('../lib/ir/index.mjs')
 const { compile: compileModule } = await import('./ir-load-module.mjs')
+const { nodeModule } = await import('../lib/ir/nodes.mjs')
+const { loadNodes, kernelFor } = await import('./nodes-load.mjs')
 
 const SCHEMAS = {
   order: {
@@ -215,6 +218,13 @@ const onlyNumericDiffers = (a, b) => {
   for (const [k, e] of kb) if (!ka.has(k) && !NUMERIC.has(e.keyword)) return false
   return true
 }
+// The same for the nodes form, whose errors carry no keyword: an error on
+// one side only is a numeric bound's, by the reference's keyword.
+const onlyNumericByMessage = (a, b) => {
+  const key = (e) => JSON.stringify([e.instancePath, e.message])
+  const kb = new Set((b.errors || []).map(key)); const ka = new Set((a.errors || []).map(key))
+  return (a.errors || []).every((e) => kb.has(key(e)) || NUMERIC.has(e.keyword)) && (b.errors || []).every((e) => ka.has(key(e)) || /^must be (?:[<>]=?|multiple of) /.test(e.message))
+}
 const errKey = (e) => JSON.stringify(Object.keys(e).map((k) => [k, e[k] === undefined ? '<undef>' : (k === 'related' ? '<idx>' : e[k])]))
 const sameSet = (x, y) => x.valid === y.valid && (x.errors || []).length === (y.errors || []).length && JSON.stringify((x.errors || []).map(errKey).sort()) === JSON.stringify((y.errors || []).map(errKey).sort())
 const show = (d) => { try { return JSON.stringify(d) } catch { return String(d) } }
@@ -227,14 +237,24 @@ async function run (backend, { DEFAULTS, PLAIN, COERCE = false, REMOVE = false }
   for (const [name, schema] of Object.entries(SCHEMAS)) {
     const opts = { useDefaults: DEFAULTS, richErrors: !PLAIN, ...(COERCE ? { coerceTypes: true } : {}), ...(REMOVE ? { removeAdditional: true } : {}) }
     const ata = new Validator(schema, opts)
-    const ir = backend === 'closures' ? compileClosures(schema, opts) : await compileModule(schema, opts)
+    // The nodes form takes the schemas it covers, and is held to the fields
+    // it gives: the verdict, each error's instancePath and message, the data.
+    let ir
+    if (backend === 'nodes') {
+      const r = nodeModule(schema, { useDefaults: DEFAULTS })
+      if (r.source === null) continue
+      nodesTook.add(name)
+      const m = loadNodes(r.source, kernelFor(r.flags))
+      ir = { isValid: m.isValid, validate: (d) => { const x = m.validate(d); return { ...x, errors: x.errors.map((e) => ({ instancePath: e.instancePath, message: e.message })) } } }
+    } else ir = backend === 'closures' ? compileClosures(schema, opts) : await compileModule(schema, opts)
+    const narrow = backend === 'nodes' ? (r) => ({ ...r, errors: (r.errors || []).map((e) => ({ instancePath: e.instancePath, message: e.message })) }) : (r) => r
     const docs = [GOOD[name], {}, null, '', 0, false, NaN, [], 'str', 5]
     for (let i = 0; i < COUNT; i++) docs.push(rnd() < 0.5 ? near(GOOD[name]) : rnd() < 0.5 ? obj(0) : value(0))
     for (const d of docs) {
       checked++
       // Each engine gets its own copy: filling defaults changes the document.
       const da = clone(d); const db = clone(d)
-      const ra = ata.validate(da); const rb = ir.validate(db)
+      const raw = ata.validate(da); const ra = narrow(raw); const rb = ir.validate(db)
       // The result's surface as code reads it: `data` is the checked value
       // itself on a valid document and absent otherwise; `valid` and
       // `errors` are there either way (the current engine's errors may be a
@@ -245,7 +265,7 @@ async function run (backend, { DEFAULTS, PLAIN, COERCE = false, REMOVE = false }
       // Known divergence: an infinite number under a union type or no type,
       // where the current engine skips the numeric bounds. Allowed only when
       // every differing error is a numeric bound.
-      const knownDiv = hasInfinite(d) && onlyNumericDiffers(ra, rb)
+      const knownDiv = hasInfinite(d) && (backend === 'nodes' ? onlyNumericByMessage(raw, rb) : onlyNumericDiffers(ra, rb))
       // The verdict on its own.
       if (!knownDiv && ata.isValidObject(clone(d)) !== ir.isValid(clone(d))) { failures++; if (failures <= 3) console.log(`  FAIL ${label} ${name}: verdict differs on ${show(d)}`) }
       if (a === b) continue
@@ -265,11 +285,14 @@ async function run (backend, { DEFAULTS, PLAIN, COERCE = false, REMOVE = false }
   total += failures
 }
 
-for (const backend of ['closures', 'modules']) {
+const nodesTook = new Set()
+for (const backend of ['closures', 'modules', 'nodes']) {
   for (const mode of [{ DEFAULTS: false, PLAIN: false }, { DEFAULTS: false, PLAIN: true }, { DEFAULTS: true, PLAIN: false }, { DEFAULTS: true, PLAIN: false, COERCE: true }, { DEFAULTS: true, PLAIN: false, REMOVE: true }, { DEFAULTS: true, PLAIN: false, COERCE: true, REMOVE: true }]) {
     if (backend === 'modules' && (mode.COERCE || mode.REMOVE)) continue
+    if (backend === 'nodes' && (mode.COERCE || mode.REMOVE || (!mode.PLAIN && !mode.DEFAULTS))) continue
     await run(backend, mode)
   }
 }
+if (nodesTook.size === 0) { console.log('the nodes form took no schema'); process.exit(1) }
 if (total) { console.log(`\n${total} failed`); process.exit(1) }
-console.log('ok: the IR matches the current engine on every generated document, both backends')
+console.log(`ok: the IR matches the current engine on every generated document, both backends, and the nodes form on the ${nodesTook.size} schema(s) it takes`)
