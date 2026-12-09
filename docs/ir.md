@@ -299,12 +299,12 @@ the app's flags and a repeated node named at the best of none, 2, 4 and 8:
 
 | schemas | models | forms |
 |---:|---:|---:|
-| 1 | 1,509 | 1,509 |
-| 10 | 2,867 | 3,165 |
-| 50 | 5,254 | 6,528 |
-| 100 | 7,420 | 9,822 |
-| 250 | 12,647 | 18,211 |
-| 500 | 21,031 | 31,521 |
+| 1 | 1,494 | 1,494 |
+| 10 | 2,851 | 3,150 |
+| 50 | 5,233 | 6,510 |
+| 100 | 7,399 | 9,798 |
+| 250 | 12,625 | 18,191 |
+| 500 | 21,018 | 31,522 |
 
 It is slower per call than a written module, which is why the build plugin
 writes it only for a browser target and only where it makes what a page
@@ -384,7 +384,13 @@ catch.
   cannot place errors in schema order and keeps its own walk order. The IR
   keeps schema order. Two of the SchemaStore documents show it.
 - An infinite number under a union type, or with no type, gets the numeric
-  bounds; the `Validator` skips them there.
+  bounds; the `Validator` skips them there. The nodes form does the same as
+  the other backends, so it can reject such a number where the `Validator`
+  accepts it, never the other way round. A `Validator` instance that has
+  rejected documents and had their errors read was seen to apply the bound
+  as well (`{ minimum: 3 }` under a property, `-Infinity`, after 20 such
+  calls), so on these values the `Validator` does not answer the same way
+  through its life.
 - Patterns run on the platform's RegExp. The `Validator` runs the patterns its
   linear-time engine accepts on that engine, so a pattern that backtracks
   badly costs more here on a hostile input.

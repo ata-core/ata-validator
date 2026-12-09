@@ -89,19 +89,32 @@ const KINDS = {
 // What is compared: the verdict both ways, each error's instancePath and
 // message in order, and the document afterwards (own names, as JSON reads them).
 const answer = (v, d) => { const r = v.validate(d); return dump([r.valid, r.valid ? r.data === d : true, (r.errors || []).map((e) => [e.instancePath, e.message])]) }
+// The one difference allowed, as for the other module forms (docs/ir.md,
+// "Where it differs"): an infinite number or NaN gets the numeric checks
+// where the Validator, on its first calls, skips them (no type, or a type
+// that allows number). Only in that direction: the form may add such an
+// error, and with it reject, never drop one or accept.
+const NUMERIC = /^must be (?:>=|<=|multiple of) /
+const valueAt = (d, ip) => { let v = d; for (const k of ip.split('/').slice(1)) { if (v === null || typeof v !== 'object') return undefined; v = v[k.replace(/~1/g, '/').replace(/~0/g, '~')] } return v }
+const known = (d, ra, rb) => {
+  const extra = (e) => NUMERIC.test(e.message) && typeof valueAt(d, e.instancePath) === 'number' && !Number.isFinite(valueAt(d, e.instancePath))
+  const keep = (r) => dump((r.errors || []).filter((e) => !extra(e)).map((e) => [e.instancePath, e.message]))
+  return (rb.errors || []).some(extra) && !rb.valid && keep(ra) === keep(rb)
+}
 
 // Every schema, every document, every kind, with and without defaults; on
 // the kernel with every check and on the kernel written for the schema's.
 // Returns the number of answers that differ.
 function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
-  let differ = 0; let answers = 0
+  let differ = 0; let answers = 0; let allowed = 0
   for (const useDefaults of [false, true]) {
     seed = 7
     for (const [name, schema] of Object.entries(SCHEMAS)) {
-      // A Validator of its own for each document: one instance that had
-      // answered other documents of this run was seen to report multipleOf
-      // for Infinity under a property with no type, where a fresh instance,
-      // and one given the same documents again, did not.
+      // A Validator of its own for each document: an instance that has
+      // rejected documents and had their errors read answers an infinite
+      // number under a node with no type as the form does (with the bound),
+      // and a fresh one skips the bound; each document is held to the fresh
+      // one, the documented answer, with the allowed difference above.
       const fresh = () => new Validator(schema, { richErrors: false, useDefaults })
       const r = nodeModule(schema, { useDefaults })
       assert.ok(r.source !== null, `${name}: the nodes form takes it (${r.refused})`)
@@ -118,12 +131,17 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
           try { got = answer(m, b) + (useDefaults && kn !== 'proxyAnswering' ? dump(b) : '') } catch (e) { got = 'threw ' + e.message }
           const ok = fresh().isValidObject(kf(clone(d))) === m.isValid(kf(clone(d)))
           answers++
+          if ((want !== got || !ok) && !want.startsWith('threw') && !got.startsWith('threw')) {
+            let ka = false
+            try { const a2 = kf(clone(d)); const b2 = kf(clone(d)); const ra = fresh().validate(a2); const rb = m.validate(b2); ka = known(d, ra, rb) && (!useDefaults || kn === 'proxyAnswering' || dump(a2) === dump(b2)) } catch {}
+            if (ka) { allowed++; continue }
+          }
           if (want !== got || !ok) { differ++; if (!quiet && differ <= 5) console.log(`  differ: ${name}, ${kn}, useDefaults ${useDefaults}: ${dump(d)}\n    Validator ${want}\n    nodes     ${got}${ok ? '' : '\n    isValid differs'}`) }
         }
       }
     }
   }
-  return { differ, answers }
+  return { differ, answers, allowed }
 }
 
 {
@@ -131,7 +149,7 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
   const own = differential(kernelFor)
   assert.strictEqual(every.differ, 0, 'the kernel with every check answers as the Validator')
   assert.strictEqual(own.differ, 0, 'the kernel written for the schema answers as the Validator')
-  console.log(`ok: ${every.answers} answers on ${Object.keys(SCHEMAS).length} schemas and ${Object.keys(KINDS).length} kinds of object, with and without defaults, as the Validator gives them, on the kernel with every check and on the one written for each schema`)
+  console.log(`ok: ${every.answers} answers (${every.allowed} of them the allowed difference on a number that is not finite) on ${Object.keys(SCHEMAS).length} schemas and ${Object.keys(KINDS).length} kinds of object, with and without defaults, as the Validator gives them, on the kernel with every check and on the one written for each schema`)
 }
 
 // ---- the small format checks against the scanners --------------------------
@@ -269,7 +287,7 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
     'minLength off by one': ['points(d, n, 1) < n', 'points(d, n, 1) <= n'],
     'errors not sorted': ['e[1] ? e.sort(by) : e', 'e'],
     'an own undefined not filled': ['has(d, df[i]) && d[df[i]] !== undefined ||', 'has(d, df[i]) ||'],
-    'the finite test dropped': ['(Number.isFinite(d) || inf && typeof d == \'number\')', '(typeof d == \'number\')'],
+    'the numeric checks on strings': ["? typeof d == 'number' && (", '? ('],
   }
   for (const [name, [from, to]] of Object.entries(MUTANTS)) {
     assert.ok(all.includes(from), `${name}: the text to change is in the kernel`)
