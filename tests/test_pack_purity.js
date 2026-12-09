@@ -510,7 +510,12 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // prototype read through Object.getPrototypeOf after a property read in every
 // path, the names asked once per verdict, the closed walk of its own, the
 // parse copy's own test by hasOwnProperty alone and their documentation.
-assert.ok(manifest.size <= 857177, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 867,798 bytes with the nodes form (10,621 more): its kernel
+// (lib/kernels/nodes.mjs), the kernel as text for a page's flags
+// (lib/ir/nodes-kernel.mjs, generated), its writer (lib/ir/nodes.mjs), their
+// types in lib/ir/index.d.ts, the `ata-validator/nodes` export and verify's
+// comparison on the fields a module gives (lib/verify.js).
+assert.ok(manifest.size <= 867798, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
