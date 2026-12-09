@@ -4,8 +4,8 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.0 at commit `d24cad7`. Node v25.2.1 on darwin-arm64.
-- Gate: 30 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.0 at commit `10a40ba`. Node v25.2.1 on darwin-arm64.
+- Gate: 33 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - Native engine: not loaded. @ata-validator/native-darwin-arm64 reports version 1.65.0, and the package refuses an engine whose version is not its own (2.0.0-rc.0). The native paths did not run, and nothing below reports them as passing.
@@ -16,7 +16,7 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 `scripts/gate.js` builds each schema through every path the package answers by and compares each path with `new Validator(schema)`, default options, or the options a path is the counterpart of (plain errors, no default filling). For every document it compares:
 
 - the verdict of `validate()` and of the boolean check;
-- the error fields the path promises, in order where it promises order (`rich`: every field of a Validator error; `module`: code, keyword, instancePath, schemaPath, params, message, docUrl; `plain`: keyword, instancePath, schemaPath, params, message, and no other keys);
+- the error fields the path promises, in order where it promises order (`rich`: every field of a Validator error; `module`: code, keyword, instancePath, schemaPath, params, message, docUrl; `plain`: keyword, instancePath, schemaPath, params, message, and no other keys; `nodes`: instancePath and message, which is all the nodes form gives);
 - the document afterwards, where the path fills defaults itself.
 
 A path may decline a schema. A declined schema is counted and not compared: that path refuses to build it, and the Validator answers it instead. Two differences are allowed and counted apart. A module that cannot build error detail reports the single error ATA9000 ("allowed as ATA9000"). A path that promises the errors but not their order is compared without order ("other order, none promised"). An entry under "known" is listed in `scripts/gate.js` with its reason, below.
@@ -68,6 +68,9 @@ The suite checkout is at the commit this tree pins.
 | ir table, plain errors | plain | yes | 1685 | 260 | 23504 | 0 | 0 | 0 | 0 | 0 |
 | ir plan as JSON | rich | yes | 1644 | 301 | 22971 | 0 | 0 | 0 | 0 | 0 |
 | ir closure module | plain | yes | 753 | 1192 | 12417 | 0 | 0 | 0 | 0 | 0 |
+| nodes | nodes | yes | 750 | 1195 | 12218 | 0 | 0 | 0 | 0 | 0 |
+| nodes, kernel for the schema's checks | nodes | yes | 750 | 1195 | 12218 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 756 | 1189 | 12302 | 0 | 0 | 0 | 0 | 0 |
 
 ## Paths, SchemaStore
 
@@ -105,6 +108,9 @@ The suite checkout is at the commit this tree pins.
 | ir table, plain errors | plain | yes | 442 | 50 | 13092 | 0 | 0 | 0 | 0 | 0 |
 | ir plan as JSON | rich | yes | 358 | 134 | 10364 | 0 | 0 | 0 | 0 | 0 |
 | ir closure module | plain | yes | 34 | 458 | 724 | 0 | 0 | 0 | 0 | 0 |
+| nodes | nodes | yes | 18 | 474 | 320 | 0 | 0 | 0 | 0 | 0 |
+| nodes, kernel for the schema's checks | nodes | yes | 18 | 474 | 320 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 21 | 471 | 368 | 0 | 0 | 0 | 0 | 0 |
 
 ## Differences
 
@@ -213,7 +219,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `d24cad7`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `10a40ba`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -232,7 +238,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "d24cad77bea671a72136357afea279c60f9cc500",
+  "commit": "10a40bad541acfc5a95fc6f43b3752521053153f",
   "version": "2.0.0-rc.0",
   "uncommitted": []
  },
@@ -752,6 +758,54 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "taken": 753,
      "declined": 1192,
      "docs": 12417,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 750,
+     "declined": 1195,
+     "docs": 12218,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, kernel for the schema's checks",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 750,
+     "declined": 1195,
+     "docs": 12218,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, no defaults",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 756,
+     "declined": 1189,
+     "docs": 12302,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -1395,6 +1449,54 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "taken": 34,
      "declined": 458,
      "docs": 724,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 18,
+     "declined": 474,
+     "docs": 320,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, kernel for the schema's checks",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 18,
+     "declined": 474,
+     "docs": 320,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, no defaults",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 21,
+     "declined": 471,
+     "docs": 368,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
