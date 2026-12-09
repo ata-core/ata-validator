@@ -75,6 +75,6 @@ listed in docs/ir.md.
 
 ## Platform support
 
-Native prebuilds ship as `@ata-validator/native-*` optional packages for linux x64/arm64 (glibc and musl), macOS arm64, and windows x64. Every other platform runs the pure-JS engine. The core package contains no binaries.
+Native prebuilds ship as `@ata-validator/native-*` packages for linux x64/arm64 (glibc and musl), macOS arm64 and x64, and windows x64. From 2.0 they are an opt-in: `npm install @ata-validator/native` installs the one for the platform, and nothing installs them by default. Every other platform, and every install without the opt-in, runs the pure-JS engine. The core package contains no binaries.
 
 Node.js 20 or newer is required as of 1.0.0.

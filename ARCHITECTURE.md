@@ -162,10 +162,14 @@ flowchart TD
   `isValid(Buffer)`, `countValid`, `isValidParallel` and `validateAndParse`.
   `lib/buffer-gate.js` routes the shapes the native walker gets wrong back
   through `validate()`.
-  Loaded via `lib/native-load.js`, which resolves the per-platform
-  `@ata-validator/native-*` optional package (falling back to a local dev build);
-  absent native, the buffer/batch methods throw and everything else keeps working
-  on JS.
+  Nothing installs it by default from 2.0; a user opts in with
+  `npm install @ata-validator/native`. Loaded via `lib/native-load.js`, which
+  looks for that package (its resolver loads the platform package it depends
+  on), then for an `@ata-validator/native-*` platform package installed
+  directly, then for a local dev build, and refuses any of them whose version
+  is not the package's own. Absent native, the buffer/batch methods answer
+  through the JS engine (they throw only where there is no `Buffer`) and
+  everything else works the same.
 
 ### Generated code stays small enough to optimize
 
@@ -379,17 +383,23 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  IDX["index.js"] -->|native-load.js| PKG["@ata-validator/native-&lt;platform&gt;<br/>(optional package, 6 platforms)"]
+  IDX["index.js"] -->|native-load.js| META["@ata-validator/native<br/>(opt-in, no binary)"]
+  META --> PKG["@ata-validator/native-&lt;platform&gt;<br/>(optional dependency of the opt-in, 7 platforms)"]
+  IDX -.->|installed directly, or a local build| PKG
   PKG --> ADDON["native addon (.node)"]
   ADDON --> NAPI["binding/ata_napi.cpp"]
   NAPI --> CORE["src/ata.cpp + src/ata_c.cpp"]
   CORE --> SIMD["deps/simdjson"]
 ```
 
-The native addon is optional and only required for the buffer and batch APIs.
-Prebuilt binaries ship for the supported platforms, so installation does not
-require a local toolchain. When the addon is unavailable, ata transparently
-runs the JS path.
+The native addon is optional and speeds up only the buffer and batch APIs and
+JSON text of 8 KB or more. From 2.0 it is an opt-in: `ata-validator` names
+`@ata-validator/native` as an optional peer at exactly its own version, so
+nothing installs it by default and a package manager reports a mismatched
+pair. The opt-in package holds no binary; it depends on the seven platform
+packages as optional dependencies, and the package manager installs the one
+that fits, so installation does not require a local toolchain. When the
+addon is unavailable, ata runs the JS path.
 
 ## Module reference
 
