@@ -5,6 +5,10 @@ Workers or edge bundle. Code that runs in Node keeps its imports; the one
 change there is that a `default` is filled in only under `useDefaults: true`
 ([Defaults](#defaults)).
 
+2.0.0-rc.0 is a release candidate under the `next` dist-tag:
+`npm install ata-validator@next`. A plain `npm install ata-validator` still
+installs 1.66.1, the `latest` tag.
+
 ## Who has to change something
 
 | How the package is loaded | What it resolves to in 2.0 | Change needed |
@@ -34,7 +38,7 @@ import. Run here in Node and through esbuild; Bun and Deno resolve the same
 file by the export map and were not run.
 
 Nothing in the package depends on the `imports` field of `package.json`.
-2.0.0-rc.0 reached three platform files through it (`#idna`,
+An earlier 2.0 build, never published, reached three platform files through it (`#idna`,
 `#native-message`, `#native-codes`), and a resolver that does not read that
 field could not load the package at all, the Node entry included. The field
 is gone: the entries hand the core its platform files, and the 2.0 files
@@ -314,7 +318,7 @@ so accepted every string. 2.0 does not answer without the check:
   that itself holds `"format": "idn-hostname"` refuses the schema too.
 - The import can come after the first validator. One that was refused before
   it is built on its first call after it, and one built on a plain `hostname`
-  checks `xn--` names from then on. In 2.0.0-rc.0 the first look was kept, so
+  checks `xn--` names from then on. In an earlier, unpublished 2.0 build the first look was kept, so
   a module that checked a hostname while it loaded, ahead of the import in
   another module, left the page without the checks.
 

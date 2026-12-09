@@ -65,7 +65,7 @@ and 1.007.
 | `validate` | 4,785 | 4,810 (1.005) | 8,361 (1.747) | 9,690 (2.025) | 8,378 (1.751) |
 
 A Worker isolate's first answers now cost what a page's do. The table was
-measured on 2.0.0-rc.0, when the bundle was 26,848 B. On the 26,838 B bundle
+measured on an earlier, unpublished 2.0 build, when the bundle was 26,848 B. On the 26,838 B bundle
 the three builds are one file, and 60 rounds of the same method (load average
 4.8 to 5.1) read 4,586 and 4,536 µs for two runs of it against 4,527 for the
 earlier bundle, whose own second run read 4,536; the verdict-core entry read

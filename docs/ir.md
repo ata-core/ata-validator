@@ -70,9 +70,9 @@ errors, can pass `only` and get a module of that one export:
   (460 bytes on Node 24 and 25), it is written to fit: the required names are tested by one
   call over a list, and `Object.prototype` and the tests of a closed object's
   names are module constants. Bundled without minifying, a seven-property
-  object with a nested one is 304 bytes of bytecode and 438 with both closed,
+  object with a nested one is 301 bytes of bytecode and 349 with both closed,
   where it was 520 and 755 (`tests/test_ir_verdict_inline.mjs` holds the
-  module as written, 316 and 458, under the limit). `verdict: true` keeps both exports
+  module as written, 313 and 365, under the limit). `verdict: true` keeps both exports
   and none of these forms, and `only: 'validate'` is written without them.
 - `only: 'validate'` writes `validate` alone. Where the module is one
   procedure with plain errors and paths known when it is written, that
@@ -95,17 +95,21 @@ errors, can pass `only` and get a module of that one export:
 - `fields`, with plain errors, keeps only the listed fields of each error
   (`['message']` for a page that shows the messages and reads nothing else).
 
-Without `only` and `fields` the module is the text earlier versions wrote.
-On a login form (two strings, an email format and two
-`minLength`), plain errors, `smallFormats`, no defaults, bundled and minified
-with esbuild 0.28.2 and gzipped at level 9:
+Without `only` and `fields` the module exports both `isValid` and
+`validate`, as earlier versions wrote it. On a login form (two strings, an email
+format and two `minLength`), plain errors, `smallFormats`, no defaults, a
+page that imports the one export it calls, bundled and minified with esbuild
+0.28.2 and gzipped at level 9:
 
-| page | before | `only` |
+| page | without `only` | `only` |
 |---|---:|---:|
-| `validate`, email format | 1,288 B | 1,071 B |
-| `validate`, no format | 728 B | 706 B |
-| `isValid` (before: `verdict: true`), email format | 905 B | 661 B |
-| `isValid` (before: `verdict: true`), no format | 397 B | 336 B |
+| `validate`, email format | 1,047 B | 1,020 B |
+| `validate`, no format | 676 B | 652 B |
+| `isValid` (without `only`: `verdict: true`), email format | 728 B | 659 B |
+| `isValid` (without `only`: `verdict: true`), no format | 396 B | 327 B |
+
+The module bundled on its own, which keeps its export names, is 2 to 4 B
+larger in the `only` column: 1,022, 654, 661 and 331 B.
 
 A schema with `errorMessage` is written too: the message an error takes is
 chosen when the module is written, from the error's schemaPath, as
@@ -113,7 +117,7 @@ chosen when the module is written, from the error's schemaPath, as
 the message and not the schema. That needs every schemaPath known then: an
 error of a procedure reached through a `$ref`, or of a branch of `anyOf` or
 `oneOf`, refuses the schema with an `ir:` error. The login form with its four
-messages as `errorMessage` is 1,113 B as a `validate` page, 960 B with
+messages as `errorMessage` is 1,062 B as a `validate` page, 910 B with
 `fields: ['message']`.
 
 ### parse

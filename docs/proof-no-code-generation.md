@@ -64,10 +64,14 @@ slower than on the JIT. That is the whole case for `ata build` in one row.
 
 Two things the compiler's `--explain` report taught the emitter (ata 1.61.0):
 the `__proto__` plain-object test and a `for...in` walk over an object's keys
-are slow paths under it and the cheaper forms on V8, so the generated code now
-takes one form per target engine, `ata build --target bun` for JavaScriptCore.
-On a ten-item order with closed objects that is 227 against 108 ns under the
-compiler and 65 against 53 on Bun's JIT; the module Node gets is unchanged.
+are slow paths under it and were the cheaper forms on V8, so the generated
+code took one form per target engine, `ata build --target bun` for
+JavaScriptCore. On a ten-item order with closed objects that was 227 against
+108 ns under the compiler and 65 against 53 on Bun's JIT, with the module Node
+gets unchanged. The key walk still takes one form per engine. The prototype
+read does not since 2.0: every target reads it with `Object.getPrototypeOf`,
+because an own property named `__proto__` fools the accessor. These figures
+were not measured again after that change.
 
 `ata build --target bun` also writes the schema as a TypeScript type beside
 the module, with `parse(text)` declaring that type where it parses and the
