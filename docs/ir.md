@@ -235,6 +235,85 @@ Anything else (a reference, `anyOf`, a default to fill, rich errors) returns
 `tests/test_ir_closures.mjs` holds every module it writes to the module
 writer's answers on the official suite and on generated forms.
 
+### The nodes form
+
+`nodeModule(schema, options)` writes the schema as data: a line of calls to
+one kernel (`lib/kernels/nodes.mjs`, the export `ata-validator/nodes`) that
+build one closure per schema node when the module loads. A page carries the
+kernel once and each schema as about what its schema weighs, so a bundle of
+many schemas stays small. `nodesKernel(flags)` writes the kernel with only
+the checks the page's schemas use; `nodeModule` returns those flags.
+
+```js
+import { nodeModule, nodesKernel } from 'ata-validator/ir'
+
+const { source, flags } = nodeModule(schema, { useDefaults: true, kernel: './ata-nodes.mjs' })
+// import {O,R,V} from "./ata-nodes.mjs"
+// import {fmt_email_s} from "ata-validator/kernels"
+// const S0=R(O({email:V([0,1,4,[fmt_email_s,"email"]]),password:V([0,1,1,8])},3))
+// export const validate=S0.validate,isValid=(d)=>validate(d).valid
+const kernel = nodesKernel(flags) // the text of ./ata-nodes.mjs
+```
+
+What a nodes module gives is less than a written module, and it is said
+here rather than left to be found: `validate(data)` returns `valid`, `data`
+on a valid document, and `errors`, where each error has the `instancePath`
+and the `message` the `Validator` with `richErrors: false` gives, in the same
+order. It has no `keyword`, `schemaPath`, `params`, `code` or other rich
+field, and an `anyOf` error has no `branchErrors`. An error also carries
+`k`, its place in the schema, which the module sorts by. `isValid(data)` is
+`validate(data).valid`. A default is filled before the checks under
+`useDefaults: true`, in the places and cases the `Validator` fills it. A
+caller that reads another error field passes `fields` with it, and the
+schema is refused at build time, so it gets a written module and never a
+poorer error.
+
+It covers type, properties, required, items, minItems, maxItems, minLength,
+maxLength, pattern, format, minimum, maximum, multipleOf, enum of
+primitives, not, anyOf on its own, a `default` that is a primitive and
+`errorMessage` on a node of value checks. `uuid` and `date-time` have small
+checks of their own in the kernel, held to the scanners' answers; `email`
+and `uri` are the small checks of `smallFormats`. Anything else returns
+`{ source: null, refused }` with the reason, for example
+`keyword additionalProperties beside properties or required`,
+`anyOf beside other keywords`, `a pattern that needs the linear engine` or
+`error field params: a nodes module gives each error's instancePath and
+message only`. A schema with nothing to check is written as a node that
+accepts, never as an empty module. On the official suite the form takes
+750 of 1,945 schemas in six dialects and on SchemaStore 18 of 492; the
+reasons are listed by `node scripts/gate.js`.
+
+A property is present as the `Validator` sees it: an own property, enumerable
+or not, whose value is not `undefined`. The value is read first and a defined
+one is asked `Object.hasOwn`, so an inherited value counts as absent and an
+inherited getter runs, as it does in the `Validator`. A defined value that is
+not own counts only where the object's prototype is `Object.prototype` and
+that lacks the name, which is a proxy that answers reads for names it does not
+own, and the `Validator` takes it there too. `tests/test_object_kinds_modules.mjs`
+holds the form to the `Validator` on 24 kinds of object and a polluted
+`Object.prototype`, as every other module form.
+
+Bytes, gzipped, of a bundle of the synthetic models and forms apps (esbuild,
+minified, ESM, production condition, gzip level 6), the kernel written for
+the app's flags and a repeated node named at the best of none, 2, 4 and 8:
+
+| schemas | models | forms |
+|---:|---:|---:|
+| 1 | 1,509 | 1,509 |
+| 10 | 2,867 | 3,165 |
+| 50 | 5,254 | 6,528 |
+| 100 | 7,420 | 9,822 |
+| 250 | 12,647 | 18,211 |
+| 500 | 21,031 | 31,521 |
+
+It is slower per call than a written module, which is why the build plugin
+writes it only for a browser target and only where it makes what a page
+loads smaller (`@ata-project/unplugin`, option `prefer`).
+
+`nodeChunk(schemas, { hoist })` writes several schemas in one text: a schema
+of the set inside another is its variable, never a copy, and with `hoist` a
+node written that many times is written once and named.
+
 ### Choosing a backend
 
 `pickModules(schemas, options, size)` chooses for a whole application: it
@@ -271,6 +350,9 @@ module is written (behind a `$ref`, in a branch of `anyOf` or `oneOf`),
 scope. Both refuse `coerceTypes` or `removeAdditional` together with a
 reference to a meta-schema.
 
+`nodeModule` does not throw: it returns `{ source: null, refused }`, the
+reason a sentence that names the keyword, option or error field.
+
 ## How it is checked
 
 Both backends give the same verdicts and the same errors as the `Validator`,
@@ -284,6 +366,17 @@ every field in order, rich and plain:
   `tests/test_ir_differential.mjs` and `tests/test_ir_closure_features.mjs`;
 - a minified browser bundle of the closures against the unbundled ones,
   `tests/test_ir_minified.mjs`.
+
+The nodes form is held to the `Validator` with plain errors on the fields it
+gives (the verdict, the document afterwards, each error's instancePath and
+message in order): three paths of `scripts/gate.js` (the kernel with every
+check, the kernel written for the schema's flags, and without defaults) at 0
+differences on the official suite in six dialects and on SchemaStore;
+`tests/test_object_kinds_modules.mjs`; and `tests/test_ir_nodes.mjs`, which
+adds generated documents over every keyword it writes in six kinds of
+object, the small uuid and date-time checks against the scanners, the
+refusals, several schemas in one text, and mutants of the kernel it must
+catch.
 
 ## Where it differs
 

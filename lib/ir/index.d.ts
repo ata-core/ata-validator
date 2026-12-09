@@ -131,3 +131,33 @@ export function pickModules(
 ): { backend: 'module' | 'table' | 'closures'; saving: number; sources: Array<PickedSource | null> };
 export const TABLE_COST: number;
 export const CLOSURE_COST: number;
+
+/** Options of the nodes form. */
+export interface NodeOptions {
+  /** Fill each `default` (a primitive) before the checks, as the Validator with `useDefaults: true`. */
+  useDefaults?: boolean;
+  assertFormat?: boolean;
+  patternFallback?: 'platform' | 'reject';
+  /** The error fields the caller reads; any but `instancePath` and `message` refuses the schema. */
+  fields?: string[];
+  /** Must not be true: a nodes module gives each error's `instancePath` and `message` only. */
+  richErrors?: false;
+  /** Where the module imports the kernel from (default `ata-validator/nodes`, every check on). */
+  kernel?: string;
+}
+/** The kernel's flags, each true where a schema needs that part of the kernel. */
+export type NodeFlags = Record<string, boolean>;
+/**
+ * The nodes form: the schema as a line of calls to one shared kernel, for a browser bundle of many schemas.
+ * The module exports `validate(data)`, returning `{ valid, data, errors }` where each error has `instancePath` and
+ * `message` (in the Validator's order) and no keyword, schemaPath or params, and `isValid(data)`.
+ * `source` is null where the form does not cover the schema or an option, and `refused` says why.
+ */
+export function nodeModule(schema: JSONSchema, options?: NodeOptions): { source: string; flags: NodeFlags; uses: string[]; formats: string[]; refused: null } | { source: null; refused: string };
+/** Several schemas in one text, `const S<i>=R(...)` each; a schema of the set inside another is its variable. `hoist` (2, 4 or 8) names a node written that many times. */
+export function nodeChunk(schemas: JSONSchema[], options?: NodeOptions & { hoist?: number }): { lines: string[]; uses: string[]; formats: string[]; flags: NodeFlags; refused: Map<number, string> };
+/** The kernel's text with each flag replaced by its value (a flag left out is false), for a page's build. */
+export function nodesKernel(flags?: NodeFlags): string;
+export const NODE_FLAGS: string[];
+export const NODE_KERNEL_FLAGS: string[];
+export const NODE_FIELDS: string[];

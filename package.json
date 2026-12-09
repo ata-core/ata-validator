@@ -226,6 +226,9 @@
     "./kernels": {
       "import": "./lib/kernels/index.mjs"
     },
+    "./nodes": {
+      "import": "./lib/kernels/nodes.mjs"
+    },
     "./plan": {
       "types": "./lib/kernels/plan.d.ts",
       "import": "./lib/kernels/plan.mjs"

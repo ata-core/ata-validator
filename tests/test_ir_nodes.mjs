@@ -265,10 +265,11 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
   const MUTANTS = {
     'an inherited name read': ['Object.getPrototypeOf(d) === OP && !(k in OP)', 'true'],
     'no own test': ['has(d, k) ||', ''],
+    'no prototype test': ['has(d, k) || Object.getPrototypeOf(d) === OP && !(k in OP)', 'has(d, k)'],
     'minLength off by one': ['points(d, n, 1) < n', 'points(d, n, 1) <= n'],
     'errors not sorted': ['e[1] ? e.sort(by) : e', 'e'],
-    'an own undefined not filled': ['get(d, df[i]) !== undefined ||', 'has(d, df[i]) ||'],
-    'the finite test dropped': ['(inf || isFinite(d))', 'true'],
+    'an own undefined not filled': ['has(d, df[i]) && d[df[i]] !== undefined ||', 'has(d, df[i]) ||'],
+    'the finite test dropped': ['(Number.isFinite(d) || inf && typeof d == \'number\')', '(typeof d == \'number\')'],
   }
   for (const [name, [from, to]] of Object.entries(MUTANTS)) {
     assert.ok(all.includes(from), `${name}: the text to change is in the kernel`)

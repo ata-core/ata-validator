@@ -334,6 +334,17 @@ several forms: smaller than their plans and faster to check. Plain errors only
 (`richErrors: false`), and the keywords forms are made of; `null` for anything
 else. See [docs/ir.md](ir.md).
 
+### nodeModule(schema, options?), ata-validator/ir
+
+The nodes form: the schema as a line of calls to one kernel, `ata-validator/nodes`,
+that a page loads once. Returns `{ source, flags, uses, formats }`, or
+`{ source: null, refused }` with the reason where the form does not cover the schema
+or an option. The module's `validate` gives `valid`, `data` and each error's
+`instancePath` and `message` as the Validator with plain errors does, and no other
+field of an error; `fields` naming another field refuses the schema.
+`nodesKernel(flags)` writes the kernel with only the checks `flags` names, and
+`nodeChunk(schemas, options)` several schemas in one text. See [docs/ir.md](ir.md).
+
 ### pickModules(schemas, options, size), ata-validator/ir
 
 Chooses written modules, plans or closures for a set of schemas by which makes
