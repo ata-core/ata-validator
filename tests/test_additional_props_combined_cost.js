@@ -19,10 +19,10 @@
 // when something is. Measured on three declared properties: the check itself went
 // 12.93 ns to 9.71, against the verdict generator's 8.91 floor, and the whole
 // function went 2.80x the verdict function to 1.59x. The budget is that ratio, so
-// machine speed drops out. It sits at 1.9 rather than 1.6 because 1.25x of what
-// remains is the combined function's own shape on this schema, measured with the
-// keyword removed, and a gate against the 2.8x regime does not need to be tighter
-// than that.
+// machine speed drops out. It was set at 1.9 rather than 1.6 because 1.25x of what
+// remained was the combined function's own shape on this schema, measured with the
+// keyword removed. Since the regression is held by counting below, the timing is
+// a backstop; its budget and why it moved are written beside BUDGET.
 
 const assert = require('node:assert')
 const { compileToJSCombined, compileToJSCodegen } = require('../lib/js-compiler')
@@ -96,11 +96,18 @@ let i = 0
 
 // The timing stays as a backstop, in alternating rounds so a runner slowing
 // down for a stretch slows both sides.
-// 3.0 since the prototype is read with Object.getPrototypeOf: the cases above
-// give the combined function's site several object layouts, where the call no
-// longer folds to a constant, and it read 2.45x to 2.60x in six runs (1.82x
-// to 1.86x with the __proto__ accessor, which an own data property named
-// __proto__ fools).
+// 2.5 from the counting check until the object-kinds fix, 3.0 since: every path
+// now reads the prototype with Object.getPrototypeOf, because the __proto__
+// accessor is fooled by an own data property named __proto__, and asks whether
+// Object.prototype carries a required name. The cases above give the combined
+// function's site several object layouts, where the call no longer folds to a
+// constant. This file read 2.45x to 2.60x in six runs after the change, 1.82x to
+// 1.86x before it. The release remeasure (Node 24.19.0, 5 clean interleaved
+// passes against the tree before the fix) read this ratio at 2.380 against
+// 1.970 (median 1.208x), the combined function on a valid document 16.91 against
+// 12.24 ns and the verdict function 6.476 against 5.481. 3.0 keeps the backstop
+// above what the fix costs; it does not loosen the check that holds the
+// regression, which is the Object.keys count above.
 const BUDGET = 3.0
 const combinedValid = () => combined(docs[(i++) % 100]).valid
 const verdictValid = () => verdict(docs[(i++) % 100])
