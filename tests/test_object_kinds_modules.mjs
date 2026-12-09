@@ -28,6 +28,9 @@ const { Validator } = require(ROOT)
 const { cloneExprFor } = require(join(ROOT, 'lib/clone-emit.js'))
 const { specialize, functionBody } = await import(join(ROOT, 'lib/ir/emit.mjs'))
 const K = await import(join(ROOT, 'lib/kernels/index.mjs'))
+const { nodeModule } = await import(join(ROOT, 'lib/ir/nodes.mjs'))
+const { nodesKernel } = await import(join(ROOT, 'lib/ir/nodes-kernel.mjs'))
+const NK = await import(join(ROOT, 'lib/kernels/nodes.mjs'))
 const bodies = JSON.parse(readFileSync(join(HERE, 'fixtures/object-kinds-documents.json'), 'utf8'))
 
 // ---- schemas and documents -------------------------------------------------
@@ -59,6 +62,21 @@ const FORMS = {
   'verdict': (sc) => load(specialize(sc, { useDefaults: false, verdict: true })).isValid,
   'parse': (sc) => { const f = load(specialize(sc, { useDefaults: false, parse: true, cloneSource: cloneExprFor })).parse; return (d) => { try { f(d); return true } catch (e) { if (e && e.name === 'AtaValidationError') return false; throw e } } },
 }
+// The nodes form (lib/ir/nodes.mjs), with the kernel written for the
+// schema's checks as a page's build writes it, and with every check on.
+const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,U,R,nUuid,nDateTime}')()
+const loadNodes = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate,isValid}')(N, K)
+const nodesForm = (flagged) => (sc) => {
+  const r = nodeModule(sc, { useDefaults: false })
+  if (r.source === null) throw new Error('ir: ' + r.refused)
+  const m = loadNodes(r.source, flagged ? nodesKernelOf(nodesKernel(r.flags)) : NK)
+  return (d) => { const a = m.isValid(d); const b = m.validate(d).valid; return a === b ? a : 'isValid and validate disagree' }
+}
+FORMS.nodes = nodesForm(true)
+FORMS['nodes, every check'] = nodesForm(false)
+// The schemas the nodes form takes; the rest use const or
+// additionalProperties, which it refuses. A set that shrinks fails the test.
+const NODES_TAKE = ['loose', 'order', 'login', 'contact']
 const build = (sc) => {
   const out = {}
   for (const [name, mk] of Object.entries(FORMS)) { try { out[name] = mk(structuredClone(sc)) } catch (e) { if (!/^ir:/.test(String(e && e.message))) throw e } }
@@ -152,6 +170,9 @@ function getters () {
 
 // ---- run -------------------------------------------------------------------
 
+const took = Object.keys(SETS).filter((n) => 'nodes' in build(SETS[n].schema) && 'nodes, every check' in build(SETS[n].schema))
+if (took.join() !== NODES_TAKE.join()) { console.error(`FAIL the nodes form takes ${took.join(', ')}, expected ${NODES_TAKE.join(', ')}`); process.exit(1) }
+
 function run (only) {
   let total = 0; let bad = 0; const per = {}
   for (const [name, { schema, docs }] of Object.entries(SETS)) {
@@ -219,5 +240,5 @@ if (process.env.KINDS_POLLUTE) {
   }
   const g = getters()
   if (g.differ) console.log(`  not held, awaiting a ruling: throwing getters: ${g.differ} of ${g.total} answers differ from the Validator (${Object.entries(g.per).map(([k, n]) => `${k} ${n}`).join('; ')})`)
-  console.log(`ok object kinds in modules: ${r.total} answers on ${Object.keys(KINDS).length} kinds and ${pt} with a polluted Object.prototype, ${Object.keys(FORMS).length} module forms of ${Object.keys(SETS).length} schemas, follow the rule`)
+  console.log(`ok object kinds in modules: ${r.total} answers on ${Object.keys(KINDS).length} kinds and ${pt} with a polluted Object.prototype, ${Object.keys(FORMS).length} module forms of ${Object.keys(SETS).length} schemas (the nodes form of ${took.length}: ${took.join(', ')}), follow the rule`)
 }
