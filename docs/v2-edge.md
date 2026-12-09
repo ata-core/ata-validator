@@ -16,9 +16,9 @@
   value that fails.
 
 No condition of `import { Validator } from 'ata-validator'` resolves to it.
-Until 2.0.0 was cut it was what the `workerd` and `edge-light` conditions
+Until 2.0 it was what the `workerd` and `edge-light` conditions
 named, and the measurements further down call it "the edge entry" for that
-reason. From 2.0.0 those conditions resolve to the browser entry
+reason. From 2.0 those conditions resolve to the browser entry
 (`index.v2.browser.mjs`), which carries the small engine alone, and a Worker
 that wants the second engine imports this entry by name. Both take the same
 options, register features the same way and refuse the same schemas; what
@@ -32,7 +32,7 @@ esbuild 0.28.2 and minified, sizes gzip level 9.
 
 ### Bytes
 
-| `import { Validator } from ...` | how it is built | before | 2.0.0 |
+| `import { Validator } from ...` | how it is built | before | earlier 2.0 build |
 |---|---|---:|---:|
 | `'ata-validator'`, `workerd` or `edge-light` | wrangler's defaults (esbuild, platform unset) | 43,951 | 26,838 |
 | `'ata-validator'`, `workerd` or `edge-light` | esbuild, neutral platform | 51,307 | 26,838 |
@@ -59,7 +59,7 @@ with `--disallow-code-generation-from-strings`, 41 rounds, arms rotated,
 medians, µs, load average 4.4 to 4.8. The same bundle run twice read 1.002
 and 1.007.
 
-| | browser entry | worker conditions, 2.0.0 | worker conditions before, wrangler's defaults | before, neutral platform | verdict-core entry |
+| | browser entry | worker conditions, earlier 2.0 build | worker conditions before, wrangler's defaults | before, neutral platform | verdict-core entry |
 |---|---:|---:|---:|---:|---:|
 | `isValidObject` | 4,275 | 4,289 (1.003) | 6,232 (1.458) | 7,556 (1.768) | 6,228 (1.457) |
 | `validate` | 4,785 | 4,810 (1.005) | 8,361 (1.747) | 9,690 (2.025) | 8,378 (1.751) |
@@ -91,7 +91,8 @@ that):
 | MCP edit_file ($ref, anyOf) | 727 / 122 | 455 / 84 | 797 / 125 | 1,282 / 1,276 |
 | MCP create_page (recursive $ref, oneOf) | 3,328 / 521 | 2,083 / 351 | 3,912 / 523 | 4,029 / 4,003 |
 
-Each cell is the worker conditions on 2.0.0 (the browser entry), then the
+Each cell is the worker conditions on the earlier 2.0 build these rows were
+measured on (its browser entry, see the note at the top), then the
 verdict-core entry. A passing value costs 3.2 to 10.1 times more on the
 default than on the verdict core, and a failing value whose errors are read
 costs the same on both.
@@ -138,7 +139,7 @@ schema itself if it compiles later.
 ## Measurements against the browser entry
 
 These tables were measured when this entry was what the worker conditions
-resolved to and are not rerun for 2.0.0; "edge entry" in them is the
+resolved to and are not rerun for 2.0.0-rc.0; "edge entry" in them is the
 verdict-core entry.
 
 All figures below were measured on Node 25.2.1 on an Apple M4 Pro with no

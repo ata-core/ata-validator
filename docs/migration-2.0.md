@@ -56,10 +56,12 @@ one line:
 import { Validator, validate } from 'ata-validator/v1'
 ```
 
-Measured as the table in the next section: 60,196 B first load in a browser
+Measured as the table in the next section: 60,183 B first load in a browser
 bundle (the entry and the chunks it imports statically, in a build with code
-splitting), and in a Workers bundle 67,649 B on esbuild's neutral platform
-and 67,825 B on wrangler's defaults. The 1.x edge entry registers IDNA2008
+splitting), and in a Workers bundle of `import { Validator } from
+'ata-validator/v1'` alone 67,647 B on esbuild's neutral platform and 67,793 B
+built as wrangler builds it (esbuild's browser platform with the `browser`
+condition). The 1.x edge entry registers IDNA2008
 itself from 2.0, so both builds check `hostname` and `idn-hostname`; a
 wrangler build of it checked neither before. In a browser bundle
 `ata-validator/v1` has no IDNA2008 without `import 'ata-validator/idna'`, and
@@ -70,11 +72,11 @@ Validators.
 
 ## Why
 
-The 2.0 entries carry a smaller Validator. Measured on the packed 2.0.0
+The 2.0 entries carry a smaller Validator. Measured on the packed 2.0.0-rc.0
 tarball with esbuild 0.28.2, minified, gzip -9, for a page whose only import
 is `import { Validator } from 'ata-validator'`:
 
-| Bundle | 1.66.0 | 2.0.0 |
+| Bundle | 1.66.0 | 2.0.0-rc.0 |
 |---|---:|---:|
 | browser, first load | 58,843 B | 10,106 B |
 | Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,106 B |
@@ -359,26 +361,26 @@ the validator is constructed.
 None of the five is accepted and ignored. Two of them change the answer
 (`keywords`, `strictSchema: true`). For the others the cost decided: each
 accepted name adds 5 to 7 B gzip to every page that carries the Validator
-(measured on the plugin core when it was 14,592 B; it is 15,354 B at 2.0.0), and the entries were held to no
+(measured on the plugin core when it was 14,592 B; it is 15,383 B at 2.0.0-rc.0), and the entries were held to no
 growth.
 
 ## The build plugin
 
 `@ata-project/unplugin` compiles a `new Validator(schema, options)` it can
-read into a module at build time. With ata-validator 2.0.0 the modules also
+read into a module at build time. With ata-validator 2.0 the modules also
 take `formats` written as functions, `schemas` and `assertFormat`; a plugin
-release that names 2.0.0 for those options is needed for that. The plugin
+release that names 2.0 for those options is needed for that. The plugin
 stops the build when the ata-validator it compiles with and the one the page
 resolves state different versions.
 
-Plugin 0.17.0 with ata-validator 2.0.0 built the three pages we tried, and
+Plugin 0.17.0 with an earlier, unpublished 2.0 build built the three pages we tried, and
 they answered the same. A validator that passes one of those three options
 stays on the 2.0 browser entry there.
 
 ## Packages that depend on ata-validator
 
 - `@rjsf/validator-ata` 6.11.1 depends on `ata-validator ^1.56.0`. npm keeps
-  a 1.x copy inside it, also when the application installs 2.0.0, so rjsf
+  a 1.x copy inside it, also when the application installs 2.0, so rjsf
   forms keep working and keep the 1.x browser entry. Do not force it onto
   2.0 with an `overrides` entry: the package passes `verbose: true`, every
   validator then throws `ata2: verbose, Validator.use(verbose)`, the package
@@ -388,7 +390,7 @@ stays on the 2.0 browser entry there.
   run gave the answers of 1.65.0 on all 3,845 and on 33 playground samples.
   No release of the package supports 2.0 yet.
 - `@hookform/resolvers` declares the optional peer `ata-validator ^1.23.0`.
-  npm 11.19.0 installed 2.0.0 beside it in a new project with an `ERESOLVE
+  npm 11.19.0 installed an earlier 2.0 build beside it in a new project with an `ERESOLVE
   overriding peer dependency` warning. `ataResolver` runs on the 2.0 browser entry.
 
 ## Checklist for a browser or worker bundle

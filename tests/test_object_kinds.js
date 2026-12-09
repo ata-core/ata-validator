@@ -27,9 +27,10 @@ const { pathToFileURL } = require('node:url')
 const ROOT = process.env.ATA_ROOT ? path.resolve(process.env.ATA_ROOT) : path.join(__dirname, '..')
 const REPORT = process.argv.includes('--report')
 const NO_EVAL = process.argv.includes('--no-eval')
-// Kinds a released tree is asked about but this one does not hold to the rule
-// (none): a proxy that answers reads for names it does not own is counted
-// apart, under its own name, and held too.
+// Kinds this tree does not hold to the rule are listed in KNOWN below: a proxy
+// that answers reads for names it does not own and an array hole read through
+// a polluted Array.prototype are counted apart, under their own names, and
+// printed as not held, awaiting a ruling.
 const exists = (f) => fs.existsSync(path.join(ROOT, f))
 
 if (NO_EVAL) {

@@ -930,8 +930,8 @@ non-joiner that does not follow a virama is allowed between letters of a
 joining script without reading their exact joining types.
 
 Node, Bun and Deno check these names with no setup. A browser bundle and,
-from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,562 B
-gzipped, and a page or Worker that validates internationalised names adds
+from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,897 B
+gzipped beside the `formats` piece, and a page or Worker that validates internationalised names adds
 them with one import:
 
 ```javascript
