@@ -392,11 +392,12 @@ flowchart TD
   CORE --> SIMD["deps/simdjson"]
 ```
 
-The native addon is optional and speeds up only the buffer and batch APIs and
-JSON text of 8 KB or more. From 2.0 it is an opt-in: `ata-validator` names
+The native addon is optional and speeds up only the buffer and batch APIs,
+JSON text of 8 KB or more, and finding error positions in JSON text of 32 KB
+or more. From 2.0 it is an opt-in: `ata-validator` names
 `@ata-validator/native` as an optional peer at exactly its own version, so
-nothing installs it by default and a package manager reports a mismatched
-pair. The opt-in package holds no binary; it depends on the seven platform
+nothing installs it by default and npm warns about a mismatched pair. The
+opt-in package holds no binary; it depends on the seven platform
 packages as optional dependencies, and the package manager installs the one
 that fits, so installation does not require a local toolchain. When the
 addon is unavailable, ata runs the JS path.

@@ -395,24 +395,29 @@ During the release candidate both come from the `next` tag:
 `@ata-validator/native` holds no binary. It depends on the seven platform
 packages as optional dependencies, the package manager installs the one that
 fits, and its resolver loads it. `ata-validator` names it as an optional peer
-at exactly its own version: nothing installs it by default, and a mismatched
-pair is reported (npm 11.19.0 printed `ERESOLVE overriding peer dependency`
-for a core and an opt-in package one prerelease apart). The loader still
-ignores an engine whose version is not its own, with a warning.
+at exactly its own version, so nothing installs it by default, and upgrading
+one without the other is a mismatch: npm 11.19.0 printed `ERESOLVE overriding
+peer dependency` for a core and an opt-in package one prerelease apart, and
+the loader ignores an engine whose version is not its own, with a warning.
+Upgrade the two together. pnpm, yarn and bun were not run.
 
 The loader looks for `@ata-validator/native` first, then for a platform
 package installed directly (`@ata-validator/native-linux-x64-gnu` and the
 others keep working that way), then for a local build. `ATA_NO_NATIVE=1`
 turns all three off. `npm install --omit=optional`, the 1.x way to leave the
-engine out, now changes nothing for ata-validator.
+engine out, changes nothing on a default install. With `@ata-validator/native`
+installed it leaves that package in place without its platform package, so no
+engine loads.
 
 Without the engine no answer changes. `validate()` and `isValidObject()`
 never used it. The buffer and batch APIs (`isValid` on a buffer,
 `isValidPrepadded`, `isValidNDJSON`, `isValidParallel`, `countValid`,
 `batchIsValid`, `validateAndParse`) and `validateJSON()` and `isValidJSON()`
 on text of 8 KB or more answer through the JavaScript engine instead of
-simdjson. For the buffer path the README's measurement is 177 ns against 92
-for a small document on Node 25; the other paths have no measurement here.
+simdjson, and the line and column of an error in JSON text of 32 KB or more
+are found by a walk in JavaScript. For the buffer path the README's
+measurement is 177 ns against 92 for a small document on Node 25; the other
+paths have no measurement in these docs.
 
 ## Packages that depend on ata-validator
 
