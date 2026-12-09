@@ -18,7 +18,7 @@ import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 process.env.ATA_NO_NATIVE = '1'
 process.env.ATA_NO_SMALL_TWIN = '1'
 const HERE = import.meta.dirname
@@ -26,8 +26,8 @@ const ROOT = join(HERE, '..')
 const require = createRequire(import.meta.url)
 const { Validator } = require(ROOT)
 const { cloneExprFor } = require(join(ROOT, 'lib/clone-emit.js'))
-const { specialize, functionBody } = await import(join(ROOT, 'lib/ir/emit.mjs'))
-const K = await import(join(ROOT, 'lib/kernels/index.mjs'))
+const { specialize, functionBody } = await import(pathToFileURL(join(ROOT, 'lib/ir/emit.mjs')).href)
+const K = await import(pathToFileURL(join(ROOT, 'lib/kernels/index.mjs')).href)
 const bodies = JSON.parse(readFileSync(join(HERE, 'fixtures/object-kinds-documents.json'), 'utf8'))
 
 // ---- schemas and documents -------------------------------------------------

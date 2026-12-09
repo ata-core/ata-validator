@@ -16,6 +16,7 @@
 // scripts/gate.js runs the same comparison on SchemaStore (`web engine`).
 import assert from 'node:assert'
 import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { compile } from '../lib/core/web.mjs'
 const require = createRequire(import.meta.url)
@@ -242,7 +243,7 @@ console.log('ok: a missing piece is refused, never skipped')
 let esbuild = null
 try { esbuild = require('esbuild') } catch {}
 if (esbuild) {
-  const r = esbuild.buildSync({ stdin: { contents: "export { compile } from './lib/core/web.mjs'", resolveDir: new URL('..', import.meta.url).pathname, sourcefile: 'in.mjs' }, bundle: true, format: 'esm', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
+  const r = esbuild.buildSync({ stdin: { contents: "export { compile } from './lib/core/web.mjs'", resolveDir: fileURLToPath(new URL('..', import.meta.url)), sourcefile: 'in.mjs' }, bundle: true, format: 'esm', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
   const gz = gzipSync(r.outputFiles[0].contents, { level: 9 }).length
   // 8,110 measured on perf/v2-web-shapes-2, 8,115 with `em` merged in, by
   // which the web entry (lib/core/entry.mjs) hands a schema with the
