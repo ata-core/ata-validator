@@ -1,8 +1,10 @@
 'use strict';
 
-// The loader resolves: ATA_NO_NATIVE -> null; matching platform package;
+// The loader resolves: ATA_NO_NATIVE -> null; the opt-in package
+// @ata-validator/native; matching platform package installed directly;
 // other libc variant on linux; repo dev build; null. Name computation is a
 // pure function so the matrix is testable without any platform simulation.
+// tests/test_native_meta.js runs the lookups against stub directories.
 
 const assert = require('node:assert');
 const { spawnSync } = require('node:child_process');

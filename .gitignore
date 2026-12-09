@@ -33,3 +33,4 @@ traces/
 
 # Deno writes a lock next to whatever it runs; the Deno job in CI needs none.
 deno.lock
+/native-meta/

@@ -51,9 +51,40 @@ assert.strictEqual(
   const lock = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package-lock.json'), 'utf8'));
   assert.strictEqual(lock.version, pkg.version, `package-lock.json version (${lock.version}) is out of sync with package.json (${pkg.version}); run npm install --package-lock-only`);
   for (const [name, entry] of Object.entries(lock.packages)) {
-    if (!name.includes('@ata-validator/native-')) continue;
+    if (!name.includes('@ata-validator/native')) continue;
     assert.strictEqual(entry.version, pkg.version, `${name} in package-lock.json is ${entry.version}, package.json is ${pkg.version}; run npm install --package-lock-only`);
   }
+  const lockRoot = lock.packages[''];
+  const lockPeer = lockRoot.peerDependencies && lockRoot.peerDependencies['@ata-validator/native'];
+  assert.strictEqual(lockPeer, pkg.version, `package-lock.json pins the peer @ata-validator/native at ${lockPeer}, package.json is ${pkg.version}; run npm install --package-lock-only`);
+  assert.strictEqual(lockRoot.optionalDependencies, undefined, 'package-lock.json still lists optional dependencies; run npm install --package-lock-only');
+}
+
+// The native engine is an opt-in from 2.0: ata-validator names
+// @ata-validator/native as an optional peer at exactly its own version, so a
+// package manager reports a mismatched pair and installs nothing by default,
+// and the opt-in package pins the seven platform packages at the same
+// version. The loader refuses a mismatched engine in any case; these pins
+// are what make the package manager say so first.
+{
+  const peer = pkg.peerDependencies && pkg.peerDependencies['@ata-validator/native'];
+  assert.strictEqual(peer, pkg.version, `peerDependencies['@ata-validator/native'] (${peer}) must be exactly package.json's version (${pkg.version})`);
+  const meta = pkg.peerDependenciesMeta && pkg.peerDependenciesMeta['@ata-validator/native'];
+  assert.ok(meta && meta.optional === true, 'peerDependenciesMeta must mark @ata-validator/native optional, or every install would ask for the engine');
+  for (const field of ['dependencies', 'optionalDependencies']) {
+    const names = Object.keys(pkg[field] || {}).filter((n) => n.startsWith('@ata-validator/native'));
+    assert.deepStrictEqual(names, [], `${field} must not name a native package, which would install the engine by default: ${names.join(', ')}`);
+  }
+  const { execFileSync } = require('node:child_process');
+  const os = require('node:os');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-meta-sync-'));
+  execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'make-native-meta.js'), '--out', out], { stdio: 'pipe' });
+  const metaPkg = JSON.parse(fs.readFileSync(path.join(out, 'package.json'), 'utf8'));
+  fs.rmSync(out, { recursive: true, force: true });
+  assert.strictEqual(metaPkg.version, pkg.version, `the generated @ata-validator/native is ${metaPkg.version}, package.json is ${pkg.version}`);
+  const pins = Object.entries(metaPkg.optionalDependencies || {});
+  assert.strictEqual(pins.length, 7, `the generated @ata-validator/native names ${pins.length} platform packages, expected 7`);
+  for (const [name, ver] of pins) assert.strictEqual(ver, pkg.version, `the generated @ata-validator/native pins ${name} at ${ver}, package.json is ${pkg.version}`);
 }
 
 // The JSR package (jsr/) re-exports the npm package of the same version: its
@@ -69,4 +100,4 @@ for (const f of ['mod.ts', 'build.ts']) {
   for (const sp of specs) assert.strictEqual(sp, `npm:ata-validator@${pkg.version}`, `jsr/${f} pins ${sp}, package.json is ${pkg.version}`);
 }
 
-console.log(`ok: lib/version.js, include/ata.h and jsr/ match package.json (${pkg.version})`);
+console.log(`ok: lib/version.js, include/ata.h, jsr/, the lockfile and the @ata-validator/native pins match package.json (${pkg.version})`);

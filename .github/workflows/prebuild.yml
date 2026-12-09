@@ -199,11 +199,12 @@ jobs:
       - name: Update npm for trusted publishing
         run: npm install -g npm@12.2.0
 
-      # Not `npm ci`: the lockfile cannot carry the seven native packages this
-      # job publishes, because they do not exist when the version is bumped,
-      # and npm 12 refuses a clean install over that gap (1.47.0's first run
-      # failed here). The lock still pins everything else; the optionals are
-      # left out since nothing here needs an engine.
+      # Not `npm ci`: the lockfile cannot carry the native packages this job
+      # publishes, because they do not exist when the version is bumped, and
+      # npm 12 refuses a clean install over that gap (1.47.0's first run
+      # failed here). From 2.0 the core names them only as an optional peer
+      # (@ata-validator/native), which an install leaves out. The lock still
+      # pins everything else; nothing here needs an engine.
       - name: Install dependencies
         run: npm install --ignore-scripts --omit=optional --no-audit --no-fund
 
@@ -251,6 +252,35 @@ jobs:
               [ "$i" = "90" ] && { echo "native-$t@$VERSION not visible after 15 minutes; the natives are published, so re-run this job rather than re-releasing"; exit 1; }
               sleep 10
             done
+          done
+
+      # The opt-in package (ata-validator depends on no native package from
+      # 2.0; `npm install @ata-validator/native` adds the engine). It holds no
+      # binary: a resolver and the seven packages above as optional
+      # dependencies at exactly this version. It is assembled here from the
+      # checkout, not taken from a build job's artifact, and it goes out only
+      # after all seven are visible, so an install of it never resolves
+      # against a missing binary. The core names it as an optional peer at
+      # the same version, so it must be visible before the core is published.
+      - name: Publish native opt-in package
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          case "$VERSION" in *-*) TAG=next ;; *) TAG=latest ;; esac
+          node scripts/make-native-meta.js --out native-meta
+          NAME=$(cd native-meta && node -p "require('./package.json').name")
+          META_VERSION=$(cd native-meta && node -p "require('./package.json').version")
+          if [ "$NAME" != "@ata-validator/native" ] || [ "$META_VERSION" != "$VERSION" ]; then
+            echo "native-meta holds $NAME@$META_VERSION, expected @ata-validator/native@$VERSION"; exit 1
+          fi
+          if npm view "$NAME@$VERSION" version > /dev/null 2>&1; then
+            echo "$NAME@$VERSION already published, skipping"
+          else
+            (cd native-meta && npm publish --access public --ignore-scripts --tag "$TAG")
+          fi
+          for i in $(seq 1 90); do
+            npm view "$NAME@$VERSION" version > /dev/null 2>&1 && break
+            [ "$i" = "90" ] && { echo "$NAME@$VERSION not visible after 15 minutes; it is published, so re-run this job rather than re-releasing"; exit 1; }
+            sleep 10
           done
 
       - name: Publish core
