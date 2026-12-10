@@ -29,10 +29,14 @@ for (const f of files) {
 const pkg = require(path.join(root, 'package.json'));
 assert.ok(!pkg.scripts.install, 'core must have no install script');
 assert.ok(!pkg.dependencies || !pkg.dependencies['pkg-prebuilds'], 'pkg-prebuilds must be gone');
-assert.ok(pkg.optionalDependencies, 'optionalDependencies must exist');
-for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
-  assert.ok(ver === pkg.version, `${name} must be exact-pinned to the core version (got ${ver})`);
-}
+// From 2.0 the native engine is an opt-in (@ata-validator/native), named as
+// an optional peer at exactly the core version and installed by nothing.
+assert.ok(!pkg.optionalDependencies, 'the core must have no optionalDependencies: the native engine is an opt-in peer');
+assert.ok(!pkg.dependencies || !Object.keys(pkg.dependencies).some((n) => n.startsWith('@ata-validator/native')), 'the core must not depend on a native package');
+assert.strictEqual(pkg.peerDependencies['@ata-validator/native'], pkg.version, '@ata-validator/native must be an exact-pinned peer');
+assert.strictEqual(pkg.peerDependenciesMeta['@ata-validator/native'].optional, true, '@ata-validator/native must be an optional peer');
+// The opt-in package's resolver and generator stay out of the core tarball.
+for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship ${f}`);
 
 // Size ceiling; adjust only with a reviewed reason. It is here to catch weight
 // nobody meant to ship, as the changelog once was (13% of the tarball). 300 KB
@@ -521,6 +525,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // every engine, constants holding one declined where they are written as
 // JSON, and why.
 // 857,232 with the README's link to docs/COMPOSITION.md.
+// 857,478 bytes measured with the native engine as an opt-in: the seven
+// optional dependencies left package.json for one optional peer
+// (@ata-validator/native), the loader looks for that package first
+// (lib/native-load.js), and the README's install section says how to add it.
 assert.ok(manifest.size <= 858591, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:

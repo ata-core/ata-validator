@@ -558,6 +558,7 @@ function nativeState() {
   const names = [...new Set([false, true].map((musl) => loadNative.nativePackageName(process.platform, process.arch, musl)).filter(Boolean))];
   const found = [];
   const probe = (source, load) => { try { const b = load(); found.push({ source, version: typeof b.version === 'function' ? b.version() : null }); } catch {} };
+  probe(loadNative.META_PACKAGE, () => { const r = require(loadNative.META_PACKAGE).load(); if (!r.binding) throw new Error(r.reason); return r.binding; });
   for (const n of names) probe(n, () => require(n));
   probe('local build', () => require(path.join(ROOT, 'build', 'Release', 'ata.node')));
   const loaded = loadNative() !== null;

@@ -1,9 +1,10 @@
 # Migrating to 2.0
 
 2.0 changes what `ata-validator` resolves to in a browser bundle and in a
-Workers or edge bundle. Code that runs in Node keeps its imports; the one
-change there is that a `default` is filled in only under `useDefaults: true`
-([Defaults](#defaults)).
+Workers or edge bundle. Code that runs in Node keeps its imports; the
+changes there are that a `default` is filled in only under `useDefaults: true`
+([Defaults](#defaults)), and that the native engine is no longer installed by
+default ([The native engine is an opt-in](#the-native-engine-is-an-opt-in)).
 
 2.0.0-rc.0 is a release candidate under the `next` dist-tag:
 `npm install ata-validator@next`. A plain `npm install ata-validator` still
@@ -376,6 +377,47 @@ resolves state different versions.
 Plugin 0.17.0 with an earlier, unpublished 2.0 build built the three pages we tried, and
 they answered the same. A validator that passes one of those three options
 stays on the 2.0 browser entry there.
+
+## The native engine is an opt-in
+
+From 2.0, `npm install ata-validator` installs no native package. 1.x listed
+the seven `@ata-validator/native-*` packages as optional dependencies, and npm
+installed the one for the platform with it. To keep the engine, install the
+opt-in package of the same version beside the core:
+
+```bash
+npm install @ata-validator/native
+```
+
+During the release candidate both come from the `next` tag:
+`npm install ata-validator@next @ata-validator/native@next`.
+
+`@ata-validator/native` holds no binary. It depends on the seven platform
+packages as optional dependencies, the package manager installs the one that
+fits, and its resolver loads it. `ata-validator` names it as an optional peer
+at exactly its own version, so nothing installs it by default, and upgrading
+one without the other is a mismatch: npm 11.19.0 printed `ERESOLVE overriding
+peer dependency` for a core and an opt-in package one prerelease apart, and
+the loader ignores an engine whose version is not its own, with a warning.
+Upgrade the two together. pnpm, yarn and bun were not run.
+
+The loader looks for `@ata-validator/native` first, then for a platform
+package installed directly (`@ata-validator/native-linux-x64-gnu` and the
+others keep working that way), then for a local build. `ATA_NO_NATIVE=1`
+turns all three off. `npm install --omit=optional`, the 1.x way to leave the
+engine out, changes nothing on a default install. With `@ata-validator/native`
+installed it leaves that package in place without its platform package, so no
+engine loads.
+
+Without the engine no answer changes. `validate()` and `isValidObject()`
+never used it. The buffer and batch APIs (`isValid` on a buffer,
+`isValidPrepadded`, `isValidNDJSON`, `isValidParallel`, `countValid`,
+`batchIsValid`, `validateAndParse`) and `validateJSON()` and `isValidJSON()`
+on text of 8 KB or more answer through the JavaScript engine instead of
+simdjson, and the line and column of an error in JSON text of 32 KB or more
+are found by a walk in JavaScript. For the buffer path the README's
+measurement is 177 ns against 92 for a small document on Node 25; the other
+paths have no measurement in these docs.
 
 ## Packages that depend on ata-validator
 

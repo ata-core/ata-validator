@@ -97,6 +97,7 @@ const FILES = [
   "tests/test_metaschema_ref.js",
   "tests/test_pure_js_unsupported.js",
   "tests/test_native_load_order.js",
+  "tests/test_native_meta.js",
   "tests/test_pack_purity.js",
   "tests/test_pack_exports.js",
   "tests/test_entry_types.js",

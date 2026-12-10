@@ -18,7 +18,7 @@ If your codebase relies on ajv-specific features like custom keywords, custom fo
 npm install ata-validator
 ```
 
-The native addon is optional. Pure JS codegen works without it, and so do the buffer APIs (`isValid(buffer)`, `countValid(ndjson)`), which answer through the JS engine when no addon is loaded. The platform-specific `@ata-validator/native-*` package makes them faster with simdjson. It is listed as an optional dependency and npm installs the correct one automatically on supported platforms; on others, ata uses the JS engine.
+The native addon is optional. Pure JS codegen works without it, and so do the buffer APIs (`isValid(buffer)`, `countValid(ndjson)`), which answer through the JS engine when no addon is loaded. The native engine makes them faster with simdjson. From 2.0 it is an opt-in, `npm install @ata-validator/native`, which installs the platform package for the machine it runs on; without it, and on platforms with no prebuild, ata uses the JS engine. On 1.x npm installed the platform package automatically as an optional dependency.
 
 ## One command first
 
@@ -365,7 +365,7 @@ If you rely on any of the unsupported items, file an issue at [github.com/ata-co
 ## FAQ
 
 **Do I need the native addon?**
-No. Everything works without native code, the buffer APIs (`isValid(buffer)`, `countValid`) included. The addon, shipped as `@ata-validator/native-<platform>` optional packages installed automatically by npm on supported platforms, makes those buffer APIs faster.
+No. Everything works without native code, the buffer APIs (`isValid(buffer)`, `countValid`) included. The addon makes those buffer APIs faster. From 2.0 it is installed only on request, with `npm install @ata-validator/native`; 1.x installed it automatically as an optional dependency.
 
 **Can I run both validators side by side during migration?**
 Yes. `ata-validator/compat` is an ajv-shaped subpath that coexists with the real `ajv` package if you need parallel verification.

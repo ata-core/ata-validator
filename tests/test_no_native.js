@@ -4,8 +4,12 @@
 // browser, Bun without N-API). The fix landed for issue #22 keeps the invalid
 // path on a pure-JS branch instead of dereferencing a null _compiled.
 //
-// This test runs in a fresh Node process with `pkg-prebuilds` resolution
-// blocked, so `native` ends up null inside index.js.
+// From 2.0 this is also a default install: nothing installs the engine until
+// a user adds @ata-validator/native. The test runs in a fresh Node process
+// with every place the loader looks blocked (the opt-in package, the
+// platform packages, a local build), without ATA_NO_NATIVE, so the loader's
+// own lookup runs and finds nothing, as it does after `npm install
+// ata-validator`.
 
 const { spawnSync } = require('child_process');
 const path = require('path');
@@ -14,9 +18,13 @@ const child = `
   const Module = require('module');
   const orig = Module._resolveFilename;
   Module._resolveFilename = function(id, ...rest) {
-    if (id === 'pkg-prebuilds') throw new Error('not in this env');
+    if (id.startsWith('@ata-validator/native') || id.endsWith('ata.node')) {
+      const e = new Error('Cannot find module ' + id); e.code = 'MODULE_NOT_FOUND'; throw e;
+    }
     return orig.call(this, id, ...rest);
   };
+  const warnings = [];
+  process.on('warning', (w) => warnings.push(String(w.message)));
   const { Validator, validate } = require(${JSON.stringify(path.join(__dirname, '..', 'index.js'))});
 
   let passed = 0, failed = 0;
@@ -77,11 +85,25 @@ const child = `
   assert(r5.valid === false, 'Validator class invalid path');
   assert(Array.isArray(r5.errors) && r5.errors.length > 0, 'Validator class invalid has errors');
 
-  console.log('  PASS ' + passed + ' / FAIL ' + failed);
-  if (failed > 0) process.exit(1);
+  // No engine was found, and finding none is silent.
+  assert(require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'native-load.js'))})() === null, 'the loader finds no engine');
+  // The buffer methods answer through the JS engine.
+  const vb = new Validator({ type: 'object', required: ['a'], properties: { a: { type: 'integer' } } });
+  assert(vb.isValid(Buffer.from('{"a":1}')) === true, 'isValid(buffer) valid without the engine');
+  assert(vb.isValid(Buffer.from('{"a":"x"}')) === false, 'isValid(buffer) invalid without the engine');
+  assert(vb.countValid(Buffer.from(['{"a":1}', '{"a":2}', '{}'].join(String.fromCharCode(10)))) === 2, 'countValid without the engine');
+
+  setImmediate(() => {
+    assert(!warnings.some((w) => /native engine/.test(w)), 'no warning about a native engine: ' + warnings.join(' | '));
+    console.log('  PASS ' + passed + ' / FAIL ' + failed);
+    if (failed > 0) process.exit(1);
+  });
 `;
 
+const env = { ...process.env };
+delete env.ATA_NO_NATIVE;
 const result = spawnSync(process.execPath, ['-e', child], {
   stdio: 'inherit',
+  env,
 });
 process.exit(result.status === null ? 1 : result.status);
