@@ -63,7 +63,8 @@ assert.strictEqual(
 const jsrDir = path.join(__dirname, '..', 'jsr');
 const jsr = JSON.parse(fs.readFileSync(path.join(jsrDir, 'jsr.json'), 'utf8'));
 assert.strictEqual(jsr.version, pkg.version, `jsr/jsr.json (${jsr.version}) is out of sync with package.json (${pkg.version}).`);
-for (const f of ['mod.ts', 'build.ts']) {
+// Every module the JSR package exports.
+for (const f of Object.values(jsr.exports).map((e) => e.replace(/^\.\//, ''))) {
   const specs = fs.readFileSync(path.join(jsrDir, f), 'utf8').match(/npm:ata-validator@([^/"']+)/g) || [];
   assert.ok(specs.length > 0, `jsr/${f} carries no npm:ata-validator specifier`);
   for (const sp of specs) assert.strictEqual(sp, `npm:ata-validator@${pkg.version}`, `jsr/${f} pins ${sp}, package.json is ${pkg.version}`);

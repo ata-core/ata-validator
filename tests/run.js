@@ -100,6 +100,8 @@ const FILES = [
   "tests/test_pack_purity.js",
   "tests/test_pack_exports.js",
   "tests/test_entry_types.js",
+  "tests/test_v2_export_bundle.mjs",
+  "tests/test_v2_export_suite.mjs",
   "tests/test_make_native_package.js",
   "tests/test_browser.js",
   "tests/test_browser_nofs.js",

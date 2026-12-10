@@ -59,6 +59,15 @@
       },
       "require": "./index.js"
     },
+    "./v2": {
+      "types": "./index.v2.d.ts",
+      "import": "./index.v2.browser.mjs",
+      "require": "./index.v2.browser.js"
+    },
+    "./v2/load": {
+      "types": "./load.d.ts",
+      "default": "./lib/core/load.mjs"
+    },
     "./compat": {
       "types": "./compat.d.ts",
       "import": "./compat.mjs",
@@ -151,21 +160,21 @@
     },
     "./v2/verdict-core": {
       "workerd": {
-        "types": "./index.v2.d.ts",
+        "types": "./index.v2.edge.d.ts",
         "import": "./index.v2.edge.mjs",
         "require": "./index.v2.edge.js"
       },
       "edge-light": {
-        "types": "./index.v2.d.ts",
+        "types": "./index.v2.edge.d.ts",
         "import": "./index.v2.edge.mjs",
         "require": "./index.v2.edge.js"
       },
       "browser": {
-        "types": "./index.v2.d.ts",
+        "types": "./index.v2.edge.d.ts",
         "import": "./index.v2.edge.mjs",
         "require": "./index.v2.edge.js"
       },
-      "types": "./index.v2.d.ts",
+      "types": "./index.v2.edge.d.ts",
       "default": "./index.v2.node.js"
     },
     "./stream": {
@@ -352,6 +361,7 @@
     "index.v2.node.js",
     "index.v2.core.node.js",
     "index.v2.d.ts",
+    "index.v2.edge.d.ts",
     "features/",
     "index.d.ts",
     "aot.js",

@@ -1,8 +1,10 @@
-// Types of the 2.0 entries: what `ata-validator` resolves to under the
-// `browser`, `workerd` and `edge-light` conditions (index.v2.browser.mjs and
-// its require form), and `ata-validator/v2/verdict-core` (index.v2.edge.mjs).
-// One export, Validator. The Node entries are described by index.d.ts, and
-// the same Validator as 1.x under every condition by `ata-validator/v1`.
+// Types of the 2.0 entry: what `ata-validator` resolves to under the
+// `browser`, `workerd` and `edge-light` conditions, and `ata-validator/v2`
+// under every condition (index.v2.browser.mjs and its require form). Two
+// exports, Validator and defineSchema. `ata-validator/v2/verdict-core` is
+// typed by index.v2.edge.d.ts, Validator alone. The Node entries are
+// described by index.d.ts, and the same Validator as 1.x under every
+// condition by `ata-validator/v1`.
 
 import type { FormatChecker, Infer, JSONSchema, StandardSchemaV1Props, ValidationError, ValidationResult } from './index.js';
 import type { Feature } from './features/index.js';
@@ -92,3 +94,23 @@ export interface ValidatorConstructor {
 }
 
 export const Validator: ValidatorConstructor;
+
+/**
+ * Authoring helper for writing a JSON Schema inline in TypeScript, the same
+ * function the Node entry exports. Returns the schema unchanged at run time;
+ * it applies the {@link JSONSchema} type for keyword completion and an error
+ * on a malformed value, and the `const` type parameter keeps the literal shape
+ * for {@link Infer}. A page that imports it adds no bytes to its bundle.
+ *
+ * ```ts
+ * import { defineSchema, Validator } from 'ata-validator/v2';
+ *
+ * const user = defineSchema({
+ *   type: 'object',
+ *   properties: { id: { type: 'integer', minimum: 1 } },
+ *   required: ['id'],
+ * });
+ * const v = new Validator(user);
+ * ```
+ */
+export declare function defineSchema<const S extends JSONSchema>(schema: S): S;

@@ -4,12 +4,14 @@
   "license": "MIT",
   "exports": {
     ".": "./mod.ts",
-    "./build": "./build.ts"
+    "./build": "./build.ts",
+    "./v2": "./v2.ts"
   },
   "publish": {
     "include": [
       "mod.ts",
       "build.ts",
+      "v2.ts",
       "README.md",
       "jsr.json"
     ]

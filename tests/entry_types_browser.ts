@@ -1,8 +1,9 @@
 // Type-checked by tests/test_entry_types.js with the `browser` condition, and
 // again with `workerd`: the root import is a 2.0 entry (index.v2.d.ts), one
-// export, and `ata-validator/v1` is the 1.x Validator with everything on it.
+// export besides defineSchema, and `ata-validator/v1` is the 1.x Validator with everything on it.
 import { Validator, type ValidatorOptions, type Feature } from 'ata-validator'
-// @ts-expect-error: the 2.0 entries export Validator only
+import { defineSchema } from 'ata-validator'
+// @ts-expect-error: the 2.0 entry exports Validator and defineSchema only
 import { validate } from 'ata-validator'
 import { Validator as V1, validate as validate1, compile } from 'ata-validator/v1'
 import { richErrors } from 'ata-validator/features/richErrors'
@@ -11,7 +12,7 @@ import { metaschemas } from 'ata-validator/features/metaschemas'
 const features: Feature[] = [richErrors, metaschemas]
 const C: typeof Validator = Validator.use(...features)
 const opts: ValidatorOptions = { verbose: true, richErrors: false, formats: { x: (s) => s === 'x' }, schemas: [{ $id: 'urn:a' }], abortEarly: true, assertFormat: false, useDefaults: false, baseURI: 'urn:b', coerceTypes: true, removeAdditional: true }
-const v = new C({ type: 'object', properties: { n: { type: 'number' } }, required: ['n'] } as const, opts)
+const v = new C(defineSchema({ type: 'object', properties: { n: { type: 'number' } }, required: ['n'] }), opts)
 const r = v.validate({ n: 1 })
 if (r.valid) { const n: number = r.data.n; void n } else { const m: string = r.errors[0].message; void m }
 const ok: boolean = v.isValidObject({}) && v.isValidJSON('{}') && v.validateJSON('{}').valid

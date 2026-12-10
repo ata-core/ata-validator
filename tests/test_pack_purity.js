@@ -510,7 +510,12 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // prototype read through Object.getPrototypeOf after a property read in every
 // path, the names asked once per verdict, the closed walk of its own, the
 // parse copy's own test by hasOwnProperty alone and their documentation.
-assert.ok(manifest.size <= 857177, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 857,589 with ata-validator/v2 and ata-validator/v2/load in the export map,
+// defineSchema on the 2.0 entry (index.v2.browser.mjs and its require form),
+// its declaration in index.v2.d.ts and the declaration of
+// ata-validator/v2/verdict-core in a file of its own (index.v2.edge.d.ts),
+// since those files do not export defineSchema: 412 bytes.
+assert.ok(manifest.size <= 857589, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
