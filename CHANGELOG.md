@@ -24,6 +24,7 @@ How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migrat
 - On those entries `assertFormat: false` is refused with `ata2: formatsOff, Validator.use(formatsOff)` until `ata-validator/features/formatsOff` is registered. The `patternFallback` feature is not taken by the browser and worker entry: `Validator.use(patternFallback)` throws `ata2: patternFallback on the browser entry` there, and the option is refused with `ata2: option patternFallback`. It works on `ata-validator/v2/verdict-core` and `ata-validator/v2/plugin-core`. Sizes are in docs/migration-2.0.md.
 
 - The `hostname` check walks a name on a table of letter and digit codes, and the `email` check reads a local part no further than 65 characters, where it read to the end before refusing an address whose `@` comes after the 64th. Same answers as before on 47.6 million adversarial strings and 3.2 million fuzzed ones, with and without IDNA2008, through the browser pieces, and on the same corpus and 4.0 million fuzzed strings through lib/formats.js. Settled timings on Node 25, Apple silicon, 41 rounds against the tree before: hostname rows 0.74 to 0.94 in the pieces and 0.43 to 0.90 in lib/formats.js, except the two 2,000-character names the length check refuses in 1 to 4 ns, which read in two speeds on both sides (pieces 3.2 and 3.3 ns, lib/formats.js medians 1.0 and 3.0 ns with the slower speed in 22 of 41 processes against 13 before); an address of 2,000 characters with no `@` in its first 64, 3,482 to 114 ns in the pieces and 2,483 to 85 ns in lib/formats.js; a typical valid address 0.91 to 0.94. The first call in a fresh process: hostname 0.76 to 0.77, email 0.90 to 0.91. The URI walk is unchanged.
+- Every `new Validator(schema)` is a validator of its own (issue #122). Built without options over a schema object another validator had compiled, it used to be that validator: `new Validator(s) === new Validator(s)` was true, `addSchema()` on the second threw "Cannot add schema after compilation" before it had validated anything, and a validator that had registered schemas with `addSchema()` was handed to later callers that registered none, which then answered with those schemas. Now the second is a new instance with its own registry. Until either registers a schema it answers through the first one's compiled methods from its first call, so the compile is still paid once per schema object; `addSchema()` works on it before its first call, and then it compiles against its own registry. Code that compared instances, or relied on the second validator sharing the first one's registry, sees two validators.
 
 ### Added
 
@@ -60,7 +61,7 @@ How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migrat
 
 ### Notes
 
-- The tarball is 857,177 B packed (3,016,469 B unpacked, 405 files), from 706,541 B at 1.66.0: 165 more files, the 2.0 entries and what they import.
+- The tarball is 857,900 B packed (3,018,808 B unpacked, 405 files), from 706,541 B at 1.66.0: 165 more files, the 2.0 entries and what they import.
 - `@rjsf/validator-ata` 6.11.1 depends on `ata-validator ^1.56.0` and keeps a 1.x copy. Forced onto 2.0.0 by an override it reads the `ata2: verbose` refusal as an invalid document, for every document.
 
 ## Unreleased
