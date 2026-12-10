@@ -119,8 +119,12 @@ it unless the page registers the `codegen` feature.
 Two names: `Validator`, and `defineSchema`, the typed identity function the
 Node entry has for writing a schema inline, so a module shared by a server
 and a page can import it from either. A page that imports `defineSchema`
-carries no more bytes than one that does not (esbuild, minified, gzip level
-9); the `require` form carries the function itself, 11 bytes.
+beside `Validator` carries no more bytes than one that does not (esbuild,
+minified, gzip level 9), and a module that imports `defineSchema` alone
+carries none of the engine (`tests/test_define_schema_bundle.js`). The
+`require` form adds the function itself to a bundle that requires the entry,
+11 bytes, and a module that requires only `defineSchema` carries the whole
+entry with it (10,571 bytes for Node), so import it there.
 `ata-validator/v2/verdict-core` exports `Validator` alone. There is no
 default export.
 

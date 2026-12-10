@@ -72,11 +72,9 @@ export function generate (Validator, count = 200) {
 
   const schemas = {}
   const modules = []
-  let pre = 9
-  for (let m = 0; m < 53 && Object.keys(schemas).length < count; m++) {
+  for (let m = 0; Object.keys(schemas).length < count; m++) {
     const noun = NOUNS[m % NOUNS.length] + (m >= NOUNS.length ? String(Math.floor(m / NOUNS.length) + 1) : '')
     const N = cap(noun)
-    const n = m < 46 ? 5 : 4
     let ref = null
     if (m > 0) ref = pick(modules.filter((x) => x.flat))
     const status = { type: 'string', enum: pick(ENUMS) }
@@ -103,7 +101,7 @@ export function generate (Validator, count = 200) {
     if (rnd() < 0.1) q.push([fieldName(NUMS), { type: 'number', minimum: 0 }, false])
     if (rnd() < 0.35) q.push([pick(['onlyActive', 'withStock', 'expand', 'preview']), { type: 'boolean' }, false])
     q.push(['sort', kind, false], ['q', { type: 'string', minLength: 1, maxLength: 64 }, false])
-    if (pre > 0 && m % 6 === 1) { pre--; q.push(['ids', strings(0, 50), false]) }
+    if (m % 6 === 1) q.push(['ids', strings(0, 50), false])
     schemas[N + 'Query'] = root(object(q))
     // 3. the list response
     schemas[N + 'List'] = root(object([['items', { maxItems: pick([50, 100, 200]), type: 'array', items: entity }, true], ['total', { type: 'integer', minimum: 0, maximum: SAFE }, true], ['page', { type: 'integer', minimum: 1, maximum: SAFE }, true], ['hasNext', { type: 'boolean' }, true]]))
@@ -125,10 +123,8 @@ export function generate (Validator, count = 200) {
       schemas[N + 'Body'] = root(object(b))
     }
     // 5. path parameters or a summary
-    if (n === 5) {
-      if (m % 2 === 0) schemas[N + 'Params'] = root(object([['id', id(), true], ['locale', { type: 'string', enum: ['tr', 'en', 'de', 'ar'] }, false]]))
-      else { const k = pick(NUMS); const s = num(); schemas[N + 'Summary'] = root(object([['id', id(), true], ['status', status, true], [k, s, true], ['updatedAt', nullable(FORMATS['date-time']()), true]])) }
-    }
+    if (m % 2 === 0) schemas[N + 'Params'] = root(object([['id', id(), true], ['locale', { type: 'string', enum: ['tr', 'en', 'de', 'ar'] }, false]]))
+    else { const k = pick(NUMS); const s = num(); schemas[N + 'Summary'] = root(object([['id', id(), true], ['status', status, true], [k, s, true], ['updatedAt', nullable(FORMATS['date-time']()), true]])) }
     modules.push({ entity: N, schema: entity, flat: !nested && m % 9 !== 3 })
   }
   const names = Object.keys(schemas).slice(0, count)

@@ -99,7 +99,10 @@ Validator.use(formats)
 const v = new Validator(schema)
 ```
 
-It resolves to the same two files under every export condition
+It sits beside `ata-validator/v1`, which is the 1.x Validator under every
+condition: each of the two is one Validator everywhere, and `ata-validator`
+picks between them by platform. `ata-validator/v2` resolves to the same two
+files under every export condition
 (`index.v2.browser.mjs`, `index.v2.browser.js` for `require`), the files the
 `browser`, `workerd` and `edge-light` conditions of `ata-validator` name, typed
 by `index.v2.d.ts`. In a bundle for Node it is the same bytes as in a bundle
@@ -157,7 +160,7 @@ either way.
 |---|---|
 | 24.18.0, 24.19.0, 25.2.1, 26.12.1 | return the module |
 | the same with `--no-experimental-require-module` | throw `ERR_REQUIRE_ESM` |
-| 20 before 20.19, 22 before 22.12 | not run here; Node enables `require` of ES modules by default from 20.19.0 and 22.12.0, and before those the call throws `ERR_REQUIRE_ESM` as in the row above |
+| 20 and 22 | not run here. The release notes of Node 20.19.0 and 22.12.0 say `require` of ES modules is on by default from those versions; before them the call throws `ERR_REQUIRE_ESM`, as in the row above |
 
 Where `require` of an ES module is not available, use `import`, or
 `await import('ata-validator/v2')` from CommonJS. There is no second CommonJS

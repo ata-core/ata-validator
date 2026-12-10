@@ -6,8 +6,9 @@ import type { Infer, JSONSchema } from './index.js';
  * bundle the Validator's first load is the engine alone; `load` imports the
  * pieces this schema names (format checks, default filling, the duplicate
  * search, the meta-schemas, the linear pattern engine, IDNA2008), registers
- * them and resolves to the validator, built. On Node it resolves to
- * `new Validator(schema, options)`.
+ * them and resolves to the validator, built. `ata-validator/v2/load` does
+ * this on every platform. `ata-validator/load` on Node resolves to
+ * `new Validator(schema, options)` of the Node entry.
  */
 export declare function load<const S extends JSONSchema>(schema: S, options?: ValidatorOptions): Promise<Validator<Infer<S>>>;
 export declare function load<T = unknown>(schema: object | string | boolean, options?: ValidatorOptions): Promise<Validator<T>>;
