@@ -495,6 +495,14 @@ std::atomic<uint64_t> g_needs_js_marks{0};
 ATA_NOINLINE static void mark_needs_js() { tl_needs_js = true; g_needs_js_marks.fetch_add(1, std::memory_order_relaxed); }
 ATA_NOINLINE static bool needs_js_now() { return tl_needs_js; }
 
+// A document simdjson refuses that JSON.parse reads goes to the JS path: a
+// string with a surrogate escape outside a pair (STRING_ERROR), and a number
+// past the double range (NUMBER_ERROR), which JSON.parse reads. Other parse errors are errors
+// to JSON.parse too, and a malformed number that lands here is refused there.
+static void mark_if_js_reads(simdjson::error_code e) {
+  if (e == simdjson::STRING_ERROR || e == simdjson::NUMBER_ERROR) mark_needs_js();
+}
+
 // Read once per verdict by the binding (declared there, not in ata.h), and
 // cleared as it is read.
 bool take_needs_js() {
@@ -4103,7 +4111,7 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
   auto& dom_p = tl_dom_parser();
   auto result = dom_p.parse(psv);
   if (result.error()) {
-    if (result.error() == simdjson::STRING_ERROR) mark_needs_js();
+    mark_if_js_reads(result.error());
     return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
   }
 
@@ -4184,10 +4192,9 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
 
   auto result = tl_dom_parser().parse(psv);
   if (result.error()) {
-    // A string simdjson refuses that JSON.parse reads, a surrogate escape
-    // outside a pair among them: the JS path answers it. Other parse errors
-    // are errors to JSON.parse too.
-    if (result.error() == simdjson::STRING_ERROR) mark_needs_js();
+    // A document JSON.parse reads and simdjson does not: the JS path
+    // answers it (mark_if_js_reads).
+    mark_if_js_reads(result.error());
     return false;
   }
 
