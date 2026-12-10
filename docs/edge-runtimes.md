@@ -188,7 +188,7 @@ several times faster on passing values once warm and about a sixth of the
 memory per schema, for a slower start. [v2-edge.md](v2-edge.md) has the
 measurements.
 
-The entry exports `Validator` alone. Its errors have five fields until the
+The entry exports `Validator` and `defineSchema`. Its errors have five fields until the
 Worker registers `richErrors` (5,215 B more), and `verbose`,
 `coerceTypes`, `removeAdditional`, the `errorMessage` keyword and
 meta-schema references are features registered the same way; anything

@@ -1,0 +1,3 @@
+.work/
+rspack/node_modules/
+rspack/package-lock.json

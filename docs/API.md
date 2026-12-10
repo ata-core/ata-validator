@@ -9,10 +9,11 @@ const { Validator } = require('ata-validator');
 This page describes the Validator of the Node entries. From 2.0 a browser bundle
 (the `browser` export condition) and a Workers or Vercel Edge bundle (`workerd`,
 `edge-light`) resolve `ata-validator` to the 2.0 entries, which export
-`Validator` alone with `validate`, `isValidObject`, `validateJSON`,
+`Validator` and `defineSchema`, the Validator with `validate`, `isValidObject`, `validateJSON`,
 `isValidJSON`, `addSchema`, `~standard` and `Validator.use()`. What they take
 and what they refuse is in [migration-2.0.md](migration-2.0.md). Everything on this
-page is also `ata-validator/v1`, under every condition.
+page is also `ata-validator/v1`, under every condition, and the 2.0 Validator
+is `ata-validator/v2` under every condition ([server-bundles.md](server-bundles.md)).
 
 ### Validator.use(...features)
 

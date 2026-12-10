@@ -105,7 +105,7 @@ It pulls in the prebuilt engine for the platform it is installed on. Seven targe
 
 From 2.0, a browser bundle and a Workers or Vercel Edge bundle get a smaller Validator than Node
 does. The `browser`, `workerd` and `edge-light` export conditions all resolve to the 2.0 browser
-entry, which exports `Validator` alone and generates no code. For a page or a Worker whose only
+entry, which exports `Validator` and `defineSchema` and generates no code. For a page or a Worker whose only
 import is `import { Validator } from 'ata-validator'` (esbuild, minified, gzip level 9) the
 bundle is 10,106 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
 with esbuild's neutral platform. On 1.66.0 the browser first load was 58,843 B and a Workers
@@ -133,6 +133,15 @@ Something a validator needs that is not registered is refused by name, with an e
 starts with `ata2:`, never answered without it. The 1.x Validator, with `validate()`,
 `compile()`, custom keywords and every other name, is `ata-validator/v1` under every condition.
 What changes for code written for 1.x is in [docs/migration-2.0.md](docs/migration-2.0.md).
+
+On Node, `ata-validator` stays the 1.x Validator, which compiles each schema to JavaScript. The
+2.0 Validator is `ata-validator/v2` on every platform, Node included. With 200 generated schemas
+a server bundle is 180.4 kB with `ata-validator` and 23.6 kB with `ata-validator/v2` and the
+pieces those schemas need (esbuild, gzip level 9), and building the 200 validators takes about
+half the time, or a tenth once each has rejected a document. A hot check on the 2.0 Validator
+is slower: about four times across many validators called in turn, more for one validator in a
+loop. The table, with start, hot and heap for each entry, is in
+[docs/server-bundles.md](docs/server-bundles.md).
 
 In a browser, compile with the bundler plugin: see [In the browser](#in-the-browser).
 
@@ -452,9 +461,13 @@ a schema that arrives at run time can use any keyword, so the whole engine has t
 there. The compiled module imports nothing and contains only the checks your schema asks
 for.
 
-**On a server, use whichever fits your schemas.** 131 KB of JavaScript on a Node or Bun
-process is not a cost anyone notices, and the runtime API is the simpler thing to reach
-for. Speed is the same either way once warm.
+**On a server, the choice is between start-up and memory on one side and hot speed on the
+other.** A process that does not bundle and runs for a long time loses little to the size of
+the Node entry, and its compiled code is the fastest hot check. A bundled server, a function
+that starts often, or a program with hundreds of schemas starts faster and holds less on
+`ata-validator/v2`, and checks more slowly once hot. Written modules are the fastest hot and
+grow with the number of schemas. [docs/server-bundles.md](docs/server-bundles.md) has the
+figures for each, measured on 200 schemas.
 
 **On Node 22 or later, a process that starts often can keep V8's compiled code between
 starts.** Point `NODE_COMPILE_CACHE` at a directory that survives the restart, or call
@@ -1144,7 +1157,7 @@ Both are implemented in the interpreted engine, so a v1 schema that uses `$dynam
 
 ### Known limitations
 
-Running the whole Draft 2020-12 suite with nothing excluded, `format` and `default` under specification semantics (`assertFormat: false`, `useDefaults: false`), gives 1319 of 1319 cases. Draft 2019-09 gives 1292 of 1292, draft 7 972 of 972, draft-06 878 of 878, draft-04 672 of 672. The v1 dialect gives 1290 of 1290. `npm run test:suite` reproduces all six. The suite's format-assertion cases, run with `assertFormat: true`, pass in full on the five released dialects (763, 751, 683, 340 and 239 cases). Under v1, 737 of 745 pass. The other 8 ask `date-time` to take RFC 9557 suffixes such as `[Europe/London]`, which the v1 specification added and then removed again (json-schema-spec#1800); ata follows the specification. These figures are for the suite at `e2a68a1`.
+Running the whole Draft 2020-12 suite with nothing excluded, `format` and `default` under specification semantics (`assertFormat: false`, `useDefaults: false`), gives 1319 of 1319 cases. Draft 2019-09 gives 1292 of 1292, draft 7 972 of 972, draft-06 878 of 878, draft-04 672 of 672. The v1 dialect gives 1290 of 1290. `npm run test:suite` reproduces all six. The suite's format-assertion cases, run with `assertFormat: true`, pass in full on the five released dialects (763, 751, 683, 340 and 239 cases). Under v1, 737 of 745 pass. The other 8 ask `date-time` to take RFC 9557 suffixes such as `[Europe/London]`, which the v1 specification added and then removed again (json-schema-spec#1800); ata follows the specification. These figures are for the suite at `e2a68a1`. They are the Node entry's. The 2.0 Validator (`ata-validator/v2`, and the root import in a browser or worker bundle) refuses a schema that declares a meta-schema with `$vocabulary`, so with every piece registered it answers 1,314 of 1,319 on 2020-12 and 1,287 of 1,292 on 2019-09 and refuses the other 5 of each by name, and answers the other four dialects in full, with no answer that differs from the Node entry's ([docs/server-bundles.md](docs/server-bundles.md)).
 
 Areas that remain deliberate scope decisions for 1.x:
 

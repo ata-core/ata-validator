@@ -21,6 +21,11 @@ for (const condition of ['browser', 'workerd', 'edge-light']) {
 }
 // Without the condition a bundler project reads the Node declarations.
 tsc('entry_types_node.ts', ['--module', 'esnext', '--moduleResolution', 'bundler', '--esModuleInterop']);
+// ata-validator/v2 is the 2.0 declarations with no condition, under Node's
+// resolution and a bundler's, and under each web condition as well.
+tsc('entry_types_v2.ts', ['--module', 'nodenext', '--moduleResolution', 'nodenext', '--esModuleInterop']);
+tsc('entry_types_v2.ts', ['--module', 'esnext', '--moduleResolution', 'bundler']);
+for (const condition of ['browser', 'workerd']) tsc('entry_types_v2.ts', ['--module', 'esnext', '--moduleResolution', 'bundler', '--customConditions', condition]);
 
 // What the declarations say holds at run time: use() on the Node entries
 // returns the class and changes nothing.
