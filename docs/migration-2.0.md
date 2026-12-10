@@ -18,11 +18,20 @@ installs 1.66.1, the `latest` tag.
 | The `aot` condition | `index.aot.mjs`, `index.aot.js`, as in 1.x | the same |
 | A browser bundle (the `browser` condition) | `index.v2.browser.mjs`, `index.v2.browser.js` for `require` | read on |
 | Cloudflare Workers and Vercel Edge (`workerd`, `edge-light`) | the same two files as the `browser` condition | read on |
+| `ata-validator/v2`, new, under every condition | the same two files as the `browser` condition | nothing; a choice ([server-bundles.md](server-bundles.md)) |
+| `ata-validator/v1`, under every condition | the 1.x Validator ([below](#the-1x-validator-ata-validatorv1)) | nothing |
 
 The Node entries keep the 1.x Validator with every option, method and export
-this page lists as gone from the other two. The subpath exports
+this page lists as gone from the other two. In a server bundle that is
+174.3 kB for `import { Validator } from 'ata-validator'` alone (esbuild,
+platform node, minified, gzip level 9), since the code generator is in it;
+`ata-validator/v2` is the 2.0 Validator there, 10.2 kB.
+[server-bundles.md](server-bundles.md) has what each costs at start and once
+hot, measured on 200 schemas. The subpath exports
 (`ata-validator/compat`, `/build`, `/aot`, `/compiled` and the others) are the
-same files as before. New in 2.0: `ata-validator/features`,
+same files as before. New in 2.0: `ata-validator/v2` and
+`ata-validator/v2/load`, the 2.0 Validator and its `load` under every
+condition, `ata-validator/features`,
 `ata-validator/features/<name>` and `ata-validator/v2/plugin-core`, which the
 build plugin uses, and `ata-validator/v2/verdict-core`, the 2.0 Validator with
 a second engine for a process that keeps its validators
@@ -107,11 +116,17 @@ it unless the page registers the `codegen` feature.
 
 ## What the 2.0 entries export
 
-One name: `Validator`. There is no default export.
+Two names: `Validator`, and `defineSchema`, the typed identity function the
+Node entry has for writing a schema inline, so a module shared by a server
+and a page can import it from either. A page that imports `defineSchema`
+carries no more bytes than one that does not (esbuild, minified, gzip level
+9); the `require` form carries the function itself, 11 bytes.
+`ata-validator/v2/verdict-core` exports `Validator` alone. There is no
+default export.
 
 Gone from the browser and worker entries: `compile`, `validate`,
 `validateAsync`, `parseAsync`, `parseJSON`, `version`, `createPaddedBuffer`,
-`SIMDJSON_PADDING`, `defineSchema`, `schemaOf`, `toTypeScript`,
+`SIMDJSON_PADDING`, `schemaOf`, `toTypeScript`,
 `renderPretty`, `renderCompact`, `renderJSON`, `toOutput`, `toRetryMessage`,
 `describeSchema`, and the default export.
 
