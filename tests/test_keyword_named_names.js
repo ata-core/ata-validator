@@ -241,7 +241,9 @@ function loadMutant (file, from, to) {
   return m.exports
 }
 // What the Validator hands the generators for a schema.
-const prepared = (s, o) => { const v = new Validator(s, o); v.isValidObject(null); return [v._schemaObj, v._schemaMap && v._schemaMap.size > 0 ? v._schemaMap : null] }
+// Compiled on its own: a validator over a schema object another one compiled
+// answers through that one's methods, and its own registry stays as built.
+const prepared = (s, o) => { const v = new Validator(s, o); v._ensureCompiled(); return [v._schemaObj, v._schemaMap && v._schemaMap.size > 0 ? v._schemaMap : null] }
 
 function mutants () {
   const D7_ID = [{ $ref: D7 }, undefined, { $id: 'a b' }]

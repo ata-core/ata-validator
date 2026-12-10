@@ -662,7 +662,7 @@ const v2 = new Validator(mainSchema);
 v2.addSchema(addressSchema);
 ```
 
-`new Validator(schema)` without options returns the same validator for the same schema object once one has compiled, so building it again costs a lookup. That validator is already compiled, and `addSchema()` on it throws. To register schemas on a validator of your own, pass an options object, `new Validator(mainSchema, {})`, or a copy of the schema.
+Every `new Validator(schema)` is a validator of its own, with its own registry. Built without options over a schema object another validator has already compiled, it takes that compiled code on its first call instead of compiling again, as long as neither has registered schemas. `addSchema()` works on it until its own first check, and a validator that registers schemas compiles against its own.
 
 ### Options
 

@@ -403,9 +403,10 @@ check('validators of the same schema with different modes do not share answers',
     assert.deepStrictEqual(docs.map((d) => [m.isValidJSON(JSON.stringify(d))]), expectMagic, 'round ' + round)
     assert.throws(() => new Validator(schema, { patternFallback: 'reject' }))
     assert.deepStrictEqual(platform(), expectPlatform, 'round ' + round)
-    // The schema object without options hands back the instance already
-    // built for it, which must be the default one.
-    assert.strictEqual(new Validator(schema), plain)
+    // The schema object without options gives a validator that answers
+    // through the one already built for it, which must be the default one.
+    const again = new Validator(schema)
+    assert.ok(again !== plain && again.validate({ a: 'aa' }).valid && again._shareFrom === plain)
     assert.strictEqual(new Validator(schema).validate({ a: 'aa' }).valid, true)
     assert.strictEqual(ata.validate(schema, { a: 'aa' }).valid, true)
     assert.strictEqual(ata.compile(schema)({ a: 'aa' }).valid, true)

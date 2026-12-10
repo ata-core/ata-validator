@@ -309,7 +309,9 @@ const root = path.resolve(__dirname, '..');
     // a name at the call (`"k" in _OP`), so a polluted prototype is not read
     // as the object's own property; and the closure fallback's array and
     // dependencies guards.
-    assert.ok(size < 67670, `the Workers bundle is ${size} bytes gzipped, over 67670`);
+    // 67800 bytes (67790 measured): every `new Validator(schema)` a validator
+    // of its own, answering through the cached one's methods (issue #122).
+    assert.ok(size < 67800, `the Workers bundle is ${size} bytes gzipped, over 67800`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');
