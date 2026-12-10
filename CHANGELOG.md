@@ -2,7 +2,9 @@
 
 All notable changes to ata-validator are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/), and this project adheres to semantic versioning.
 
-## Unreleased
+## 1.66.2 - 2026-12-10
+
+2.0.0-rc.0 has the same defects; a second 2.0 release candidate follows with these fixes.
 
 ### Fixed
 
@@ -14,6 +16,9 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 - `unevaluatedProperties` or `unevaluatedItems` beside an `allOf` whose member refers back to the schema it sits in (`$ref: '#'`, a `$ref` to the root's `$id` or to an `$anchor`, a `$dynamicRef`, or 2019-09's `$recursiveRef`) refused valid documents in generated code, and so in the default Validator and the modules `ata build` writes, with a lone ATA9001 error (issue #161). What the reference evaluates was counted as nothing. For `unevaluatedItems` the same held with the reference under `anyOf`, `oneOf` or `then`. Generated code now follows `$ref: '#'` to the schema it compiles, which the other spellings except `$recursiveRef` become before code is generated; a reference it cannot follow sends the schema to the interpreted engine. The interpreted engine answered right. tests/test_unevaluated_recursive.js holds 144 such schemas on every path the gate lists.
 - `unevaluatedItems` given as a schema beside `if` holds every item no other keyword evaluated to that schema in generated code, as it does in the interpreted engine.
 - `unevaluatedItems` beside branches one level down (an `allOf` holding a `oneOf`, `anyOf` or `if`/`then`/`else`) whose branches evaluate different numbers of items, or beside an `if`/`then`/`else` with a branch whose `items` evaluates every item, counts as evaluated only the items a passing branch evaluated. Generated code sends such schemas to the interpreted engine, which already held to that. tests/test_unevaluated_branches.js holds 72 schemas of this kind, `unevaluatedProperties` with branches that evaluate different names among them.
+- The numeric keywords (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`) apply to every value of type number, finite or not, on every engine and in every module form: the bounds are the plain comparison, `multipleOf` holds for no number that is not finite, and `NaN` fails each of them. The engines had not all applied them that way. `type: "number"` and `type: "integer"` take no number that is not finite, as before. tests/test_non_finite_numbers.js holds 201 schemas, each keyword in thirteen places with and without a type beside it, on every entry, with code generation blocked too, and the gate carries the same family. With the `addSchema()` fix above, ata-validator/lite grows by 39 bytes gzipped (64014 to 64053) and the Workers bundle by 33 (67178 to 67211).
+- The native addon leaves a document to the JS path when its parser refuses a number that `JSON.parse` reads, one past the double range, so the buffer methods and `validateJSON()` on long text apply the numeric keywords to it as `validate()` does. One difference remains: on the native text paths (the buffer methods, and `isValidJSON()` and `validateJSON()` on long text), a number past the double range under `type: "number"` or `type: "integer"` with no bound beside it can be answered differently from `validate()`, which reads it as an infinity and so as no number. Adding a bound beside the type, or calling `validate()`, gives the JS answer. A native form without a cost to ordinary numbers is planned for 2.0.
+- A `const` or `enum` holding a number that is not finite, which only a schema given as an object can hold, is answered by the interpreted engine on every path, and `NaN` in an `enum` equals nothing, as it does in `const`.
 
 ## 1.66.1 - 2026-12-02
 

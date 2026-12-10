@@ -12,4 +12,4 @@
  *
  * @module
  */
-export * from "npm:ata-validator@1.66.1/build";
+export * from "npm:ata-validator@1.66.2/build";
