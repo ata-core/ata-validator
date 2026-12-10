@@ -510,7 +510,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // prototype read through Object.getPrototypeOf after a property read in every
 // path, the names asked once per verdict, the closed walk of its own, the
 // parse copy's own test by hasOwnProperty alone and their documentation.
-assert.ok(manifest.size <= 857177, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 858,071 with the evaluated-names walk following `$ref: "#"` and declining a
+// reference it cannot follow, and unevaluatedItems as a schema beside `if`
+// written, in lib/js-compiler.js (issue #161).
+assert.ok(manifest.size <= 858071, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
