@@ -151,6 +151,9 @@ function bothEngines (schema, cases, label) {
     'noCounting',
     // The prepared root of the error generator, the body of the `$ref: "#"` helper (genCodeENode).
     'rootE',
+    // The prepared root of the verdict generator, which the evaluated-names walk
+    // follows `$ref: "#"` to (collectEvaluated, evaluatedFor).
+    'codegenRoot',
     // Bytes of code written inline into the function being generated, swapped per hoisted
     // function, and the count of property functions hoisted so far (emitPropFn, emitPropFnC,
     // emitPropFnE): per compile, read only to decide where the next large property goes.
