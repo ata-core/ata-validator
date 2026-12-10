@@ -9,7 +9,7 @@ avoid paying for the composition on every request, and what a build step
 gives you instead.
 
 Every figure here was measured on an Apple silicon laptop with Node 25.2.1,
-with the native addon off (`ATA_NO_NATIVE=1`), against ata 2.0.0-rc.0 and
+with the native addon off (`ATA_NO_NATIVE=1`), against ata 2.0.0-rc.1 and
 1.66.1. The commands are given beside each table; the schemas are six parts
 of four fields each, two of them required, `additionalProperties: false` on
 each part and on the root.
@@ -73,7 +73,7 @@ Which engine answers, as `v.engine()` reports it, and whether
 `compileToJSCodegen` returns code (`node benchmark/bench_composition_shapes.js`,
 with the path of a 1.66.1 checkout as an argument for the other column):
 
-| shape | 2.0.0-rc.0 | 1.66.1 |
+| shape | 2.0.0-rc.1 | 1.66.1 |
 | --- | --- | --- |
 | inline, no `$id` or `$schema` on the parts | generated code | generated code |
 | inline, `$schema` on each part | generated code | generated code |
@@ -96,19 +96,22 @@ the speed differs.
 Time per `validate()` of a valid document, median of nine batches of 200,000
 after 50,000 warm-up calls (`node benchmark/bench_composition_shapes.js time`):
 
-| shape | 2.0.0-rc.0, ns | 1.66.1, ns |
+| shape | 2.0.0-rc.1, ns | 1.66.1, ns |
 | --- | --- | --- |
-| inline, no `$id` or `$schema` on the parts | 46.1, 44.5 | 47.2, 44.8 |
-| inline, `$schema` on each part | 48.2, 43.9 | 47.7, 43.1 |
-| inline, absolute `$id` on each part | 45.2, 45.6 | 44.2, 45.3 |
-| inline, `$id` and `$schema` on each part | 43.3, 43.3 | 45.7, 47.3 |
-| inline, relative `$id` on each part | 45.4, 45.7 | 46.9, 46.7 |
-| `$defs` with an `$id` on each, `$ref` by pointer | 242.5, 240.4 | 244.1, 233.2 |
+| inline, no `$id` or `$schema` on the parts | 40.7, 40.1 | 40.3, 40.2 |
+| inline, `$schema` on each part | 41.3, 41.1 | 44.6, 40.7 |
+| inline, absolute `$id` on each part | 40.9, 41.1 | 41.3, 41.4 |
+| inline, `$id` and `$schema` on each part | 41.2, 40.5 | 41.2, 40.5 |
+| inline, relative `$id` on each part | 46.8, 40.8 | 42.8, 40.7 |
+| `$defs` + `$ref` by pointer | 40.7, 40.6 | 40.5, 40.5 |
+| `$defs` with an `$id` on each, `$ref` by pointer | 219.7, 218.8 | 223.8, 222.5 |
+| `$defs` with an `$id` on each, `$ref` by that `$id` | 40.6, 40.1 | 41.7, 40.9 |
+| registered with `schemas`, `$ref` by `$id` | 41.4, 40.7 | 42.3, 44.2 |
 
 Two runs each, interleaved. An `$id` or `$schema` on an inlined part costs
-nothing measurable. The one shape on the interpreted engine is about five
-times slower. The forms that reach the parts through `$ref` compile to the
-same checks as the inline ones; their timings are not given here yet.
+nothing measurable. The one shape on the interpreted engine is 5.4 times
+slower than the inline parts. The forms that reach the parts through `$ref`
+compile to the same checks as the inline ones and take the same time.
 
 
 ## `additionalProperties: false` at each level, and the errors
@@ -175,16 +178,19 @@ Per request, three sets of parts in turn, median of seven batches
 (`node benchmark/bench_composition_cache.js compose`, then `root` and
 `validator`):
 
-| what is kept | 2.0.0-rc.0, ns per request | 1.66.1, ns per request |
+| what is kept | 2.0.0-rc.1, ns per request | 1.66.1, ns per request |
 | --- | --- | --- |
-| nothing, the root composed for each request | 10,318, 10,601 | 10,954, 10,653 |
-| the composed root, `new Validator(root)` per request | 226.0, 231.8 | 239.3, 233.4 |
-| the validator | 203.9, 206.7 | 209.2, 214.2 |
+| nothing, the root composed for each request | 9,454.0, 9,747.6 | 9,438.1, 9,604.9 |
+| the composed root, `new Validator(root)` per request | 336.5, 342.5 | 251.9, 220.8 |
+| the validator | 196.7, 196.9 | 200.4, 198.4 |
 
 Each request picks one of three sets of parts and validates a valid document;
 two runs each. Keeping the validator is the cheapest, and it is the form to
 use: it does not depend on how a later `new Validator()` treats an object it
-has seen.
+has seen. From 2.0, `new Validator(root)` over a root compiled before is a
+validator of its own that answers through the compiled one (issue #122), so
+the middle row costs more than on 1.66.1, where it returned the same
+instance.
 
 ## Compiling the parts ahead of time
 
