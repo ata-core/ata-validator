@@ -43,10 +43,12 @@ assert.ok(Object.keys(node.metafile.inputs).some((k) => /index\.v2\.browser\.mjs
 // (tests/test_edge_entry.js holds the root import at under 10,110 bytes with
 // a program that only names the class; this one builds a validator and calls
 // it, 10,159 measured on 2.0.0-rc.0 with this export, esbuild 0.28.2; the
-// export of defineSchema beside it left that figure where it was).
+// export of defineSchema beside it left that figure where it was; 10,157
+// measured on the 2.0.0-rc.1 tree, with the numeric keywords applied to
+// every number, finite or not).
 const size = gz(node)
 assert.strictEqual(size, gz(page), `ata-validator/v2 for Node and the root import for a browser are one size (${size} and ${gz(page)})`)
-const BUDGET = 10180
+const BUDGET = 10157
 assert.ok(size <= BUDGET, `ata-validator/v2 bundled for Node is ${size} bytes gzipped, over its ${BUDGET} byte budget`)
 
 // Run where Node finds no node_modules: the bundle carries all it needs.
