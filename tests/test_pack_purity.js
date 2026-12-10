@@ -517,7 +517,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // declined.
 // 858,289 with every `new Validator(schema)` a validator of its own that
 // borrows the compiled methods of the cached one (issue #122).
-assert.ok(manifest.size <= 858370, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 858,591 with the numeric keywords held to numbers that are not finite on
+// every engine, constants holding one declined where they are written as
+// JSON, and why.
+assert.ok(manifest.size <= 858591, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

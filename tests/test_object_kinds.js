@@ -67,6 +67,16 @@ function refValid (s, d, root) {
     const ok = ts.some((t) => t === 'object' ? isObj(d) : t === 'array' ? Array.isArray(d) : t === 'integer' ? Number.isInteger(d) : t === 'number' ? typeof d === 'number' && Number.isFinite(d) : t === 'string' ? typeof d === 'string' : t === 'boolean' ? typeof d === 'boolean' : t === 'null' ? d === null : false)
     if (!ok) return false
   }
+  // A numeric keyword applies to every number, finite or not; NaN fails each,
+  // and a number that is not finite is no multiple.
+  if (typeof d === 'number') {
+    const n = (k) => sk(s, k)
+    if (n('minimum') !== undefined && !(d >= n('minimum'))) return false
+    if (n('maximum') !== undefined && !(d <= n('maximum'))) return false
+    if (n('exclusiveMinimum') !== undefined && !(d > n('exclusiveMinimum'))) return false
+    if (n('exclusiveMaximum') !== undefined && !(d < n('exclusiveMaximum'))) return false
+    if (n('multipleOf') !== undefined && !(Number.isFinite(d) && (Number.isInteger(d / n('multipleOf')) || Math.abs(d / n('multipleOf') - Math.round(d / n('multipleOf'))) < 1e-9))) return false
+  }
   if (isObj(d)) {
     const present = (k) => hasOwn(d, k) && d[k] !== undefined
     const props = sk(s, 'properties') || {}
@@ -184,6 +194,8 @@ special('required length', { type: 'object', properties: { length: { type: 'inte
 special('required length, closed', { type: 'object', properties: { length: { type: 'integer' }, x: { type: 'integer' } }, required: ['length', 'x'], additionalProperties: false }, () => ({ length: 1, x: 1 }), ['length', 'x'])
 special('required built-in names', { type: 'object', properties: { constructor: { type: 'string' }, toString: { type: 'string' }, n: { type: 'integer' } }, required: ['constructor', 'toString', 'n'] }, () => ({ constructor: 'c', toString: 't', n: 1 }), ['n'])
 special('required __proto__', { type: 'object', properties: { __proto__: { type: 'object' }, n: { type: 'integer' } }, required: ['__proto__', 'n'] }, () => JSON.parse('{"__proto__":{},"n":1}'), ['n'])
+// Bounds with no type beside them, which every number meets, finite or not.
+special('untyped bounds', { type: 'object', properties: { n: { minimum: 0, maximum: 10 }, m: { exclusiveMinimum: 0, multipleOf: 2 } }, required: ['n'] }, () => ({ n: 5, m: 4 }), ['n', 'm'])
 special('untyped required only', { required: ['a', 'b'] }, () => ({ a: 1, b: 1 }), ['a', 'b'])
 special('many properties, closed', (() => { const s = { type: 'object', properties: {}, required: ['k0'], additionalProperties: false }; for (let i = 0; i < 40; i++) s.properties['k' + i] = { type: 'integer' }; return s })(), () => ({ k0: 1, k5: 1 }), ['k0', 'k1'])
 special('many properties with defaults', (() => { const s = { type: 'object', properties: {}, required: ['k0'] }; for (let i = 0; i < 30; i++) s.properties['k' + i] = { type: 'integer', default: i }; return s })(), () => ({ k0: 1 }), ['k0', 'k1'])
@@ -243,6 +255,9 @@ function casesFor (shape) {
   add('proxy answering reads for names it does not own', () => { const v = ok(); return at(new Proxy({}, { get: (t, k) => v[k] })) })
   add('proxy answering a read for one name it does not own', () => { const v = ok(); return at(new Proxy(without(v, first), { get: (t, k) => k === first ? v[k] : t[k] })) })
   add('proxy hiding its names from ownKeys, extra name', () => { const v = ok(); v.zz = 1; return at(new Proxy(v, { ownKeys: () => Object.keys(v).filter((k) => k !== 'zz') })) })
+  // Numbers that are not finite in place of each probed value; NaN is
+  // reachable in process only.
+  for (const k of shape.probe) for (const [name, x] of [['-Infinity', -Infinity], ['Infinity', Infinity], ['NaN', NaN]]) add(`non-finite number (${name})`, () => at({ ...ok(), [k]: x }))
   // Last: the path answers plain documents as before, after every polluted call.
   add('after pollution, plain valid', () => at(ok()))
   add('after pollution, plain missing', () => at(without(ok(), first)))
@@ -261,7 +276,7 @@ const KNOWN = new Set(['proxy answering reads for names it does not own', 'proxy
 // would write an own property. Counted apart; never a wrong accept.
 const knownFill = (shape, kind, what) => shape.defaults && what !== 'wa' && (kind.includes('(getter)') || kind === 'class instance, accessor on its prototype')
 // The kinds a JSON text can make (JSON.parse with no reviver).
-const FROM_JSON = new Set(['plain valid', 'plain missing', 'own __proto__ from JSON.parse, name inside it', 'own __proto__ from JSON.parse, valid otherwise'])
+const FROM_JSON = new Set(['plain valid', 'plain missing', 'non-finite number (-Infinity)', 'non-finite number (Infinity)', 'own __proto__ from JSON.parse, name inside it', 'own __proto__ from JSON.parse, valid otherwise'])
 
 function pollute (p) {
   const [where, key, how, value] = p

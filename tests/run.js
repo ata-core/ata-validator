@@ -251,6 +251,7 @@ const FILES = [
   "tests/test_closed_hidden_required.js",
   "tests/test_object_kinds.js",
   "tests/test_object_kinds_modules.mjs",
+  "tests/test_non_finite_numbers.js",
   "tests/test_lone_surrogate_ref.js",
   "tests/test_assert_format_off.js",
   "tests/test_compiled_plain_order.js",
