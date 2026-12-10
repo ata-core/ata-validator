@@ -407,9 +407,13 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // Measured 701.9 KB (718,780 bytes); 702.3 KB (719,153 bytes) with
 // dependentRequired and dependentSchemas reading a key holding undefined as
 // required does.
-// 704 KB with the evaluated-names walk following `$ref: "#"` and declining a
-// reference it cannot follow, and unevaluatedItems as a schema beside `if`
-// written, in lib/js-compiler.js (issue #161). Measured 703.3 KB (720,189 bytes).
-assert.ok(manifest.size < 704 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 705 KB for 1.66.2: the evaluated-names walk following `$ref: "#"` and
+// declining a reference it cannot follow, and unevaluatedItems as a schema
+// beside `if` written, in lib/js-compiler.js (issue #161); the numeric
+// keywords held to numbers that are not finite on every engine, and constants
+// holding one declined where they are written as JSON; a validator that called
+// addSchema() kept out of the instance cache (issue #122). Measured 704.7 KB
+// (721,635 bytes), from 719,374.
+assert.ok(manifest.size < 705 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

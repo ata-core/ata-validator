@@ -196,9 +196,11 @@ const root = path.resolve(__dirname, '..');
     // over a total order past that (lib/unique-items.js), 588 bytes over
     // 66555; dependentRequired and dependentSchemas read a key holding
     // undefined as required does, 31 bytes on top.
-    // 67200 bytes (67192 measured): a validator that registered schemas with
-    // addSchema() is not handed out by the instance cache (issue #122).
-    assert.ok(size < 67200, `the Workers bundle is ${size} bytes gzipped, over 67200`);
+    // 67220 bytes (67211 measured, 1.66.2): 33 bytes over 67178, for a
+    // validator that called addSchema() kept out of the instance cache (issue
+    // #122), the numeric keywords applied to numbers that are not finite, and
+    // NaN left out of tier 0's enum set.
+    assert.ok(size < 67220, `the Workers bundle is ${size} bytes gzipped, over 67220`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

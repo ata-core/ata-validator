@@ -337,9 +337,11 @@ const esbuild = require('esbuild')
 // dependentSchemas read a key holding undefined as required does, one more
 // read at each place the interpreter and the plans test the trigger or a
 // required name, 38 bytes on top.
-// 64040 (64033 measured): a validator that registered schemas with
-// addSchema() is not handed out by the instance cache (issue #122).
-const BUDGET = 64040
+// 64060 (64053 measured, 1.66.2): 39 bytes over 64014, for a validator that
+// called addSchema() kept out of the instance cache (issue #122), the numeric
+// keywords applied to numbers that are not finite, and NaN left out of tier
+// 0's enum set.
+const BUDGET = 64060
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],
