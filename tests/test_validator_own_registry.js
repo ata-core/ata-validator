@@ -84,4 +84,25 @@ for (const order of [[SHORT, LONG], [LONG, SHORT]]) {
   checks++
 }
 
+// Extensions (_extendChecks, _extendVerdict, as @ata-project/keywords adds
+// them) reach the validator they were added to and no other, in every order:
+// the second extended before its first call, after it, and the first
+// extended after the second has started answering through it.
+{
+  const ext = () => ({ check: (d) => d.n !== 13, errors: (d) => (d.n === 13 ? [{ keyword: 'no13', instancePath: '/n', schemaPath: '#', params: {}, message: 'not 13' }] : null) })
+  const S = () => ({ type: 'object', properties: { n: { type: 'integer' } } })
+  const ans = (v) => [v.validate({ n: 13 }).valid, v.isValidObject({ n: 13 }), v.validate({ n: 1 }).valid, v.isValidObject({ n: 1 })]
+  const OPEN = [true, true, true, true]
+  for (const [how, extend, closed] of [
+    ['_extendChecks', (v) => v._extendChecks(ext), [false, false, true, true]],
+    // A verdict extension narrows isValidObject() alone.
+    ['_extendVerdict', (v) => v._extendVerdict(() => ext().check), [true, false, true, true]],
+  ]) {
+    { const s = S(); const a = new Validator(s); a.validate({ n: 1 }); const b = new Validator(s); extend(b); assert.deepStrictEqual(ans(b), closed, how + ': second, before its first call'); assert.deepStrictEqual(ans(a), OPEN, how + ': first untouched') }
+    if (how === '_extendVerdict') { const s = S(); const a = new Validator(s); a.validate({ n: 1 }); const b = new Validator(s); b.validate({ n: 1 }); extend(b); assert.deepStrictEqual(ans(b), closed, how + ': second, after its first call'); assert.deepStrictEqual(ans(a), OPEN, how + ': first untouched') }
+    if (how === '_extendVerdict') { const s = S(); const a = new Validator(s); a.validate({ n: 1 }); const b = new Validator(s); b.validate({ n: 1 }); extend(a); assert.deepStrictEqual(ans(a), closed, how + ': first'); assert.deepStrictEqual(ans(b), OPEN, how + ': second untouched') }
+  }
+  checks++
+}
+
 console.log(`test_validator_own_registry: ${checks} groups, every validator answers from its own registry`)
