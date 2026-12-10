@@ -12,7 +12,9 @@
 //   gone, so it cannot be shown to be a multiple.
 // `type: "number"` and `type: "integer"` keep the answer they had: neither
 // takes a value that is not finite. Rows with a type beside the keyword are
-// held to that answer too, and counted apart in the report.
+// held to that answer too, and counted apart in the report. That holds on the
+// text the native addon reads as well: a spelling JSON.parse reads as an
+// infinity is no number there either.
 //
 // Each keyword sits at the root, under properties, items, allOf, anyOf,
 // oneOf, if, not, a $ref, additionalProperties, patternProperties,
@@ -280,14 +282,6 @@ async function moduleEntries () {
   return out
 }
 
-// Methods that answer from the native addon's reading of the text. Where a
-// type alone decides, it answers as it did before: a number past the double
-// range is still a number to it (1e999 read without its value, or a long
-// integer kept whole), while JSON.parse makes it an infinity, which neither
-// type takes. Counted and printed apart, not held: what `type` answers for
-// such a value awaits a ruling.
-const NATIVE_TEXT = new Set(['isValidJSON, long text', 'validateJSON, long text', 'isValid(buffer)', 'isValid(buffer), long text', 'validateAndParse', 'countValid', 'batchIsValid', 'isValidNDJSON', 'isValidNDJSON, long text', 'isValidParallel', 'isValidPrepadded'])
-
 // ---- run -------------------------------------------------------------------
 
 async function runEntries (E) {
@@ -310,7 +304,6 @@ async function runEntries (E) {
           if (d.typeRow) { const k = `${cs.ty} ${d.vn}: ${got}`; r.type[k] = (r.type[k] || 0) + 1 }
           if (got === d.want) continue
           const what = typeof got === 'string' ? 'threw' : got ? 'wa' : 'wr'
-          if (d.typeRow && NATIVE_TEXT.has(mn)) { r.typeKnown = (r.typeKnown || 0) + 1; const k = `${cs.label} | ${mn} | ${d.vn}: ${got}`; if (!r.known) r.known = []; if (r.known.length < 12) r.known.push(k); continue }
           if (d.typeRow) { r.typeWrong = (r.typeWrong || 0) + 1 } else r[what]++
           if (r.first.length < (process.env.NF_FIRST ? 400 : 6)) r.first.push(`${cs.label} | ${mn} | ${d.vn}: want ${d.want}, got ${got}`)
         }
@@ -383,7 +376,7 @@ function main () {
     all.push(JSON.parse(r.stdout.slice(at + 6)))
   }
   let wrong = 0; let typeWrong = 0; let n = 0; let constWrong = 0
-  const lines = []; const known = []
+  const lines = []
   for (const { mode, consts } of all) { constWrong += consts.wrong; for (const f of consts.first) lines.push(`  const/enum${mode === 'no-eval' ? ' (eval blocked)' : ''}: ${f}`) }
   for (const { mode, res } of all) {
     for (const [e, r] of Object.entries(res)) {
@@ -391,13 +384,11 @@ function main () {
       const name = mode === 'no-eval' ? e + ' (eval blocked)' : e
       const bad = r.wa + r.wr + r.threw
       wrong += bad; typeWrong += r.typeWrong || 0
-      if (r.typeKnown) known.push(`  ${name}: ${r.typeKnown} answers${REPORT ? '\n      ' + r.known.join('\n      ') : ''}`)
       if (REPORT || bad || r.typeWrong) lines.push(`  ${name}: ${r.n} answers, wrong accepts ${r.wa}, wrong rejects ${r.wr}, threw ${r.threw}, type rows wrong ${r.typeWrong || 0}${r.first.length ? '\n      ' + r.first.join('\n      ') : ''}`)
     }
   }
   if (REPORT) {
     console.log(lines.join('\n'))
-    if (known.length) console.log('\nnot held, awaiting a ruling: `type` alone on text the native addon reads, a number past the double range\n' + known.join('\n'))
     console.log('\ntype rows (keyword takes the value, the type decides):')
     const tr = {}
     for (const { mode, res } of all) for (const [e, r] of Object.entries(res)) for (const [k, c] of Object.entries(r.type)) { const key = k; (tr[key] || (tr[key] = new Set())).add(mode === 'no-eval' ? e + ' (eval blocked)' : e) }
@@ -416,7 +407,6 @@ function main () {
     console.error(`FAIL non-finite numbers: ${wrong} wrong answers, ${typeWrong} on rows the type decides, in ${n}; ${constWrong} const and enum answers unlike the interpreted engine's`)
     process.exit(1)
   }
-  if (known.length) console.log('  not held, awaiting a ruling: `type` alone on text the native addon reads, a number past the double range:\n' + known.join('\n'))
   console.log(`ok non-finite numbers: ${n} answers across ${CASES.length} schemas follow the rule, eval blocked included`)
 }
 
