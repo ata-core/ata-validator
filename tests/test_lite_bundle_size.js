@@ -372,7 +372,10 @@ const esbuild = require('esbuild')
 // 64790 (64776 measured): every `new Validator(schema)` a validator of its
 // own, answering through the cached one's methods, and taken off them when
 // either is extended (issue #122).
-const BUDGET = 64790
+// 64796 measured on the 2.0.0-rc.1 tree: the numeric keywords applied to
+// every number, finite or not, and constants holding a number that is not
+// finite declined, beside the change above.
+const BUDGET = 64796
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

@@ -11,7 +11,7 @@
 //   acceptance where the entry rejects;
 // - a piece the schema needs and the caller did not hand over is refused
 //   ("ata2: ..."), never skipped;
-// - the engine alone, minified and gzipped, stays within its 8,115 B budget.
+// - the engine alone, minified and gzipped, stays within its 8,114 B budget.
 //
 // scripts/gate.js runs the same comparison on SchemaStore (`web engine`).
 import assert from 'node:assert'
@@ -249,6 +249,8 @@ if (esbuild) {
   // which the web entry (lib/core/entry.mjs) hands a schema with the
   // errorMessage keyword to the engine where the errorMessages feature
   // rewrites the messages.
-  assert.ok(gz <= 8115, `the engine is ${gz} B minified and gzipped, over its 8,115 B budget`)
-  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 8,115)`)
+  // 8,114 measured on the 2.0.0-rc.1 tree, with the numeric keywords applied
+  // to every number, finite or not.
+  assert.ok(gz <= 8114, `the engine is ${gz} B minified and gzipped, over its 8,114 B budget`)
+  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 8,114)`)
 } else console.log('skip: esbuild is not installed, bytes not measured')

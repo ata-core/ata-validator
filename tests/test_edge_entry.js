@@ -132,7 +132,9 @@ const root = path.resolve(__dirname, '..');
     // engine replaced as the entry. The 1.x edge entry below is 68856.
     // 10106 measured with the 1.x fixes since 1.66.0 brought over
     // (dependentRequired and dependentSchemas in lib/core/web.mjs).
-    assert.ok(size2 < 10110, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 10110`);
+    // 10105 (10104 measured on the 2.0.0-rc.1 tree): the numeric keywords
+    // applied to every number, finite or not, in lib/core/web.mjs.
+    assert.ok(size2 < 10105, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 10105`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, the web engine alone`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
@@ -150,7 +152,9 @@ const root = path.resolve(__dirname, '..');
       // loop (lib/unique-dup.js, which the verdict core carries), 570 bytes;
       // dependentRequired and dependentSchemas read a key holding undefined
       // as required does, 40; useDefaults fills such a key, 7.
-      assert.ok(gz(a) < 44810, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44810`);
+      // 44798 (44797 measured on the 2.0.0-rc.1 tree): the numeric keywords
+      // applied to every number, finite or not, in the verdict core.
+      assert.ok(gz(a) < 44798, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44798`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
@@ -164,7 +168,9 @@ const root = path.resolve(__dirname, '..');
       // 15390 (15383 measured; 15366 before): dependentRequired and
       // dependentSchemas read a key holding undefined as required does in
       // the small engine (lib/engine-small.js), brought from 1.x.
-      assert.ok(p < 15390, `the plugin core is ${p} bytes gzipped, over 15390`);
+      // 15381 (15380 measured on the 2.0.0-rc.1 tree): the numeric keywords
+      // applied to every number, finite or not, in the small engine.
+      assert.ok(p < 15381, `the plugin core is ${p} bytes gzipped, over 15381`);
       console.log(`ok: the plugin core, ${p} bytes gzipped`);
       fs.writeFileSync(named, "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n");
     }
@@ -312,7 +318,11 @@ const root = path.resolve(__dirname, '..');
     // 67900 bytes (67886 measured): every `new Validator(schema)` a validator
     // of its own, answering through the cached one's methods, and taken off
     // them when either is extended (issue #122).
-    assert.ok(size < 67900, `the Workers bundle is ${size} bytes gzipped, over 67900`);
+    // 67907 (67906 measured on the 2.0.0-rc.1 tree): the numeric keywords
+    // applied to every number, finite or not, and constants holding a number
+    // that is not finite declined, in the generated code and the interpreted
+    // engine this entry carries, beside the change above.
+    assert.ok(size < 67907, `the Workers bundle is ${size} bytes gzipped, over 67907`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');
