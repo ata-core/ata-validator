@@ -156,6 +156,14 @@ const POS = {
   nested: { schema: (t) => ({ type: 'object', properties: { a: t, b: { type: 'integer' } }, required: ['a', 'b'] }), at: (o) => ({ a: o, b: 1 }) },
   items: { schema: (t) => ({ type: 'array', items: t }), at: (o) => [okTarget(0), o] },
   ref: { schema: (t) => ({ $defs: { t }, type: 'object', properties: { r: { $ref: '#/$defs/t' } }, required: ['r'] }), at: (o) => ({ r: o }) },
+  // References the generated verdict writes in place, the way most real
+  // schemas reach their objects: one definition from two required names, an
+  // allOf around a reference, a definition reached through another, and the
+  // nullable form.
+  refTwice: { schema: (t) => ({ $defs: { t }, type: 'object', properties: { q: { $ref: '#/$defs/t' }, r: { $ref: '#/$defs/t' } }, required: ['q', 'r'], additionalProperties: false }), at: (o) => ({ q: o, r: o }) },
+  refAllOf: { schema: (t) => ({ $defs: { t }, type: 'object', properties: { r: { allOf: [{ $ref: '#/$defs/t' }] } }, required: ['r'] }), at: (o) => ({ r: o }) },
+  refChain: { schema: (t) => ({ $defs: { t, u: { type: 'object', properties: { r: { $ref: '#/$defs/t' } }, required: ['r'] } }, type: 'object', properties: { u: { $ref: '#/$defs/u' } }, required: ['u'] }), at: (o) => ({ u: { r: o } }) },
+  refNullable: { schema: (t) => ({ $defs: { t }, type: 'object', properties: { r: { anyOf: [{ $ref: '#/$defs/t' }, { type: 'null' }] } }, required: ['r'] }), at: (o) => ({ r: o }) },
   oneOf: { schema: (t) => ({ oneOf: [t, { type: 'string' }] }), at: (o) => o },
   anyOf: { schema: (t) => ({ anyOf: [{ type: 'string' }, t] }), at: (o) => o },
   allOf: { schema: (t) => ({ allOf: [t, { type: 'object' }] }), at: (o) => o },
@@ -165,6 +173,7 @@ for (const how of ['closed', 'open', 'untyped', 'bare', 'defaults']) {
   for (const n of [1, 3, 9, 17]) {
     for (const [pos, P] of Object.entries(POS)) {
       if (how === 'defaults' && !['root', 'nested', 'ref'].includes(pos)) continue
+      if (pos.startsWith('ref') && pos !== 'ref' && how !== 'closed' && how !== 'open') continue
       if (how !== 'closed' && how !== 'open' && n === 17) continue
       // items: the first element is a valid object with no required names.
       const t = target(n, how)

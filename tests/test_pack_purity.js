@@ -510,7 +510,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // prototype read through Object.getPrototypeOf after a property read in every
 // path, the names asked once per verdict, the closed walk of its own, the
 // parse copy's own test by hasOwnProperty alone and their documentation.
-assert.ok(manifest.size <= 857177, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 857,281 with a required reference, allOf or object beside composition read
+// into a local in the generated verdict, so the prototype read folds.
+assert.ok(manifest.size <= 857281, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
