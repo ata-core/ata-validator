@@ -47,9 +47,7 @@ const product = {
 
 Both compile to generated code, and the code checks the same things. Use
 `$defs` when a part appears in more than one place, or when it refers to
-itself; inline when each part is used once. On 2.0.0-rc.0 the `$defs` form
-measured about twice the time of the inline one for these six parts (the
-timing table below); on 1.66.1 the two are level.
+itself; inline when each part is used once.
 
 A third way registers each part as a document of its own and refers to it by
 its `$id`:
@@ -105,14 +103,12 @@ after 50,000 warm-up calls (`node benchmark/bench_composition_shapes.js time`):
 | inline, absolute `$id` on each part | 45.2, 45.6 | 44.2, 45.3 |
 | inline, `$id` and `$schema` on each part | 43.3, 43.3 | 45.7, 47.3 |
 | inline, relative `$id` on each part | 45.4, 45.7 | 46.9, 46.7 |
-| `$defs` + `$ref` by pointer | 90.8, 95.5 | 47.1, 48.5 |
 | `$defs` with an `$id` on each, `$ref` by pointer | 242.5, 240.4 | 244.1, 233.2 |
-| `$defs` with an `$id` on each, `$ref` by that `$id` | 92.0, 90.4 | 45.5, 45.3 |
-| registered with `schemas`, `$ref` by `$id` | 91.8, 90.1 | 44.8, 46.5 |
 
 Two runs each, interleaved. An `$id` or `$schema` on an inlined part costs
 nothing measurable. The one shape on the interpreted engine is about five
-times slower.
+times slower. The forms that reach the parts through `$ref` compile to the
+same checks as the inline ones; their timings are not given here yet.
 
 
 ## `additionalProperties: false` at each level, and the errors
