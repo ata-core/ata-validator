@@ -537,6 +537,8 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // README's account of ata-validator/v2 on a server, its suite figures and the
 // 2.0 entry's exports (78,008 to 79,544 bytes of README) and load.d.ts naming
 // ata-validator/v2/load, 579 more.
+// 857,281 with a required reference, allOf or object beside composition read
+// into a local in the generated verdict, so the prototype read folds.
 assert.ok(manifest.size <= 858591, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:

@@ -1,5 +1,5 @@
 // Every module form lib/ir/emit.mjs writes, against the run-time Validator, on
-// documents of nine schemas turned into 24 kinds of object: no prototype,
+// documents of ten schemas turned into 24 kinds of object: no prototype,
 // another prototype, inheriting the whole document, names held hidden, an own
 // __proto__ (from JSON.parse, by defineProperty, and one holding
 // Object.prototype over an object that inherits the document), arrays and
@@ -36,7 +36,12 @@ const s = (o = {}) => ({ type: 'string', ...o })
 const P = (o, x = {}) => ({ type: 'object', properties: o, required: Object.keys(o), ...x })
 const loose = P({ number: { type: 'number' }, negNumber: { type: 'number' }, maxNumber: { type: 'number' }, string: s(), longString: s(), boolean: { type: 'boolean' }, deeplyNested: P({ foo: s(), num: { type: 'number' }, bool: { type: 'boolean' } }) })
 const strict = structuredClone(loose); strict.additionalProperties = false; strict.properties.deeplyNested.additionalProperties = false
+// The same parts as definitions reached by reference, the way most real
+// schemas are written: a closed part twice by $ref, once through allOf.
+const part = P({ a: s(), b: { type: 'integer' } }, { additionalProperties: false })
+const refs = { $defs: { part }, ...P({ first: { $ref: '#/$defs/part' }, second: { $ref: '#/$defs/part' }, third: { allOf: [{ $ref: '#/$defs/part' }] } }, { additionalProperties: false }) }
 const SETS = {
+  refs: { schema: refs, docs: [{ first: { a: 'x', b: 1 }, second: { a: 'y', b: 2 }, third: { a: 'z', b: 3 } }] },
   loose: { schema: loose, docs: [{ number: 1, negNumber: -1, maxNumber: Number.MAX_VALUE, string: 'string', longString: 'Lorem ipsum', boolean: true, deeplyNested: { foo: 'bar', num: 1, bool: false } }] },
   strict: { schema: strict, docs: [{ number: 1, negNumber: -1, maxNumber: Number.MAX_VALUE, string: 'string', longString: 'Lorem ipsum', boolean: true, deeplyNested: { foo: 'bar', num: 1, bool: false } }] },
   user: bodies.user,
