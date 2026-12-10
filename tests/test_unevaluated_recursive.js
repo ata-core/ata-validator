@@ -167,7 +167,7 @@ async function paths () {
   return out
 }
 
-async function main () {
+async function main (FAMILY) {
   const P = await paths()
   const cleanup = P._cleanup; delete P._cleanup
   const interp = new Map()
@@ -195,11 +195,11 @@ async function main () {
     }
   }
   if (cleanup) cleanup()
-  return { counts, firsts, cases, family: FAMILY.length }
+  return { counts, firsts, cases, family: FAMILY.length, docs: FAMILY.reduce((n, f) => n + f.docs.length, 0) }
 }
 
 function report (r) {
-  const lines = [`${r.family} schemas, ${r.family * 9} documents each path`]
+  const lines = [`${r.family} schemas, ${r.docs} documents each path`]
   for (const [name, c] of Object.entries(r.counts)) {
     lines.push(`  ${name.padEnd(48)} ${String(c.schemas).padStart(3)} taken ${String(c.declined).padStart(3)} declined ${String(c.cases).padStart(4)} cases  ${c.wrong} wrong, ${c.vsInterpreter} differ from the interpreter${c.threw ? `, ${c.threw} threw building` : ''}`)
   }
@@ -207,16 +207,17 @@ function report (r) {
   return lines.join('\n')
 }
 
-module.exports = { FAMILY }
-
-if (require.main !== module) {
-  // Read for the family alone.
-} else if (NO_EVAL) {
-  main().then((r) => { process.stdout.write(JSON.stringify(r)) }, (e) => { console.error(e); process.exit(2) })
-} else {
+// Runs a family as a test file: every path here, then the same file again in
+// a child process with eval blocked. tests/test_unevaluated_branches.js runs
+// its own family through this.
+function runAsTest (family, file, title) {
+  if (NO_EVAL) {
+    main(family).then((r) => { process.stdout.write(JSON.stringify(r)) }, (e) => { console.error(e); process.exit(2) })
+    return
+  }
   const { spawnSync } = require('node:child_process')
-  main().then((r) => {
-    const child = spawnSync(process.execPath, [__filename, '--no-eval'], { encoding: 'utf8', maxBuffer: 64 << 20 })
+  main(family).then((r) => {
+    const child = spawnSync(process.execPath, [file, '--no-eval'], { encoding: 'utf8', maxBuffer: 64 << 20 })
     if (child.status !== 0) { console.error(child.stderr); process.exit(1) }
     const blocked = JSON.parse(child.stdout)
     Object.assign(r.counts, blocked.counts)
@@ -227,7 +228,11 @@ if (require.main !== module) {
     const it = r.counts['interpreter, validate']
     const sound = it.declined === 0 && it.wrong === 0
     if (bad !== 0 || !sound || process.argv.includes('--report')) console.log(report(r))
-    if (bad !== 0 || !sound) { console.log(`test_unevaluated_recursive: ${bad} answers differ`); process.exit(1) }
-    console.log(`test_unevaluated_recursive: ${r.family} schemas, ${Object.keys(r.counts).length} paths, every answer as expected`)
+    if (bad !== 0 || !sound) { console.log(`${title}: ${bad} answers differ`); process.exit(1) }
+    console.log(`${title}: ${r.family} schemas, ${Object.keys(r.counts).length} paths, every answer as expected`)
   }, (e) => { console.error(e); process.exit(1) })
 }
+
+module.exports = { FAMILY, runAsTest }
+
+if (require.main === module) runAsTest(FAMILY, __filename, 'test_unevaluated_recursive')

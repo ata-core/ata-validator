@@ -512,8 +512,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // parse copy's own test by hasOwnProperty alone and their documentation.
 // 858,071 with the evaluated-names walk following `$ref: "#"` and declining a
 // reference it cannot follow, and unevaluatedItems as a schema beside `if`
-// written, in lib/js-compiler.js (issue #161).
-assert.ok(manifest.size <= 858071, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// written, in lib/js-compiler.js (issue #161). 858,370 with the
+// unevaluatedItems forms that took the largest prefix over every branch
+// declined.
+assert.ok(manifest.size <= 858370, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
