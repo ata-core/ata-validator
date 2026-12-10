@@ -641,6 +641,8 @@ On a page, the schemas themselves can stay in the library and still compile away
 
 ### Cross-Schema `$ref`
 
+Composing one validator from many module schemas (inline or `$defs`, `$id` on the parts, error paths, caching, building ahead of time) is covered in [docs/COMPOSITION.md](docs/COMPOSITION.md).
+
 ```javascript
 const addressSchema = {
   $id: 'https://example.com/address',
