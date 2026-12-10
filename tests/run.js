@@ -356,6 +356,7 @@ const FILES = [
   "tests/test_draft2019.js",
   "tests/test_uneval_root_ref.js",
   "tests/test_unevaluated_recursive.js",
+  "tests/test_unevaluated_branches.js",
   "tests/test_addschema_cache_leak.js",
   "tests/test_aot_error_shape.js",
   "tests/test_defaults_own_keys.js",
