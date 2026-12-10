@@ -520,6 +520,7 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 858,591 with the numeric keywords held to numbers that are not finite on
 // every engine, constants holding one declined where they are written as
 // JSON, and why.
+// 857,232 with the README's link to docs/COMPOSITION.md.
 assert.ok(manifest.size <= 858591, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
