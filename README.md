@@ -107,7 +107,7 @@ From 2.0, a browser bundle and a Workers or Vercel Edge bundle get a smaller Val
 does. The `browser`, `workerd` and `edge-light` export conditions all resolve to the 2.0 browser
 entry, which exports `Validator` and `defineSchema` and generates no code. For a page or a Worker whose only
 import is `import { Validator } from 'ata-validator'` (esbuild, minified, gzip level 9) the
-bundle is 10,106 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
+bundle is 10,104 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
 with esbuild's neutral platform. On 1.66.0 the browser first load was 58,843 B and a Workers
 bundle 68,579 B. That bundle is the engine alone. What only some schemas need is a piece the page registers, `Validator.use(formats)` with `import { formats } from 'ata-validator/features/formats'`
 and likewise `uri`, `patterns`, `uniqueItems`, `defaults`, `draft7` and `metaschemas`, or that

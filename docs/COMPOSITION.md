@@ -193,14 +193,15 @@ choices: a module per part, validated one by one, or one module for the
 composed root. Measured with `ata build --no-source` on the files above (the
 `.d.mts` type files left out):
 
-| output | files | bytes | gzip -9, each file, summed |
+| output | files | bytes | gzip level 9, each file, summed |
 | --- | --- | --- | --- |
-| one module per part | 6 | 35,370 | 10,304 |
-| one module per part, `--errors shared` | 7 | 109,281 | 27,102 |
-| one module for the root | 1 | 33,941 | 4,161 |
+| one module per part | 6 | 35,370 | 10,248 |
+| one module per part, `--errors shared` | 7 | 108,999 | 26,931 |
+| one module for the root | 1 | 33,941 | 4,152 |
 
-(2.0.0-rc.0; `ata build 'parts/*.json' --out-dir out --no-source`, and the
-same for the root file.)
+(2.0.0-rc.1; `ata build 'parts/*.json' --out-dir out --no-source`, and the
+same for the root file; each file gzipped alone with Node's zlib at level 9,
+so no file name is counted.)
 
 The root's module is smaller than the six together and gzips far better,
 because the six repeat the same runtime helpers. Build per part when pages

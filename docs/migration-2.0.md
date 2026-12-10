@@ -6,9 +6,9 @@ changes there are that a `default` is filled in only under `useDefaults: true`
 ([Defaults](#defaults)), and that the native engine is no longer installed by
 default ([The native engine is an opt-in](#the-native-engine-is-an-opt-in)).
 
-2.0.0-rc.0 is a release candidate under the `next` dist-tag:
+2.0.0-rc.1 is a release candidate under the `next` dist-tag:
 `npm install ata-validator@next`. A plain `npm install ata-validator` still
-installs 1.66.1, the `latest` tag.
+installs the 1.x line, the `latest` tag.
 
 ## Who has to change something
 
@@ -24,7 +24,7 @@ installs 1.66.1, the `latest` tag.
 
 The Node entries keep the 1.x Validator with every option, method and export
 this page lists as gone from the other two. In a server bundle that is
-174.3 kB for `import { Validator } from 'ata-validator'` alone (esbuild,
+175.3 kB for `import { Validator } from 'ata-validator'` alone (esbuild,
 platform node, minified, gzip level 9), since the code generator is in it;
 `ata-validator/v2` is the 2.0 Validator there, 10.2 kB.
 [server-bundles.md](server-bundles.md) has what each costs at start and once
@@ -82,14 +82,14 @@ Validators.
 
 ## Why
 
-The 2.0 entries carry a smaller Validator. Measured on the packed 2.0.0-rc.0
+The 2.0 entries carry a smaller Validator. Measured on the packed 2.0.0-rc.1
 tarball with esbuild 0.28.2, minified, gzip -9, for a page whose only import
 is `import { Validator } from 'ata-validator'`:
 
-| Bundle | 1.66.0 | 2.0.0-rc.0 |
+| Bundle | 1.66.0 | 2.0.0-rc.1 |
 |---|---:|---:|
-| browser, first load | 58,843 B | 10,106 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,106 B |
+| browser, first load | 58,843 B | 10,104 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,104 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
 `browser` field of `package.json` maps, so the bundle is the same bytes
@@ -125,7 +125,7 @@ minified, gzip level 9), and a module that imports `defineSchema` alone
 carries none of the engine (`tests/test_define_schema_bundle.js`). The
 `require` form adds the function itself to a bundle that requires the entry,
 11 bytes, and a module that requires only `defineSchema` carries the whole
-entry with it (10,571 bytes for Node), so import it there.
+entry with it (10,570 bytes for Node), so import it there.
 `ata-validator/v2/verdict-core` exports `Validator` alone. There is no
 default export.
 
@@ -207,23 +207,23 @@ thrown by the first
 that validator, and by every call after it. It is never answered without the
 piece.
 
-| Needed by | Refusal starts with | Import | Bytes added to the 10,106 B bundle |
+| Needed by | Refusal starts with | Import | Bytes added to the 10,104 B bundle |
 |---|---|---|---:|
-| a `format` the engine asserts | `ata2: format email, Validator.use(formats)` | `ata-validator/features/formats` | 2,693 |
-| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri, Validator.use(uri)` | `ata-validator/features/uri` | 3,831 |
+| a `format` the engine asserts | `ata2: format email, Validator.use(formats)` | `ata-validator/features/formats` | 2,694 |
+| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri, Validator.use(uri)` | `ata-validator/features/uri` | 3,832 |
 | both | | `formats` and `uri` | 3,825 |
-| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,155, uri 1,572, date-time 451, date 202, time 363, uuid 191, hostname 358, ipv4 88, ipv6 416 |
-| a pattern the platform RegExp does not run in linear time | `ata2: patterns, Validator.use(patterns)` | `ata-validator/features/patterns` | 3,540 |
-| `uniqueItems: true` | `ata2: uniqueItems, Validator.use(uniqueItems)` | `ata-validator/features/uniqueItems` | 1,853 |
-| `useDefaults: true` | `ata2: defaults, Validator.use(defaults)` | `ata-validator/features/defaults` | 4,599 |
-| default filling or an option feature on a schema in an older spelling (draft-07, draft-06, draft-04, 2019-09, `nullable`, boolean exclusive bounds) | `ata2: draft7, Validator.use(draft7)` | `ata-validator/features/draft7` | 1,910 alone, 1,252 beside `defaults` |
-| a `$ref` to a json-schema.org meta-schema | `ata2: metaschemas, Validator.use(metaschemas)` | `ata-validator/features/metaschemas` | 2,645 |
+| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,155, uri 1,574, date-time 451, date 202, time 365, uuid 192, hostname 358, ipv4 88, ipv6 416 |
+| a pattern the platform RegExp does not run in linear time | `ata2: patterns, Validator.use(patterns)` | `ata-validator/features/patterns` | 3,539 |
+| `uniqueItems: true` | `ata2: uniqueItems, Validator.use(uniqueItems)` | `ata-validator/features/uniqueItems` | 1,854 |
+| `useDefaults: true` | `ata2: defaults, Validator.use(defaults)` | `ata-validator/features/defaults` | 4,600 |
+| default filling or an option feature on a schema in an older spelling (draft-07, draft-06, draft-04, 2019-09, `nullable`, boolean exclusive bounds) | `ata2: draft7, Validator.use(draft7)` | `ata-validator/features/draft7` | 1,912 alone, 1,252 beside `defaults` |
+| a `$ref` to a json-schema.org meta-schema | `ata2: metaschemas, Validator.use(metaschemas)` | `ata-validator/features/metaschemas` | 2,646 |
 | `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname, import 'ata-validator/idna'` | `import 'ata-validator/idna'`, no `Validator.use` | 2,897 beside `formats` |
 
 Measured on the packed tarball with esbuild 0.28.2, minified, gzip -9, for a
 page that imports the Validator, registers the piece and keeps the class.
 All of `formats`, `uri`, `patterns`, `uniqueItems`, `defaults` and `draft7`
-together add 14,351 B.
+together add 14,352 B.
 
 The engine reads every dialect with no piece: `draft7` is for the passes
 over the document and the features that show the schema, which work on a
@@ -293,14 +293,14 @@ On Node, where the Validator carries everything, `load` resolves to
 What an option needs is refused by name until the page registers it, in the
 same way.
 
-| Needed by | Refusal | Import | Bytes added to the 10,106 B bundle |
+| Needed by | Refusal | Import | Bytes added to the 10,104 B bundle |
 |---|---|---|---:|
-| the rich error fields; `richErrors: true` | `ata2: richErrors, Validator.use(richErrors)` | `ata-validator/features/richErrors` | 10,136 |
-| `verbose: true` | `ata2: verbose, Validator.use(verbose)` | `ata-validator/features/verbose` | 5,174 |
-| `coerceTypes` | `ata2: coerceTypes, Validator.use(coerceTypes)` | `ata-validator/features/coerceTypes` | 8,755 |
-| `removeAdditional` | `ata2: removeAdditional, Validator.use(removeAdditional)` | `ata-validator/features/removeAdditional` | 8,783 |
-| the `errorMessage` keyword in a schema | `ata2: errorMessage, Validator.use(errorMessages)` | `ata-validator/features/errorMessages` | 5,357 |
-| `assertFormat: false` | `ata2: formatsOff, Validator.use(formatsOff)` | `ata-validator/features/formatsOff` | 2,779 |
+| the rich error fields; `richErrors: true` | `ata2: richErrors, Validator.use(richErrors)` | `ata-validator/features/richErrors` | 10,138 |
+| `verbose: true` | `ata2: verbose, Validator.use(verbose)` | `ata-validator/features/verbose` | 5,175 |
+| `coerceTypes` | `ata2: coerceTypes, Validator.use(coerceTypes)` | `ata-validator/features/coerceTypes` | 8,754 |
+| `removeAdditional` | `ata2: removeAdditional, Validator.use(removeAdditional)` | `ata-validator/features/removeAdditional` | 8,782 |
+| the `errorMessage` keyword in a schema | `ata2: errorMessage, Validator.use(errorMessages)` | `ata-validator/features/errorMessages` | 5,358 |
+| `assertFormat: false` | `ata2: formatsOff, Validator.use(formatsOff)` | `ata-validator/features/formatsOff` | 2,780 |
 
 Each figure is that feature alone. They share the code that makes the
 schema's rewritten copy, so two of them together add less than their sum.
@@ -381,7 +381,7 @@ the validator is constructed.
 None of the five is accepted and ignored. Two of them change the answer
 (`keywords`, `strictSchema: true`). For the others the cost decided: each
 accepted name adds 5 to 7 B gzip to every page that carries the Validator
-(measured on the plugin core when it was 14,592 B; it is 15,383 B at 2.0.0-rc.0), and the entries were held to no
+(measured on the plugin core when it was 14,592 B; it is 15,380 B at 2.0.0-rc.1), and the entries were held to no
 growth.
 
 ## The build plugin
