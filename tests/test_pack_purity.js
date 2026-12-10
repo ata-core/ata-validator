@@ -514,8 +514,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // defineSchema on the 2.0 entry (index.v2.browser.mjs and its require form),
 // its declaration in index.v2.d.ts and the declaration of
 // ata-validator/v2/verdict-core in a file of its own (index.v2.edge.d.ts),
-// since those files do not export defineSchema: 412 bytes.
-assert.ok(manifest.size <= 857589, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// since those files do not export defineSchema: 412 bytes. 858,147 with the
+// README's account of ata-validator/v2 on a server and its suite figures
+// (78,008 to 79,531 bytes of README), 558 more.
+assert.ok(manifest.size <= 858147, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
