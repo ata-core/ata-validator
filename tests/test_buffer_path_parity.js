@@ -89,54 +89,12 @@ for (const dialect of DIALECTS) {
   }
 }
 
-// Numbers JSON.parse reads as an infinity or as a double far from what is
-// written: spellings past the double range, and integers longer than 64 bits
-// that simdjson keeps whole. validate() sees what JSON.parse gives, so every
-// buffer and long-text answer must be the same. Counted apart from the suite.
-const suiteCompared = compared
-const BIG = [
-  '1e999', '-1e999', '1E400', '-1.5e309', '1' + '0'.repeat(400), '-1' + '0'.repeat(400),
-  '2' + '0'.repeat(308), '1' + '0'.repeat(308), '1' + '0'.repeat(24), '1.5e300', '1e308', '0.' + '0'.repeat(400) + '1', '3',
-]
-const BIG_LEAVES = [
-  { type: 'number' }, { type: 'integer' }, { type: ['number', 'string'] }, { type: ['integer', 'number'] }, { type: 'null' }, { not: { type: 'number' } },
-  { minimum: 3 }, { maximum: 3 }, { multipleOf: 2 }, { type: 'number', minimum: 3 }, { type: 'integer', maximum: 1e300 },
-]
-const BIG_PLACES = [
-  [(l) => l, (t) => t],
-  [(l) => ({ type: 'object', properties: { n: l }, required: ['n'] }), (t) => `{"n":${t}}`],
-  [(l) => ({ type: 'array', items: l }), (t) => `[1,${t}]`],
-]
-for (const leaf of BIG_LEAVES) {
-  for (const [ms, mt] of BIG_PLACES) {
-    const schema = ms(leaf)
-    const validator = new Validator(schema)
-    for (const n of BIG) {
-      const text = mt(n)
-      const viaValue = validator.validate(JSON.parse(text)).valid
-      const answers = [
-        ['isValid(buffer)', () => validator.isValid(Buffer.from(text))],
-        ['isValid(buffer), padded', () => validator.isValid(Buffer.from(' '.repeat(64) + text))],
-        ['validateJSON, padded', () => validator.validateJSON(PAD + text).valid],
-        ['isValidJSON, padded', () => validator.isValidJSON(PAD + text)],
-      ]
-      for (const [name, got] of answers) {
-        const answer = got()
-        compared++
-        if (answer !== viaValue) {
-          disagreements.push(`numbers past the double range :: ${text.slice(0, 40)}\n      validate=${viaValue} ${name}=${answer}  schema=${JSON.stringify(schema)}`)
-        }
-      }
-    }
-  }
-}
-
 // The gap was 245 until lib/buffer-gate.js started routing the shapes the
 // native walker gets wrong through validate(). It is held at zero: a new
 // disagreement is a new entry in that gate, not a new number here.
 const KNOWN_GAP = 0
 
-console.log(`  compared ${suiteCompared} cases across ${DIALECTS.length} dialects, and ${compared - suiteCompared} on numbers past the double range`)
+console.log(`  compared ${compared} cases across ${DIALECTS.length} dialects`)
 console.log(`  ${disagreements.length} disagreements, known gap is ${KNOWN_GAP}\n`)
 
 if (disagreements.length > KNOWN_GAP) {

@@ -417,34 +417,16 @@ static bool is_number_type(dom::element_type t) {
          t == dom::element_type::DOUBLE || t == dom::element_type::BIGINT;
 }
 
-// Out of line, so that a walker does not work out a thread_local's address
-// on every call (see mark_needs_js below).
-#if defined(_MSC_VER)
-#define ATA_NOINLINE __declspec(noinline)
-#define ATA_ALWAYS_INLINE __forceinline
-#else
-#define ATA_NOINLINE __attribute__((noinline))
-#define ATA_ALWAYS_INLINE inline __attribute__((always_inline))
-#endif
-ATA_NOINLINE static void mark_needs_js();
-
-// An integer past 64 bits is a BIGINT element. JSON.parse reads one past the
-// double range as an infinity, which is no number to JSON Schema, while this
-// engine would read it as an integer: such a document goes to the JS path.
-ATA_NOINLINE static double bigint_to_double(dom::element el) {
-  std::string_view digits;
-  if (el.get_bigint().get(digits) != SUCCESS) { mark_needs_js(); return 0; }
-  double d = std::strtod(std::string(digits).c_str(), nullptr);
-  if (!std::isfinite(d)) mark_needs_js();
-  return d;
-}
-
 static double to_double(dom::element el) {
   switch (el.type()) {
     case dom::element_type::DOUBLE: { double v = 0; type_checked(el.get(v)); return v; }
     case dom::element_type::INT64:  { int64_t v = 0; type_checked(el.get(v)); return static_cast<double>(v); }
     case dom::element_type::UINT64: { uint64_t v = 0; type_checked(el.get(v)); return static_cast<double>(v); }
-    case dom::element_type::BIGINT: return bigint_to_double(el);
+    case dom::element_type::BIGINT: {
+      std::string_view digits;
+      if (el.get_bigint().get(digits) != SUCCESS) return 0;
+      return std::strtod(std::string(digits).c_str(), nullptr);
+    }
     default: return 0;
   }
 }
@@ -455,7 +437,7 @@ static bool is_integer_value(dom::element el) {
   switch (el.type()) {
     case dom::element_type::INT64:
     case dom::element_type::UINT64:
-    case dom::element_type::BIGINT: return std::isfinite(bigint_to_double(el));
+    case dom::element_type::BIGINT: return true;
     case dom::element_type::DOUBLE: return is_integral(to_double(el));
     default: return false;
   }
@@ -503,6 +485,13 @@ std::atomic<uint64_t> g_needs_js_marks{0};
 // had its address worked out on every call of that walker (a function call
 // on macOS), and the on-demand walker is called once per object. That alone
 // cost it about 10% on an 11 KB document.
+#if defined(_MSC_VER)
+#define ATA_NOINLINE __declspec(noinline)
+#define ATA_ALWAYS_INLINE __forceinline
+#else
+#define ATA_NOINLINE __attribute__((noinline))
+#define ATA_ALWAYS_INLINE inline __attribute__((always_inline))
+#endif
 ATA_NOINLINE static void mark_needs_js() { tl_needs_js = true; g_needs_js_marks.fetch_add(1, std::memory_order_relaxed); }
 ATA_NOINLINE static bool needs_js_now() { return tl_needs_js; }
 
@@ -802,7 +791,6 @@ static uint8_t value_type_mask(dom::element el) {
   auto t = el.type();
   if (t == dom::element_type::DOUBLE && is_integer_value(el))
     return json_type_bit(json_type::integer) | json_type_bit(json_type::number);
-  if (t == dom::element_type::BIGINT && !std::isfinite(bigint_to_double(el))) return 0;
   return element_type_mask(t);
 }
 
@@ -1698,7 +1686,7 @@ static std::string_view type_of_sv(dom::element el) {
     case et::STRING:    return "string";
     case et::INT64:
     case et::UINT64:
-    case et::BIGINT:    return std::isfinite(bigint_to_double(el)) ? "integer" : "unknown";
+    case et::BIGINT:    return "integer";
     case et::DOUBLE:    return is_integer_value(el) ? "integer" : "number";
     case et::BOOL:      return "boolean";
     case et::NULL_VALUE:return "null";
@@ -2957,66 +2945,6 @@ static bool cg_exec(const cg::plan& p, const std::vector<cg::ins>& code,
 // Uses simdjson On Demand API to avoid materializing the full DOM tree.
 // Returns: true = valid, false = invalid OR unsupported (fallback to DOM).
 
-// Numbers JSON.parse reads as an infinity, which is no number to JSON Schema:
-// written past the double range, with an exponent or as an integer of more
-// than 308 digits. simdjson reads the written form instead, so the JS path
-// answers a document holding one (mark_needs_js). Where a type check already
-// parses the number, a parse that fails is that case, and an integer past 64
-// bits (big_integer) is measured here; od_number_past_range scans the token
-// only where nothing parses the number.
-ATA_NOINLINE static bool od_digits_past_range(std::string_view tok) {
-  size_t i = 0, n = tok.size();
-  if (i < n && tok[i] == '-') ++i;
-  size_t int_digits = 0;
-  while (i < n && tok[i] >= '0' && tok[i] <= '9') { ++i; ++int_digits; }
-  if (i < n && tok[i] == '.') { ++i; while (i < n && tok[i] >= '0' && tok[i] <= '9') ++i; }
-  size_t end = i;
-  long exp = 0;
-  if (i < n && (tok[i] == 'e' || tok[i] == 'E')) {
-    ++i;
-    bool neg = i < n && tok[i] == '-';
-    if (i < n && (tok[i] == '-' || tok[i] == '+')) ++i;
-    while (i < n && tok[i] >= '0' && tok[i] <= '9') { if (exp < 100000) exp = exp * 10 + (tok[i] - '0'); ++i; }
-    if (neg) exp = -exp;
-    end = i;
-  }
-  // Below 10^308 whatever the digits: finite. Only a number that may reach
-  // the range's end is read in full.
-  if (static_cast<long>(int_digits) + exp <= 308) return false;
-  return !std::isfinite(std::strtod(std::string(tok.substr(0, end)).c_str(), nullptr));
-}
-ATA_NOINLINE static bool od_bigint_past_range(simdjson::ondemand::value& v) {
-  if (!od_digits_past_range(v.raw_json_token())) return false;
-  mark_needs_js();
-  return true;
-}
-// The cases a type check meets past an integer within 64 bits and a double
-// read: a number that does not parse (past the double range), and an integer
-// past 64 bits. True when the document is marked for the JS path.
-ATA_NOINLINE static bool od_number_type_rare(simdjson::ondemand::value& v, simdjson::error_code ne,
-                                            simdjson::ondemand::number_type nt) {
-  if (ne == SUCCESS && nt == simdjson::ondemand::number_type::big_integer) return od_bigint_past_range(v);
-  mark_needs_js();
-  return true;
-}
-// Where nothing else parses the number. A token of at most 8 bytes with no
-// exponent is below 10^8; the document is padded, so the 8-byte read stays
-// inside its buffer.
-ATA_NOINLINE static bool od_number_past_range(simdjson::ondemand::value& v) {
-  std::string_view tok = v.raw_json_token();
-  if (tok.size() <= 8) {
-    uint64_t x;
-    std::memcpy(&x, tok.data(), 8);
-    if (tok.size() < 8) x &= (uint64_t(1) << (8 * tok.size())) - 1;
-    uint64_t e = (x | 0x2020202020202020ull) ^ 0x6565656565656565ull;
-    if (tok.size() < 8) e |= ~((uint64_t(1) << (8 * tok.size())) - 1);
-    if (!((e - 0x0101010101010101ull) & ~e & 0x8080808080808080ull)) return false;
-  }
-  if (!od_digits_past_range(tok)) return false;
-  mark_needs_js();
-  return true;
-}
-
 static json_type od_type(simdjson::ondemand::value& v) {
   simdjson::ondemand::json_type jt;
   if (v.type().get(jt)) return json_type::null_value;
@@ -3027,17 +2955,14 @@ static json_type od_type(simdjson::ondemand::value& v) {
     case simdjson::ondemand::json_type::boolean: return json_type::boolean;
     case simdjson::ondemand::json_type::null: return json_type::null_value;
     case simdjson::ondemand::json_type::number: {
-      // A number past the double range gets no type here, and the document
-      // is marked for the JS path.
       simdjson::ondemand::number_type nt;
-      if (v.get_number_type().get(nt) != SUCCESS) { mark_needs_js(); return json_type::null_value; }
-      if (nt == simdjson::ondemand::number_type::floating_point_number) {
+      if (v.get_number_type().get(nt) == SUCCESS &&
+          nt == simdjson::ondemand::number_type::floating_point_number) {
         // "1.0" and "1e2" are integers to JSON Schema, as to JSON.parse.
         double d;
-        if (v.get(d) != SUCCESS) { mark_needs_js(); return json_type::null_value; }
-        return is_integral(d) ? json_type::integer : json_type::number;
+        if (v.get(d) == SUCCESS && is_integral(d)) return json_type::integer;
+        return json_type::number;
       }
-      if (nt == simdjson::ondemand::number_type::big_integer && od_bigint_past_range(v)) return json_type::null_value;
       return json_type::integer;
     }
     default: break;
@@ -3983,25 +3908,15 @@ static bool od_exec_plan(const od_plan& plan, simdjson::ondemand::value value,
         // Only call get_number_type when schema has type constraint that distinguishes int/number
         tbits = json_type_bit(json_type::number) | json_type_bit(json_type::integer);
         if ((plan.type_mask & tbits) != tbits) {
-          // Schema distinguishes — need to check actual number type. A
-          // number past the double range takes no type and marks the
-          // document for the JS path: a parse that fails, or an integer past
-          // 64 bits that is past it.
+          // Schema distinguishes — need to check actual number type
           simdjson::ondemand::number_type nt;
           double fd;
-          auto ne = value.get_number_type().get(nt);
-          if (ne == SUCCESS && nt != simdjson::ondemand::number_type::floating_point_number &&
-              nt != simdjson::ondemand::number_type::big_integer) {
-            // an integer within 64 bits: both bits
-          } else if (ne == SUCCESS && nt == simdjson::ondemand::number_type::floating_point_number &&
-                     value.get(fd) == SUCCESS) {
-            if (!is_integral(fd)) tbits = json_type_bit(json_type::number);
-          } else if (od_number_type_rare(value, ne, nt)) {
-            return false;
-          }
-        } else if (od_number_past_range(value)) {
-          // Number and integer both taken: nothing above parsed it.
-          return false;
+          if (value.get_number_type().get(nt) == SUCCESS &&
+              (nt != simdjson::ondemand::number_type::floating_point_number ||
+               (value.get(fd) == SUCCESS && is_integral(fd))))
+            tbits = json_type_bit(json_type::integer) | json_type_bit(json_type::number);
+          else
+            tbits = json_type_bit(json_type::number);
         }
         break;
       default: tbits = 0;
