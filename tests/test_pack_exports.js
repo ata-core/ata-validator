@@ -225,30 +225,39 @@ for (const [rel, names] of files) {
 }
 assert.deepStrictEqual([...new Set(missing)], [], 'files the exports need that the tarball does not carry');
 
-// The require forms give the classes the import forms give.
+// The require forms give the classes the import forms give. The browser
+// require form requires an ES module, which Node does from 20.19 and 22.12;
+// on a Node that cannot, its rows are skipped with a message.
+const requireEsm = (() => {
+  try { require(path.join(root, 'lib', 'core', 'entry.mjs')); return true; } catch (e) {
+    if (e && (e.code === 'ERR_REQUIRE_ESM' || e.code === 'ERR_REQUIRE_ASYNC_MODULE')) return false;
+    throw e;
+  }
+})();
+if (!requireEsm) console.log(`skip: node ${process.version} cannot require() an ES module; the rows of index.v2.browser.js by require are not run`);
 {
-  const b = require(path.join(root, 'index.v2.browser.js'));
+  const b = requireEsm ? require(path.join(root, 'index.v2.browser.js')) : null;
   const e = require(path.join(root, 'index.v2.edge.js'));
   const full = require(path.join(root, 'lib/validator-full.js'));
   // Each file has the values its declaration names: index.v2.d.ts declares
   // Validator and defineSchema, index.v2.edge.d.ts Validator alone.
-  assert.deepStrictEqual(Object.keys(b), ['Validator', 'defineSchema']);
+  if (b) assert.deepStrictEqual(Object.keys(b), ['Validator', 'defineSchema']);
   assert.deepStrictEqual(Object.keys(e), ['Validator']);
   assert.deepStrictEqual(Object.keys(require(path.join(root, 'index.v2.node.js'))), ['Validator']);
   const decl = (f) => [...fs.readFileSync(path.join(root, f), 'utf8').matchAll(/^export (?:declare )?(?:const|function) (\w+)|^export \{ (\w+) \} from/gm)].map((m) => m[1] || m[2]).sort();
   assert.deepStrictEqual(decl('index.v2.d.ts'), ['Validator', 'defineSchema']);
   assert.deepStrictEqual(decl('index.v2.edge.d.ts'), ['Validator']);
   const s0 = { type: 'string' };
-  assert.strictEqual(b.defineSchema(s0), s0, 'defineSchema is identity at run time');
+  if (b) assert.strictEqual(b.defineSchema(s0), s0, 'defineSchema is identity at run time');
   // The browser require form is the class of the ES module the import form
   // gives (lib/core/entry.mjs), one class either way; the full Validator is
   // index.v2.full.js.
-  assert.strictEqual(b.Validator, require(path.join(root, 'lib/core/entry.mjs')).Validator, 'the browser require form is the class of lib/core/entry.mjs');
+  if (b) assert.strictEqual(b.Validator, require(path.join(root, 'lib/core/entry.mjs')).Validator, 'the browser require form is the class of lib/core/entry.mjs');
   assert.strictEqual(require(path.join(root, 'index.v2.full.js')).Validator, full.Validator, 'index.v2.full.js is the class of lib/validator-full.js');
   assert.ok(e.Validator.prototype instanceof full.Validator, 'the require form of ata-validator/v2/verdict-core extends it');
   assert.strictEqual(e.Validator.prototype.core, require(path.join(root, 'lib/core/feature.js')), 'with the verdict core');
   assert.strictEqual(new e.Validator({ type: 'string' }).validate(1).valid, false);
-  assert.strictEqual(new b.Validator({ type: 'string' }).validate('a').valid, true);
+  if (b) assert.strictEqual(new b.Validator({ type: 'string' }).validate('a').valid, true);
 }
 
 console.log(`ok: ${files.length} export targets are in the tarball, and the ${reached.size} files they reach (${bundled} bundles, Node and browser)`);

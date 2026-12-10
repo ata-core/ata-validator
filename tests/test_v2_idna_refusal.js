@@ -309,8 +309,13 @@ function withIdna (label, ctx, o) {
       // The browser entry holds no format check: the formats feature is
       // registered on it here, by path as well.
       const USE = `Validator.use(require(${JSON.stringify(path.join(root, 'lib/features/formats.js'))}).formats); `
-      for (const f of ['index.v2.edge.js', 'index.v2.full.js', 'index.v2.browser.js']) assert.deepStrictEqual(node(`const { Validator } = require(${JSON.stringify(path.join(root, f))}); ${f === 'index.v2.browser.js' ? USE : ''}console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), refused, f + ' by path, nothing registered')
-      assert.deepStrictEqual(node(`require('ata-validator/idna'); const { Validator } = require(${JSON.stringify(path.join(root, 'index.v2.browser.js'))}); ${USE}console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), want, 'index.v2.browser.js by path after ata-validator/idna')
+      // index.v2.browser.js requires an ES module, which Node does from 20.19
+      // and 22.12; on a Node that cannot, its rows are skipped with a message.
+      let requireEsm = true
+      try { require(path.join(root, 'lib', 'core', 'entry.mjs')) } catch (e) { if (e && (e.code === 'ERR_REQUIRE_ESM' || e.code === 'ERR_REQUIRE_ASYNC_MODULE')) requireEsm = false; else throw e }
+      if (!requireEsm) console.log(`skip: node ${process.version} cannot require() an ES module; index.v2.browser.js by require is not run`)
+      for (const f of ['index.v2.edge.js', 'index.v2.full.js', ...(requireEsm ? ['index.v2.browser.js'] : [])]) assert.deepStrictEqual(node(`const { Validator } = require(${JSON.stringify(path.join(root, f))}); ${f === 'index.v2.browser.js' ? USE : ''}console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), refused, f + ' by path, nothing registered')
+      if (requireEsm) assert.deepStrictEqual(node(`require('ata-validator/idna'); const { Validator } = require(${JSON.stringify(path.join(root, 'index.v2.browser.js'))}); ${USE}console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), want, 'index.v2.browser.js by path after ata-validator/idna')
       console.log('ok: in Node, ata-validator/v2/verdict-core and ata-validator/v2/plugin-core check idn-hostname, idn-email and xn-- hostnames with no import and read IDNA2008 on first use; the same files by path, with nothing registered, refuse')
     }
 
