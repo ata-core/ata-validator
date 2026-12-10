@@ -141,16 +141,50 @@ const KNOWN_ORDER = [
 ];
 
 const clone = (d) => (d === undefined ? d : structuredClone(d));
-const jsonable = (d) => { try { return JSON.stringify(d) !== undefined && JSON.stringify(JSON.parse(JSON.stringify(d))) === JSON.stringify(d); } catch { return false; } };
+// A number that is not finite is written as null and read back as null, the
+// same text both ways: the replacer throws on it, so it counts as not JSON.
+const finiteOnly = (k, v) => { if (typeof v === 'number' && !Number.isFinite(v)) throw new RangeError('not finite'); return v; };
+const jsonable = (d) => { try { return JSON.stringify(d, finiteOnly) !== undefined && JSON.stringify(JSON.parse(JSON.stringify(d))) === JSON.stringify(d); } catch { return false; } };
 
 // Documents no sample holds: arrays where objects are expected (defaults
 // must stay off them), values JSON cannot hold, a name on the prototype.
 function extraDocs(schema) {
   const out = [[[], 'empty array'], [[{}], 'array'], [[[1], { x: 1 }], 'array'], [{}, 'empty object'], [null, 'primitive'], [0, 'primitive'], ['x', 'primitive'], [true, 'primitive']];
-  if (schema && typeof schema === 'object' && schema.properties && typeof schema.properties === 'object') {
-    const ks = Object.keys(schema.properties);
-    if (ks.length) {
-      out.push([Object.create({ [ks[0]]: 1 }), 'inherited name'], [{ [ks[0]]: undefined }, 'undefined value'], [Object.defineProperty({}, ks[0], { value: [], enumerable: false }), 'hidden name'], [Object.assign([1], { [ks[0]]: {} }), 'array with a named key']);
+  const ks = schema && typeof schema === 'object' && schema.properties && typeof schema.properties === 'object' ? Object.keys(schema.properties) : [];
+  if (ks.length) {
+    out.push([Object.create({ [ks[0]]: 1 }), 'inherited name'], [{ [ks[0]]: undefined }, 'undefined value'], [Object.defineProperty({}, ks[0], { value: [], enumerable: false }), 'hidden name'], [Object.assign([1], { [ks[0]]: {} }), 'array with a named key']);
+  }
+  // Numbers that are not finite, where a numeric keyword could meet them.
+  // JSON.stringify has no spelling for
+  // them, so the paths that answer JSON text leave these out.
+  if (NUMERIC.test(JSON.stringify(schema) || '')) {
+    for (const x of [-Infinity, Infinity, NaN]) {
+      out.push([x, 'non-finite number'], [[x], 'non-finite number']);
+      if (ks.length) out.push([{ [ks[0]]: x }, 'non-finite number']);
+    }
+  }
+  return out;
+}
+const NUMERIC = /"(?:minimum|maximum|exclusiveMinimum|exclusiveMaximum|multipleOf)":/;
+
+// The numeric keywords against numbers that are not finite, in every place a
+// keyword can stand, with and without a type beside them: the family
+// tests/test_non_finite_numbers.js holds to the rule, here held to the
+// Validator on every path, errors included.
+function nonFiniteFamily() {
+  const out = [];
+  const values = (k) => [-Infinity, Infinity, NaN, -0, Number.MAX_VALUE, Number.MIN_VALUE, k === 'multipleOf' ? 4 : 3, k === 'multipleOf' ? 3 : 2.5];
+  const places = {
+    root: [(l) => l, (v) => v], property: [(l) => ({ properties: { n: l } }), (v) => ({ n: v })], item: [(l) => ({ items: l }), (v) => [v]],
+    allOf: [(l) => ({ allOf: [l, {}] }), (v) => v], anyOf: [(l) => ({ anyOf: [l, { type: 'string' }] }), (v) => v], oneOf: [(l) => ({ oneOf: [l, { type: 'string' }] }), (v) => v],
+    if: [(l) => ({ if: l, else: false }), (v) => v], not: [(l) => ({ not: { not: l } }), (v) => v], ref: [(l) => ({ $defs: { x: l }, properties: { n: { $ref: '#/$defs/x' } } }), (v) => ({ n: v })],
+    additionalProperties: [(l) => ({ additionalProperties: l }), (v) => ({ n: v })], patternProperties: [(l) => ({ patternProperties: { '^n': l } }), (v) => ({ n: v })],
+    prefixItems: [(l) => ({ prefixItems: [l] }), (v) => [v]], contains: [(l) => ({ contains: l, minContains: 2 }), (v) => [v, 4]],
+  };
+  for (const k of ['minimum', 'exclusiveMinimum', 'maximum', 'exclusiveMaximum', 'multipleOf']) {
+    for (const t of [undefined, 'number', 'integer']) {
+      const leaf = t === undefined ? { [k]: k === 'multipleOf' ? 2 : 3 } : { type: t, [k]: k === 'multipleOf' ? 2 : 3 };
+      for (const [pn, [s, d]] of Object.entries(places)) out.push([`non-finite numbers: ${k}${t ? ' with type ' + t : ''} ${pn}`, s(leaf), values(k).map(d)]);
     }
   }
   return out;
@@ -271,6 +305,7 @@ async function run(opts) {
   const only = opts.paths ? new Set(opts.paths) : null;
   EVERY = opts.every > 1 ? opts.every : 1; SEEN = 0;
   if (opts.suite !== false) await suite(stats, report, only);
+  if (opts.suite !== false) for (const [label, schema, docs] of nonFiniteFamily()) await check(label, schema, docs, stats, report, only);
   if (opts.schemastore) await schemastore(opts.schemastore, stats, report, only);
   fs.rmSync(tmp, { recursive: true, force: true });
   return { stats, report };

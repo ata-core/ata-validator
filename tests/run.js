@@ -207,6 +207,7 @@ const FILES = [
   "tests/test_metaschema_dialects.js",
   "tests/test_metaschemas_generated.js",
   "tests/test_gate_suite.js",
+  "tests/test_non_finite_numbers.js",
   "tests/test_compiled_plain_order.js",
   "tests/test_plan_handlers.mjs",
   "tests/test_plan_short_walk.js",
