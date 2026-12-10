@@ -136,14 +136,12 @@ sameThrow((V) => new V({ type: 'string' }, {}).addSchema({ type: 'string' }), 'n
 sameThrow((V) => new V({ type: 'string' }, {}).addSchema(true), 'a boolean schema')
 sameThrow((V) => new V({ type: 'string' }, {}).addSchema({ $id: '#frag', type: 'string' }), 'a fragment-only $id is an anchor, not an identity')
 sameThrow((V) => new V({ $schema: 'http://json-schema.org/draft-04/schema#', type: 'string' }, {}).addSchema({ id: 'http://x/a', type: 'string' }), "draft-04's `id` alone")
-// After a call, with the 1.x Validator's message less its note on the
-// instance `new Validator(schema)` hands back from a cache, which this class
-// does not have.
+// After a call, with the 1.x Validator's message.
 const LATE = 'Cannot add schema after compilation: call addSchema() before validate(), isValidObject(), validateJSON() or isValidJSON()'
 for (const call of ['validate', 'validateJSON', 'isValidJSON']) {
   let a
   try { const v = new OneX({ type: 'string' }, {}); v[call](call.endsWith('JSON') ? '"a"' : 'a'); v.addSchema({ $id: 'http://x/a' }) } catch (e) { a = e }
-  assert.ok(a && a.message.startsWith(LATE + ' ('), 'the 1.x message: ' + (a && a.message))
+  assert.ok(a && a.message === LATE, 'the 1.x message: ' + (a && a.message))
   const v = new Validator({ type: 'string' }, {}); v[call](call.endsWith('JSON') ? '"a"' : 'a')
   assert.throws(() => v.addSchema({ $id: 'http://x/a' }), { message: LATE }, 'after ' + call)
 }

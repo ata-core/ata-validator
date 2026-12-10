@@ -369,7 +369,10 @@ const esbuild = require('esbuild')
 // required does, 20; useDefaults fills such a key, 4; the three 1.66.1
 // fixes brought before them (tier 0, toOutput), 5.
 // 64508 measured with the closed object's key walk merged in.
-const BUDGET = 64530
+// 64790 (64776 measured): every `new Validator(schema)` a validator of its
+// own, answering through the cached one's methods, and taken off them when
+// either is extended (issue #122).
+const BUDGET = 64790
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

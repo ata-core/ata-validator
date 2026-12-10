@@ -63,7 +63,9 @@ for (const kind of ['simple', 'rich']) for (const opts of [undefined, { coerceTy
   all.push([v, kind + ' ' + JSON.stringify(opts || {}) + ' ' + entry]);
 }
 await core._tiering.settled();
-console.log(JSON.stringify(all.filter(([v]) => v._engine !== 'codegen').map(([, n]) => n)));
+// A validator over a schema object another one compiled answers through that
+// one's methods (issue #122), so the one that tiers up is the lender.
+console.log(JSON.stringify(all.filter(([v]) => (v._borrowed ? v._shareFrom : v)._engine !== 'codegen').map(([, n]) => n)));
 `], { encoding: 'utf8' }).trim().split('\n').pop();
 assert.strictEqual(entries, '[]', 'every entry point tiers up: ' + entries);
 const onlyVerdict = execFileSync(process.execPath, ['--input-type=module', '-e', `

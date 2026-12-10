@@ -413,6 +413,7 @@ const FILES = [
   "tests/test_uneval_root_ref.js",
   "tests/test_unevaluated_recursive.js",
   "tests/test_unevaluated_branches.js",
+  "tests/test_validator_own_registry.js",
   "tests/test_aot_error_shape.js",
   "tests/test_defaults_own_keys.js",
   "tests/test_defaults_undefined.js",

@@ -39,8 +39,10 @@ const v = new Validator({
 
 Treat the schema object as read-only once a validator has been built from it. A
 `Validator` built with no options is cached by its schema object, so a second
-`new Validator(sameObject)` returns the first instance, compiled from what the
-object held then. Parts of the schema are also compiled on later calls, not all
+`new Validator(sameObject)` takes the compiled code of the first, compiled from
+what the object held then. It is still a validator of its own: `addSchema()` on
+it works before its first check, and then it compiles against its own registry.
+Parts of the schema are also compiled on later calls, not all
 at once, so changing the object after the first call can leave one instance
 answering partly by the old schema and partly by the new one. To validate
 against a changed schema, build the validator from a new object, for example

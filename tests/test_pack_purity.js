@@ -515,6 +515,8 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // written, in lib/js-compiler.js (issue #161). 858,370 with the
 // unevaluatedItems forms that took the largest prefix over every branch
 // declined.
+// 858,289 with every `new Validator(schema)` a validator of its own that
+// borrows the compiled methods of the cached one (issue #122).
 assert.ok(manifest.size <= 858370, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
