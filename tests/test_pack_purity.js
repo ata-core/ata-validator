@@ -526,7 +526,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // export map, defineSchema on the 2.0 entry and its declarations; a required
 // reference, allOf or object beside composition read into a local in the
 // generated verdict; and the README, CHANGELOG and documentation of each.
-assert.ok(manifest.size <= 862291, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 864,303 bytes with the format scanners of a multi-schema build's compact
+// modules written once in its runtime (lib/shared-scanners.js) and its test.
+assert.ok(manifest.size <= 864303, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
