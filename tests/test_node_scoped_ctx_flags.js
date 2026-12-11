@@ -143,6 +143,8 @@ function bothEngines (schema, cases, label) {
 // listed as allowed.
 {
   const ALLOWED = new Set([
+    // Object.prototype could not be extended when the verdict compiled (opLacks).
+    'opFrozen',
     // Closure name to caller format name, one map per program like closureVars (bindUserFormat).
     'formatNames',
     // The error sites of one program and their keys in the reader's order (apOrd, assignOrdKeys).
