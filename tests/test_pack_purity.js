@@ -519,7 +519,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // references, applicators and the other object keywords in the kernel and
 // its writer, the kernel as text for them, the table loader, the small
 // email and date checks, and ata build --mode nodes (lib/nodes-build.js).
-assert.ok(manifest.size <= 880937, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 882,453 bytes with the property names as one list, references by $id
+// across a set and the closed object's default of every name required (1,516
+// more).
+assert.ok(manifest.size <= 882453, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
