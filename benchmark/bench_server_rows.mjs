@@ -16,6 +16,7 @@
 //     validator called in turn, 50 calls each a round; calls 1,500 to 7,500 of each (early, Maglev on Node 24
 //     to 26) and 30,000 to 40,000 (late, TurboFan); four rows: accepted and rejected verdict
 //     (isValidObject), errors read (validate on the rejected document), accepted through validate().
+//   set first 64 calls: calls 16 to 64 of each validator, which the small twin answers.
 //   set tiers: the early set rows again under --no-turbofan and under --no-maglev --no-turbofan (count only).
 //   set interpreter: the set with engine: 'interpreter' (accepted verdict).
 //   openapi: an OpenAPI document whose references point into #/components/schemas (the interpreter answers it).
@@ -71,7 +72,7 @@ async function child (tree, row, arg) {
   for (let i = 0; i < n; i++) if (fns[i](docs[i]) !== want) throw new Error(`${row} ${arg}: schema ${i} answered ${!want}`)
   const round = n > 1 ? 50 : 1000
   let sink = 0
-  const run = (calls) => { for (let c = 0; c < calls; c += round) for (let i = 0; i < n; i++) { const f = fns[i], d = docs[i]; for (let k = 0; k < round; k++) if (f(d)) sink++ } }
+  const run = (calls) => { for (let c = 0; c < calls; c += round) { const m = Math.min(round, calls - c); for (let i = 0; i < n; i++) { const f = fns[i], d = docs[i]; for (let k = 0; k < m; k++) if (f(d)) sink++ } } }
   if (process.env.COUNT) { run(+process.env.COUNT); process.exit(0) }
   const [pre, win] = (process.env.WINDOW || '1500,6000').split(',').map(Number)
   run(pre)
@@ -82,6 +83,9 @@ async function child (tree, row, arg) {
 // ---- rows -----------------------------------------------------------------------------------------------
 function rows (opts) {
   const R = []
+  // The first 64 calls of each validator: after the sixteenth validator of a process the small twin, an
+  // interpreted engine, answers them (lib/codegen-engine.js), so this row is the interpreter's.
+  R.push({ id: 'set first 64 calls check-valid', row: 'set', arg: 'check-valid', count: [16, 64], window: '16,48' })
   for (const a of ['check-valid', 'check-invalid', 'errors-invalid', 'validate-valid']) {
     R.push({ id: `set early ${a}`, row: 'set', arg: a, count: [1500, 7500], window: '1500,6000' })
     R.push({ id: `set late ${a}`, row: 'set', arg: a, count: [30000, 40000], window: '30000,10000' })
