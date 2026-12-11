@@ -64,7 +64,7 @@ const FORMS = {
 }
 // The nodes form (lib/ir/nodes.mjs), with the kernel written for the
 // schema's checks as a page's build writes it, and with every check on.
-const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,R,nUuid,nDateTime}')()
+const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,R,nUuid,nDate,nDateTime}')()
 const loadNodes = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate,isValid}')(N, K)
 const nodesForm = (flagged) => (sc) => {
   const r = nodeModule(sc, { useDefaults: false })

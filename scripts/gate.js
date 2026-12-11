@@ -94,7 +94,7 @@ const irModule = (src) => new Function('K', functionBody(src))(K);
 const irData = (src) => { const m = /^import \{([^}]*)\} from "[^"\n]*"\n/.exec(src); return new Function('K', `const {${m[1]}}=K\n` + src.slice(m[0].length).replace(/^export const\{isValid,validate\}=/m, 'const{isValid,validate}=') + 'return{isValid,validate}')(K); };
 // A nodes module: its kernel (every check on, or the text written for the
 // schema's flags) and its ata-validator/kernels imports handed in.
-const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,R,nUuid,nDateTime}')();
+const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,R,nUuid,nDate,nDateTime}')();
 const nodesModule = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate,isValid}')(N, K);
 // Why the nodes paths declined each schema, by path and reason.
 const nodesRefused = {};

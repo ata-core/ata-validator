@@ -14,7 +14,7 @@ import assert from 'node:assert'
 import { createRequire } from 'node:module'
 import { nodeModule, nodeChunk, NODE_FLAGS } from '../lib/ir/nodes.mjs'
 import { nodesKernel } from '../lib/ir/nodes-kernel.mjs'
-import { fmt_uuid, fmt_date_time } from '../lib/kernels/formats.mjs'
+import { fmt_uuid, fmt_date, fmt_date_time } from '../lib/kernels/formats.mjs'
 import { loadNodes, loadChunk, kernelOf, kernelFor, EVERY } from './nodes-load.mjs'
 const require = createRequire(import.meta.url)
 process.env.ATA_NO_NATIVE = '1'
@@ -183,11 +183,14 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
     assert.strictEqual(EVERY.nUuid(u), fmt_uuid(u), `uuid ${JSON.stringify(u)}`)
     let t = pick(BASE.dt); for (let j = Math.floor(rnd() * 3); j > 0; j--) t = mutate(t)
     assert.strictEqual(EVERY.nDateTime(t), fmt_date_time(t), `date-time ${JSON.stringify(t)}`)
+    let dd = pick(BASE.dt).slice(0, 10); for (let j = Math.floor(rnd() * 3); j > 0; j--) dd = mutate(dd)
+    assert.strictEqual(EVERY.nDate(dd), fmt_date(dd), `date ${JSON.stringify(dd)}`)
+    n++
     n += 2
   }
-  for (let m = 1; m <= 12; m++) for (let d = 27; d <= 32; d++) for (const y of ['1900', '2000', '2023', '2024']) { const t = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T12:00:00Z`; assert.strictEqual(EVERY.nDateTime(t), fmt_date_time(t), t); n++ }
+  for (let m = 0; m <= 13; m++) for (let d = 0; d <= 32; d++) for (const y of ['1900', '2000', '2023', '2024', '0000']) { const t = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; assert.strictEqual(EVERY.nDateTime(t + 'T12:00:00Z'), fmt_date_time(t + 'T12:00:00Z'), t); assert.strictEqual(EVERY.nDate(t), fmt_date(t), t); n += 2 }
   for (let h = 0; h < 25; h++) for (const off of ['Z', '+01:00', '-01:00', '+23:59', '-23:59', '+24:00']) { const t = `2016-12-31T${String(h).padStart(2, '0')}:59:60${off}`; assert.strictEqual(EVERY.nDateTime(t), fmt_date_time(t), t); n++ }
-  console.log(`ok: the small uuid and date-time checks answer as the scanners on ${n} strings`)
+  console.log(`ok: the small uuid, date and date-time checks answer as the scanners on ${n} strings`)
 }
 
 // ---- refusals ----------------------------------------------------------------
