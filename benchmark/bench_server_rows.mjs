@@ -4,12 +4,14 @@
 // them run below V8's optimizing tier for a long time. The rows here therefore state the calls each
 // validator has had (a fixed call window), the Node version, and the tier, rather than a CPU warm-up.
 //
-//   node benchmark/bench_server_rows.mjs count <base tree> <test tree> [--schemastore <dir>] [--node <bin>]
+//   node benchmark/bench_server_rows.mjs count <base tree> <test tree> [--schemastore <dir>] [--ref <1.x tree>] [--node <bin>]
 //       Instructions per call by difference of two run lengths (macOS /usr/bin/time -l or Linux perf stat).
 //       Not load-sensitive. A row more than 3 percent above the base is flagged.
 //   node benchmark/bench_server_rows.mjs time <base tree> <test tree> [--passes n] [--node <bin>]
 //       ns per call, one process per row and tree, the trees interleaved in a fresh order each pass, the base
 //       twice (A/A). A row whose median ratio is above the A/A maximum is flagged.
+//   --ref <tree>: a third arm, the 1.x release a server would come from (1.66.2), reported as ref/base and
+//       never flagged: it says where 2.0 stands against 1.x, not whether the change regressed.
 //
 // Rows:
 //   set early / set late: the 200 schemas of benchmark/server-bundles/schemas.mjs, root Validator, every
@@ -109,6 +111,7 @@ const counter = () => platform() === 'darwin'
   : (node, args, env) => { const r = spawnSync('perf', ['stat', '-x,', '-e', 'instructions:u', node, ...args], { encoding: 'utf8', env: { ...process.env, ...env } }); const m = /^(\d+),/m.exec(r.stderr); if (r.status || !m) throw new Error(r.stderr.slice(-400)); return +m[1] }
 
 function count (node, trees, opts) {
+  if (opts.ref) trees = [...trees, opts.ref]
   const ic = counter()
   console.log(`node ${spawnSync(node, ['-v'], { encoding: 'utf8' }).stdout.trim()}, instructions per call, ${trees.join(' against ')}`)
   for (const r of rows({ ...opts, count: true })) {
@@ -119,12 +122,12 @@ function count (node, trees, opts) {
       return (b - a) / calls
     })
     const ratio = per[1] / per[0]
-    console.log(`${r.id.padEnd(58)} ${per.map((x) => x.toFixed(0).padStart(9)).join(' ')}  ${ratio.toFixed(3)}${ratio > 1.03 ? '  ABOVE' : ''}`)
+    console.log(`${r.id.padEnd(58)} ${per.map((x) => x.toFixed(0).padStart(9)).join(' ')}  ${ratio.toFixed(3)}${ratio > 1.03 ? '  ABOVE' : ''}${per[2] !== undefined ? `  ref/base ${(per[2] / per[0]).toFixed(3)}` : ''}`)
   }
 }
 
 function time (node, trees, opts) {
-  const arms = [['base', trees[0]], ['base#2', trees[0]], ['test', trees[1]]]
+  const arms = [['base', trees[0]], ['base#2', trees[0]], ['test', trees[1]], ...(opts.ref ? [['ref', opts.ref]] : [])]
   console.log(`node ${spawnSync(node, ['-v'], { encoding: 'utf8' }).stdout.trim()}, ns per call, ${opts.passes} passes, test and A/A as ratios to base`)
   const R = rows({ ...opts, count: false })
   const res = new Map(R.map((r) => [r.id, []]))
@@ -146,7 +149,7 @@ function time (node, trees, opts) {
     const ps = res.get(r.id)
     const t = ps.map((g) => g.test / g.base), aa = ps.map((g) => g['base#2'] / g.base).filter(Number.isFinite)
     const m = med(t), hi = Math.max(...aa)
-    console.log(`${r.id.padEnd(46)} base ${med(ps.map((g) => g.base)).toFixed(1).padStart(9)} test ${med(ps.map((g) => g.test)).toFixed(1).padStart(9)}  ratio ${m.toFixed(3)}  A/A [${Math.min(...aa).toFixed(3)}, ${hi.toFixed(3)}]${m > hi ? '  ABOVE BAND' : ''}`)
+    console.log(`${r.id.padEnd(46)} base ${med(ps.map((g) => g.base)).toFixed(1).padStart(9)} test ${med(ps.map((g) => g.test)).toFixed(1).padStart(9)}  ratio ${m.toFixed(3)}  A/A [${Math.min(...aa).toFixed(3)}, ${hi.toFixed(3)}]${m > hi ? '  ABOVE BAND' : ''}${opts.ref ? `  ref/base ${med(ps.map((g) => g.ref / g.base)).toFixed(3)}` : ''}`)
   }
 }
 
@@ -155,8 +158,8 @@ if (argv[0] === 'child') await child(argv[1], argv[2], argv[3])
 else {
   const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d }
   const trees = argv.slice(1, 3).map((t) => resolve(t))
-  if (trees.length !== 2 || !trees.every((t) => existsSync(join(t, 'index.js')))) { console.error('usage: node benchmark/bench_server_rows.mjs <count|time> <base tree> <test tree> [--schemastore <dir>] [--passes n] [--node <bin>]'); process.exit(2) }
-  const opts = { schemastore: opt('--schemastore'), schemas: (opt('--schemas') || SS_DEFAULT.join(',')).split(','), passes: +opt('--passes', 4) }
+  if (trees.length !== 2 || !trees.every((t) => existsSync(join(t, 'index.js')))) { console.error('usage: node benchmark/bench_server_rows.mjs <count|time> <base tree> <test tree> [--schemastore <dir>] [--ref <1.x tree>] [--passes n] [--node <bin>]'); process.exit(2) }
+  const opts = { ref: opt('--ref') ? resolve(opt('--ref')) : undefined, schemastore: opt('--schemastore'), schemas: (opt('--schemas') || SS_DEFAULT.join(',')).split(','), passes: +opt('--passes', 4) }
   const node = opt('--node', process.execPath)
   if (argv[0] === 'count') count(node, trees, opts)
   else if (argv[0] === 'time') time(node, trees, opts)
