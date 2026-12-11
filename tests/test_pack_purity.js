@@ -515,7 +515,11 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // (lib/ir/nodes-kernel.mjs, generated), its writer (lib/ir/nodes.mjs), their
 // types in lib/ir/index.d.ts, the `ata-validator/nodes` export and verify's
 // comparison on the fields a module gives (lib/verify.js).
-assert.ok(manifest.size <= 867874, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 880,934 bytes with the nodes form's coverage (13,060 more): closed objects,
+// references, applicators and the other object keywords in the kernel and
+// its writer, the kernel as text for them, the table loader, the small
+// email and date checks, and ata build --mode nodes (lib/nodes-build.js).
+assert.ok(manifest.size <= 880934, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
