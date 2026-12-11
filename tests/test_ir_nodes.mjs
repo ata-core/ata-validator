@@ -39,6 +39,8 @@ const SCHEMAS = {
   refs: { $defs: { s: { type: 'string', maxLength: 2 }, n: { type: 'number', maximum: 9 } }, type: 'object', properties: { a: { $ref: '#/$defs/s' }, b: { $ref: '#/$defs/n' } } },
   branches: { type: 'object', properties: { kind: { enum: ['a', 'b'] } }, oneOf: [{ properties: { kind: { const: 'a' }, x: { type: 'string' } }, required: ['x'] }, { properties: { kind: { const: 'b' } }, required: ['y'] }], allOf: [{ required: ['kind'] }, { properties: { x: { maxLength: 4 } } }], anyOf: [{ required: ['x'] }, { required: ['y'] }, { type: 'object', minProperties: 3 }].slice(0, 2) },
   nullable: { anyOf: [{ type: 'string', minLength: 2 }, { type: 'null' }], maxLength: 4 },
+  cond: { type: 'object', properties: { kind: { enum: ['a', 'b'] }, x: { type: 'string' } }, if: { properties: { kind: { const: 'a' } }, required: ['kind'] }, then: { required: ['x'], maxProperties: 2 }, else: { minProperties: 1 } },
+  unique: { type: 'array', uniqueItems: true, items: { type: ['integer', 'object', 'string'] }, maxItems: 6 },
 }
 const GOOD = {
   form: { email: 'a@b.co', name: 'Ada', age: 36, id: '123e4567-e89b-12d3-a456-426614174000', at: '2026-12-04T10:00:00Z', site: 'https://x.test/a', code: 'TR', topic: 'a', tags: ['x'], n: 1.5, nick: 'ada' },
@@ -57,6 +59,8 @@ const GOOD = {
   refs: { a: 'x', b: 1 },
   branches: { kind: 'a', x: 'abc' },
   nullable: null,
+  cond: { kind: 'a', x: 'q' },
+  unique: [1, 'a', { z: 1 }],
 }
 
 // Documents where the order of the errors is not the order they are found in.
@@ -196,7 +200,7 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
 // ---- refusals ----------------------------------------------------------------
 {
   const REFUSED = [
-    [{ properties: { a: { type: 'string' } }, minProperties: 1 }, 'keyword minProperties'],
+    [{ type: 'array', contains: { type: 'string' } }, 'keyword contains'],
     [{ type: 'object', properties: { a: { type: 'string' } }, errorMessage: 'x' }, 'errorMessage beside object keywords'],
     [{ properties: { __proto__: null, ['__proto__']: { type: 'string' } } }, 'a property named __proto__'],
     [{ $ref: 'other.json' }, 'a $ref that is not a pointer into the document'],
@@ -205,7 +209,7 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
     [{ $defs: { a: { $id: 'a.json', type: 'string' } }, $ref: '#/$defs/a' }, 'a $id inside the schema'],
     [{ dependentRequired: { a: ['b'] } }, 'keyword dependentRequired'],
     [{ type: 'object', unevaluatedProperties: false }, 'keyword unevaluatedProperties'],
-    [{ if: { type: 'string' }, then: { minLength: 1 } }, 'keyword if'],
+    [{ type: 'object', dependentSchemas: { a: { required: ['b'] } } }, 'keyword dependentSchemas'],
     [{ items: [{ type: 'string' }], $schema: 'http://json-schema.org/draft-07/schema#' }, 'keyword prefixItems'],
     [{ type: 'string', pattern: '(a+)+$' }, 'a pattern that needs the linear engine'],
     [{ type: 'string', pattern: '\\p' }, 'Invalid regular expression'],
@@ -278,7 +282,7 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
     if (hoist === 2) assert.ok(/^const c0=/m.test(text), 'with hoist 2 a node written twice is named')
   }
   // A schema that reaches a refused one is refused, with the reason; a cycle is refused.
-  const Bad = { type: 'object', minProperties: 1 }
+  const Bad = { type: 'object', unevaluatedProperties: false }
   const Holder = { type: 'object', properties: { b: Bad } }
   const r = nodeChunk([Holder, Bad])
   assert.ok(r.refused.get(0).includes('reaches schema 1'), r.refused.get(0))
