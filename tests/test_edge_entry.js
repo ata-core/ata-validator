@@ -318,11 +318,12 @@ const root = path.resolve(__dirname, '..');
     // 67900 bytes (67886 measured): every `new Validator(schema)` a validator
     // of its own, answering through the cached one's methods, and taken off
     // them when either is extended (issue #122).
-    // 67907 (67906 measured on the 2.0.0-rc.1 tree): the numeric keywords
+    // 67906 (67905 measured on the 2.0.0-rc.1 tree, with the schema copy's
+    // defineProperty for names Object.prototype carries): the numeric keywords
     // applied to every number, finite or not, and constants holding a number
     // that is not finite declined, in the generated code and the interpreted
     // engine this entry carries, beside the change above.
-    assert.ok(size < 67907, `the Workers bundle is ${size} bytes gzipped, over 67907`);
+    assert.ok(size < 67906, `the Workers bundle is ${size} bytes gzipped, over 67906`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');
