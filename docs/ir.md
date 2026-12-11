@@ -275,10 +275,13 @@ additionalProperties (false or a schema), patternProperties,
 propertyNames, minProperties, maxProperties, `$ref` to a JSON pointer
 within the schema (recursion included) or, in `nodeChunk` and `ata build
 --mode nodes`, to another schema of the set by its `$id`, a `default` that is a primitive and
-`errorMessage` on a node without object keywords. `email`, `uuid`, `date`
-and `date-time` have small checks of their own in the kernel, held to the
-scanners' answers (`tests/test_ir_nodes.mjs`, `tests/test_nodes_formats.js`);
-`uri` is the small check of `smallFormats`. Anything else returns
+`errorMessage` on a node without object keywords. `email`, `uri`, `uuid`,
+`date` and `date-time` have checks of their own in the kernel, one
+expression each, held to the scanners' answers (`tests/test_ir_nodes.mjs`,
+`tests/test_nodes_formats.js`); the IPv6 literal is written the same way in
+the email and uri expressions, so a page with both carries it about once
+after compression. Each error message sits behind its check's flag, so a
+kernel carries only the messages of the checks it has. Anything else returns
 `{ source: null, refused }` with the reason, for example
 `keyword unevaluatedProperties`, `a $ref that is not a pointer into the
 document`, `a $id inside the schema`, `a pattern that needs the linear
@@ -306,12 +309,12 @@ the app's flags and a repeated node named at the best of none, 2, 4 and 8:
 
 | schemas | models | forms |
 |---:|---:|---:|
-| 1 | 1,504 | 1,504 |
-| 10 | 2,866 | 3,164 |
-| 50 | 5,265 | 6,543 |
-| 100 | 7,435 | 9,845 |
-| 250 | 12,650 | 18,235 |
-| 500 | 21,061 | 31,550 |
+| 1 | 1,423 | 1,423 |
+| 10 | 2,749 | 3,052 |
+| 50 | 5,085 | 6,359 |
+| 100 | 7,252 | 9,666 |
+| 250 | 12,452 | 18,048 |
+| 500 | 20,838 | 31,386 |
 
 It is slower per call than a written module, which is why the build plugin
 writes it only for a browser target and only where it makes what a page
