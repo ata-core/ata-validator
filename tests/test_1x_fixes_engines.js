@@ -174,7 +174,9 @@ async function main () {
         if (ok !== want || r.valid !== want) { fail(`${name} | ${group} | isValid ${ok} validate ${r.valid}, want ${want} | ${show(schema)} | ${show(doc).slice(0, 120)}`); break }
         // The pair an error reports: the first item with a later equal, and
         // its first later equal. A module that reports only ATA9000 has none.
-        if (pair && i === 0) {
+        // The nodes form gives each error's instancePath and message, no
+        // keyword or params: its verdicts are compared, not the pair.
+        if (pair && i === 0 && P.branches !== false) {
           const e = (r.errors || []).find((x) => x.keyword === 'uniqueItems')
           if (e === undefined && !(P.abort && r.errors.length === 1 && r.errors[0].code === 'ATA9000')) fail(`${name} | uniqueItems | no uniqueItems error | n=${doc.length}`)
           else if (e !== undefined) {
@@ -243,7 +245,7 @@ async function main () {
 
   for (const [name, n] of Object.entries(counted)) if (n === 0) fail(`${name} took no case`)
   // Every path that took the uniqueItems cases compared a reported pair.
-  for (const name of Object.keys(PATHS)) if (!PATHS[name].direct && counted[name] > DEPENDENT.length && !pairs[name]) fail(`${name} compared no uniqueItems pair`)
+  for (const name of Object.keys(PATHS)) if (!PATHS[name].direct && PATHS[name].branches !== false && counted[name] > DEPENDENT.length && !pairs[name]) fail(`${name} compared no uniqueItems pair`)
   gate.cleanup()
   if (failures.length) {
     const by = {}
