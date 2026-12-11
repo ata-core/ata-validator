@@ -142,16 +142,24 @@ assert.ok(growth < 4, `enriching a document holding 1000 rows costs ${largeCost.
 {
   const { Validator } = require('..');
   const v = new Validator({ type: 'object', properties: { a: { type: 'string' } }, additionalProperties: false });
+  // Best of three reads, each on a fresh result: one read is a single sample,
+  // and a collection that lands inside it on a busy runner can double it.
+  // What this holds is linear against quadratic growth, so noise must not
+  // decide it.
   const readErrors = (n) => {
     const doc = {};
     for (let i = 0; i < n; i++) doc['k' + i] = 1;
-    const r = v.validate(doc);
-    const t0 = process.hrtime.bigint();
-    const errs = r.errors;
-    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-    assert.strictEqual(errs.length, n);
-    assert.strictEqual(errs[0].received, `[object, ${n} keys]`);
-    return ms;
+    let best = Infinity;
+    for (let s = 0; s < 3; s++) {
+      const r = v.validate(doc);
+      const t0 = process.hrtime.bigint();
+      const errs = r.errors;
+      const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+      assert.strictEqual(errs.length, n);
+      assert.strictEqual(errs[0].received, `[object, ${n} keys]`);
+      if (ms < best) best = ms;
+    }
+    return best;
   };
   readErrors(1000);
   for (const [small, large] of [[4000, 8000], [10000, 20000]]) {
