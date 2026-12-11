@@ -273,7 +273,8 @@ included), pattern, format, enum and const of any JSON value, items, not,
 allOf, anyOf, oneOf, if, then and else, uniqueItems, properties, required,
 additionalProperties (false or a schema), patternProperties,
 propertyNames, minProperties, maxProperties, `$ref` to a JSON pointer
-within the schema (recursion included), a `default` that is a primitive and
+within the schema (recursion included) or, in `nodeChunk` and `ata build
+--mode nodes`, to another schema of the set by its `$id`, a `default` that is a primitive and
 `errorMessage` on a node without object keywords. `email`, `uuid`, `date`
 and `date-time` have small checks of their own in the kernel, held to the
 scanners' answers (`tests/test_ir_nodes.mjs`, `tests/test_nodes_formats.js`);
@@ -285,8 +286,8 @@ engine`, `a default under allOf` (where the Validator fills a default this
 form does not follow yet) or `error field params: a nodes module gives each
 error's instancePath and message only`. A schema with nothing to check is
 written as a node that accepts, never as an empty module. On the official
-suite the form takes 1,259 of 1,945 schemas in six dialects and on
-SchemaStore 234 of 492 (331 without defaults); the reasons are listed by
+suite the form takes 1,279 of 1,945 schemas in six dialects and on
+SchemaStore 237 of 492 (334 without defaults); the reasons are listed by
 `node scripts/gate.js`.
 
 A property is present as the `Validator` sees it: an own property, enumerable
@@ -306,11 +307,11 @@ the app's flags and a repeated node named at the best of none, 2, 4 and 8:
 | schemas | models | forms |
 |---:|---:|---:|
 | 1 | 1,504 | 1,504 |
-| 10 | 2,880 | 3,176 |
-| 50 | 5,277 | 6,551 |
-| 100 | 7,447 | 9,854 |
-| 250 | 12,662 | 18,245 |
-| 500 | 21,073 | 31,558 |
+| 10 | 2,866 | 3,164 |
+| 50 | 5,265 | 6,543 |
+| 100 | 7,435 | 9,845 |
+| 250 | 12,650 | 18,235 |
+| 500 | 21,061 | 31,550 |
 
 It is slower per call than a written module, which is why the build plugin
 writes it only for a browser target and only where it makes what a page
@@ -320,7 +321,11 @@ loads smaller (`@ata-project/unplugin`, option `prefer`).
 of the set inside another is its variable, never a copy, and with `hoist` a
 node written that many times is written once and named. With `table: true`
 every node of the set is one entry of a single table, written once however
-often it occurs, and an operand names a node by its index.
+often it occurs, and an operand names a node by its index. With `names: true`
+each property name is written once, in one list, and an object names its
+properties by their index in it; on a set of 1,000 generated schemas that
+was 301 B smaller gzipped and on 258 it was 234 B larger, so `ata build
+--mode nodes` writes the module both ways and keeps the smaller.
 
 ### A set of schemas on a server: `ata build --mode nodes`
 
