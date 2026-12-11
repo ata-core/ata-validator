@@ -400,11 +400,6 @@ async function main () {
   const knownCount = new Map()
   const bump = (e, kind, what, note, shape) => {
     if (shape && knownFill(shape, kind, what)) { const k = `${kind} beside a default`; knownCount.set(k, (knownCount.get(k) || 0) + 1); return }
-    // Under a frozen Object.prototype, Validator#parse copies a document with a
-    // property named like one of Object.prototype's by assignment, which then
-    // throws (the assignment would override a read-only inherited property).
-    // A product defect, not an ownership answer: counted apart until fixed.
-    if (FROZEN && what === 'threw' && /built-in names parse: threw: Cannot assign to read only property/.test(note)) { const k = 'Validator#parse of a built-in name under a frozen Object.prototype throws'; knownCount.set(k, (knownCount.get(k) || 0) + 1); return }
     if (!table.has(e)) table.set(e, new Map())
     const t = table.get(e)
     if (!t.has(kind)) t.set(kind, { wa: 0, wr: 0, wf: 0, threw: 0 })
