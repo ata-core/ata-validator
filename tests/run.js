@@ -241,6 +241,8 @@ const FILES = [
   "tests/test_ir_closures.mjs",
   "tests/test_ir_nodes.mjs",
   "tests/test_ir_nodes_kernel_sync.js",
+  "tests/test_nodes_formats.js",
+  "tests/test_build_nodes.mjs",
   "tests/test_ir_pick.mjs",
   "tests/test_ir_defaults_arrays.mjs",
   "tests/test_schema_code_injection_ir.mjs",

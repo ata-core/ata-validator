@@ -123,7 +123,7 @@ const known = (d, ra, rb) => {
 // Every schema, every document, every kind, with and without defaults; on
 // the kernel with every check and on the kernel written for the schema's.
 // Returns the number of answers that differ.
-function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
+function differential (kernelFor, { quiet = false, count = COUNT, table = false } = {}) {
   let differ = 0; let answers = 0; let allowed = 0
   for (const useDefaults of [false, true]) {
     seed = 7
@@ -134,7 +134,7 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
       // and a fresh one skips the bound; each document is held to the fresh
       // one, the documented answer, with the allowed difference above.
       const fresh = () => new Validator(schema, { richErrors: false, useDefaults })
-      const r = nodeModule(schema, { useDefaults })
+      const r = nodeModule(schema, { useDefaults, ...(table ? { table: true } : {}) })
       assert.ok(r.source !== null, `${name}: the nodes form takes it (${r.refused})`)
       const m = loadNodes(r.source, kernelFor(r.flags))
       const docs = [GOOD[name], {}, null, '', 0, [], 'x', ...(EXTRA[name] || [])]
@@ -171,9 +171,11 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
 {
   const every = differential(() => EVERY)
   const own = differential(kernelFor)
+  const tab = differential(kernelFor, { table: true })
   assert.strictEqual(every.differ, 0, 'the kernel with every check answers as the Validator')
   assert.strictEqual(own.differ, 0, 'the kernel written for the schema answers as the Validator')
-  console.log(`ok: ${every.answers} answers (${every.allowed} of them the allowed difference on a number that is not finite) on ${Object.keys(SCHEMAS).length} schemas and ${Object.keys(KINDS).length} kinds of object, with and without defaults, as the Validator gives them, on the kernel with every check and on the one written for each schema`)
+  assert.strictEqual(tab.differ, 0, 'the nodes as one table answer as the Validator')
+  console.log(`ok: ${every.answers} answers (${every.allowed} of them the allowed difference on a number that is not finite) on ${Object.keys(SCHEMAS).length} schemas and ${Object.keys(KINDS).length} kinds of object, with and without defaults, as the Validator gives them, on the kernel with every check, on the one written for each schema and as one table`)
 }
 
 // ---- the small format checks against the scanners --------------------------
