@@ -268,20 +268,26 @@ caller that reads another error field passes `fields` with it, and the
 schema is refused at build time, so it gets a written module and never a
 poorer error.
 
-It covers type, properties, required, items, minItems, maxItems, minLength,
-maxLength, pattern, format, minimum, maximum, multipleOf, enum of
-primitives, not, anyOf on its own, a `default` that is a primitive and
-`errorMessage` on a node of value checks. `uuid` and `date-time` have small
-checks of their own in the kernel, held to the scanners' answers; `email`
-and `uri` are the small checks of `smallFormats`. Anything else returns
+It covers type, the string, number and array bounds (exclusive ones
+included), pattern, format, enum and const of any JSON value, items, not,
+allOf, anyOf, oneOf, if, then and else, uniqueItems, properties, required,
+additionalProperties (false or a schema), patternProperties,
+propertyNames, minProperties, maxProperties, `$ref` to a JSON pointer
+within the schema (recursion included), a `default` that is a primitive and
+`errorMessage` on a node without object keywords. `email`, `uuid`, `date`
+and `date-time` have small checks of their own in the kernel, held to the
+scanners' answers (`tests/test_ir_nodes.mjs`, `tests/test_nodes_formats.js`);
+`uri` is the small check of `smallFormats`. Anything else returns
 `{ source: null, refused }` with the reason, for example
-`keyword additionalProperties beside properties or required`,
-`anyOf beside other keywords`, `a pattern that needs the linear engine` or
-`error field params: a nodes module gives each error's instancePath and
-message only`. A schema with nothing to check is written as a node that
-accepts, never as an empty module. On the official suite the form takes
-750 of 1,945 schemas in six dialects and on SchemaStore 18 of 492; the
-reasons are listed by `node scripts/gate.js`.
+`keyword unevaluatedProperties`, `a $ref that is not a pointer into the
+document`, `a $id inside the schema`, `a pattern that needs the linear
+engine`, `a default under allOf` (where the Validator fills a default this
+form does not follow yet) or `error field params: a nodes module gives each
+error's instancePath and message only`. A schema with nothing to check is
+written as a node that accepts, never as an empty module. On the official
+suite the form takes 1,259 of 1,945 schemas in six dialects and on
+SchemaStore 234 of 492 (331 without defaults); the reasons are listed by
+`node scripts/gate.js`.
 
 A property is present as the `Validator` sees it: an own property, enumerable
 or not, whose value is not `undefined`. The value is read first and a defined
@@ -299,12 +305,12 @@ the app's flags and a repeated node named at the best of none, 2, 4 and 8:
 
 | schemas | models | forms |
 |---:|---:|---:|
-| 1 | 1,494 | 1,494 |
-| 10 | 2,851 | 3,150 |
-| 50 | 5,233 | 6,510 |
-| 100 | 7,399 | 9,798 |
-| 250 | 12,625 | 18,191 |
-| 500 | 21,018 | 31,522 |
+| 1 | 1,504 | 1,504 |
+| 10 | 2,880 | 3,176 |
+| 50 | 5,277 | 6,551 |
+| 100 | 7,447 | 9,854 |
+| 250 | 12,662 | 18,245 |
+| 500 | 21,073 | 31,558 |
 
 It is slower per call than a written module, which is why the build plugin
 writes it only for a browser target and only where it makes what a page
@@ -312,7 +318,32 @@ loads smaller (`@ata-project/unplugin`, option `prefer`).
 
 `nodeChunk(schemas, { hoist })` writes several schemas in one text: a schema
 of the set inside another is its variable, never a copy, and with `hoist` a
-node written that many times is written once and named.
+node written that many times is written once and named. With `table: true`
+every node of the set is one entry of a single table, written once however
+often it occurs, and an operand names a node by its index.
+
+### A set of schemas on a server: `ata build --mode nodes`
+
+```
+ata build 'schemas/*.json' --mode nodes -o validators.mjs
+```
+
+writes one ES module for every input, the kernel inside it for the checks
+those schemas use, and exports one validator a file, named by the file's
+name without its extension:
+
+```js
+import { Product } from './validators.mjs'
+
+const r = Product.validate(body) // { valid, data, errors }, each error's instancePath and message
+Product.isValid(body)            // true or false
+```
+
+A schema the nodes form does not take is written as `new Validator(schema)`
+with the same two methods, and the command names it on stderr with the
+reason. `--use-defaults` fills defaults as `useDefaults: true`. The module
+imports its format checks from `ata-validator/kernels` and nothing else, so
+it needs no bundler and no plugin.
 
 ### Choosing a backend
 
