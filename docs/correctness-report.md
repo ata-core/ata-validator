@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.1 at commit `013efdc`. Node v25.2.1 on darwin-arm64.
-- Gate: 30 paths, each held to the Validator on the same documents. Official suite: 2140 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.1 at commit `013efdc`, with uncommitted changes to `lib/aot-build.js`, `lib/aot-impl.js`, `lib/error-runtime.js`, `lib/js-compiler.js`, `lib/shared-scanners.js`, `scripts/gate.js`, `tests/run.js`, `tests/test_build_shared_scanners.js`. Node v25.2.1 on darwin-arm64.
+- Gate: 31 paths, each held to the Validator on the same documents. Official suite: 2140 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
-- Native engine: loaded from local build, version 2.0.0-rc.1.
+- Native engine: not loaded. @ata-validator/native-darwin-arm64 reports version 1.65.0, and the package refuses an engine whose version is not its own (2.0.0-rc.1). The native paths did not run, and nothing below reports them as passing.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -58,6 +58,7 @@ The suite checkout is at the commit this tree pins.
 | module, one pass | module | no | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 0 |
 | module, plain errors | plain | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 0 |
 | compact module | module | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 1 |
+| compact module, scanners from the runtime | module | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 1 |
 | schema module | module | yes | 2121 | 19 | 31956 | 0 | 0 | 0 | 0 | 1 |
 | ir module | rich | yes | 2133 | 7 | 32112 | 0 | 0 | 0 | 0 | 2 |
 | ir module, plain errors | plain | yes | 2133 | 7 | 32112 | 0 | 0 | 0 | 0 | 2 |
@@ -95,6 +96,7 @@ The suite checkout is at the commit this tree pins.
 | module, one pass | module | no | 445 | 47 | 14493 | 0 | 0 | 182 | 243 | 0 |
 | module, plain errors | plain | yes | 438 | 54 | 14065 | 0 | 0 | 0 | 0 | 0 |
 | compact module | module | yes | 445 | 47 | 14493 | 0 | 0 | 0 | 0 | 0 |
+| compact module, scanners from the runtime | module | yes | 445 | 47 | 14493 | 0 | 0 | 0 | 0 | 0 |
 | schema module | module | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
 | ir module | rich | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir module, plain errors | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
@@ -123,6 +125,7 @@ None. No path gave an answer that differs from the Validator's, and no path thre
   - closure tree, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - plain errors, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - compact module, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - compact module, scanners from the runtime, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - schema module, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, plain errors, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
@@ -166,7 +169,7 @@ Code generation attempts blocked: 1. Standard Schema check with code generation 
 
 ## Native engine
 
-The gate loaded the native engine from local build. With it loaded, the JSON text path hands long text to it. The gate has no path of its own for the buffer APIs (`isValid(buffer)`, `countValid`, `isValidParallel`, `isValidNDJSON`, `batchIsValid`).
+The native engine was not loaded. @ata-validator/native-darwin-arm64 reports version 1.65.0, and the package refuses an engine whose version is not its own (2.0.0-rc.1). The package uses its JavaScript engine in that case, and so did every run in this report. The native paths did not run: neither the native reading of JSON text nor the buffer APIs on the native walker are covered here.
 
 ## Sweep classes
 
@@ -207,6 +210,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Known open items
 
+- The native paths did not run (see Native engine).
 - The error order exception "unevaluatedItems with $dynamicRef (2020-12)" in `scripts/gate.js`.
 - The error order exception "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef" in `scripts/gate.js`.
 
@@ -233,7 +237,16 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
  "tree": {
   "commit": "013efdc6851a8d97bcd6b98b89922ea8f25225c1",
   "version": "2.0.0-rc.1",
-  "uncommitted": []
+  "uncommitted": [
+   "lib/aot-build.js",
+   "lib/aot-impl.js",
+   "lib/error-runtime.js",
+   "lib/js-compiler.js",
+   "lib/shared-scanners.js",
+   "scripts/gate.js",
+   "tests/run.js",
+   "tests/test_build_shared_scanners.js"
+  ]
  },
  "corpora": {
   "suite": {
@@ -259,13 +272,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "platform": "darwin",
    "arch": "arm64",
    "native": {
-    "loaded": true,
+    "loaded": false,
     "noNative": false,
-    "source": "local build",
+    "source": null,
     "found": [
      {
-      "source": "local build",
-      "version": "2.0.0-rc.1"
+      "source": "@ata-validator/native-darwin-arm64",
+      "version": "1.65.0"
      }
     ]
    },
@@ -598,6 +611,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "unordered": 0
     },
     {
+     "name": "compact module, scanners from the runtime",
+     "fields": "module",
+     "ordered": true,
+     "abortAllowed": true,
+     "json": false,
+     "fills": false,
+     "taken": 2005,
+     "declined": 135,
+     "docs": 30589,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
      "name": "schema module",
      "fields": "module",
      "ordered": true,
@@ -827,6 +856,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "compact module, scanners from the runtime",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "schema module",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
@@ -902,13 +937,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "platform": "darwin",
    "arch": "arm64",
    "native": {
-    "loaded": true,
+    "loaded": false,
     "noNative": false,
-    "source": "local build",
+    "source": null,
     "found": [
      {
-      "source": "local build",
-      "version": "2.0.0-rc.1"
+      "source": "@ata-validator/native-darwin-arm64",
+      "version": "1.65.0"
      }
     ]
    },
@@ -1226,6 +1261,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "compact module",
+     "fields": "module",
+     "ordered": true,
+     "abortAllowed": true,
+     "json": false,
+     "fills": false,
+     "taken": 445,
+     "declined": 47,
+     "docs": 14493,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "compact module, scanners from the runtime",
      "fields": "module",
      "ordered": true,
      "abortAllowed": true,
