@@ -320,6 +320,16 @@ It is slower per call than a written module, which is why the build plugin
 writes it only for a browser target and only where it makes what a page
 loads smaller (`@ata-project/unplugin`, option `prefer`).
 
+With `fast: true` (`ata build --mode nodes --fast`) a closed object's verdict
+is one walk of its own keys, each checked as it is met, in place of a read
+of each property, then the required names, then the keys. Where the walk
+cannot tell (an inherited name, a required one missing, a property that is
+own but not enumerable) the three checks decide, so the answers are the
+same. On 258 schemas of a server set, an accepted document went from 425
+to 330 ns a call on Node 24.19.0 and from 421 to 315 on Node 26.12.1; a
+rejected one with its errors read did not move. The bundle grows by about
+150 B gzipped (13,323 to 13,485 on those 258), which is why it is an option.
+
 `nodeChunk(schemas, { hoist })` writes several schemas in one text: a schema
 of the set inside another is its variable, never a copy, and with `hoist` a
 node written that many times is written once and named. With `table: true`
