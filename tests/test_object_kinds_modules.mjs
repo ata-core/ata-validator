@@ -166,11 +166,14 @@ function run (only) {
     if (only && only !== name) continue
     const eng = new Validator(structuredClone(schema))
     const fns = Object.entries(build(schema)).map(([k, f]) => [k, answer(f)])
-    const check = (doc, kind, pre, post, ruleDoc) => {
+    // wantFirst: the expectation is taken before the prototype is changed (an
+    // accessor that answers by receiver; the rule reads the name as absent).
+    const check = (doc, kind, pre, post, ruleDoc, wantFirst) => {
       let want
+      if (wantFirst) { try { want = eng.validate(doc).valid } catch { want = 'threw' } }
       if (pre) pre()
       try {
-        try { want = eng.validate(ruleDoc === undefined ? doc : ruleDoc).valid } catch { want = 'threw' }
+        if (!wantFirst) try { want = eng.validate(ruleDoc === undefined ? doc : ruleDoc).valid } catch { want = 'threw' }
         for (const [form, f] of fns) {
           total++
           const got = f(doc)
@@ -201,6 +204,7 @@ function run (only) {
           check(miss, 'polluted Object.prototype, required name', () => { Object.prototype[k] = v }, () => { delete Object.prototype[k] })
           check(miss, 'polluted Object.prototype, required name hidden', () => { Object.defineProperty(Object.prototype, k, { value: v, configurable: true, enumerable: false }) }, () => { delete Object.prototype[k] })
           check(JSON.parse(JSON.stringify(miss)), 'polluted Object.prototype, required name, JSON', () => { Object.prototype[k] = v }, () => { delete Object.prototype[k] })
+          check(miss, 'polluted Object.prototype, required name, accessor answering by receiver', () => { Object.defineProperty(Object.prototype, k, { get () { return this === Object.prototype ? undefined : v }, configurable: true }) }, () => { delete Object.prototype[k] }, undefined, true)
         }
         check(d, 'polluted Object.prototype, unlisted enumerable name', () => { Object.prototype.zz__ = 1 }, () => { delete Object.prototype.zz__ })
         check(JSON.parse(JSON.stringify(d)), 'polluted Object.prototype, unlisted enumerable name, JSON', () => { Object.prototype.zz__ = 1 }, () => { delete Object.prototype.zz__ })

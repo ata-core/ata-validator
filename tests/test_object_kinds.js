@@ -228,7 +228,7 @@ function casesFor (shape) {
   // Polluted Object.prototype: the document lacks the name, the prototype has
   // it, with a value the property accepts and with one it refuses.
   for (const k of shape.probe) {
-    for (const how of ['data', 'hidden', 'getter']) {
+    for (const how of ['data', 'hidden', 'getter', 'getter by receiver']) {
       add(`polluted Object.prototype (${how}), value it accepts`, () => at(without(ok(), k)), ['OP', k, how, k === 'opt' ? 's' : 1])
       add(`polluted Object.prototype (${how}), value it refuses`, () => at(without(ok(), k)), ['OP', k, how, k === 'opt' ? 1 : 'x'])
     }
@@ -280,17 +280,30 @@ function casesFor (shape) {
 // with defineProperty over a prototype that carries the names, is held: every
 // path reads the prototype with Object.getPrototypeOf, which sees through it.
 const KNOWN = new Set(['proxy answering reads for names it does not own', 'proxy answering a read for one name it does not own', 'polluted Array.prototype index, array hole'])
+// The ir closures ask Object.prototype with a read (`OP[k] !== undefined`,
+// lib/ir/run.mjs, plainProto) and are not held to the accessor that answers
+// by receiver: counted apart, under the entry's name.
+const knownFor = (e, k) => e === 'gate: ir closures' && k.includes('(getter by receiver)')
+// Generated code that asks Object.prototype with a read (VALUE_READ in
+// lib/js-compiler.js) takes an accessor that answers by receiver for the
+// document's own property; under `in`, the default, it is held.
+if (require(path.join(ROOT, 'lib/js-compiler.js'))._internal.VALUE_READ) {
+  for (const r of ['accepts', 'refuses']) KNOWN.add(`polluted Object.prototype (getter by receiver), value it ${r}`)
+  KNOWN.add('optimized, then polluted Object.prototype (getter by receiver)')
+}
 // A default written where the prototype holds an accessor of that name with
 // no setter: the engines assign, which throws or is refused, where the rule
 // would write an own property. Counted apart; never a wrong accept.
-const knownFill = (shape, kind, what) => shape.defaults && what !== 'wa' && (kind.includes('(getter)') || kind === 'class instance, accessor on its prototype')
+const knownFill = (shape, kind, what) => shape.defaults && what !== 'wa' && (kind.includes('(getter') || kind === 'class instance, accessor on its prototype')
 // The kinds a JSON text can make (JSON.parse with no reviver).
 const FROM_JSON = new Set(['plain valid', 'plain missing', 'non-finite number (-Infinity)', 'non-finite number (Infinity)', 'own __proto__ from JSON.parse, name inside it', 'own __proto__ from JSON.parse, valid otherwise'])
 
 function pollute (p) {
   const [where, key, how, value] = p
   const T = where === 'OP' ? OP : AP
-  const desc = how === 'getter' ? { get: () => value, configurable: true, enumerable: false } : { value, writable: true, configurable: true, enumerable: how === 'data' }
+  // 'getter by receiver': undefined when asked of the prototype itself, the
+  // value for anything that inherits it.
+  const desc = how === 'getter' ? { get: () => value, configurable: true, enumerable: false } : how === 'getter by receiver' ? { get () { return this === T ? undefined : value }, configurable: true, enumerable: false } : { value, writable: true, configurable: true, enumerable: how === 'data' }
   Object.defineProperty(T, key, desc)
   return () => { delete T[key] }
 }
@@ -399,8 +412,9 @@ async function main () {
       const fillsHere = FILLS.has(ename) && shape.defaults
       const removesHere = REMOVES.has(ename)
       const methods = Object.entries(p).filter(([, f]) => typeof f === 'function')
-      // Warm each method on a valid plain document before any prototype changes.
-      for (const [, f] of methods) for (let r = 0; r < 2; r++) { try { f(shape.at(shape.ok())) } catch {} }
+      // Warm each method on a valid and a rejected plain document before any
+      // prototype changes, so the error paths built on first use are built.
+      for (const [, f] of methods) for (let r = 0; r < 2; r++) { try { f(shape.at(shape.ok())) } catch {} try { f(shape.at(without(shape.ok(), shape.probe[0]))) } catch {} }
       for (const c of cases) {
         for (const [m, f] of methods) {
           for (let r = 0; r < 2; r++) {
@@ -441,7 +455,7 @@ async function main () {
       for (const [m, f] of Object.entries(p).filter(([, f]) => typeof f === 'function')) {
         const docs = Array.from({ length: 8 }, () => shape.at(shape.ok()))
         try { for (let i = 0; i < 30000; i++) f(docs[i & 7]) } catch {}
-        for (const how of ['data', 'hidden', 'getter']) {
+        for (const how of ['data', 'hidden', 'getter', 'getter by receiver']) {
           const undo = pollute(['OP', 'p1', how, 1])
           let got
           try { got = f(shape.at(without(shape.ok(), 'p1'))) } catch (e) { got = 'threw' } finally { undo() }
@@ -456,7 +470,7 @@ async function main () {
   for (const T of [OP, AP]) for (const k of ['zz', 'p0', 'p1', 'opt', 'length', 'a', 'b', 'c', 'k0', 'k1', 'n', '1']) if (T !== AP || k !== 'length') { if (hasOwn(T, k) && !(T === AP && k === 'length')) { console.error(`FAIL object kinds: ${k} left on a prototype`); process.exit(1) } }
   const wrongAccepts = []; const others = []
   const known = []
-  for (const [e, t] of table) for (const [k, c] of t) { if (KNOWN.has(k)) { known.push([e, k, c]); continue } if (c.wa) wrongAccepts.push([e, k, c.wa]); if (c.wr || c.wf || c.threw) others.push([e, k, c]) }
+  for (const [e, t] of table) for (const [k, c] of t) { if (KNOWN.has(k) || knownFor(e, k)) { known.push([e, k, c]); continue } if (c.wa) wrongAccepts.push([e, k, c.wa]); if (c.wr || c.wf || c.threw) others.push([e, k, c]) }
   if (REPORT) {
     console.log(`entries ${Object.keys(E).length}, built ${built}, checks ${checks}`)
     const json = {}
@@ -470,11 +484,11 @@ async function main () {
   if (none.length) { console.error(`FAIL object kinds: no schema built on ${none.join(', ')}`); process.exit(1) }
   const bad = wrongAccepts.length + others.length
   if (bad) {
-    for (const [k, v] of [...first].filter(([k]) => !KNOWN.has(k.split(' | ')[1])).slice(0, 30)) console.error(`  ${k} | ${v}`)
+    for (const [k, v] of [...first].filter(([k]) => !KNOWN.has(k.split(' | ')[1]) && !knownFor(k.split(' | ')[0], k.split(' | ')[1])).slice(0, 30)) console.error(`  ${k} | ${v}`)
     console.error(`FAIL object kinds: ${wrongAccepts.reduce((a, x) => a + x[2], 0)} wrong accepts on ${wrongAccepts.length} entry and kind pairs, ${others.length} pairs with wrong rejects, fills or throws, in ${checks} answers`)
     process.exit(1)
   }
-  const kc = {}; for (const [, k, c] of known) kc[k] = (kc[k] || 0) + c.wa + c.wr + c.wf + c.threw
+  const kc = {}; for (const [e, k, c] of known) { const n = knownFor(e, k) ? `${k}, ${e}` : k; kc[n] = (kc[n] || 0) + c.wa + c.wr + c.wf + c.threw }
   for (const [k, c] of knownCount) kc[k] = c
   for (const [k, c] of Object.entries(kc)) console.log(`  not held, awaiting a ruling: ${k}: ${c} answers differ`)
   console.log(`ok object kinds: ${checks} answers across ${Object.keys(E).length} entries (${built} built paths) follow the rule${NO_EVAL ? ' (eval blocked)' : ''}`)
