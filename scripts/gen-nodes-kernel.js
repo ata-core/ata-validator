@@ -13,7 +13,7 @@ const path = require('node:path')
 const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'kernels', 'nodes.mjs'), 'utf8')
 const m = /\n\/\/ <flags>\n([\s\S]*?)\n\/\/ <\/flags>\n/.exec(src)
 if (!m) throw new Error('lib/kernels/nodes.mjs has no <flags> block')
-const flags = [...m[1].matchAll(/const (__\w+) = true/g)].map((x) => x[1])
+const flags = [...m[1].matchAll(/const (__\w+) = (?:true|false)/g)].map((x) => x[1])
 // The comment block at the head describes the file in the package, not the
 // text a page carries.
 const body = src.slice(m.index + m[0].length)

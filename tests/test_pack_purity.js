@@ -526,8 +526,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // uuid checks as one expression each, and each message behind its check's
 // flag (758 more, the kernel in two files).
 // 883,962 bytes with the option fast, a closed object's verdict in one walk
-// of its keys (751 more: the kernel in two files, its writer, the CLI flag).
-assert.ok(manifest.size <= 883962, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// of its keys (776 more: the kernel in two files, its writer, the CLI flag,
+// the flag off in the kernel every check imports).
+assert.ok(manifest.size <= 883987, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
