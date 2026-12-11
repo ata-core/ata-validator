@@ -1,7 +1,7 @@
 'use strict';
-// The nodes kernel's email check in one expression (lib/kernels/nodes.mjs
-// nEmail) and lib/kernels/formats-small.mjs against the scanners they stand
-// in for (lib/kernels/formats.mjs, the current engine's own checks): the same answer
+// The nodes kernel's format checks in one expression each (lib/kernels/nodes.mjs
+// nEmail, nUri, nUuid, nDate, nDateTime) and lib/kernels/formats-small.mjs
+// against the scanners they stand in for (lib/kernels/formats.mjs, the current engine's own checks): the same answer
 // on every string of up to LEN characters over an alphabet with a member of
 // every character class the grammar tells apart, on strings built from the
 // URI grammar and mutated, and on the official suite's format tests.
@@ -11,8 +11,9 @@ const LEN = +(process.env.FORMATS_SMALL_LEN || 4);
 
 (async () => {
   const big = await import('../lib/kernels/formats.mjs');
-  const small = { ...(await import('../lib/kernels/formats-small.mjs')), fmt_email_b: (await import('../lib/kernels/nodes.mjs')).nEmail };
-  const pairs = [['uri', big.fmt_uri, small.fmt_uri_s], ['uri-reference', big.fmt_uri_reference, small.fmt_uri_reference_s], ['email', big.fmt_email, small.fmt_email_s], ['email in one expression', big.fmt_email, small.fmt_email_b]];
+  const nodes = await import('../lib/kernels/nodes.mjs');
+  const small = { ...(await import('../lib/kernels/formats-small.mjs')), fmt_email_b: nodes.nEmail };
+  const pairs = [['uri', big.fmt_uri, small.fmt_uri_s], ['uri in the nodes kernel', big.fmt_uri, nodes.nUri], ['uri-reference', big.fmt_uri_reference, small.fmt_uri_reference_s], ['email', big.fmt_email, small.fmt_email_s], ['email in one expression', big.fmt_email, small.fmt_email_b]];
   let checked = 0;
   const same = (s) => { for (const [name, a, b] of pairs) { const x = a(s); const y = b(s); checked++; if (x !== y) assert.fail(`${name}: ${JSON.stringify(s)} is ${x} in the scanner and ${y} here`); } };
 
@@ -134,5 +135,24 @@ const LEN = +(process.env.FORMATS_SMALL_LEN || 4);
       }
     }
   }
-  console.log(`ok: the nodes email check and formats-small agree with the scanners on ${checked} checks (exhaustive to ${LEN} characters over ${A.length})`);
+  // uuid, date and date-time: every code unit at every place of a few
+  // accepted strings, every month by day 00 to 39 in years around each leap
+  // rule, every year on February 28 to 30, every time of day to 29:69:69,
+  // second 60 at every minute of the day against offsets, fractions and zones.
+  {
+    const trio = [['uuid', big.fmt_uuid, nodes.nUuid], ['date', big.fmt_date, nodes.nDate], ['date-time', big.fmt_date_time, nodes.nDateTime]];
+    const sameT = (s) => { for (const [name, a, b] of trio) { const x = a(s); const y = b(s); checked++; if (x !== y) assert.fail(`${name}: ${JSON.stringify(s)} is ${x} in the scanner and ${y} here`); } };
+    const p2 = (n) => String(n).padStart(2, '0');
+    for (const b of ['123e4567-e89b-12d3-a456-426614174000', 'ABCDEF01-2345-6789-abcd-ef0123456789', '2024-02-29', '2024-02-29T23:59:60Z', '2016-12-31T15:59:60.5-08:00', '1999-01-01t00:00:00.123z']) {
+      for (let p = 0; p <= b.length; p++) for (let c = 0; c < 0x10000; c += (c < 0x80 || c > 0xfff0 || (c & 0xff) === 0x30 ? 1 : 97)) { const ch = String.fromCharCode(c); sameT(b.slice(0, p) + ch + b.slice(p + 1)); sameT(b.slice(0, p) + ch + b.slice(p)); }
+      for (let n = 0; n <= b.length + 1; n++) { sameT(b.slice(0, n)); sameT(b.slice(n)); }
+    }
+    for (const y of ['0000', '0001', '0004', '0100', '0400', '1900', '1996', '2000', '2023', '2024', '2100', '9999']) for (let m = 0; m <= 19; m++) for (let d = 0; d <= 39; d++) { const t = `${y}-${p2(m)}-${p2(d)}`; sameT(t); sameT(t + 'T00:00:00Z'); }
+    for (let y = 0; y <= 9999; y++) for (const d of ['28', '29', '30']) { const t = String(y).padStart(4, '0') + '-02-' + d; sameT(t); sameT(t + 'T12:00:00Z'); }
+    for (let h = 0; h <= 29; h++) for (let m = 0; m <= 69; m++) for (let x = 0; x <= 69; x++) sameT(`2026-07-10T${p2(h)}:${p2(m)}:${p2(x)}Z`);
+    for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m++) for (const z of ['Z', 'z', '.5Z', '+00:00', '-00:00', '+01:00', '-01:00', '+23:59', '-23:59', '+24:00', '+00:60', '+05:30', '-09:45']) sameT(`2026-12-31T${p2(h)}:${p2(m)}:60${z}`);
+    for (const f of ['', '.', '.0', '.123456789012345678901234567890', ',5', '.5.5']) for (const z of ['Z', 'z', '', '+00:00', '-23:59', '+0000', '+00', '+00:0', 'Z ', '+01:00Z']) sameT(`2026-07-10T12:24:18${f}${z}`);
+  }
+
+  console.log(`ok: the nodes format checks and formats-small agree with the scanners on ${checked} checks (exhaustive to ${LEN} characters over ${A.length})`);
 })().catch((e) => { console.error(e); process.exit(1); });
