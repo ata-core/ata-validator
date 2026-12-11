@@ -66,6 +66,9 @@ function refValid (s, d, root) {
   if (s === false) return false
   const ref = sk(s, '$ref')
   if (ref !== undefined) { const t = ref.slice('#/$defs/'.length); if (!refValid(root.$defs[t], d, root)) return false }
+  // const and enum of primitive values, as the shapes below use them.
+  const cst = sk(s, 'const'); if (cst !== undefined && d !== cst) return false
+  const en = sk(s, 'enum'); if (en !== undefined && !en.includes(d)) return false
   const type = sk(s, 'type')
   if (type !== undefined) {
     const ts = Array.isArray(type) ? type : [type]
@@ -217,6 +220,30 @@ special('untyped required only', { required: ['a', 'b'] }, () => ({ a: 1, b: 1 }
 special('many properties, closed', (() => { const s = { type: 'object', properties: {}, required: ['k0'], additionalProperties: false }; for (let i = 0; i < 40; i++) s.properties['k' + i] = { type: 'integer' }; return s })(), () => ({ k0: 1, k5: 1 }), ['k0', 'k1'])
 special('many properties with defaults', (() => { const s = { type: 'object', properties: {}, required: ['k0'] }; for (let i = 0; i < 30; i++) s.properties['k' + i] = { type: 'integer', default: i }; return s })(), () => ({ k0: 1 }), ['k0', 'k1'])
 SHAPES[SHAPES.length - 1].defaults = true
+// A oneOf told apart by a tag every branch requires (taggedBranches in
+// lib/js-compiler.js): the verdict runs the branch the tag names. The tag on
+// Object.prototype only, in an own __proto__, or naming no branch is a
+// rejection; a tag held by a branch's enum picks that branch.
+const tagged = (pos) => {
+  const br = (tag, req) => ({ type: 'object', properties: { kind: typeof tag === 'string' ? { type: 'string', const: tag } : { enum: tag }, p0: { type: 'integer' }, p1: { type: 'integer' } }, required: ['kind', req] })
+  const t = { oneOf: [br('a', 'p0'), br(['b', 'd'], 'p1'), br('c', 'p0')] }
+  const P = POS[pos]
+  const schema = pos === 'items' ? { type: 'array', items: t } : P.schema(t)
+  const at = pos === 'items' ? (o) => [{ kind: 'a', p0: 1 }, o] : P.at
+  SHAPES.push({ label: `tagged oneOf ${pos}`, schema, n: 0, pos, at, ok: () => ({ kind: 'b', p0: 1, p1: 1 }), probe: ['kind', 'p1', 'opt'], items: pos === 'items',
+    extra: (add) => {
+      for (const how of ['data', 'hidden', 'getter', 'getter by receiver']) add(`tag on Object.prototype only (${how}), a tag a branch names`, () => at({ p0: 1, p1: 1 }), ['OP', 'kind', how, 'b'])
+      add('tag in an own __proto__ only', () => at(jsonWithProto({ p0: 1, p1: 1 }, { kind: 'b' })))
+      add('tag in an own __proto__, own tag too', () => at(jsonWithProto({ kind: 'd', p0: 1, p1: 1 }, { kind: 'a' })))
+      add('tag naming no branch', () => at({ kind: 'z', p0: 1, p1: 1 }))
+      add('tag of a branch it fails', () => at({ kind: 'a', p1: 1 }))
+      add('tag from a branch enum', () => at({ kind: 'd', p1: 1 }))
+      add('tag held undefined', () => at({ kind: undefined, p0: 1, p1: 1 }))
+      add('tag not a string', () => at({ kind: 1, p0: 1, p1: 1 }))
+      add('tag by an own getter', () => at(Object.defineProperty({ p0: 1, p1: 1 }, 'kind', { get: () => 'c', enumerable: true })))
+    } })
+}
+for (const pos of ['root', 'nested', 'items', 'ref']) tagged(pos)
 
 // ---- kinds -----------------------------------------------------------------
 // A kind: (shape) => list of cases { kind, make: () => document, pollute }.
@@ -276,6 +303,7 @@ function casesFor (shape) {
   // reachable in process only.
   for (const k of shape.probe) for (const [name, x] of [['-Infinity', -Infinity], ['Infinity', Infinity], ['NaN', NaN]]) add(`non-finite number (${name})`, () => at({ ...ok(), [k]: x }))
   // Last: the path answers plain documents as before, after every polluted call.
+  if (shape.extra) shape.extra(add)
   add('after pollution, plain valid', () => at(ok()))
   add('after pollution, plain missing', () => at(without(ok(), first)))
   return out

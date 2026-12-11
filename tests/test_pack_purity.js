@@ -532,8 +532,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 864,735 with large verdicts split by their references' size and validate()
 // calling a large verdict rather than carrying a rewritten copy of it; 865,032
 // with the exact-keys walk for a count that comes out wrong; 865,948 with the
-// verdict's properties ordered cheapest first.
-assert.ok(manifest.size <= 865948, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// verdict's properties ordered cheapest first; 866,790 with a oneOf told apart
+// by a tag running only the branch the tag names.
+assert.ok(manifest.size <= 866790, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
