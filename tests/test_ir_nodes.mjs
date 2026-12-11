@@ -310,6 +310,7 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
     'errors not sorted': ['e[1] ? e.sort(by) : e', 'e'],
     'an own undefined not filled': ['has(d, df[i]) && d[df[i]] !== undefined ||', 'has(d, df[i]) ||'],
     'an own key that is not enumerable counted as additional': ['if (!has(d, y)) continue', 'if (!(y in d)) continue'],
+    'a closed object open': ['& closed(d, e, ip, pl', '& true || closed(d, e, ip, pl'],
     'oneOf passing on two': ['k == 18 && c == 1', 'k == 18 && c >= 1'],
     'a reference to the wrong node': ['return n[0][n[1]](d, e, ip, q)', 'return n[0][0](d, e, ip, q)'],
     'the numeric checks on strings': ["? typeof d == 'number' && (", '? ('],
