@@ -134,7 +134,7 @@ function differential (kernelFor, { quiet = false, count = COUNT, table = false 
       // and a fresh one skips the bound; each document is held to the fresh
       // one, the documented answer, with the allowed difference above.
       const fresh = () => new Validator(schema, { richErrors: false, useDefaults })
-      const r = nodeModule(schema, { useDefaults, ...(table ? { table: true } : {}) })
+      const r = nodeModule(schema, { useDefaults, ...(table ? { table: true, names: true } : {}) })
       assert.ok(r.source !== null, `${name}: the nodes form takes it (${r.refused})`)
       const m = loadNodes(r.source, kernelFor(r.flags))
       const docs = [GOOD[name], {}, null, '', 0, [], 'x', ...(EXTRA[name] || [])]
@@ -175,7 +175,7 @@ function differential (kernelFor, { quiet = false, count = COUNT, table = false 
   assert.strictEqual(every.differ, 0, 'the kernel with every check answers as the Validator')
   assert.strictEqual(own.differ, 0, 'the kernel written for the schema answers as the Validator')
   assert.strictEqual(tab.differ, 0, 'the nodes as one table answer as the Validator')
-  console.log(`ok: ${every.answers} answers (${every.allowed} of them the allowed difference on a number that is not finite) on ${Object.keys(SCHEMAS).length} schemas and ${Object.keys(KINDS).length} kinds of object, with and without defaults, as the Validator gives them, on the kernel with every check, on the one written for each schema and as one table`)
+  console.log(`ok: ${every.answers} answers (${every.allowed} of them the allowed difference on a number that is not finite) on ${Object.keys(SCHEMAS).length} schemas and ${Object.keys(KINDS).length} kinds of object, with and without defaults, as the Validator gives them, on the kernel with every check, on the one written for each schema and as one table with one list of names`)
 }
 
 // ---- the small format checks against the scanners --------------------------
@@ -283,6 +283,22 @@ function differential (kernelFor, { quiet = false, count = COUNT, table = false 
     })
     if (hoist === 2) assert.ok(/^const c0=/m.test(text), 'with hoist 2 a node written twice is named')
   }
+  // A $ref to another schema of the set by its $id (relative to the
+  // referring one's), with a pointer into it, against the Validator given the
+  // others as `schemas`; as calls and as one table.
+  {
+    const Money = { $id: 'https://x.test/money.json', type: 'object', properties: { amount: { type: 'number', minimum: 0 }, currency: { enum: ['TRY', 'EUR'] } }, required: ['amount'], additionalProperties: false, $defs: { code: { type: 'string', pattern: '^[A-Z]{3}$' } } }
+    const Order = { $id: 'https://x.test/order.json', type: 'object', properties: { total: { $ref: 'money.json' }, code: { $ref: 'money.json#/$defs/code' }, parent: { $ref: '#' }, items: { type: 'array', items: { $ref: 'https://x.test/order.json#/properties/total' } } }, required: ['total'] }
+    for (const table of [false, true]) {
+      const r = nodeChunk([Order, Money], { table })
+      assert.strictEqual(r.refused.size, 0, [...r.refused].join())
+      const S = loadChunk(r, 2, kernelFor(r.flags))
+      const v = new Validator(Order, { richErrors: false, schemas: [Money] })
+      for (const d of [{ total: { amount: 1 } }, { total: { amount: -1, x: 1 }, code: 'ab', parent: { total: 3 }, items: [{ amount: 'x' }, { amount: 2, currency: 'USD' }] }, {}, { total: null, parent: { parent: { total: { amount: 1, currency: 'EUR' } } } }]) assert.strictEqual(answer(S.S0, clone(d)), answer(v, clone(d)), `table ${table}: ${JSON.stringify(d)}`)
+    }
+    const r = nodeChunk([{ $id: 'https://x.test/a.json', $ref: 'b.json' }])
+    assert.ok(r.refused.get(0).includes('to a schema of the set by $id'), r.refused.get(0))
+  }
   // A schema that reaches a refused one is refused, with the reason; a cycle is refused.
   const Bad = { type: 'object', unevaluatedProperties: false }
   const Holder = { type: 'object', properties: { b: Bad } }
@@ -291,21 +307,21 @@ function differential (kernelFor, { quiet = false, count = COUNT, table = false 
   const Loop = { type: 'object', properties: {} }; Loop.properties.self = Loop
   const c = nodeChunk([Loop])
   assert.ok(c.refused.size === 1, 'a schema that holds itself is refused')
-  console.log('ok: several schemas in one text answer as each alone, with references as variables and repeated nodes named')
+  console.log('ok: several schemas in one text answer as each alone, with references as variables, references by $id across the set, and repeated nodes named')
 }
 
 // ---- the kernel written for a set of flags ------------------------------------
 {
-  // Every flag false still answers for a schema of type checks alone, and
-  // the text has no flag left in it.
-  const none = nodesKernel({})
-  assert.ok(!/\b__(?:c\d+|tl|em|df|pa|es|rn|or)\b/.test(none), 'every flag replaced')
+  // Every flag false but the object node's still answers for a schema of
+  // type checks and required names, and the text has no flag left in it.
+  const none = nodesKernel({ __ob: true })
+  assert.ok(!/\b__(?:c\d+|[a-z]{2})\b/.test(none), 'every flag replaced')
   const r = nodeModule({ type: 'object', properties: { a: { type: 'string' } }, required: ['a'] })
-  assert.deepStrictEqual(Object.entries(r.flags).filter(([, v]) => v).map(([k]) => k), [], 'a schema of types and required names needs no flag')
+  assert.deepStrictEqual(Object.entries(r.flags).filter(([, v]) => v).map(([k]) => k), ['__ob'], 'a schema of types and required names needs only the object node')
   const m = loadNodes(r.source, kernelOf(none))
   assert.strictEqual(m.validate({ a: 1 }).errors[0].message, 'must be string')
   assert.deepStrictEqual(Object.keys(r.flags), NODE_FLAGS)
-  console.log('ok: the kernel for no flags answers for a schema that needs none')
+  console.log('ok: the kernel for one flag answers for a schema that needs only it')
 }
 
 // ---- mutants of the kernel ------------------------------------------------------

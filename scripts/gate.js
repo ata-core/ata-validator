@@ -94,13 +94,13 @@ const irModule = (src) => new Function('K', functionBody(src))(K);
 const irData = (src) => { const m = /^import \{([^}]*)\} from "[^"\n]*"\n/.exec(src); return new Function('K', `const {${m[1]}}=K\n` + src.slice(m[0].length).replace(/^export const\{isValid,validate\}=/m, 'const{isValid,validate}=') + 'return{isValid,validate}')(K); };
 // A nodes module: its kernel (every check on, or the text written for the
 // schema's flags) and its ata-validator/kernels imports handed in.
-const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,nEmail,nUuid,nDate,nDateTime}')();
+const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUuid,nDate,nDateTime}')();
 const nodesModule = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate,isValid}')(N, K);
 // Why the nodes paths declined each schema, by path and reason.
 const nodesRefused = {};
 function nodesPath(useDefaults, flagged, table) {
   return { fields: NODES, branches: false, ref: { richErrors: false, useDefaults }, fills: true, build: (s, o, name) => {
-    const r = nodes.nodeModule(s, { ...o, useDefaults, ...(table ? { table: true } : {}) });
+    const r = nodes.nodeModule(s, { ...o, useDefaults, ...(table ? { table: true, names: true } : {}) });
     if (r.source === null) { const m = nodesRefused[name] || (nodesRefused[name] = {}); m[r.refused] = (m[r.refused] || 0) + 1; return null; }
     return nodesModule(r.source, flagged ? nodesKernelOf(nodes.nodesKernel(r.flags)) : nodes.all);
   } };
@@ -328,7 +328,8 @@ const PATHS = {
   'nodes': nodesPath(true, false),
   "nodes, kernel for the schema's checks": nodesPath(true, true),
   'nodes, no defaults': nodesPath(false, true),
-  // The same nodes as one table, each written once (`table`).
+  // The same nodes as one table, each written once (`table`), and their
+  // property names as one list (`names`).
   'nodes, one table': nodesPath(true, true, true),
 };
 

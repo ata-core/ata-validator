@@ -6,7 +6,7 @@ import * as K from '../lib/kernels/index.mjs'
 import * as ALL from '../lib/kernels/nodes.mjs'
 import { nodesKernel } from '../lib/ir/nodes-kernel.mjs'
 
-export const kernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,nEmail,nUuid,nDate,nDateTime}')()
+export const kernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUuid,nDate,nDateTime}')()
 export const kernelFor = (flags) => kernelOf(nodesKernel(flags))
 export const EVERY = ALL
 export function loadNodes (src, N) {
