@@ -60,8 +60,17 @@ try {
   // An option the mode does not take is refused by name.
   const bad = spawnSync(process.execPath, [path.join(ROOT, 'bin/ata.js'), 'build', path.join(dir, 'schemas/*.json'), '--mode', 'nodes', '--one-pass'], { encoding: 'utf8', cwd: dir })
   assert.strictEqual(bad.status, 1)
-  assert.match(bad.stderr, /takes -o and --use-defaults only \(got --one-pass\)/)
-  console.log(`ok: ata build --mode nodes writes one module of 4 schemas (3 in the nodes form, 1 on the Validator with its reason), ${n} answers as the Validator gives them`)
+  assert.match(bad.stderr, /takes -o, --use-defaults and --fast only \(got --one-pass\)/)
+  // --fast: the same answers, a closed object's verdict in one walk of its keys.
+  const outF = path.join(dir, 'validators-fast.mjs')
+  const rf = spawnSync(process.execPath, [path.join(ROOT, 'bin/ata.js'), 'build', path.join(dir, 'schemas/*.json'), '--mode', 'nodes', '--fast', '-o', outF], { encoding: 'utf8', cwd: dir })
+  assert.strictEqual(rf.status, 0, rf.stderr)
+  const MF = await import(pathToFileURL(outF).href)
+  for (const [name, docs] of Object.entries(DOCS)) {
+    const ref = new Validator(S[name], { richErrors: false })
+    for (const d of docs) { assert.strictEqual(MF[name].isValid(structuredClone(d)), ref.validate(structuredClone(d)).valid, `--fast ${name} ${JSON.stringify(d)}`); assert.deepStrictEqual(MF[name].validate(structuredClone(d)).errors.map((e) => e.message), ref.validate(structuredClone(d)).errors.map((e) => e.message)); n++ }
+  }
+  console.log(`ok: ata build --mode nodes writes one module of 4 schemas (3 in the nodes form, 1 on the Validator with its reason), with and without --fast, ${n} answers as the Validator gives them`)
 } finally {
   fs.rmSync(dir, { recursive: true, force: true })
 }

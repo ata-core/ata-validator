@@ -88,6 +88,8 @@ Build options:
                           smallest output, each error's instancePath and message
                           only, slower per check than code
   --use-defaults          With --mode nodes: fill each default, as useDefaults: true
+  --fast                  With --mode nodes: a closed object's verdict in one walk of
+                          its keys, faster on an accepted document, about 150 B more
   --base-uri <uri>        The URI an input without $id is known by: <uri> plus its
                           file name, for schemas that reference a shared file by URL
                           or relative path
@@ -149,6 +151,7 @@ function parseArgs(argv) {
     if (a === '--errors') { out.opts.errors = argv[++i]; continue; }
     if (a === '--mode') { out.opts.mode = argv[++i]; continue; }
     if (a === '--use-defaults') { out.opts.useDefaults = true; continue; }
+    if (a === '--fast') { out.opts.fast = true; continue; }
     if (a === '--base-uri') { out.opts.baseUri = argv[++i]; continue; }
     if (a === '--check') { out.opts.check = true; continue; }
     if (a === '--strict') { out.opts.strict = true; continue; }
@@ -379,11 +382,11 @@ function cmdBuildNodes(args) {
   }
   for (const o of ['format', 'outDir', 'abortEarly', 'onePass', 'order', 'errors', 'target', 'check', 'cacheFile', 'watch', 'dual']) {
     if (args.opts[o] !== undefined && args.opts[o] !== false && !(o === 'format' && args.opts[o] === 'esm')) {
-      process.stderr.write(`error: --mode nodes writes one ES module and takes -o and --use-defaults only (got --${o.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())})\n`);
+      process.stderr.write(`error: --mode nodes writes one ES module and takes -o, --use-defaults and --fast only (got --${o.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())})\n`);
       process.exit(1);
     }
   }
-  require('../lib/nodes-build').buildNodes({ globs: args._, output: args.opts.output, useDefaults: args.opts.useDefaults === true }).then((r) => {
+  require('../lib/nodes-build').buildNodes({ globs: args._, output: args.opts.output, useDefaults: args.opts.useDefaults === true, fast: args.opts.fast === true }).then((r) => {
     process.stdout.write(`ata: ${r.schemas} schema${r.schemas === 1 ? '' : 's'} -> ${r.output} (${r.bytes.toLocaleString()} bytes, ${r.gzip.toLocaleString()} gzipped; ${r.nodes.length} in the nodes form)\n`);
     for (const x of r.refused) process.stderr.write(`ata: ${x.input}: on the Validator, not the nodes form: ${term(x.reason)}\n`);
   }, (e) => { process.stderr.write(`error: ${e.message}\n`); process.exit(1); });

@@ -144,6 +144,8 @@ export interface NodeOptions {
   richErrors?: false;
   /** Where the module imports the kernel from (default `ata-validator/nodes`, every check on). */
   kernel?: string;
+  /** A closed object's verdict in one walk of its own keys: an accepted document is checked faster, the kernel is about 150 B larger gzipped. */
+  fast?: boolean;
 }
 /** The kernel's flags, each true where a schema needs that part of the kernel. */
 export type NodeFlags = Record<string, boolean>;

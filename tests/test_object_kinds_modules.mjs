@@ -66,14 +66,15 @@ const FORMS = {
 // schema's checks as a page's build writes it, and with every check on.
 const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUri,nUuid,nDate,nDateTime}')()
 const loadNodes = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate,isValid}')(N, K)
-const nodesForm = (flagged) => (sc) => {
-  const r = nodeModule(sc, { useDefaults: false })
+const nodesForm = (flagged, fast) => (sc) => {
+  const r = nodeModule(sc, { useDefaults: false, ...(fast ? { fast: true } : {}) })
   if (r.source === null) throw new Error('ir: ' + r.refused)
   const m = loadNodes(r.source, flagged ? nodesKernelOf(nodesKernel(r.flags)) : NK)
   return (d) => { const a = m.isValid(d); const b = m.validate(d).valid; return a === b ? a : 'isValid and validate disagree' }
 }
 FORMS.nodes = nodesForm(true)
 FORMS['nodes, every check'] = nodesForm(false)
+FORMS['nodes, fast'] = nodesForm(true, true)
 // The schemas the nodes form takes: all nine. A set that shrinks fails the
 // test.
 const NODES_TAKE = ['loose', 'strict', 'user', 'order', 'login', 'signup', 'contact', 'address', 'profile']
