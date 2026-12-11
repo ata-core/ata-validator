@@ -32,6 +32,13 @@ const SCHEMAS = {
   empty: {},
   yes: true,
   typed: { type: ['object', 'array'] },
+  closed: { type: 'object', properties: { a: { type: 'string', maxLength: 3 }, b: { type: 'integer', exclusiveMinimum: 0, exclusiveMaximum: 10 } }, patternProperties: { '^x': { type: 'number' }, '^xy': { minimum: 2 } }, additionalProperties: false, required: ['a'], propertyNames: { maxLength: 3 } },
+  open: { type: 'object', properties: { a: { const: { k: [1, 2] } }, b: { enum: [[1], { z: null }, 'q'] } }, additionalProperties: { type: 'string', minLength: 2 } },
+  tree: { $defs: { node: { type: 'object', properties: { name: { type: 'string', minLength: 1 }, kids: { type: 'array', items: { $ref: '#/$defs/node' }, maxItems: 2 } }, required: ['name'], additionalProperties: false } }, $ref: '#/$defs/node' },
+  self: { type: 'object', properties: { n: { type: 'integer' }, next: { $ref: '#' } }, required: ['n'] },
+  refs: { $defs: { s: { type: 'string', maxLength: 2 }, n: { type: 'number', maximum: 9 } }, type: 'object', properties: { a: { $ref: '#/$defs/s' }, b: { $ref: '#/$defs/n' } } },
+  branches: { type: 'object', properties: { kind: { enum: ['a', 'b'] } }, oneOf: [{ properties: { kind: { const: 'a' }, x: { type: 'string' } }, required: ['x'] }, { properties: { kind: { const: 'b' } }, required: ['y'] }], allOf: [{ required: ['kind'] }, { properties: { x: { maxLength: 4 } } }], anyOf: [{ required: ['x'] }, { required: ['y'] }, { type: 'object', minProperties: 3 }].slice(0, 2) },
+  nullable: { anyOf: [{ type: 'string', minLength: 2 }, { type: 'null' }], maxLength: 4 },
 }
 const GOOD = {
   form: { email: 'a@b.co', name: 'Ada', age: 36, id: '123e4567-e89b-12d3-a456-426614174000', at: '2026-12-04T10:00:00Z', site: 'https://x.test/a', code: 'TR', topic: 'a', tags: ['x'], n: 1.5, nick: 'ada' },
@@ -43,6 +50,13 @@ const GOOD = {
   empty: { a: 1 },
   yes: 1,
   typed: [],
+  closed: { a: 'ab', b: 3, x1: 4, xy2: 5 },
+  open: { a: { k: [1, 2] }, b: { z: null }, c: 'cc' },
+  tree: { name: 'a', kids: [{ name: 'b' }, { name: 'c', kids: [] }] },
+  self: { n: 1, next: { n: 2, next: { n: 3 } } },
+  refs: { a: 'x', b: 1 },
+  branches: { kind: 'a', x: 'abc' },
+  nullable: null,
 }
 
 // Documents where the order of the errors is not the order they are found in.
@@ -52,7 +66,7 @@ const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed
 const pick = (a) => a[Math.floor(rnd() * a.length)]
 const STRINGS = ['', 'a', 'ab', 'abc', 'Ada', 'TR', 'tr', 'admin', 'adminx', 'a@b.co', 'a@b', 'https://x.test/a', 'not a uri', '123e4567-e89b-12d3-a456-426614174000', '123e4567-e89b-12d3-a456-42661417400', '2026-12-04T10:00:00Z', '2026-02-30T10:00:00Z', '2016-12-31T23:59:60Z', '😀', '😀😀', '\ud800', 'x\udc00', 'a'.repeat(6), 'b', 'free']
 const NUMS = [0, 1, 2, 3, 9, 12, 13, 36, 120, 121, -1, -0, 0.07, 0.1, 0.3, 1.5, 2.5, 3.5, 1e21, NaN, Infinity, -Infinity]
-const KEYS = ['email', 'name', 'age', 'id', 'at', 'site', 'code', 'topic', 'tags', 'plan', 'n', 'nick', 'a', 'b', 'c', 'd', 'z', 'x/y', 'p~q', '1', '0', 'list', 'inner', 'q', 'deep', 'r', 'k', 'v', 'w', 'x', 'y']
+const KEYS = ['kind', 'next', 'kids', 'xy2', 'x1', 'abcd', 'email', 'name', 'age', 'id', 'at', 'site', 'code', 'topic', 'tags', 'plan', 'n', 'nick', 'a', 'b', 'c', 'd', 'z', 'x/y', 'p~q', '1', '0', 'list', 'inner', 'q', 'deep', 'r', 'k', 'v', 'w', 'x', 'y']
 const value = (depth) => {
   const r = rnd()
   if (r < 0.3) return pick(STRINGS)
@@ -127,8 +141,14 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
           const a = kf(clone(d)); const b = kf(clone(d))
           let want; let got
           const ref = fresh()
-          try { want = answer(ref, a) + (useDefaults && kn !== 'proxyAnswering' ? dump(a) : '') } catch (e) { want = 'threw' }
-          try { got = answer(m, b) + (useDefaults && kn !== 'proxyAnswering' ? dump(b) : '') } catch (e) { got = 'threw ' + e.message }
+          // A proxy that answers reads for names it does not own is not held
+          // to the rule (tests/test_object_kinds.js): its verdict is
+          // compared, and the error list only where the schema has no
+          // branches, whose error pass the Validator runs another way on it.
+          const verdictOnly = kn === 'proxyAnswering' && /"(?:oneOf|anyOf|allOf)"/.test(JSON.stringify(schema))
+          const ans = (v, x) => verdictOnly ? String(v.validate(x).valid) : answer(v, x)
+          try { want = ans(ref, a) + (useDefaults && kn !== 'proxyAnswering' ? dump(a) : '') } catch (e) { want = 'threw' }
+          try { got = ans(m, b) + (useDefaults && kn !== 'proxyAnswering' ? dump(b) : '') } catch (e) { got = 'threw ' + e.message }
           const ok = fresh().isValidObject(kf(clone(d))) === m.isValid(kf(clone(d)))
           answers++
           if ((want !== got || !ok) && !want.startsWith('threw') && !got.startsWith('threw')) {
@@ -173,16 +193,16 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
 // ---- refusals ----------------------------------------------------------------
 {
   const REFUSED = [
-    [{ type: 'object', additionalProperties: false }, 'keyword additionalProperties'],
-    [{ $ref: '#/$defs/a', $defs: { a: { type: 'string' } } }, 'keyword $ref'],
-    [{ const: 1 }, 'keyword const'],
-    [{ oneOf: [{ type: 'string' }] }, 'keyword oneOf'],
-    [{ anyOf: [{ type: 'string' }], type: 'string' }, 'anyOf beside other keywords'],
-    [{ properties: { a: { type: 'string' } }, minProperties: 1 }, 'keyword minProperties beside properties or required'],
-    [{ type: 'object', properties: { a: { type: 'string' } }, errorMessage: 'x' }, 'keyword errorMessage beside properties or required'],
-    [{ type: 'string', properties: { a: {} } }, 'beside properties or required'],
+    [{ properties: { a: { type: 'string' } }, minProperties: 1 }, 'keyword minProperties'],
+    [{ type: 'object', properties: { a: { type: 'string' } }, errorMessage: 'x' }, 'errorMessage beside object keywords'],
     [{ properties: { __proto__: null, ['__proto__']: { type: 'string' } } }, 'a property named __proto__'],
-    [{ enum: [{ a: 1 }] }, 'enum of a value that is not a primitive'],
+    [{ $ref: 'other.json' }, 'a $ref that is not a pointer into the document'],
+    [{ $ref: '#a', $defs: { a: { $anchor: 'a' } } }, 'a $ref that is not a pointer into the document'],
+    [{ $ref: '#/$defs/missing' }, 'a $ref to nothing'],
+    [{ $defs: { a: { $id: 'a.json', type: 'string' } }, $ref: '#/$defs/a' }, 'a $id inside the schema'],
+    [{ dependentRequired: { a: ['b'] } }, 'keyword dependentRequired'],
+    [{ type: 'object', unevaluatedProperties: false }, 'keyword unevaluatedProperties'],
+    [{ if: { type: 'string' }, then: { minLength: 1 } }, 'keyword if'],
     [{ items: [{ type: 'string' }], $schema: 'http://json-schema.org/draft-07/schema#' }, 'keyword prefixItems'],
     [{ type: 'string', pattern: '(a+)+$' }, 'a pattern that needs the linear engine'],
     [{ type: 'string', pattern: '\\p' }, 'Invalid regular expression'],
@@ -200,6 +220,8 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
   // A default that is not a primitive, under useDefaults: true only.
   const objDefault = { type: 'object', properties: { a: { type: 'object', default: {} } } }
   assert.ok(nodeModule(objDefault, { useDefaults: true }).refused.includes('a default that is not a primitive'))
+  // Defaults the Validator fills where this form does not follow them yet.
+  for (const [k, sc] of [['allOf', { allOf: [{ properties: { a: { default: 1 } } }] }], ['$ref', { $defs: { p: { properties: { a: { default: 1 } } } }, $ref: '#/$defs/p' }], ['additionalProperties', { additionalProperties: { properties: { a: { default: 1 } } } }], ['patternProperties', { patternProperties: { x: { properties: { a: { default: 1 } } } } }]]) assert.ok(nodeModule(sc, { useDefaults: true }).refused.includes('a default under ' + k), k)
   assert.ok(nodeModule(objDefault).source !== null, 'without useDefaults a default is an annotation')
   // An unknown format asserts nothing, as in the Validator; a dynamic
   // reference is refused by its own reason.
@@ -253,7 +275,7 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
     if (hoist === 2) assert.ok(/^const c0=/m.test(text), 'with hoist 2 a node written twice is named')
   }
   // A schema that reaches a refused one is refused, with the reason; a cycle is refused.
-  const Bad = { type: 'object', additionalProperties: false }
+  const Bad = { type: 'object', minProperties: 1 }
   const Holder = { type: 'object', properties: { b: Bad } }
   const r = nodeChunk([Holder, Bad])
   assert.ok(r.refused.get(0).includes('reaches schema 1'), r.refused.get(0))
@@ -287,6 +309,9 @@ function differential (kernelFor, { quiet = false, count = COUNT } = {}) {
     'minLength off by one': ['points(d, n, 1) < n', 'points(d, n, 1) <= n'],
     'errors not sorted': ['e[1] ? e.sort(by) : e', 'e'],
     'an own undefined not filled': ['has(d, df[i]) && d[df[i]] !== undefined ||', 'has(d, df[i]) ||'],
+    'an own key that is not enumerable counted as additional': ['if (!has(d, y)) continue', 'if (!(y in d)) continue'],
+    'oneOf passing on two': ['k == 18 && c == 1', 'k == 18 && c >= 1'],
+    'a reference to the wrong node': ['return n[0][n[1]](d, e, ip, q)', 'return n[0][0](d, e, ip, q)'],
     'the numeric checks on strings': ["? typeof d == 'number' && (", '? ('],
   }
   for (const [name, [from, to]] of Object.entries(MUTANTS)) {

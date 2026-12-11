@@ -329,12 +329,8 @@ async function main () {
     for (const [k, c] of [...byEntry].sort()) console.log(`  ${k}: ${c}`)
     for (const [k, v] of first) console.log(`  first ${k} | ${v}`)
   }
-  // A path that built nothing would pass by checking nothing. The nodes
-  // form refuses additionalProperties, so it builds none of these schemas
-  // by design, which it says by its reason; it is held to the rule on
-  // objects of every kind by tests/test_object_kinds_modules.mjs.
-  const REFUSES_CLOSED = new Set(['gate: nodes', "gate: nodes, kernel for the schema's checks", 'gate: nodes, no defaults'])
-  const none = Object.keys(E).filter((e) => !builtBy.get(e) && !REFUSES_CLOSED.has(e))
+  // A path that built nothing would pass by checking nothing.
+  const none = Object.keys(E).filter((e) => !builtBy.get(e))
   if (none.length) { console.error(`FAIL closed object, hidden required name: no schema built on ${none.join(', ')}`); process.exit(1) }
   if (diffs) {
     if (!REPORT) for (const [k, v] of [...first].slice(0, 20)) console.error(`  ${k} | ${v}`)

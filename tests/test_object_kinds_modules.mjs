@@ -74,9 +74,9 @@ const nodesForm = (flagged) => (sc) => {
 }
 FORMS.nodes = nodesForm(true)
 FORMS['nodes, every check'] = nodesForm(false)
-// The schemas the nodes form takes; the rest use const or
-// additionalProperties, which it refuses. A set that shrinks fails the test.
-const NODES_TAKE = ['loose', 'order', 'login', 'contact']
+// The schemas the nodes form takes: all nine. A set that shrinks fails the
+// test.
+const NODES_TAKE = ['loose', 'strict', 'user', 'order', 'login', 'signup', 'contact', 'address', 'profile']
 const build = (sc) => {
   const out = {}
   for (const [name, mk] of Object.entries(FORMS)) { try { out[name] = mk(structuredClone(sc)) } catch (e) { if (!/^ir:/.test(String(e && e.message))) throw e } }
