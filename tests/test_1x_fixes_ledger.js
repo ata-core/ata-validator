@@ -52,6 +52,21 @@ const LEDGER = [
   ['372efbf', 'n/a: the 1.66.1 version bump; this tree is 2.0.0-rc.0', []],
   ['dfe7546', 'n/a: the 1.66.1 changelog date; the 1.66.1 entries are in CHANGELOG.md', []],
   ['6b35f6c', 'n/a: the 1.66.1 native packages in the lockfile; this tree names 2.0.0-rc.0 natives', []],
+  // 1.66.2, brought by merging the 2.0 forms of the same fixes.
+  ['eb35199', 'brought 2aea125', ['tests/test_unevaluated_recursive.js']],
+  ['0313428', 'brought 2aea125', []],
+  ['0228a0b', 'brought 2aea125', ['tests/test_unevaluated_branches.js']],
+  ['5ea3dbe', 'brought 87a2e12', ['tests/test_validator_own_registry.js']],
+  ['856fa5f', 'brought d04a8d8', ['tests/test_non_finite_numbers.js']],
+  ['6e9c2f5', 'brought df412f6', ['tests/test_non_finite_numbers.js']],
+  ['9c16edb', 'brought 622d5a7', ['tests/test_non_finite_numbers.js']],
+  ['4ea938d', 'brought 86adb70', ['tests/test_non_finite_numbers.js']],
+  ['cf5ce62', 'brought ea9c674', ['tests/test_frozen_prototype_clone.js']],
+  ['602735d', 'brought 6762d92', ['tests/test_enrich_received.js']],
+  ['1cb9f59', 'present 40e4552', []],
+  ['4e001fc', 'n/a: the 1.x size budgets; this tree measures its own (42cb4c2, d8490c7)', []],
+  ['4020d95', 'n/a: the 1.66.2 version bump; this tree is 2.0.0-rc.1', []],
+  ['64360e1', 'n/a: the 1.x correctness report; this tree writes its own', []],
 ]
 
 // The test files are there and `npm test` runs them.
