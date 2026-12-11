@@ -522,7 +522,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 882,453 bytes with the property names as one list, references by $id
 // across a set and the closed object's default of every name required (1,516
 // more).
-assert.ok(manifest.size <= 882453, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 883,211 bytes with the kernel's own uri check and the date, date-time and
+// uuid checks as one expression each, and each message behind its check's
+// flag (758 more, the kernel in two files).
+assert.ok(manifest.size <= 883211, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
