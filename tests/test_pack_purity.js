@@ -530,8 +530,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // how generated code asks Object.prototype and their notes, the frozen-prototype
 // verdict form, _ok's own test first and the parse copy's defineProperty.
 // 864,735 with large verdicts split by their references' size and validate()
-// calling a large verdict rather than carrying a rewritten copy of it.
-assert.ok(manifest.size <= 864735, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// calling a large verdict rather than carrying a rewritten copy of it; 865,032
+// with the exact-keys walk for a count that comes out wrong.
+assert.ok(manifest.size <= 865032, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

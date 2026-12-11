@@ -153,12 +153,15 @@ const names = (n) => Array.from({ length: n }, (_, i) => 'p' + i)
 // The object under test: n required integers and an optional string `opt`.
 // how: 'closed' (additionalProperties: false), 'open', 'untyped' (no type, so
 // the object check is the keyword's own), 'bare' (required with no property
-// schemas), 'defaults' (an optional integer with a default).
+// schemas), 'defaults' (an optional integer with a default), 'exact' (closed
+// with every name required, the exact-keys check: a chain up to eight names,
+// a count and a walk above).
 function target (n, how) {
   const ks = names(n)
   const s = { type: 'object', properties: { opt: { type: 'string' } }, required: ks.slice() }
   for (const k of ks) s.properties[k] = { type: 'integer' }
-  if (how === 'closed') s.additionalProperties = false
+  if (how === 'closed' || how === 'exact') s.additionalProperties = false
+  if (how === 'exact') delete s.properties.opt
   if (how === 'untyped') delete s.type
   if (how === 'bare') s.properties = {}
   if (how === 'defaults') s.properties.dv = { type: 'integer', default: 7 }
@@ -184,12 +187,12 @@ const POS = {
   allOf: { schema: (t) => ({ allOf: [t, { type: 'object' }] }), at: (o) => o },
 }
 const SHAPES = []
-for (const how of ['closed', 'open', 'untyped', 'bare', 'defaults']) {
+for (const how of ['closed', 'open', 'untyped', 'bare', 'defaults', 'exact']) {
   for (const n of [1, 3, 9, 17]) {
     for (const [pos, P] of Object.entries(POS)) {
       if (how === 'defaults' && !['root', 'nested', 'ref'].includes(pos)) continue
       if (pos.startsWith('ref') && pos !== 'ref' && how !== 'closed' && how !== 'open') continue
-      if (how !== 'closed' && how !== 'open' && n === 17) continue
+      if (how !== 'closed' && how !== 'open' && how !== 'exact' && n === 17) continue
       // items: the first element is a valid object with no required names.
       const t = target(n, how)
       const schema = pos === 'items' ? { type: 'array', items: target(n, how) } : P.schema(t)
