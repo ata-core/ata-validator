@@ -4,7 +4,7 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.0 at commit `e2d97b7`. Node v25.2.1 on darwin-arm64.
+- Tree: ata-validator 2.0.0-rc.0 at commit `fc8ef9b`. Node v25.2.1 on darwin-arm64.
 - Gate: 34 paths, each held to the Validator on the same documents. Official suite: 1945 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
@@ -68,10 +68,10 @@ The suite checkout is at the commit this tree pins.
 | ir table, plain errors | plain | yes | 1685 | 260 | 23504 | 0 | 0 | 0 | 0 | 0 |
 | ir plan as JSON | rich | yes | 1644 | 301 | 22971 | 0 | 0 | 0 | 0 | 0 |
 | ir closure module | plain | yes | 753 | 1192 | 12417 | 0 | 0 | 0 | 0 | 0 |
-| nodes | nodes | yes | 1259 | 686 | 18385 | 0 | 0 | 0 | 0 | 0 |
-| nodes, kernel for the schema's checks | nodes | yes | 1259 | 686 | 18385 | 0 | 0 | 0 | 0 | 0 |
-| nodes, no defaults | nodes | yes | 1265 | 680 | 18469 | 0 | 0 | 0 | 0 | 0 |
-| nodes, one table | nodes | yes | 1259 | 686 | 18385 | 0 | 0 | 0 | 0 | 0 |
+| nodes | nodes | yes | 1279 | 666 | 18665 | 0 | 0 | 0 | 0 | 0 |
+| nodes, kernel for the schema's checks | nodes | yes | 1279 | 666 | 18665 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 1285 | 660 | 18749 | 0 | 0 | 0 | 0 | 0 |
+| nodes, one table | nodes | yes | 1279 | 666 | 18665 | 0 | 0 | 0 | 0 | 0 |
 
 ## Paths, SchemaStore
 
@@ -109,10 +109,10 @@ The suite checkout is at the commit this tree pins.
 | ir table, plain errors | plain | yes | 442 | 50 | 13092 | 0 | 0 | 0 | 0 | 0 |
 | ir plan as JSON | rich | yes | 358 | 134 | 10364 | 0 | 0 | 0 | 0 | 0 |
 | ir closure module | plain | yes | 34 | 458 | 724 | 0 | 0 | 0 | 0 | 0 |
-| nodes | nodes | yes | 234 | 258 | 5716 | 0 | 0 | 0 | 0 | 0 |
-| nodes, kernel for the schema's checks | nodes | yes | 234 | 258 | 5716 | 0 | 0 | 0 | 0 | 0 |
-| nodes, no defaults | nodes | yes | 331 | 161 | 9320 | 0 | 0 | 0 | 0 | 0 |
-| nodes, one table | nodes | yes | 234 | 258 | 5716 | 0 | 0 | 0 | 0 | 0 |
+| nodes | nodes | yes | 237 | 255 | 5792 | 0 | 0 | 0 | 0 | 0 |
+| nodes, kernel for the schema's checks | nodes | yes | 237 | 255 | 5792 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 334 | 158 | 9396 | 0 | 0 | 0 | 0 | 0 |
+| nodes, one table | nodes | yes | 237 | 255 | 5792 | 0 | 0 | 0 | 0 | 0 |
 
 ## Differences
 
@@ -221,7 +221,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `e2d97b7`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `fc8ef9b`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -240,7 +240,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "e2d97b793c5f6bf1cbaea9bcf8ea746459da5bc2",
+  "commit": "fc8ef9bf82ef84c1f4a7f3c3c4f3ec901b778d1d",
   "version": "2.0.0-rc.0",
   "uncommitted": []
  },
@@ -773,9 +773,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1259,
-     "declined": 686,
-     "docs": 18385,
+     "taken": 1279,
+     "declined": 666,
+     "docs": 18665,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -789,9 +789,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1259,
-     "declined": 686,
-     "docs": 18385,
+     "taken": 1279,
+     "declined": 666,
+     "docs": 18665,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -805,9 +805,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1265,
-     "declined": 680,
-     "docs": 18469,
+     "taken": 1285,
+     "declined": 660,
+     "docs": 18749,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -821,9 +821,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1259,
-     "declined": 686,
-     "docs": 18385,
+     "taken": 1279,
+     "declined": 666,
+     "docs": 18665,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -1480,9 +1480,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 234,
-     "declined": 258,
-     "docs": 5716,
+     "taken": 237,
+     "declined": 255,
+     "docs": 5792,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -1496,9 +1496,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 234,
-     "declined": 258,
-     "docs": 5716,
+     "taken": 237,
+     "declined": 255,
+     "docs": 5792,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -1512,9 +1512,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 331,
-     "declined": 161,
-     "docs": 9320,
+     "taken": 334,
+     "declined": 158,
+     "docs": 9396,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -1528,9 +1528,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 234,
-     "declined": 258,
-     "docs": 5716,
+     "taken": 237,
+     "declined": 255,
+     "docs": 5792,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
