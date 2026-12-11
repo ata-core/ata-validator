@@ -98,19 +98,19 @@ after 50,000 warm-up calls (`node benchmark/bench_composition_shapes.js time`):
 
 | shape | 2.0.0-rc.1, ns | 1.66.1, ns |
 | --- | --- | --- |
-| inline, no `$id` or `$schema` on the parts | 40.7, 40.1 | 40.3, 40.2 |
-| inline, `$schema` on each part | 41.3, 41.1 | 44.6, 40.7 |
-| inline, absolute `$id` on each part | 40.9, 41.1 | 41.3, 41.4 |
-| inline, `$id` and `$schema` on each part | 41.2, 40.5 | 41.2, 40.5 |
-| inline, relative `$id` on each part | 46.8, 40.8 | 42.8, 40.7 |
-| `$defs` + `$ref` by pointer | 40.7, 40.6 | 40.5, 40.5 |
-| `$defs` with an `$id` on each, `$ref` by pointer | 219.7, 218.8 | 223.8, 222.5 |
-| `$defs` with an `$id` on each, `$ref` by that `$id` | 40.6, 40.1 | 41.7, 40.9 |
-| registered with `schemas`, `$ref` by `$id` | 41.4, 40.7 | 42.3, 44.2 |
+| inline, no `$id` or `$schema` on the parts | 40.5, 41.7 | 40.5, 42.2 |
+| inline, `$schema` on each part | 41.2, 41.2 | 41.3, 42.0 |
+| inline, absolute `$id` on each part | 42.2, 42.5 | 40.7, 42.5 |
+| inline, `$id` and `$schema` on each part | 41.5, 42.0 | 41.8, 41.4 |
+| inline, relative `$id` on each part | 42.1, 41.6 | 43.7, 43.1 |
+| `$defs` + `$ref` by pointer | 40.1, 42.2 | 40.7, 43.3 |
+| `$defs` with an `$id` on each, `$ref` by pointer | 220.3, 219.8 | 226.2, 223.5 |
+| `$defs` with an `$id` on each, `$ref` by that `$id` | 40.1, 41.4 | 41.8, 41.9 |
+| registered with `schemas`, `$ref` by `$id` | 40.4, 41.4 | 45.3, 43.0 |
 
 Two runs each, interleaved. An `$id` or `$schema` on an inlined part costs
-nothing measurable. The one shape on the interpreted engine is 5.4 times
-slower than the inline parts. The forms that reach the parts through `$ref`
+nothing measurable. The one shape on the interpreted engine is 5.3 to 5.4
+times slower than the inline parts. The forms that reach the parts through `$ref`
 compile to the same checks as the inline ones and take the same time.
 
 
@@ -180,9 +180,9 @@ Per request, three sets of parts in turn, median of seven batches
 
 | what is kept | 2.0.0-rc.1, ns per request | 1.66.1, ns per request |
 | --- | --- | --- |
-| nothing, the root composed for each request | 9,454.0, 9,747.6 | 9,438.1, 9,604.9 |
-| the composed root, `new Validator(root)` per request | 336.5, 342.5 | 251.9, 220.8 |
-| the validator | 196.7, 196.9 | 200.4, 198.4 |
+| nothing, the root composed for each request | 10,258.2, 10,293.4 | 9,689.1, 10,140.9 |
+| the composed root, `new Validator(root)` per request | 351.2, 352.3 | 219.8, 224.3 |
+| the validator | 198.6, 200.9 | 197.3, 201.5 |
 
 Each request picks one of three sets of parts and validates a valid document;
 two runs each. Keeping the validator is the cheapest, and it is the form to

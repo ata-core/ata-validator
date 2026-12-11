@@ -7,9 +7,9 @@ check costs once it has run many times.
 
 | | bundle, 200 schemas, esbuild / Rspack | the entry alone, esbuild / Rspack | 200 validators built, one accepted document each | the same, and one rejected each | a hot check, 200 validators in turn | a hot check, one validator alone | heap |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `ata-validator` on Node | 181.3 / 173.5 kB | 175.3 / 167.0 kB | 34.7 ms | 159.2 ms | 204 ns | 19 ns | 60.4 MiB |
-| `ata-validator/v2` with `formats`, `uri`, `patterns` | 23.6 / 22.8 kB | 10.2 / 9.8 kB | 15.8 ms | 17.7 ms | 744 ns | 283 ns | 13.6 MiB |
-| modules written by `ata build` (production) | 106.4 / 77.6 kB | none | 18.5 ms | 32.6 ms | 151 ns | 18 ns | 20.7 MiB |
+| `ata-validator` on Node | 181.3 / 173.5 kB | 175.3 / 167.0 kB | 34.5 ms | 157.9 ms | 202 ns | 19 ns | 60.1 MiB |
+| `ata-validator/v2` with `formats`, `uri`, `patterns` | 23.6 / 22.8 kB | 10.2 / 9.8 kB | 15.6 ms | 16.4 ms | 737 ns | 287 ns | 13.7 MiB |
+| modules written by `ata build` (production) | 106.4 / 77.6 kB | none | 18.1 ms | 32.1 ms | 150 ns | 18 ns | 20.7 MiB |
 
 How these were measured, all from this repository
 (`benchmark/server-bundles/`):
@@ -30,13 +30,13 @@ How these were measured, all from this repository
   `node benchmark/server-bundles/measure.mjs time start,start-rejected 11`.
   Milliseconds from process start to the end of the loop, less the same for an
   empty script, medians of 11 processes an arm with the arms rotated. Each arm
-  ran twice under two names: 34.7 and 35.4 ms, 15.8 and 15.7 ms in the first
-  column, 159.2 and 158.6, 17.7 and 17.0 in the second.
+  ran twice under two names: 34.5 and 33.7 ms, 15.6 and 15.5 ms in the first
+  column, 157.9 and 157.4, 16.4 and 16.6 in the second.
 - Hot: `node benchmark/server-bundles/measure.mjs time warm,hot 5`. "In turn"
   calls the 200 validators one after the other, as a server with many routes
   does, after 300 passes over them with an accepted and a rejected document;
   `validate()` of an accepted document, median of 5 processes (the arms run
-  twice read 204 and 201 ns, 744 and 748 ns). "Alone" is one validator in a
+  twice read 202 and 200 ns, 737 and 734 ns). "Alone" is one validator in a
   loop, the schema whose accepted document is the median length of the set
   (70 bytes). Heap is `heapUsed` at the end of the in-turn run.
 - Node 24.19.0, Apple M4 Pro, one timed process at a time.
@@ -58,13 +58,13 @@ that does not bundle, or where bundle size and start-up do not matter.
 bundle gets from `ata-validator`, importable by that name on every platform.
 It interprets the schema and generates no code. On these schemas its bundle is
 0.13 of the Node entry's, it builds 200 validators that accept a document in
-about half the time (15.8 against 34.7 ms), and in about a tenth once each has
-rejected one (17.7 against 159.2 ms), and its heap is about a fifth. A hot
+about half the time (15.6 against 34.5 ms), and in about a tenth once each has
+rejected one (16.4 against 157.9 ms), and its heap is about a fifth. A hot
 check of an accepted document is slower: 3.6 times across 200
-validators called in turn (744 against 204 ns), and 6 to 15 times for one
-validator in a loop (283 against 19 ns at the median schema; 93 against 9 on
-the smallest, 1,960 against 318 on the largest). A rejected document with its
-errors read is faster in turn (819 against 1,332 ns). Choose it for a bundled
+validators called in turn (737 against 202 ns), and 6 to 15 times for one
+validator in a loop (287 against 19 ns at the median schema; 92 against 9 on
+the smallest, 1,982 against 315 on the largest). A rejected document with its
+errors read is faster in turn (812 against 1,335 ns). Choose it for a bundled
 server, a function that starts often, or a program with many schemas.
 
 **Modules written at build time** have the fastest check and need no
@@ -79,9 +79,9 @@ into one file the modules share.
 
 When the Node entry's compile pays for itself: from the start columns, it
 costs about 0.71 ms a schema more than the 2.0 Validator takes to build one
-((159.2 - 17.7) / 200). A hot accepted call is 539 ns faster in turn and 265
+((157.9 - 16.4) / 200). A hot accepted call is 535 ns faster in turn and 268
 ns faster alone. A validator has to answer about 1,300 accepted documents in
-turn, or about 2,700 alone, before the compile is repaid. A server that checks
+turn, or about 2,600 alone, before the compile is repaid. A server that checks
 a few hundred requests per route between deploys does not get there; one that
 checks millions does.
 
