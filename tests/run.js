@@ -123,6 +123,7 @@ const FILES = [
   "tests/test_regex_native_linear.js",
   "tests/test_aot_build.js",
   "tests/test_compact_modules.js",
+  "tests/test_build_shared_scanners.js",
   "tests/test_runtime_idna_part.js",
   "tests/test_error_runtime_entry_split.js",
   "tests/test_interpreter_tiering.js",
