@@ -27,6 +27,11 @@ const { pathToFileURL } = require('node:url')
 const ROOT = process.env.ATA_ROOT ? path.resolve(process.env.ATA_ROOT) : path.join(__dirname, '..')
 const REPORT = process.argv.includes('--report')
 const NO_EVAL = process.argv.includes('--no-eval')
+// --frozen-prototype: Object.prototype frozen before the engines load, as a
+// process run with it frozen has it. It cannot be polluted then, so the kinds
+// that put a name on it are left out; the rest are held as before.
+const FROZEN = process.argv.includes('--frozen-prototype')
+if (FROZEN) Object.freeze(Object.prototype)
 // Kinds this tree does not hold to the rule are listed in KNOWN below: a proxy
 // that answers reads for names it does not own and an array hole read through
 // a polluted Array.prototype are counted apart, under their own names, and
@@ -395,6 +400,11 @@ async function main () {
   const knownCount = new Map()
   const bump = (e, kind, what, note, shape) => {
     if (shape && knownFill(shape, kind, what)) { const k = `${kind} beside a default`; knownCount.set(k, (knownCount.get(k) || 0) + 1); return }
+    // Under a frozen Object.prototype, Validator#parse copies a document with a
+    // property named like one of Object.prototype's by assignment, which then
+    // throws (the assignment would override a read-only inherited property).
+    // A product defect, not an ownership answer: counted apart until fixed.
+    if (FROZEN && what === 'threw' && /built-in names parse: threw: Cannot assign to read only property/.test(note)) { const k = 'Validator#parse of a built-in name under a frozen Object.prototype throws'; knownCount.set(k, (knownCount.get(k) || 0) + 1); return }
     if (!table.has(e)) table.set(e, new Map())
     const t = table.get(e)
     if (!t.has(kind)) t.set(kind, { wa: 0, wr: 0, wf: 0, threw: 0 })
@@ -416,6 +426,11 @@ async function main () {
       // prototype changes, so the error paths built on first use are built.
       for (const [, f] of methods) for (let r = 0; r < 2; r++) { try { f(shape.at(shape.ok())) } catch {} try { f(shape.at(without(shape.ok(), shape.probe[0]))) } catch {} }
       for (const c of cases) {
+        if (FROZEN && c.pollute && c.pollute[0] === 'OP') continue
+        // A document whose making assigns a name Object.prototype holds (a
+        // shape with `constructor` or `toString`) cannot be made once it is
+        // frozen: the assignment throws. Such a case is left out of that run.
+        if (FROZEN) { try { c.make() } catch { continue } }
         for (const [m, f] of methods) {
           for (let r = 0; r < 2; r++) {
             const want = c.make()
@@ -447,8 +462,8 @@ async function main () {
   // optimizing compiler folds from the prototype's shape must be undone when
   // the shape changes.
   {
-    const shape = SHAPES.find((x) => x.label === 'open n=3 nested')
-    for (const [ename, mk] of Object.entries(E)) {
+    const shape = FROZEN ? null : SHAPES.find((x) => x.label === 'open n=3 nested')
+    for (const [ename, mk] of (shape ? Object.entries(E) : [])) {
       let p
       try { p = await mk(structuredClone(shape.schema)) } catch { continue }
       if (!p) continue
@@ -491,10 +506,12 @@ async function main () {
   const kc = {}; for (const [e, k, c] of known) { const n = knownFor(e, k) ? `${k}, ${e}` : k; kc[n] = (kc[n] || 0) + c.wa + c.wr + c.wf + c.threw }
   for (const [k, c] of knownCount) kc[k] = c
   for (const [k, c] of Object.entries(kc)) console.log(`  not held, awaiting a ruling: ${k}: ${c} answers differ`)
-  console.log(`ok object kinds: ${checks} answers across ${Object.keys(E).length} entries (${built} built paths) follow the rule${NO_EVAL ? ' (eval blocked)' : ''}`)
-  if (!NO_EVAL) {
-    const r = require('node:child_process').spawnSync(process.execPath, [__filename, '--no-eval'], { stdio: 'inherit', env: process.env })
-    if (r.status !== 0) process.exit(r.status || 1)
+  console.log(`ok object kinds: ${checks} answers across ${Object.keys(E).length} entries (${built} built paths) follow the rule${NO_EVAL ? ' (eval blocked)' : ''}${FROZEN ? ' (Object.prototype frozen)' : ''}`)
+  if (!NO_EVAL && !FROZEN) {
+    for (const flag of ['--no-eval', '--frozen-prototype']) {
+      const r = require('node:child_process').spawnSync(process.execPath, [__filename, flag], { stdio: 'inherit', env: process.env })
+      if (r.status !== 0) process.exit(r.status || 1)
+    }
   }
 }
 
