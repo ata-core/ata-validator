@@ -526,7 +526,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // export map, defineSchema on the 2.0 entry and its declarations; a required
 // reference, allOf or object beside composition read into a local in the
 // generated verdict; and the README, CHANGELOG and documentation of each.
-assert.ok(manifest.size <= 862291, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 864,044 with the ownership-tiers work: the interpreter's walk, the switches on
+// how generated code asks Object.prototype and their notes, the frozen-prototype
+// verdict form, _ok's own test first and the parse copy's defineProperty.
+assert.ok(manifest.size <= 864044, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

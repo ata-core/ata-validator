@@ -376,7 +376,8 @@ const esbuild = require('esbuild')
 // defineProperty for names Object.prototype carries): the numeric keywords applied to
 // every number, finite or not, and constants holding a number that is not
 // finite declined, beside the change above.
-const BUDGET = 64795
+// 64948 (64942 measured): the same ownership-tiers changes.
+const BUDGET = 64948
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],
