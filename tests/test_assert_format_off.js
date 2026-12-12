@@ -384,10 +384,10 @@ async function main () {
   const oracle = r.stats.paths['Validator, formats accepting']
   assert.ok(oracle && oracle.taken > 1700 && oracle.docs > 24000, 'the Validator whose formats all accept answered the suite')
   assert.ok(oracle.flipped > 1900, `documents only a format refused are accepted (${oracle.flipped})`)
-  // The paths that take the option answer most of the suite; the three that
+  // The paths that take the option answer most of the suite; the four that
   // stand for a default Validator or refuse any option they do not know
   // decline every schema, which is not agreement and is not counted as it.
-  const DECLINE_ALL = ['module, plain errors', 'compact module', 'schema module']
+  const DECLINE_ALL = ['module, plain errors', 'compact module', 'compact module, scanners from the runtime', 'schema module']
   for (const [name, s] of paths) {
     if (DECLINE_ALL.includes(name)) assert.strictEqual(s.taken, 0, `${name} takes no schema with an option`)
     else assert.ok(s.taken > 500 && s.docs > 10000, `${name} took ${s.taken} schemas and ${s.docs} documents`)

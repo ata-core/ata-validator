@@ -8,6 +8,10 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migration-2.0.md). Code that runs in Node resolves the entries it resolved in 1.x; the changes there are that a `default` is filled in only under `useDefaults: true`, and that the native engine is not installed by default.
 
+### Since 2.0.0-rc.1
+
+- Smaller: in an `ata build` whose modules share the error runtime (`ata-errors.mjs`), the format scanners each module declared for itself (email, uuid, uri, ipv4, ipv6, IDNA) are written once, in that runtime, and the modules import them. A module with no runtime keeps them and still imports nothing; the code-point count stays in every module, since a rejected document read 3.9 percent slower on Node 24 with it imported. On 258 server schemas built for production the modules are 514,569 to 496,838 B gzipped file by file and 134,402 to 122,775 B bundled with esbuild (1,000 generated schemas: 446,194 to 403,948 B bundled), and importing them, building every validator and answering one document each takes 44.7 to 42.4 ms on Node 24.19.0, 41.4 to 39.5 on Node 26.12.1 and 23.4 to 22.1 on Bun 1.4.6. Checking a document reads the same as before within the run-to-run spread on all three, and 3 to 4 percent faster on Bun before the code is optimized (calls 1,500 to 7,500).
+
 ### 2.0.0-rc.1, since 2.0.0-rc.0
 
 - Breaking, packaging: the native engine is no longer installed by default. `ata-validator` no longer lists the seven `@ata-validator/native-*` packages as optional dependencies; the new `@ata-validator/native` is an optional peer at exactly the same version. To keep the engine, run `npm install ata-validator@next @ata-validator/native@next`. Without it the buffer and batch methods, and `validateJSON()`/`isValidJSON()` on text of 8 KB or more, answer through the JavaScript engine, as `validate()` does; the one answer the engine gives differently is below. Details under Changed.

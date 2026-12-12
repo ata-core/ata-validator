@@ -534,6 +534,8 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // with the exact-keys walk for a count that comes out wrong; 866,006 with a
 // oneOf told apart by a tag running only the branch the tag names; 866,810
 // with the cheap-first property order in the verdict `ata build` writes.
+// 864,303 bytes with the format scanners of a multi-schema build's compact
+// modules written once in its runtime (lib/shared-scanners.js) and its test.
 assert.ok(manifest.size <= 866810, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
