@@ -147,6 +147,8 @@ function bothEngines (schema, cases, label) {
     'opFrozen',
     // The verdict's last pass sizes a reference by its definition (refTargetSize).
     'refSized',
+    // The verdict `ata build` writes checks cheap properties first (cheapFirst).
+    'cheapFirst',
     // Closure name to caller format name, one map per program like closureVars (bindUserFormat).
     'formatNames',
     // The error sites of one program and their keys in the reader's order (apOrd, assignOrdKeys).
