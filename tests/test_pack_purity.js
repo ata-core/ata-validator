@@ -548,7 +548,25 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // build's modules take from their shared runtime (lib/pattern-texts.js and
 // patternScanner in the runtime), and a written uuid check left out of an
 // ata-validator/ir verdict beside its proved pattern.
-assert.ok(manifest.size <= 869348, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 867,874 bytes with the nodes form (10,697 more): its kernel
+// (lib/kernels/nodes.mjs), the kernel as text for a page's flags
+// (lib/ir/nodes-kernel.mjs, generated), its writer (lib/ir/nodes.mjs), their
+// types in lib/ir/index.d.ts, the `ata-validator/nodes` export and verify's
+// comparison on the fields a module gives (lib/verify.js).
+// 880,937 bytes with the nodes form's coverage (13,063 more): closed objects,
+// references, applicators and the other object keywords in the kernel and
+// its writer, the kernel as text for them, the table loader, the small
+// email and date checks, and ata build --mode nodes (lib/nodes-build.js).
+// 882,453 bytes with the property names as one list, references by $id
+// across a set and the closed object's default of every name required (1,516
+// more).
+// 883,211 bytes with the kernel's own uri check and the date, date-time and
+// uuid checks as one expression each, and each message behind its check's
+// flag (758 more, the kernel in two files).
+// 883,962 bytes with the option fast, a closed object's verdict in one walk
+// of its keys (776 more: the kernel in two files, its writer, the CLI flag,
+// the flag off in the kernel every check imports).
+assert.ok(manifest.size <= 883987, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

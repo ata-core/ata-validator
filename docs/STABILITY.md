@@ -57,7 +57,10 @@ and `tablePlan()` on `ata-validator/ir`, and `fromPlan()` on
 `ata-validator/plan`, are the documented entry points (see
 [docs/ir.md](ir.md) and [docs/API.md](API.md)), and what they accept, the
 options they take and the schemas they refuse may change in a minor
-release. A plan carries its own version (`v: 1`) and the ata-validator that
+release. `nodeModule()`, `nodeChunk()` and `nodesKernel()` on `ata-validator/ir` and
+the kernel `ata-validator/nodes` are new in 2.0 and experimental in the same way; the
+names a nodes module imports from the kernel are a contract only with the version that
+wrote it. A plan carries its own version (`v: 1`) and the ata-validator that
 wrote it, and `fromPlan` refuses a plan of another version. The intermediate representation itself (`front()`, `emitIR()`) is
 internal.
 

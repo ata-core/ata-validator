@@ -51,6 +51,9 @@ const MODULE = ['code', 'keyword', 'instancePath', 'schemaPath', 'params', 'mess
 const PLAIN = ['keyword', 'instancePath', 'schemaPath', 'params', 'message'];
 const VERBOSE = RICH.concat(['parentSchema', 'schema', 'data']);
 const PLAIN_VERBOSE = PLAIN.concat(['parentSchema', 'schema', 'data']);
+// The nodes form (lib/ir/nodes.mjs) gives each error's instancePath and
+// message and nothing else of it, branchErrors included.
+const NODES = ['instancePath', 'message'];
 const pick = (fields) => function f(e) { return fields.map((k) => e[k]).concat([Array.isArray(e.branchErrors) ? e.branchErrors.map(f) : null]); };
 
 // The real path: require.cache is keyed by it, and on macOS the temporary
@@ -74,7 +77,7 @@ function loadWithRuntime(src, runtimeName, runtimeSrc) {
 }
 
 // The ES modules of ata-validator/ir, loaded once (main awaits this).
-let ir = null; let K = null; let plans = null; let functionBody = null;
+let ir = null; let K = null; let plans = null; let functionBody = null; let nodes = null;
 // A file URL: on Windows an absolute path is not one the ESM loader takes.
 const at = (f) => require('node:url').pathToFileURL(path.join(ROOT, f)).href;
 async function loadIr() {
@@ -82,12 +85,26 @@ async function loadIr() {
   K = await import(at('lib/kernels/index.mjs'));
   plans = await import(at('lib/kernels/plan-rich.mjs'));
   ({ functionBody } = await import(at('lib/ir/emit.mjs')));
+  nodes = { ...(await import(at('lib/ir/nodes.mjs'))), ...(await import(at('lib/ir/nodes-kernel.mjs'))), all: await import(at('lib/kernels/nodes.mjs')) };
   // The 2.0 features, for the v2 paths: loaded here so that a caller that
   // takes PATHS without run() (tests/test_keyword_named_names.js) has them.
   v2f = await import(at('index.v2.features.mjs'));
 }
 const irModule = (src) => new Function('K', functionBody(src))(K);
 const irData = (src) => { const m = /^import \{([^}]*)\} from "[^"\n]*"\n/.exec(src); return new Function('K', `const {${m[1]}}=K\n` + src.slice(m[0].length).replace(/^export const\{isValid,validate\}=/m, 'const{isValid,validate}=') + 'return{isValid,validate}')(K); };
+// A nodes module: its kernel (every check on, or the text written for the
+// schema's flags) and its ata-validator/kernels imports handed in.
+const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUri,nUuid,nDate,nDateTime}')();
+const nodesModule = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate,isValid}')(N, K);
+// Why the nodes paths declined each schema, by path and reason.
+const nodesRefused = {};
+function nodesPath(useDefaults, flagged, table, fast) {
+  return { fields: NODES, branches: false, ref: { richErrors: false, useDefaults }, fills: true, build: (s, o, name) => {
+    const r = nodes.nodeModule(s, { ...o, useDefaults, ...(table ? { table: true, names: true } : {}), ...(fast ? { fast: true } : {}) });
+    if (r.source === null) { const m = nodesRefused[name] || (nodesRefused[name] = {}); m[r.refused] = (m[r.refused] || 0) + 1; return null; }
+    return nodesModule(r.source, flagged ? nodesKernelOf(nodes.nodesKernel(r.flags)) : nodes.all);
+  } };
+}
 const irRefused = (e) => e && typeof e.message === 'string' && e.message.startsWith('ir:');
 
 // The 2.0 Validator's paths, from a bundle of one of its entries. `rich`: the
@@ -313,6 +330,17 @@ const PATHS = {
   'ir table, plain errors': { fields: PLAIN, ref: { richErrors: false, useDefaults: true }, fills: true, build: (s, o) => { const t = ir.tableModule(s, { useDefaults: true, ...o, richErrors: false }); return t === null ? null : irData(t); } },
   'ir plan as JSON': { fields: RICH, ref: { useDefaults: true }, fills: true, async: true, build: async (s, o) => { const p = ir.tablePlan(s, { useDefaults: true, ...o }); return p === null ? null : plans.fromPlan(JSON.parse(JSON.stringify(p))); } },
   'ir closure module': { fields: PLAIN, ref: { richErrors: false, useDefaults: true }, build: (s, o) => { const t = ir.closureModule(s, { useDefaults: true, ...o, richErrors: false }); return t === null ? null : irData(t); } },
+  // The nodes form: the kernel with every check on, the kernel written for
+  // the schema's checks alone (what a page's build writes), and without
+  // default filling.
+  'nodes': nodesPath(true, false),
+  "nodes, kernel for the schema's checks": nodesPath(true, true),
+  'nodes, no defaults': nodesPath(false, true),
+  // The same nodes as one table, each written once (`table`), and their
+  // property names as one list (`names`).
+  'nodes, one table': nodesPath(true, true, true),
+  // A closed object's verdict in one walk of its keys (`fast`).
+  'nodes, fast': nodesPath(true, true, false, true),
 };
 
 // Differences that are known and written down where they are made, by the
@@ -438,7 +466,7 @@ async function check(label, schema, docs, stats, report, only) {
     // A 2.0 path refuses, when it builds, a schema with a reference that
     // resolves to nothing where failing it could accept (lib/engine-small.js
     // inverted()): declined, and listed, never a difference.
-    try { p = P.async ? await P.build(schema, OFF) : P.build(schema, OFF); } catch (e) {
+    try { p = P.async ? await P.build(schema, OFF, name) : P.build(schema, OFF, name); } catch (e) {
       const m = String(e && e.message);
       if (/^ata2: cannot resolve /.test(m)) { st.declined++; (stats.refused || (stats.refused = new Map())).set(label, m); continue; }
       st.threw++; if (report.length < 40) report.push(`${name} | ${label} | building threw: ${m.slice(0, 160)}`); continue;
@@ -447,7 +475,7 @@ async function check(label, schema, docs, stats, report, only) {
     const ref = P.refMake ? P.refMake(schema) : refFor(P.ref);
     if (ref === null) { st.declined++; continue; }
     st.taken++;
-    const shape = pick(P.fields);
+    const shape = P.branches === false ? (e) => P.fields.map((k) => e[k]) : pick(P.fields);
     for (const [d, tag] of all) {
       // JSON text carries what JSON can: not undefined, a hidden or inherited name, or an array's named key.
       if (P.json && (tag !== 'sample' && tag !== 'array' && tag !== 'empty array' && tag !== 'empty object' && tag !== 'primitive' || !jsonable(d))) continue;
@@ -550,6 +578,7 @@ function summary({ stats, report }) {
   if (globalThis.__ata2) lines.push('  left out: ' + JSON.stringify(globalThis.__ata2));
   if (stats.refused) for (const [label, m] of stats.refused) lines.push(`  refused at build: ${label}: ${m}`);
   for (const [name, s] of Object.entries(stats.paths)) lines.push(`  ${name.padEnd(26)} ${String(s.taken).padStart(5)} schemas (${s.declined} declined) ${String(s.docs).padStart(7)} documents  ${s.diffs} differ${s.threw ? `, ${s.threw} threw` : ''}${s.abort ? `, ${s.abort} as ATA9000` : ''}${s.flipped ? `, ${s.flipped} refused by a format alone and accepted now` : ''}${s.known ? `, ${s.known} known` : ''}${s.unordered ? `, ${s.unordered} in another order where none is promised` : ''}`);
+  for (const [name, m] of Object.entries(nodesRefused)) { lines.push(`  ${name} declined:`); for (const [why, n] of Object.entries(m).sort((a, b) => b[1] - a[1])) lines.push(`    ${String(n).padStart(5)}  ${why}`); }
   for (const r of report) lines.push('  ' + r);
   // What differs, by path, kind and the kind of document, with the first of each.
   for (const [k, n] of Object.entries(stats.kinds).sort((a, b) => b[1] - a[1])) lines.push(`  ${String(n).padStart(5)}  ${k}\n         ${stats.first[k].slice(0, 700)}`);
@@ -577,7 +606,7 @@ function nativeState() {
 // What `--json <file>` writes: every count the summary prints, by path, and
 // what the run was given, for scripts/gate-report.js.
 function record({ stats, report }, opts) {
-  const fieldsName = (f) => (f === RICH ? 'rich' : f === MODULE ? 'module' : 'plain');
+  const fieldsName = (f) => (f === RICH ? 'rich' : f === MODULE ? 'module' : f === NODES ? 'nodes' : 'plain');
   return {
     format: 'ata-gate/1',
     ata: ATA_VERSION,

@@ -80,9 +80,16 @@ Build options:
   --errors <mode>         Where error detail comes from: auto | inline | shared. auto
                           (default) has modules share one error runtime file when that
                           makes the output smaller; production builds only (--no-source)
-  --mode <mode>           code (default) | schema. schema writes each module as its
+  --mode <mode>           code (default) | schema | nodes. schema writes each module as its
                           schema and takes the verdict and errors from one runtime
-                          file: far smaller and quicker to load, slower per check
+                          file: far smaller and quicker to load, slower per check.
+                          nodes writes every input into one module (-o, default
+                          validators.mjs) of the nodes form, its kernel inside: the
+                          smallest output, each error's instancePath and message
+                          only, slower per check than code
+  --use-defaults          With --mode nodes: fill each default, as useDefaults: true
+  --fast                  With --mode nodes: a closed object's verdict in one walk of
+                          its keys, faster on an accepted document, about 150 B more
   --base-uri <uri>        The URI an input without $id is known by: <uri> plus its
                           file name, for schemas that reference a shared file by URL
                           or relative path
@@ -143,6 +150,8 @@ function parseArgs(argv) {
     if (a === '--order') { out.opts.order = true; continue; }
     if (a === '--errors') { out.opts.errors = argv[++i]; continue; }
     if (a === '--mode') { out.opts.mode = argv[++i]; continue; }
+    if (a === '--use-defaults') { out.opts.useDefaults = true; continue; }
+    if (a === '--fast') { out.opts.fast = true; continue; }
     if (a === '--base-uri') { out.opts.baseUri = argv[++i]; continue; }
     if (a === '--check') { out.opts.check = true; continue; }
     if (a === '--strict') { out.opts.strict = true; continue; }
@@ -363,7 +372,28 @@ function cmdCompile(args) {
   }
 }
 
+// ata build <glob> --mode nodes [-o file]: one ES module of the nodes form
+// for every input (lib/nodes-build.js).
+function cmdBuildNodes(args) {
+  if (args._.length === 0) {
+    process.stderr.write('error: missing <glob>\n\n');
+    usage();
+    process.exit(1);
+  }
+  for (const o of ['format', 'outDir', 'abortEarly', 'onePass', 'order', 'errors', 'target', 'check', 'cacheFile', 'watch', 'dual']) {
+    if (args.opts[o] !== undefined && args.opts[o] !== false && !(o === 'format' && args.opts[o] === 'esm')) {
+      process.stderr.write(`error: --mode nodes writes one ES module and takes -o, --use-defaults and --fast only (got --${o.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())})\n`);
+      process.exit(1);
+    }
+  }
+  require('../lib/nodes-build').buildNodes({ globs: args._, output: args.opts.output, useDefaults: args.opts.useDefaults === true, fast: args.opts.fast === true }).then((r) => {
+    process.stdout.write(`ata: ${r.schemas} schema${r.schemas === 1 ? '' : 's'} -> ${r.output} (${r.bytes.toLocaleString()} bytes, ${r.gzip.toLocaleString()} gzipped; ${r.nodes.length} in the nodes form)\n`);
+    for (const x of r.refused) process.stderr.write(`ata: ${x.input}: on the Validator, not the nodes form: ${term(x.reason)}\n`);
+  }, (e) => { process.stderr.write(`error: ${e.message}\n`); process.exit(1); });
+}
+
 function cmdBuild(args) {
+  if (args.opts.mode === 'nodes') { cmdBuildNodes(args); return; }
   if (args.opts.target !== undefined && args.opts.target !== 'bun') {
     process.stderr.write(`error: --target must be bun (got ${JSON.stringify(args.opts.target)})\n`);
     process.exit(1);
