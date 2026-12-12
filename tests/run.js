@@ -275,6 +275,7 @@ const FILES = [
   "tests/test_formats_small.js",
   "tests/test_formats_reference.js",
   "tests/test_formats_reference_dates.js",
+  "tests/test_pattern_implies_format.js",
   "tests/test_openapi.js",
   "tests/test_ir_static_unevaluated.mjs",
   "tests/test_ir_default_fill.mjs",
