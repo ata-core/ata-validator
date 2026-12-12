@@ -327,7 +327,11 @@ const root = path.resolve(__dirname, '..');
     // applied to every number, finite or not, and constants holding a number
     // that is not finite declined, in the generated code and the interpreted
     // engine this entry carries, beside the change above.
-    assert.ok(size < 67906, `the Workers bundle is ${size} bytes gzipped, over 67906`);
+    // 68056 (68055 measured; 67828 with the smaller email and uri checks of
+    // perf/smaller-scanners alone): uniqueItems on an array of numbers through
+    // an open-addressing table of indices (_uqn in lib/unique-items.js), and
+    // tier 0's code points counted by hand from the first high surrogate.
+    assert.ok(size < 68056, `the Workers bundle is ${size} bytes gzipped, over 68056`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');
