@@ -376,7 +376,10 @@ const esbuild = require('esbuild')
 // defineProperty for names Object.prototype carries): the numeric keywords applied to
 // every number, finite or not, and constants holding a number that is not
 // finite declined, beside the change above.
-const BUDGET = 64795
+// 64935 measured with uniqueItems on an array of numbers checked through an
+// open-addressing table of indices (_uqn in lib/unique-items.js, 0.14 to 0.33
+// of the Set it replaces on Node 24, 26 and Bun).
+const BUDGET = 64935
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

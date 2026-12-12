@@ -155,8 +155,10 @@ const root = path.resolve(__dirname, '..');
       // 44798 (44797 measured on the 2.0.0-rc.1 tree): the numeric keywords
       // applied to every number, finite or not, in the verdict core. 44737
       // with the email local-part table and the uri walk's class table built
-      // from strings (lib/formats.js, lib/uri-core.js).
-      assert.ok(gz(a) < 44798, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44798`);
+      // from strings (lib/formats.js, lib/uri-core.js). 44941 (44940
+      // measured) with uniqueItems on an array of numbers checked through an
+      // open-addressing table of indices (_uqn in lib/unique-items.js).
+      assert.ok(gz(a) < 44941, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44941`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
