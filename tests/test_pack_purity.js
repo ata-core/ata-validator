@@ -533,12 +533,12 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // to imply it (lib/pattern-implies-format.js), one converter's email pattern as its
 // minimal automaton written as code (lib/pattern-scanners.js), uniqueItems on
 // numbers through a table (lib/unique-items.js and its three copies), the
-// code-point count by hand and the documentation of each. 869,348 with the
+// code-point count by hand and the documentation of each. 869,220 with the
 // pair search of uniqueItems on the same table (_uqnp), the scanner a compact
 // build's modules take from their shared runtime (lib/pattern-texts.js and
 // patternScanner in the runtime), and a written uuid check left out of an
 // ata-validator/ir verdict beside its proved pattern.
-assert.ok(manifest.size <= 869348, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+assert.ok(manifest.size <= 869220, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
