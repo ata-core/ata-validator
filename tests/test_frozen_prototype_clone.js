@@ -42,3 +42,30 @@ for (const [d, engine, a, b, c, p, q] of rows) {
   assert.strictEqual(q, false, `${d} ${engine}: a JSON key __proto__ holding a string must be refused`);
 }
 console.log(`ok: with Object.prototype frozen, ${rows.length} dialect and engine pairs keep properties named like its own`);
+
+// The same names through validate() of a schema that requires them (the
+// generated verdict kept them in a plain map and assigned them, which threw
+// out of validate()), and through parse(), whose copy of the document assigned
+// them and threw.
+const child2 = `
+Object.freeze(Object.prototype);
+const { Validator } = require(${JSON.stringify(ROOT)});
+const s = { type: 'object', properties: { constructor: { type: 'string' }, toString: { type: 'string' }, n: { type: 'integer' }, valueOf: { type: 'string' } }, required: ['constructor', 'toString', 'n'] };
+const out = [];
+for (const engine of ['auto', 'interpreter']) {
+  const v = new Validator(s, { engine });
+  const ok = JSON.parse('{"constructor":"c","toString":"t","n":1,"valueOf":"v"}');
+  for (let i = 0; i < 200; i++) v.validate(ok);
+  // parse() needs the generated verdict, so the interpreted engine has none.
+  const copy = engine === 'auto' ? v.parse(JSON.parse('{"constructor":"c","toString":"t","n":1,"valueOf":"v"}')) : null;
+  out.push([engine, v.validate(ok).valid, v.validate(JSON.parse('{"toString":"t","n":1}')).valid, copy === null || (Object.hasOwn(copy, 'constructor') && copy.constructor === 'c' && copy.valueOf === 'v')]);
+}
+process.stdout.write(JSON.stringify(out));
+`;
+const rows2 = JSON.parse(execFileSync(process.execPath, ['-e', child2], { encoding: 'utf8', env: { ...process.env, ATA_NO_NATIVE: '1' } }));
+for (const [engine, a, b, c] of rows2) {
+  assert.strictEqual(a, true, `${engine}: a document carrying constructor and toString must be accepted`);
+  assert.strictEqual(b, false, `${engine}: a document without constructor must be refused`);
+  assert.strictEqual(c, true, `${engine}: parse() must copy constructor and valueOf as own properties`);
+}
+console.log(`ok: with Object.prototype frozen, validate() and parse() keep required names Object.prototype carries (${rows2.length} engines)`);

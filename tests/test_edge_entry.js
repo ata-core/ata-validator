@@ -323,7 +323,9 @@ const root = path.resolve(__dirname, '..');
     // applied to every number, finite or not, and constants holding a number
     // that is not finite declined, in the generated code and the interpreted
     // engine this entry carries, beside the change above.
-    assert.ok(size < 67906, `the Workers bundle is ${size} bytes gzipped, over 67906`);
+    // 68045 bytes (68039 measured): the interpreter's short properties step walks
+    // the object's own names, and generated code's ownership forms (ownership tiers).
+    assert.ok(size < 68045, `the Workers bundle is ${size} bytes gzipped, over 68045`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

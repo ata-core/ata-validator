@@ -27,6 +27,11 @@ const { pathToFileURL } = require('node:url')
 const ROOT = process.env.ATA_ROOT ? path.resolve(process.env.ATA_ROOT) : path.join(__dirname, '..')
 const REPORT = process.argv.includes('--report')
 const NO_EVAL = process.argv.includes('--no-eval')
+// --frozen-prototype: Object.prototype frozen before the engines load, as a
+// process run with it frozen has it. It cannot be polluted then, so the kinds
+// that put a name on it are left out; the rest are held as before.
+const FROZEN = process.argv.includes('--frozen-prototype')
+if (FROZEN) Object.freeze(Object.prototype)
 // Kinds this tree does not hold to the rule are listed in KNOWN below: a proxy
 // that answers reads for names it does not own and an array hole read through
 // a polluted Array.prototype are counted apart, under their own names, and
@@ -61,6 +66,9 @@ function refValid (s, d, root) {
   if (s === false) return false
   const ref = sk(s, '$ref')
   if (ref !== undefined) { const t = ref.slice('#/$defs/'.length); if (!refValid(root.$defs[t], d, root)) return false }
+  // const and enum of primitive values, as the shapes below use them.
+  const cst = sk(s, 'const'); if (cst !== undefined && d !== cst) return false
+  const en = sk(s, 'enum'); if (en !== undefined && !en.includes(d)) return false
   const type = sk(s, 'type')
   if (type !== undefined) {
     const ts = Array.isArray(type) ? type : [type]
@@ -148,12 +156,15 @@ const names = (n) => Array.from({ length: n }, (_, i) => 'p' + i)
 // The object under test: n required integers and an optional string `opt`.
 // how: 'closed' (additionalProperties: false), 'open', 'untyped' (no type, so
 // the object check is the keyword's own), 'bare' (required with no property
-// schemas), 'defaults' (an optional integer with a default).
+// schemas), 'defaults' (an optional integer with a default), 'exact' (closed
+// with every name required, the exact-keys check: a chain up to eight names,
+// a count and a walk above).
 function target (n, how) {
   const ks = names(n)
   const s = { type: 'object', properties: { opt: { type: 'string' } }, required: ks.slice() }
   for (const k of ks) s.properties[k] = { type: 'integer' }
-  if (how === 'closed') s.additionalProperties = false
+  if (how === 'closed' || how === 'exact') s.additionalProperties = false
+  if (how === 'exact') delete s.properties.opt
   if (how === 'untyped') delete s.type
   if (how === 'bare') s.properties = {}
   if (how === 'defaults') s.properties.dv = { type: 'integer', default: 7 }
@@ -179,12 +190,12 @@ const POS = {
   allOf: { schema: (t) => ({ allOf: [t, { type: 'object' }] }), at: (o) => o },
 }
 const SHAPES = []
-for (const how of ['closed', 'open', 'untyped', 'bare', 'defaults']) {
+for (const how of ['closed', 'open', 'untyped', 'bare', 'defaults', 'exact']) {
   for (const n of [1, 3, 9, 17]) {
     for (const [pos, P] of Object.entries(POS)) {
       if (how === 'defaults' && !['root', 'nested', 'ref'].includes(pos)) continue
       if (pos.startsWith('ref') && pos !== 'ref' && how !== 'closed' && how !== 'open') continue
-      if (how !== 'closed' && how !== 'open' && n === 17) continue
+      if (how !== 'closed' && how !== 'open' && how !== 'exact' && n === 17) continue
       // items: the first element is a valid object with no required names.
       const t = target(n, how)
       const schema = pos === 'items' ? { type: 'array', items: target(n, how) } : P.schema(t)
@@ -209,6 +220,30 @@ special('untyped required only', { required: ['a', 'b'] }, () => ({ a: 1, b: 1 }
 special('many properties, closed', (() => { const s = { type: 'object', properties: {}, required: ['k0'], additionalProperties: false }; for (let i = 0; i < 40; i++) s.properties['k' + i] = { type: 'integer' }; return s })(), () => ({ k0: 1, k5: 1 }), ['k0', 'k1'])
 special('many properties with defaults', (() => { const s = { type: 'object', properties: {}, required: ['k0'] }; for (let i = 0; i < 30; i++) s.properties['k' + i] = { type: 'integer', default: i }; return s })(), () => ({ k0: 1 }), ['k0', 'k1'])
 SHAPES[SHAPES.length - 1].defaults = true
+// A oneOf told apart by a tag every branch requires (taggedBranches in
+// lib/js-compiler.js): the verdict runs the branch the tag names. The tag on
+// Object.prototype only, in an own __proto__, or naming no branch is a
+// rejection; a tag held by a branch's enum picks that branch.
+const tagged = (pos) => {
+  const br = (tag, req) => ({ type: 'object', properties: { kind: typeof tag === 'string' ? { type: 'string', const: tag } : { enum: tag }, p0: { type: 'integer' }, p1: { type: 'integer' } }, required: ['kind', req] })
+  const t = { oneOf: [br('a', 'p0'), br(['b', 'd'], 'p1'), br('c', 'p0')] }
+  const P = POS[pos]
+  const schema = pos === 'items' ? { type: 'array', items: t } : P.schema(t)
+  const at = pos === 'items' ? (o) => [{ kind: 'a', p0: 1 }, o] : P.at
+  SHAPES.push({ label: `tagged oneOf ${pos}`, schema, n: 0, pos, at, ok: () => ({ kind: 'b', p0: 1, p1: 1 }), probe: ['kind', 'p1', 'opt'], items: pos === 'items',
+    extra: (add) => {
+      for (const how of ['data', 'hidden', 'getter', 'getter by receiver']) add(`tag on Object.prototype only (${how}), a tag a branch names`, () => at({ p0: 1, p1: 1 }), ['OP', 'kind', how, 'b'])
+      add('tag in an own __proto__ only', () => at(jsonWithProto({ p0: 1, p1: 1 }, { kind: 'b' })))
+      add('tag in an own __proto__, own tag too', () => at(jsonWithProto({ kind: 'd', p0: 1, p1: 1 }, { kind: 'a' })))
+      add('tag naming no branch', () => at({ kind: 'z', p0: 1, p1: 1 }))
+      add('tag of a branch it fails', () => at({ kind: 'a', p1: 1 }))
+      add('tag from a branch enum', () => at({ kind: 'd', p1: 1 }))
+      add('tag held undefined', () => at({ kind: undefined, p0: 1, p1: 1 }))
+      add('tag not a string', () => at({ kind: 1, p0: 1, p1: 1 }))
+      add('tag by an own getter', () => at(Object.defineProperty({ p0: 1, p1: 1 }, 'kind', { get: () => 'c', enumerable: true })))
+    } })
+}
+for (const pos of ['root', 'nested', 'items', 'ref']) tagged(pos)
 
 // ---- kinds -----------------------------------------------------------------
 // A kind: (shape) => list of cases { kind, make: () => document, pollute }.
@@ -228,7 +263,7 @@ function casesFor (shape) {
   // Polluted Object.prototype: the document lacks the name, the prototype has
   // it, with a value the property accepts and with one it refuses.
   for (const k of shape.probe) {
-    for (const how of ['data', 'hidden', 'getter']) {
+    for (const how of ['data', 'hidden', 'getter', 'getter by receiver']) {
       add(`polluted Object.prototype (${how}), value it accepts`, () => at(without(ok(), k)), ['OP', k, how, k === 'opt' ? 's' : 1])
       add(`polluted Object.prototype (${how}), value it refuses`, () => at(without(ok(), k)), ['OP', k, how, k === 'opt' ? 1 : 'x'])
     }
@@ -268,6 +303,7 @@ function casesFor (shape) {
   // reachable in process only.
   for (const k of shape.probe) for (const [name, x] of [['-Infinity', -Infinity], ['Infinity', Infinity], ['NaN', NaN]]) add(`non-finite number (${name})`, () => at({ ...ok(), [k]: x }))
   // Last: the path answers plain documents as before, after every polluted call.
+  if (shape.extra) shape.extra(add)
   add('after pollution, plain valid', () => at(ok()))
   add('after pollution, plain missing', () => at(without(ok(), first)))
   return out
@@ -280,17 +316,30 @@ function casesFor (shape) {
 // with defineProperty over a prototype that carries the names, is held: every
 // path reads the prototype with Object.getPrototypeOf, which sees through it.
 const KNOWN = new Set(['proxy answering reads for names it does not own', 'proxy answering a read for one name it does not own', 'polluted Array.prototype index, array hole'])
+// The ir closures ask Object.prototype with a read (`OP[k] !== undefined`,
+// lib/ir/run.mjs, plainProto) and are not held to the accessor that answers
+// by receiver: counted apart, under the entry's name.
+const knownFor = (e, k) => e === 'gate: ir closures' && k.includes('(getter by receiver)')
+// Generated code that asks Object.prototype with a read (VALUE_READ in
+// lib/js-compiler.js) takes an accessor that answers by receiver for the
+// document's own property; under `in`, the default, it is held.
+if (require(path.join(ROOT, 'lib/js-compiler.js'))._internal.VALUE_READ) {
+  for (const r of ['accepts', 'refuses']) KNOWN.add(`polluted Object.prototype (getter by receiver), value it ${r}`)
+  KNOWN.add('optimized, then polluted Object.prototype (getter by receiver)')
+}
 // A default written where the prototype holds an accessor of that name with
 // no setter: the engines assign, which throws or is refused, where the rule
 // would write an own property. Counted apart; never a wrong accept.
-const knownFill = (shape, kind, what) => shape.defaults && what !== 'wa' && (kind.includes('(getter)') || kind === 'class instance, accessor on its prototype')
+const knownFill = (shape, kind, what) => shape.defaults && what !== 'wa' && (kind.includes('(getter') || kind === 'class instance, accessor on its prototype')
 // The kinds a JSON text can make (JSON.parse with no reviver).
 const FROM_JSON = new Set(['plain valid', 'plain missing', 'non-finite number (-Infinity)', 'non-finite number (Infinity)', 'own __proto__ from JSON.parse, name inside it', 'own __proto__ from JSON.parse, valid otherwise'])
 
 function pollute (p) {
   const [where, key, how, value] = p
   const T = where === 'OP' ? OP : AP
-  const desc = how === 'getter' ? { get: () => value, configurable: true, enumerable: false } : { value, writable: true, configurable: true, enumerable: how === 'data' }
+  // 'getter by receiver': undefined when asked of the prototype itself, the
+  // value for anything that inherits it.
+  const desc = how === 'getter' ? { get: () => value, configurable: true, enumerable: false } : how === 'getter by receiver' ? { get () { return this === T ? undefined : value }, configurable: true, enumerable: false } : { value, writable: true, configurable: true, enumerable: how === 'data' }
   Object.defineProperty(T, key, desc)
   return () => { delete T[key] }
 }
@@ -399,9 +448,15 @@ async function main () {
       const fillsHere = FILLS.has(ename) && shape.defaults
       const removesHere = REMOVES.has(ename)
       const methods = Object.entries(p).filter(([, f]) => typeof f === 'function')
-      // Warm each method on a valid plain document before any prototype changes.
-      for (const [, f] of methods) for (let r = 0; r < 2; r++) { try { f(shape.at(shape.ok())) } catch {} }
+      // Warm each method on a valid and a rejected plain document before any
+      // prototype changes, so the error paths built on first use are built.
+      for (const [, f] of methods) for (let r = 0; r < 2; r++) { try { f(shape.at(shape.ok())) } catch {} try { f(shape.at(without(shape.ok(), shape.probe[0]))) } catch {} }
       for (const c of cases) {
+        if (FROZEN && c.pollute && c.pollute[0] === 'OP') continue
+        // A document whose making assigns a name Object.prototype holds (a
+        // shape with `constructor` or `toString`) cannot be made once it is
+        // frozen: the assignment throws. Such a case is left out of that run.
+        if (FROZEN) { try { c.make() } catch { continue } }
         for (const [m, f] of methods) {
           for (let r = 0; r < 2; r++) {
             const want = c.make()
@@ -433,15 +488,15 @@ async function main () {
   // optimizing compiler folds from the prototype's shape must be undone when
   // the shape changes.
   {
-    const shape = SHAPES.find((x) => x.label === 'open n=3 nested')
-    for (const [ename, mk] of Object.entries(E)) {
+    const shape = FROZEN ? null : SHAPES.find((x) => x.label === 'open n=3 nested')
+    for (const [ename, mk] of (shape ? Object.entries(E) : [])) {
       let p
       try { p = await mk(structuredClone(shape.schema)) } catch { continue }
       if (!p) continue
       for (const [m, f] of Object.entries(p).filter(([, f]) => typeof f === 'function')) {
         const docs = Array.from({ length: 8 }, () => shape.at(shape.ok()))
         try { for (let i = 0; i < 30000; i++) f(docs[i & 7]) } catch {}
-        for (const how of ['data', 'hidden', 'getter']) {
+        for (const how of ['data', 'hidden', 'getter', 'getter by receiver']) {
           const undo = pollute(['OP', 'p1', how, 1])
           let got
           try { got = f(shape.at(without(shape.ok(), 'p1'))) } catch (e) { got = 'threw' } finally { undo() }
@@ -456,7 +511,7 @@ async function main () {
   for (const T of [OP, AP]) for (const k of ['zz', 'p0', 'p1', 'opt', 'length', 'a', 'b', 'c', 'k0', 'k1', 'n', '1']) if (T !== AP || k !== 'length') { if (hasOwn(T, k) && !(T === AP && k === 'length')) { console.error(`FAIL object kinds: ${k} left on a prototype`); process.exit(1) } }
   const wrongAccepts = []; const others = []
   const known = []
-  for (const [e, t] of table) for (const [k, c] of t) { if (KNOWN.has(k)) { known.push([e, k, c]); continue } if (c.wa) wrongAccepts.push([e, k, c.wa]); if (c.wr || c.wf || c.threw) others.push([e, k, c]) }
+  for (const [e, t] of table) for (const [k, c] of t) { if (KNOWN.has(k) || knownFor(e, k)) { known.push([e, k, c]); continue } if (c.wa) wrongAccepts.push([e, k, c.wa]); if (c.wr || c.wf || c.threw) others.push([e, k, c]) }
   if (REPORT) {
     console.log(`entries ${Object.keys(E).length}, built ${built}, checks ${checks}`)
     const json = {}
@@ -470,17 +525,19 @@ async function main () {
   if (none.length) { console.error(`FAIL object kinds: no schema built on ${none.join(', ')}`); process.exit(1) }
   const bad = wrongAccepts.length + others.length
   if (bad) {
-    for (const [k, v] of [...first].filter(([k]) => !KNOWN.has(k.split(' | ')[1])).slice(0, 30)) console.error(`  ${k} | ${v}`)
+    for (const [k, v] of [...first].filter(([k]) => !KNOWN.has(k.split(' | ')[1]) && !knownFor(k.split(' | ')[0], k.split(' | ')[1])).slice(0, 30)) console.error(`  ${k} | ${v}`)
     console.error(`FAIL object kinds: ${wrongAccepts.reduce((a, x) => a + x[2], 0)} wrong accepts on ${wrongAccepts.length} entry and kind pairs, ${others.length} pairs with wrong rejects, fills or throws, in ${checks} answers`)
     process.exit(1)
   }
-  const kc = {}; for (const [, k, c] of known) kc[k] = (kc[k] || 0) + c.wa + c.wr + c.wf + c.threw
+  const kc = {}; for (const [e, k, c] of known) { const n = knownFor(e, k) ? `${k}, ${e}` : k; kc[n] = (kc[n] || 0) + c.wa + c.wr + c.wf + c.threw }
   for (const [k, c] of knownCount) kc[k] = c
   for (const [k, c] of Object.entries(kc)) console.log(`  not held, awaiting a ruling: ${k}: ${c} answers differ`)
-  console.log(`ok object kinds: ${checks} answers across ${Object.keys(E).length} entries (${built} built paths) follow the rule${NO_EVAL ? ' (eval blocked)' : ''}`)
-  if (!NO_EVAL) {
-    const r = require('node:child_process').spawnSync(process.execPath, [__filename, '--no-eval'], { stdio: 'inherit', env: process.env })
-    if (r.status !== 0) process.exit(r.status || 1)
+  console.log(`ok object kinds: ${checks} answers across ${Object.keys(E).length} entries (${built} built paths) follow the rule${NO_EVAL ? ' (eval blocked)' : ''}${FROZEN ? ' (Object.prototype frozen)' : ''}`)
+  if (!NO_EVAL && !FROZEN) {
+    for (const flag of ['--no-eval', '--frozen-prototype']) {
+      const r = require('node:child_process').spawnSync(process.execPath, [__filename, flag], { stdio: 'inherit', env: process.env })
+      if (r.status !== 0) process.exit(r.status || 1)
+    }
   }
 }
 
