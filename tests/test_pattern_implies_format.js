@@ -13,18 +13,18 @@ const assert = require('assert');
 const { patternImpliesFormat } = require('../lib/pattern-implies-format.js');
 const { uuid } = require('../lib/formats.js');
 
-const ZOD_UUID = '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$';
+const UUID_V1_8 = '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$';
 const proved = [
-  ZOD_UUID,
+  UUID_V1_8,
   '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
   '^(?:[0-9A-F]{8}\\-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})$',
   '^\\d{8}-\\d{4}-4\\d{3}-[89]\\d{3}-\\d{12}$',
 ];
 const declined = [
-  ZOD_UUID.replace('[1-8]', '[1-9a-g]'),
-  ZOD_UUID.replace('{12}', '{11}'),
-  ZOD_UUID.slice(1),
-  ZOD_UUID.slice(0, -1),
+  UUID_V1_8.replace('[1-8]', '[1-9a-g]'),
+  UUID_V1_8.replace('{12}', '{11}'),
+  UUID_V1_8.slice(1),
+  UUID_V1_8.slice(0, -1),
   '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|zz$',
   '^[^g]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
   '^.{36}$',
@@ -40,7 +40,7 @@ const declined = [
 for (const p of proved) assert.strictEqual(patternImpliesFormat('uuid', p), true, p);
 for (const p of declined) assert.strictEqual(patternImpliesFormat('uuid', p), false, p);
 for (const f of ['email', 'date', 'date-time', 'uri', 'hostname', 'time', 'ipv4', '__proto__', 'constructor'])
-  assert.strictEqual(patternImpliesFormat(f, ZOD_UUID), false, f);
+  assert.strictEqual(patternImpliesFormat(f, UUID_V1_8), false, f);
 
 // Soundness, independent of the prover's parse: random patterns built from
 // atoms, and for each one it proves, strings built position by position from
@@ -93,9 +93,9 @@ assert.ok(provedRandom > 100 && matched > 10000, `too few proved patterns (${pro
 // schema whose format check is kept (the format under a name the prover does
 // not know, registered as the built-in uuid check).
 const { Validator } = require('../index.js');
-const a = new Validator({ type: 'string', format: 'uuid', pattern: ZOD_UUID });
-const b = new Validator({ type: 'string', format: 'uuid-kept', pattern: ZOD_UUID }, { formats: { 'uuid-kept': uuid } });
-const c = new Validator({ type: 'object', properties: { id: { type: 'string', format: 'uuid', pattern: ZOD_UUID } }, required: ['id'], additionalProperties: false });
+const a = new Validator({ type: 'string', format: 'uuid', pattern: UUID_V1_8 });
+const b = new Validator({ type: 'string', format: 'uuid-kept', pattern: UUID_V1_8 }, { formats: { 'uuid-kept': uuid } });
+const c = new Validator({ type: 'object', properties: { id: { type: 'string', format: 'uuid', pattern: UUID_V1_8 } }, required: ['id'], additionalProperties: false });
 let docs = 0;
 for (let k = 0; k < 200000; k++) {
   let s = '';
