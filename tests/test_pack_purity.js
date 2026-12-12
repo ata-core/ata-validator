@@ -526,7 +526,15 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // export map, defineSchema on the 2.0 entry and its declarations; a required
 // reference, allOf or object beside composition read into a local in the
 // generated verdict; and the README, CHANGELOG and documentation of each.
-assert.ok(manifest.size <= 862291, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 867,379 bytes measured on perf/lemire: the smaller email and uri checks
+// (lib/kernels/formats-small.mjs, the tables built from strings) and the test
+// fixture they are held to are lighter, and the tree adds the generated date
+// check's two-digit helper, the uuid format left out beside a pattern proved
+// to imply it (lib/pattern-implies-format.js), zod's email pattern as its
+// minimal automaton written as code (lib/pattern-scanners.js), uniqueItems on
+// numbers through a table (lib/unique-items.js and its three copies), the
+// code-point count by hand and the documentation of each.
+assert.ok(manifest.size <= 867379, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

@@ -209,12 +209,12 @@ piece.
 
 | Needed by | Refusal starts with | Import | Bytes added to the 10,104 B bundle |
 |---|---|---|---:|
-| a `format` the engine asserts | `ata2: format email, Validator.use(formats)` | `ata-validator/features/formats` | 2,662 |
-| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri, Validator.use(uri)` | `ata-validator/features/uri` | 3,769 |
-| both | | `formats` and `uri` | 3,760 |
-| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,117, uri 1,533, date-time 451, date 202, time 365, uuid 192, hostname 358, ipv4 88, ipv6 416 |
+| a `format` the engine asserts | `ata2: format email, Validator.use(formats)` | `ata-validator/features/formats` | 2,668 |
+| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri, Validator.use(uri)` | `ata-validator/features/uri` | 3,772 |
+| both | | `formats` and `uri` | 3,763 |
+| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,117, uri 1,533, date-time 456, date 202, time 365, uuid 192, hostname 358, ipv4 88, ipv6 416 |
 | a pattern the platform RegExp does not run in linear time | `ata2: patterns, Validator.use(patterns)` | `ata-validator/features/patterns` | 3,539 |
-| `uniqueItems: true` | `ata2: uniqueItems, Validator.use(uniqueItems)` | `ata-validator/features/uniqueItems` | 1,854 |
+| `uniqueItems: true` | `ata2: uniqueItems, Validator.use(uniqueItems)` | `ata-validator/features/uniqueItems` | 2,045 |
 | `useDefaults: true` | `ata2: defaults, Validator.use(defaults)` | `ata-validator/features/defaults` | 4,600 |
 | default filling or an option feature on a schema in an older spelling (draft-07, draft-06, draft-04, 2019-09, `nullable`, boolean exclusive bounds) | `ata2: draft7, Validator.use(draft7)` | `ata-validator/features/draft7` | 1,912 alone, 1,252 beside `defaults` |
 | a `$ref` to a json-schema.org meta-schema | `ata2: metaschemas, Validator.use(metaschemas)` | `ata-validator/features/metaschemas` | 2,646 |
@@ -223,7 +223,7 @@ piece.
 Measured on the packed tarball with esbuild 0.28.2, minified, gzip -9, for a
 page that imports the Validator, registers the piece and keeps the class.
 All of `formats`, `uri`, `patterns`, `uniqueItems`, `defaults` and `draft7`
-together add 14,286 B.
+together add 14,488 B.
 
 The engine reads every dialect with no piece: `draft7` is for the passes
 over the document and the features that show the schema, which work on a
