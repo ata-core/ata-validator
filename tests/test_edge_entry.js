@@ -153,8 +153,13 @@ const root = path.resolve(__dirname, '..');
       // dependentRequired and dependentSchemas read a key holding undefined
       // as required does, 40; useDefaults fills such a key, 7.
       // 44798 (44797 measured on the 2.0.0-rc.1 tree): the numeric keywords
-      // applied to every number, finite or not, in the verdict core.
-      assert.ok(gz(a) < 44798, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 44798`);
+      // applied to every number, finite or not, in the verdict core. 44737
+      // with the email local-part table and the uri walk's class table built
+      // from strings (lib/formats.js, lib/uri-core.js). 44941 (44940
+      // measured) with uniqueItems on an array of numbers checked through an
+      // open-addressing table of indices (_uqn in lib/unique-items.js). 45037
+      // (45036 measured) with the same table for the duplicate pair (_uqnp).
+      assert.ok(gz(a) < 45037, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45037`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
@@ -325,7 +330,13 @@ const root = path.resolve(__dirname, '..');
     // engine this entry carries, beside the change above.
     // 68045 bytes (68039 measured): the interpreter's short properties step walks
     // the object's own names, and generated code's ownership forms (ownership tiers).
-    assert.ok(size < 68045, `the Workers bundle is ${size} bytes gzipped, over 68045`);
+    // 68056 (68055 measured; 67828 with the smaller email and uri checks of
+    // perf/smaller-scanners alone): uniqueItems on an array of numbers through
+    // an open-addressing table of indices (_uqn in lib/unique-items.js), and
+    // tier 0's code points counted by hand from the first high surrogate.
+    // 68146 (68145 measured) with the same table for the duplicate pair an
+    // error reports (_uqnp).
+    assert.ok(size < 68146, `the Workers bundle is ${size} bytes gzipped, over 68146`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

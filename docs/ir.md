@@ -103,13 +103,13 @@ page that imports the one export it calls, bundled and minified with esbuild
 
 | page | without `only` | `only` |
 |---|---:|---:|
-| `validate`, email format | 1,047 B | 1,020 B |
+| `validate`, email format | 1,004 B | 978 B |
 | `validate`, no format | 676 B | 652 B |
-| `isValid` (without `only`: `verdict: true`), email format | 728 B | 659 B |
+| `isValid` (without `only`: `verdict: true`), email format | 688 B | 621 B |
 | `isValid` (without `only`: `verdict: true`), no format | 396 B | 327 B |
 
-The module bundled on its own, which keeps its export names, is 2 to 4 B
-larger in the `only` column: 1,022, 654, 661 and 331 B.
+The module bundled on its own, which keeps its export names, is 2 to 5 B
+larger in the `only` column: 980, 654, 626 and 331 B.
 
 A schema with `errorMessage` is written too: the message an error takes is
 chosen when the module is written, from the error's schemaPath, as
@@ -117,7 +117,7 @@ chosen when the module is written, from the error's schemaPath, as
 the message and not the schema. That needs every schemaPath known then: an
 error of a procedure reached through a `$ref`, or of a branch of `anyOf` or
 `oneOf`, refuses the schema with an `ir:` error. The login form with its four
-messages as `errorMessage` is 1,062 B as a `validate` page, 910 B with
+messages as `errorMessage` is 1,021 B as a `validate` page, 868 B with
 `fields: ['message']`.
 
 ### parse

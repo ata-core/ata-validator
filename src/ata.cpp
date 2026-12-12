@@ -1704,8 +1704,46 @@ static bool type_matches_mask(dom::element el, uint8_t type_mask) {
 
 
 
-// Count UTF-8 codepoints — branchless: count non-continuation bytes
+#ifdef ATA_SCAN_NEON
+// Code points of UTF-8 on NEON: a byte above -65 as a signed byte is not a
+// continuation byte, so it starts a code point. 64 bytes a step: four compares
+// give -1 per such byte, subtracted into one byte counter (at most 4 a step)
+// and widened into 16-bit lanes; those are summed out every 1,024 steps.
+// Standalone, -O3, Apple M4 Pro, against the scalar loop below: 16 bytes 0.8
+// against 2.5 ns, 64 bytes 1.7 against 9.2, 2,048 bytes 28.7 against 255 (and
+// against simdutf::count_utf8 0.84 to 0.92 from 64 bytes up).
+static uint64_t utf8_length_neon(std::string_view s) {
+  const uint8_t* p = reinterpret_cast<const uint8_t*>(s.data());
+  const size_t n = s.size();
+  size_t i = 0;
+  uint64_t count = 0;
+  const int8x16_t lim = vdupq_n_s8(-65);
+  auto starts = [&](size_t at) { return vcgtq_s8(vreinterpretq_s8_u8(vld1q_u8(p + at)), lim); };
+  while (i + 64 <= n) {
+    uint16x8_t wide = vdupq_n_u16(0);
+    for (size_t steps = 0; i + 64 <= n && steps < 1024; i += 64, steps++) {
+      uint8x16_t c = vsubq_u8(vsubq_u8(vdupq_n_u8(0), starts(i)), starts(i + 16));
+      c = vsubq_u8(vsubq_u8(c, starts(i + 32)), starts(i + 48));
+      wide = vpadalq_u8(wide, c);
+    }
+    count += vaddlvq_u16(wide);
+  }
+  if (i + 16 <= n) {
+    uint8x16_t c = vdupq_n_u8(0);
+    for (; i + 16 <= n; i += 16) c = vsubq_u8(c, starts(i));
+    count += vaddlvq_u8(c);
+  }
+  for (; i < n; i++) count += static_cast<int8_t>(p[i]) > -65;
+  return count;
+}
+#endif
+
+// Count UTF-8 codepoints: the non-continuation bytes. On NEON from 16 bytes
+// up the vector count above; below 16 bytes, and elsewhere, the scalar loop.
 static uint64_t utf8_length(std::string_view s) {
+#ifdef ATA_SCAN_NEON
+  if (s.size() >= 16) return utf8_length_neon(s);
+#endif
   uint64_t count = 0;
   for (size_t i = 0; i < s.size(); ++i) {
     // Continuation bytes are 10xxxxxx (0x80-0xBF)
@@ -3442,6 +3480,9 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
 
 // Fast ASCII check: if all bytes < 0x80, byte length == codepoint length
 static inline uint64_t utf8_length_fast(std::string_view s) {
+#ifdef ATA_SCAN_NEON
+  if (s.size() >= 16) return utf8_length_neon(s);
+#endif
   // Check 8 bytes at a time for non-ASCII
   const uint8_t* p = reinterpret_cast<const uint8_t*>(s.data());
   size_t n = s.size();

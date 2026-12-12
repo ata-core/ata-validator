@@ -377,7 +377,11 @@ const esbuild = require('esbuild')
 // every number, finite or not, and constants holding a number that is not
 // finite declined, beside the change above.
 // 64948 (64942 measured): the same ownership-tiers changes.
-const BUDGET = 64948
+// 64935 measured with uniqueItems on an array of numbers checked through an
+// open-addressing table of indices (_uqn in lib/unique-items.js, 0.14 to 0.33
+// of the Set it replaces on Node 24, 26 and Bun). 65041 with the same table
+// for the duplicate pair an error reports (_uqnp).
+const BUDGET = 65041
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

@@ -536,7 +536,19 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // with the cheap-first property order in the verdict `ata build` writes.
 // 864,303 bytes with the format scanners of a multi-schema build's compact
 // modules written once in its runtime (lib/shared-scanners.js) and its test.
-assert.ok(manifest.size <= 866810, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 867,379 bytes measured on perf/lemire: the smaller email and uri checks
+// (lib/kernels/formats-small.mjs, the tables built from strings) and the test
+// fixture they are held to are lighter, and the tree adds the generated date
+// check's two-digit helper, the uuid format left out beside a pattern proved
+// to imply it (lib/pattern-implies-format.js), one converter's email pattern as its
+// minimal automaton written as code (lib/pattern-scanners.js), uniqueItems on
+// numbers through a table (lib/unique-items.js and its three copies), the
+// code-point count by hand and the documentation of each. 869,348 with the
+// pair search of uniqueItems on the same table (_uqnp), the scanner a compact
+// build's modules take from their shared runtime (lib/pattern-texts.js and
+// patternScanner in the runtime), and a written uuid check left out of an
+// ata-validator/ir verdict beside its proved pattern.
+assert.ok(manifest.size <= 869348, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

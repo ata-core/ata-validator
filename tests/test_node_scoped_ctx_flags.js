@@ -151,6 +151,8 @@ function bothEngines (schema, cases, label) {
     'cheapFirst',
     // Closure name to caller format name, one map per program like closureVars (bindUserFormat).
     'formatNames',
+    // Pattern text to the name of its table scanner, one per program like regExpMap (lib/pattern-scanners.js).
+    'scanMap',
     // The error sites of one program and their keys in the reader's order (apOrd, assignOrdKeys).
     'ordSites',
     // A standalone module's one-pass program is written without counting copies (compileToJSCombined noCounting).
