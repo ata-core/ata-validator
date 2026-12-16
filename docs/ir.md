@@ -432,14 +432,6 @@ catch.
 - Behind a `$ref` by URI to a resource in the same document, the `Validator`
   cannot place errors in schema order and keeps its own walk order. The IR
   keeps schema order. Two of the SchemaStore documents show it.
-- An infinite number under a union type, or with no type, gets the numeric
-  bounds; the `Validator` skips them there. The nodes form does the same as
-  the other backends, so it can reject such a number where the `Validator`
-  accepts it, never the other way round. A `Validator` instance that has
-  rejected documents and had their errors read was seen to apply the bound
-  as well (`{ minimum: 3 }` under a property, `-Infinity`, after 20 such
-  calls), so on these values the `Validator` does not answer the same way
-  through its life.
 - Patterns run on the platform's RegExp. The `Validator` runs the patterns its
   linear-time engine accepts on that engine, so a pattern that backtracks
   badly costs more here on a hostile input.

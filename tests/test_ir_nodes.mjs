@@ -107,11 +107,9 @@ const KINDS = {
 // What is compared: the verdict both ways, each error's instancePath and
 // message in order, and the document afterwards (own names, as JSON reads them).
 const answer = (v, d) => { const r = v.validate(d); return dump([r.valid, r.valid ? r.data === d : true, (r.errors || []).map((e) => [e.instancePath, e.message])]) }
-// The one difference allowed, as for the other module forms (docs/ir.md,
-// "Where it differs"): an infinite number or NaN gets the numeric checks
-// where the Validator, on its first calls, skips them (no type, or a type
-// that allows number). Only in that direction: the form may add such an
-// error, and with it reject, never drop one or accept.
+// An infinite number or NaN gets the numeric checks, as the Validator gives
+// them since 2.0.0-rc.1. The difference this once allowed (the form adding
+// such an error where the Validator skipped it) is counted and must be 0.
 const NUMERIC = /^must be (?:>=|<=|multiple of) /
 const valueAt = (d, ip) => { let v = d; for (const k of ip.split('/').slice(1)) { if (v === null || typeof v !== 'object') return undefined; v = v[k.replace(/~1/g, '/').replace(/~0/g, '~')] } return v }
 const known = (d, ra, rb) => {
@@ -175,6 +173,7 @@ function differential (kernelFor, { quiet = false, count = COUNT, table = false,
   const fst = differential(kernelFor, { fast: true })
   const fstEvery = differential(() => EVERY, { fast: true })
   assert.strictEqual(every.differ, 0, 'the kernel with every check answers as the Validator')
+  assert.strictEqual(every.allowed + own.allowed + tab.allowed + fst.allowed + fstEvery.allowed, 0, 'a non-finite number answered apart from the Validator')
   assert.strictEqual(own.differ, 0, 'the kernel written for the schema answers as the Validator')
   assert.strictEqual(tab.differ, 0, 'the nodes as one table answer as the Validator')
   assert.strictEqual(fst.differ, 0, 'a closed object\'s verdict in one walk (fast) answers as the Validator')

@@ -83,9 +83,9 @@ const nodesForm = (flagged, fast) => (sc) => {
 FORMS.nodes = nodesForm(true)
 FORMS['nodes, every check'] = nodesForm(false)
 FORMS['nodes, fast'] = nodesForm(true, true)
-// The schemas the nodes form takes: all nine. A set that shrinks fails the
+// The schemas the nodes form takes: all eleven. A set that shrinks fails the
 // test.
-const NODES_TAKE = ['loose', 'strict', 'user', 'order', 'login', 'signup', 'contact', 'address', 'profile']
+const NODES_TAKE = ['refs', 'loose', 'strict', 'user', 'order', 'login', 'signup', 'contact', 'address', 'bounds', 'profile']
 const build = (sc) => {
   const out = {}
   for (const [name, mk] of Object.entries(FORMS)) { try { out[name] = mk(structuredClone(sc)) } catch (e) { if (!/^ir:/.test(String(e && e.message))) throw e } }
