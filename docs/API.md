@@ -903,6 +903,7 @@ Hand-written parsers, no regex:
 | `time` | `12:00:00Z` |
 | `duration` | `P4DT12H30M5S` |
 | `uri` | `https://example.com` |
+| `url` | `https://example.com/münchen` |
 | `uri-reference` | `/path/to/resource` |
 | `uri-template` | `https://example.com/{id}` |
 | `iri` | `https://example.com/ünïcode` |
@@ -919,6 +920,13 @@ Hand-written parsers, no regex:
 `time` and `date-time` require the offset RFC 3339 asks for, so `12:00:00`
 without one is not a time, and they accept second 60 only where it is the leap
 second, 23:59:60 in UTC.
+
+**`url` and `uri`.** `url` is not a JSON Schema format. It takes a string the
+platform's `URL` parses with no base, so `https://example.com/münchen`,
+`mailto:user@example.com` and an address with a space around it pass, and
+`www.example.com` does not. `uri` is RFC 3986: ASCII, with every other character
+escaped. Neither looks at what the scheme does: `javascript:alert(1)` is valid
+under both, so add a `pattern` such as `^https?:` where the address is linked to.
 
 **Internationalised names.** `idn-hostname` and the `xn--` labels of a
 `hostname` are held to IDNA2008: an A-label must decode as Punycode, encode

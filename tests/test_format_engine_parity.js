@@ -19,7 +19,7 @@ const FORMATS = [
   // These four were implemented on one engine and not the other, so the
   // codegen path silently ignored them while the interpreter enforced them.
   // Anything either engine claims to check belongs in this list.
-  'json-pointer', 'relative-json-pointer', 'uri-template', 'regex',
+  'json-pointer', 'relative-json-pointer', 'uri-template', 'url', 'regex',
   'iri', 'iri-reference', 'idn-email',
 ]
 

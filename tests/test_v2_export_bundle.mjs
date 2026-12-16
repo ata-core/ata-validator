@@ -45,10 +45,10 @@ assert.ok(Object.keys(node.metafile.inputs).some((k) => /index\.v2\.browser\.mjs
 // it, 10,159 measured on 2.0.0-rc.0 with this export, esbuild 0.28.2; the
 // export of defineSchema beside it left that figure where it was; 10,157
 // measured on the 2.0.0-rc.1 tree, with the numeric keywords applied to
-// every number, finite or not).
+// every number, finite or not; 10,160 with the name of the url format).
 const size = gz(node)
 assert.strictEqual(size, gz(page), `ata-validator/v2 for Node and the root import for a browser are one size (${size} and ${gz(page)})`)
-const BUDGET = 10157
+const BUDGET = 10160
 assert.ok(size <= BUDGET, `ata-validator/v2 bundled for Node is ${size} bytes gzipped, over its ${BUDGET} byte budget`)
 
 // Run where Node finds no node_modules: the bundle carries all it needs.

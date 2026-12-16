@@ -382,7 +382,8 @@ const esbuild = require('esbuild')
 // of the Set it replaces on Node 24, 26 and Bun). 65041 with the same table
 // for the duplicate pair an error reports (_uqnp).
 // 65185 (65184 measured) on the rc.2 candidate: the same branches merged.
-const BUDGET = 65185
+// 65331 (65330 measured) with the url format check.
+const BUDGET = 65331
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

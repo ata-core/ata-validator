@@ -101,7 +101,16 @@ const first = (V, s, o, d) => { const v = new V(s, o); v.validate(structuredClon
   // Every format name is needed by its own feature somewhere in the suite, so
   // each is withheld above at least once.
   const { NAMES, featureOf } = require('../lib/groups.js')
-  for (const n of NAMES.map(featureOf).concat(['draft7', 'defaults', 'uniqueItems', 'branchCollapse', 'verbose', 'metaschemas'])) assert.ok(seen[n] > 0, 'the suite needs ' + n)
+  // url is ata's own name, which no suite schema uses: withheld here.
+  {
+    const url = { type: 'object', properties: { u: { type: 'string', format: 'url' } } }
+    assert.deepStrictEqual(F.featuresFor(url), ['formatUrl'])
+    assert.throws(() => first(coreWith([]), url, {}, { u: 'x' }), { message: /^ata2: formatUrl, Validator\.use\(formatUrl\)/ })
+    const v = first(coreWith(['formatUrl']), url, {}, { u: 'x' })
+    assert.strictEqual(v.validate({ u: 'x' }).valid, false)
+    assert.strictEqual(v.validate({ u: 'https://a.co' }).valid, true)
+  }
+  for (const n of NAMES.filter((f) => f !== 'url').map(featureOf).concat(['draft7', 'defaults', 'uniqueItems', 'branchCollapse', 'verbose', 'metaschemas'])) assert.ok(seen[n] > 0, 'the suite needs ' + n)
   assert.ok(!seen.formats && !seen.uri, 'no suite schema has formats enough for featuresFor() to name the groups')
   // A schema with every format: featuresFor() names the two groups
   // (features/format-sizes.mjs), and withholding either is refused.

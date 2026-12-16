@@ -2,7 +2,7 @@
 
 /** The name of a feature, as ata-validator/features/<name> exports it. */
 export type FeatureName = 'formats' | 'uri' | 'draft7' | 'defaults' | 'uniqueItems' | 'branchCollapse' | 'patterns' | 'richErrors' | 'verbose' | 'metaschemas' | 'errorMessages' | 'coerceTypes' | 'formatsOff' | 'removeAdditional' | 'codegen' | 'standardSchema' | 'patternFallback' |
-  'formatEmail' | 'formatDate' | 'formatDateTime' | 'formatTime' | 'formatDuration' | 'formatUuid' | 'formatIpv4' | 'formatIpv6' | 'formatHostname' | 'formatRegex' | 'formatJsonPointer' | 'formatRelativeJsonPointer' | 'formatUriTemplate' | 'formatIdnEmail' | 'formatIdnHostname' | 'formatUri' | 'formatUriReference' | 'formatIri' | 'formatIriReference';
+  'formatEmail' | 'formatDate' | 'formatDateTime' | 'formatTime' | 'formatDuration' | 'formatUuid' | 'formatIpv4' | 'formatIpv6' | 'formatHostname' | 'formatRegex' | 'formatJsonPointer' | 'formatRelativeJsonPointer' | 'formatUriTemplate' | 'formatIdnEmail' | 'formatIdnHostname' | 'formatUri' | 'formatUriReference' | 'formatIri' | 'formatIriReference' | 'formatUrl';
 
 /** A feature for the 2.0 Validator's Validator.use(). Its contents are internal. */
 export interface Feature<N extends FeatureName = FeatureName> {

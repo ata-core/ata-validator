@@ -426,6 +426,24 @@ function nonFiniteFamily() {
   return out;
 }
 
+// `format: "url"`, which neither corpus checks: the official suite has no
+// schema with it, so a path that does not know the name would accept every
+// string here and read as no difference anywhere else. Each place a format
+// sits, with strings the fast expressions take, ones only the platform's
+// parser takes, and ones it refuses.
+function urlFamily() {
+  const V = ['https://www.example.com/images/248', 'http://localhost:3000/a?b#c', 'https://my-shop.example.com', 'https://api2.example.com/v1', 'HTTPS://EXAMPLE.COM/', 'https://münchen.de/ü', 'http://127.0.0.1:80', 'https://[::1]/', 'mailto:a@b.co', 'urn:isbn:0451450523', 'https://a.co/%zz', ' https://a.co ',
+    '', 'not a url', 'www.example.com', '/a/b', '//a.co/b', 'https://', 'http://a b.co', 'http://a.co:99999/', 'http://1.2.3.999/', 'http://[::1', 'http://xn--a/', 'http:// a.co', 5, null, ['https://a.co']];
+  const leaf = { type: 'string', format: 'url' };
+  const out = [['url format: no type', { format: 'url' }, V], ['url format: root', leaf, V], ['url format: nullable', { type: ['string', 'null'], format: 'url' }, V], ['url format: with bounds', { ...leaf, minLength: 12, maxLength: 30 }, V], ['url format: with a pattern', { ...leaf, pattern: '^https:' }, V]];
+  out.push(['url format: property', { type: 'object', properties: { u: leaf, w: { format: 'url' } }, required: ['u'], additionalProperties: false }, V.map((u) => ({ u })).concat(V.map((w) => ({ u: 'https://a.co', w })))]);
+  out.push(['url format: item', { type: 'array', items: leaf }, V.map((u) => ['https://a.co', u])]);
+  for (const k of ['anyOf', 'oneOf']) out.push([`url format: ${k}`, { [k]: [leaf, { type: 'null' }] }, V]);
+  out.push(['url format: not', { not: leaf }, V], ['url format: if', { if: leaf, then: { maxLength: 20 }, else: { type: 'null' } }, V], ['url format: ref', { $defs: { u: leaf }, type: 'object', properties: { a: { $ref: '#/$defs/u' }, b: { $ref: '#/$defs/u' } } }, V.map((a) => ({ a, b: a }))]);
+  out.push(['url format: propertyNames', { propertyNames: { format: 'url' } }, V.filter((u) => typeof u === 'string').map((u) => ({ [u]: 1 }))], ['url format: beside uri', { type: 'object', properties: { a: leaf, b: { type: 'string', format: 'uri' } } }, V.map((a) => ({ a, b: a }))]);
+  return out;
+}
+
 // Runs every path on one schema. Returns nothing; counts in `stats` and
 // pushes what differs to `report`.
 // `every`: one schema in that many is checked (the unit suite's share of the run).
@@ -567,7 +585,7 @@ async function run(opts) {
   EVERY = opts.every > 1 ? opts.every : 1; SEEN = 0;
   OFF = opts.assertFormat === false ? { assertFormat: false } : undefined;
   if (opts.suite !== false) await suite(stats, report, only);
-  if (opts.suite !== false) for (const [label, schema, docs] of nonFiniteFamily()) await check(label, schema, docs, stats, report, only);
+  if (opts.suite !== false) for (const [label, schema, docs] of nonFiniteFamily().concat(urlFamily())) await check(label, schema, docs, stats, report, only);
   if (opts.schemastore) await schemastore(opts.schemastore, stats, report, only);
   fs.rmSync(tmp, { recursive: true, force: true });
   return { stats, report };

@@ -251,6 +251,8 @@ if (esbuild) {
   // rewrites the messages.
   // 8,114 measured on the 2.0.0-rc.1 tree, with the numeric keywords applied
   // to every number, finite or not.
-  assert.ok(gz <= 8114, `the engine is ${gz} B minified and gzipped, over its 8,114 B budget`)
-  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 8,114)`)
+  // 8,116 with the name of the url format in the list a missing piece is
+  // refused from.
+  assert.ok(gz <= 8116, `the engine is ${gz} B minified and gzipped, over its 8,116 B budget`)
+  console.log(`ok: the engine alone is ${gz} B minified and gzipped (budget 8,116)`)
 } else console.log('skip: esbuild is not installed, bytes not measured')

@@ -22,6 +22,11 @@ installs the 1.x line, the `latest` tag.
 | `ata-validator/v2`, new, under every condition | the same two files as the `browser` condition | nothing; a choice ([server-bundles.md](server-bundles.md)) |
 | `ata-validator/v1`, under every condition | the 1.x Validator ([below](#the-1x-validator-ata-validatorv1)) | nothing |
 
+On every entry, Node included, `format: "url"` is checked: a string the
+platform's `URL` does not parse is refused, where 1.x did not know the name and
+let every string pass ([API.md](API.md#supported-formats)). `uri` has not
+changed. `formats: { url: () => true }` keeps the old answer.
+
 The Node entries keep the 1.x Validator with every option, method and export
 this page lists as gone from the other two. In a server bundle that is
 175.3 kB for `import { Validator } from 'ata-validator'` alone (esbuild,
@@ -88,8 +93,8 @@ is `import { Validator } from 'ata-validator'`:
 
 | Bundle | 1.66.0 | 2.0.0-rc.1 |
 |---|---:|---:|
-| browser, first load | 58,843 B | 10,104 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,104 B |
+| browser, first load | 58,843 B | 10,107 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
 `browser` field of `package.json` maps, so the bundle is the same bytes
@@ -207,12 +212,12 @@ thrown by the first
 that validator, and by every call after it. It is never answered without the
 piece.
 
-| Needed by | Refusal starts with | Import | Bytes added to the 10,104 B bundle |
+| Needed by | Refusal starts with | Import | Bytes added to the 10,107 B bundle |
 |---|---|---|---:|
-| a `format` the engine asserts | `ata2: format email, Validator.use(formats)` | `ata-validator/features/formats` | 2,668 |
-| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri, Validator.use(uri)` | `ata-validator/features/uri` | 3,772 |
-| both | | `formats` and `uri` | 3,763 |
-| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,117, uri 1,533, date-time 456, date 202, time 365, uuid 192, hostname 358, ipv4 88, ipv6 416 |
+| a `format` the engine asserts | `ata2: format email, Validator.use(formats)` | `ata-validator/features/formats` | 2,780 |
+| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri, Validator.use(uri)` | `ata-validator/features/uri` | 3,883 |
+| both | | `formats` and `uri` | 3,874 |
+| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,117, uri 1,533, date-time 456, date 202, time 365, uuid 192, hostname 358, ipv4 88, ipv6 416, url 147 |
 | a pattern the platform RegExp does not run in linear time | `ata2: patterns, Validator.use(patterns)` | `ata-validator/features/patterns` | 3,539 |
 | `uniqueItems: true` | `ata2: uniqueItems, Validator.use(uniqueItems)` | `ata-validator/features/uniqueItems` | 2,115 |
 | `useDefaults: true` | `ata2: defaults, Validator.use(defaults)` | `ata-validator/features/defaults` | 4,600 |
@@ -293,7 +298,7 @@ On Node, where the Validator carries everything, `load` resolves to
 What an option needs is refused by name until the page registers it, in the
 same way.
 
-| Needed by | Refusal | Import | Bytes added to the 10,104 B bundle |
+| Needed by | Refusal | Import | Bytes added to the 10,107 B bundle |
 |---|---|---|---:|
 | the rich error fields; `richErrors: true` | `ata2: richErrors, Validator.use(richErrors)` | `ata-validator/features/richErrors` | 10,138 |
 | `verbose: true` | `ata2: verbose, Validator.use(verbose)` | `ata-validator/features/verbose` | 5,175 |
