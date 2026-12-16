@@ -65,6 +65,17 @@ const plain = loadedBy(`
 assert.deepStrictEqual(plain.filter((f) => !EXPECTED.includes(f)), [], 'modules joined the cold path')
 assert.deepStrictEqual(EXPECTED.filter((f) => !plain.includes(f)), [], 'modules left the cold path; update the list')
 
+// A pattern the generator writes inline asks neither which engine runs a
+// pattern nor whether it has a scanner: the modules that answer (pattern-choice,
+// regex-linear, safe-regex, pattern-scanners) cost 1.2 ms of a first validate().
+const withPattern = loadedBy(`
+  const v = new Validator({ type: 'object', properties: { zip: { type: 'string', pattern: '^[0-9]{5}$' }, code: { type: 'string', pattern: '^[A-Z]+$' } }, required: ['zip'] })
+  if (!v.validate({ zip: '34000', code: 'AB' }).valid) throw new Error('accept')
+  if (v.validate({ zip: '3400' }).valid || v.validate({ zip: '34000', code: 'a' }).valid) throw new Error('refuse')
+  if (!v.isValidObject({ zip: '34000' })) throw new Error('verdict')
+`)
+assert.deepStrictEqual(withPattern.filter((f) => !EXPECTED.includes(f)), [], 'modules joined the cold path of an inline pattern')
+
 // With defaults filled (useDefaults: true) the closure pass loads, where the
 // generated pass is not available, and still fills them in.
 const withDefaults = loadedBy(`
