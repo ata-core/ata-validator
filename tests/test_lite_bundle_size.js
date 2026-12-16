@@ -381,7 +381,8 @@ const esbuild = require('esbuild')
 // open-addressing table of indices (_uqn in lib/unique-items.js, 0.14 to 0.33
 // of the Set it replaces on Node 24, 26 and Bun). 65041 with the same table
 // for the duplicate pair an error reports (_uqnp).
-const BUDGET = 65041
+// 65185 (65184 measured) on the rc.2 candidate: the same branches merged.
+const BUDGET = 65185
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

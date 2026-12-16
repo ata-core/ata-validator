@@ -566,7 +566,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 883,962 bytes with the option fast, a closed object's verdict in one walk
 // of its keys (776 more: the kernel in two files, its writer, the CLI flag,
 // the flag off in the kernel every check imports).
-assert.ok(manifest.size <= 883987, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 902,072 on the rc.2 candidate: perf/ownership-tiers, perf/build-shared-scanners,
+// perf/lemire and perf/nodes-coverage merged (the nodes form, its kernel in two
+// files, ata build --mode nodes, and their tests and documentation, most of it).
+assert.ok(manifest.size <= 902072, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

@@ -336,7 +336,9 @@ const root = path.resolve(__dirname, '..');
     // tier 0's code points counted by hand from the first high surrogate.
     // 68146 (68145 measured) with the same table for the duplicate pair an
     // error reports (_uqnp).
-    assert.ok(size < 68146, `the Workers bundle is ${size} bytes gzipped, over 68146`);
+    // 68280 (68279 measured) on the rc.2 candidate: the ownership tiers, the
+    // scanner and table changes and the shared scanners together.
+    assert.ok(size < 68280, `the Workers bundle is ${size} bytes gzipped, over 68280`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');
