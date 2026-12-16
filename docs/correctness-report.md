@@ -4,8 +4,8 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.1 at commit `9048873`. Node v25.2.1 on darwin-arm64.
-- Gate: 36 paths, each held to the Validator on the same documents. Official suite: 2140 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.1 at commit `746183d`. Node v25.2.1 on darwin-arm64.
+- Gate: 36 paths, each held to the Validator on the same documents. Official suite: 2154 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - Native engine: loaded from local build, version 2.0.0-rc.1.
@@ -34,46 +34,46 @@ The suite checkout is at the commit this tree pins.
 
 ## Paths, official suite
 
-2140 schemas the Validator builds. Gate exit status 0.
+2154 schemas the Validator builds. Gate exit status 0.
 
 | path | error fields compared | order compared | schemas taken | declined | documents | differ | threw | allowed as ATA9000 | other order, none promised | known |
 |---|---|---|---|---|---|---|---|---|---|---|
-| interpreted engine | rich | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| generated code, warm | rich | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 0 |
-| interpreted engine, defaults | rich | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| generated code, defaults | rich | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 0 |
-| small engine | rich | yes | 1956 | 184 | 29774 | 0 | 0 | 0 | 0 | 1 |
-| v2 core + featuresFor | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| v2 core + featuresFor, defaults | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| v2 core + featuresFor, formats off | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| v2 core + featuresFor, formats given | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| v2 core + featuresFor, schemas map | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 0 |
-| web engine | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 0 |
-| web engine, schemas map | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 0 |
-| web engine, formats given | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 0 |
-| closure tree | rich | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| JSON text | rich | yes | 2140 | 0 | 27939 | 0 | 0 | 0 | 0 | 0 |
-| plain errors | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| module | module | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 0 |
-| module, one pass | module | no | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 0 |
-| module, plain errors | plain | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 0 |
-| compact module | module | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 1 |
-| compact module, scanners from the runtime | module | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 1 |
-| schema module | module | yes | 2121 | 19 | 31956 | 0 | 0 | 0 | 0 | 1 |
-| ir module | rich | yes | 2133 | 7 | 32112 | 0 | 0 | 0 | 0 | 2 |
-| ir module, plain errors | plain | yes | 2133 | 7 | 32112 | 0 | 0 | 0 | 0 | 2 |
-| ir module, page build | plain | yes | 2133 | 7 | 32112 | 0 | 0 | 0 | 0 | 2 |
-| ir module, one export | plain | yes | 2133 | 7 | 32112 | 0 | 0 | 0 | 0 | 2 |
-| ir closures | rich | yes | 2135 | 5 | 32132 | 0 | 0 | 0 | 0 | 2 |
-| ir table | rich | yes | 1880 | 260 | 29048 | 0 | 0 | 0 | 0 | 0 |
-| ir table, plain errors | plain | yes | 1880 | 260 | 29048 | 0 | 0 | 0 | 0 | 0 |
-| ir plan as JSON | rich | yes | 1839 | 301 | 28479 | 0 | 0 | 0 | 0 | 0 |
-| ir closure module | plain | yes | 798 | 1342 | 13956 | 0 | 0 | 0 | 0 | 0 |
-| nodes | nodes | yes | 1429 | 711 | 23048 | 0 | 0 | 0 | 0 | 0 |
-| nodes, kernel for the schema's checks | nodes | yes | 1429 | 711 | 23048 | 0 | 0 | 0 | 0 | 0 |
-| nodes, no defaults | nodes | yes | 1435 | 705 | 23132 | 0 | 0 | 0 | 0 | 0 |
-| nodes, one table | nodes | yes | 1429 | 711 | 23048 | 0 | 0 | 0 | 0 | 0 |
-| nodes, fast | nodes | yes | 1429 | 711 | 23048 | 0 | 0 | 0 | 0 | 0 |
+| interpreted engine | rich | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| generated code, warm | rich | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
+| interpreted engine, defaults | rich | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| generated code, defaults | rich | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
+| small engine | rich | yes | 1967 | 187 | 30191 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, defaults | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, formats off | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, formats given | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, schemas map | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
+| web engine | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
+| web engine, schemas map | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
+| web engine, formats given | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
+| closure tree | rich | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| JSON text | rich | yes | 2154 | 0 | 28453 | 0 | 0 | 0 | 0 | 0 |
+| plain errors | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| module | module | yes | 2019 | 135 | 31115 | 0 | 0 | 0 | 0 | 0 |
+| module, one pass | module | no | 2019 | 135 | 31115 | 0 | 0 | 0 | 0 | 0 |
+| module, plain errors | plain | yes | 2019 | 135 | 31115 | 0 | 0 | 0 | 0 | 0 |
+| compact module | module | yes | 2019 | 135 | 31115 | 0 | 0 | 0 | 0 | 1 |
+| compact module, scanners from the runtime | module | yes | 2019 | 135 | 31115 | 0 | 0 | 0 | 0 | 1 |
+| schema module | module | yes | 2135 | 19 | 32482 | 0 | 0 | 0 | 0 | 1 |
+| ir module | rich | yes | 2147 | 7 | 32638 | 0 | 0 | 0 | 0 | 2 |
+| ir module, plain errors | plain | yes | 2147 | 7 | 32638 | 0 | 0 | 0 | 0 | 2 |
+| ir module, page build | plain | yes | 2147 | 7 | 32638 | 0 | 0 | 0 | 0 | 2 |
+| ir module, one export | plain | yes | 2147 | 7 | 32638 | 0 | 0 | 0 | 0 | 2 |
+| ir closures | rich | yes | 2149 | 5 | 32658 | 0 | 0 | 0 | 0 | 2 |
+| ir table | rich | yes | 1894 | 260 | 29574 | 0 | 0 | 0 | 0 | 0 |
+| ir table, plain errors | plain | yes | 1894 | 260 | 29574 | 0 | 0 | 0 | 0 | 0 |
+| ir plan as JSON | rich | yes | 1853 | 301 | 29005 | 0 | 0 | 0 | 0 | 0 |
+| ir closure module | plain | yes | 806 | 1348 | 14271 | 0 | 0 | 0 | 0 | 0 |
+| nodes | nodes | yes | 1443 | 711 | 23574 | 0 | 0 | 0 | 0 | 0 |
+| nodes, kernel for the schema's checks | nodes | yes | 1443 | 711 | 23574 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 1449 | 705 | 23658 | 0 | 0 | 0 | 0 | 0 |
+| nodes, one table | nodes | yes | 1443 | 711 | 23574 | 0 | 0 | 0 | 0 | 0 |
+| nodes, fast | nodes | yes | 1443 | 711 | 23574 | 0 | 0 | 0 | 0 | 0 |
 
 ## Paths, SchemaStore
 
@@ -225,7 +225,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `9048873`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `746183d`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -244,7 +244,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "9048873f38b3f06fde9e7f37018967855960016e",
+  "commit": "746183dda74e52102928a20be15b2231e972d83a",
   "version": "2.0.0-rc.1",
   "uncommitted": []
  },
@@ -292,7 +292,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "paths": null,
     "every": 1
    },
-   "schemas": 2140,
+   "schemas": 2154,
    "paths": [
     {
      "name": "interpreted engine",
@@ -301,9 +301,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -317,9 +317,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -333,9 +333,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -349,9 +349,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -365,9 +365,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1956,
-     "declined": 184,
-     "docs": 29774,
+     "taken": 1967,
+     "declined": 187,
+     "docs": 30191,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -381,9 +381,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -397,9 +397,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -413,9 +413,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -429,9 +429,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -445,9 +445,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -461,9 +461,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -477,9 +477,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -493,9 +493,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -509,9 +509,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -525,9 +525,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": true,
      "fills": false,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 27939,
+     "docs": 28453,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -541,9 +541,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2154,
      "declined": 0,
-     "docs": 32220,
+     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -557,9 +557,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": true,
      "json": false,
      "fills": false,
-     "taken": 2005,
+     "taken": 2019,
      "declined": 135,
-     "docs": 30589,
+     "docs": 31115,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -573,9 +573,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": true,
      "json": false,
      "fills": false,
-     "taken": 2005,
+     "taken": 2019,
      "declined": 135,
-     "docs": 30589,
+     "docs": 31115,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -589,9 +589,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2005,
+     "taken": 2019,
      "declined": 135,
-     "docs": 30589,
+     "docs": 31115,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -605,9 +605,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": true,
      "json": false,
      "fills": false,
-     "taken": 2005,
+     "taken": 2019,
      "declined": 135,
-     "docs": 30589,
+     "docs": 31115,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -621,9 +621,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": true,
      "json": false,
      "fills": false,
-     "taken": 2005,
+     "taken": 2019,
      "declined": 135,
-     "docs": 30589,
+     "docs": 31115,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -637,9 +637,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": true,
      "json": false,
      "fills": false,
-     "taken": 2121,
+     "taken": 2135,
      "declined": 19,
-     "docs": 31956,
+     "docs": 32482,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -653,9 +653,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2133,
+     "taken": 2147,
      "declined": 7,
-     "docs": 32112,
+     "docs": 32638,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -669,9 +669,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2133,
+     "taken": 2147,
      "declined": 7,
-     "docs": 32112,
+     "docs": 32638,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -685,9 +685,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2133,
+     "taken": 2147,
      "declined": 7,
-     "docs": 32112,
+     "docs": 32638,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -701,9 +701,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2133,
+     "taken": 2147,
      "declined": 7,
-     "docs": 32112,
+     "docs": 32638,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -717,9 +717,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2135,
+     "taken": 2149,
      "declined": 5,
-     "docs": 32132,
+     "docs": 32658,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -733,9 +733,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1880,
+     "taken": 1894,
      "declined": 260,
-     "docs": 29048,
+     "docs": 29574,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -749,9 +749,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1880,
+     "taken": 1894,
      "declined": 260,
-     "docs": 29048,
+     "docs": 29574,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -765,9 +765,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1839,
+     "taken": 1853,
      "declined": 301,
-     "docs": 28479,
+     "docs": 29005,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -781,9 +781,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": false,
-     "taken": 798,
-     "declined": 1342,
-     "docs": 13956,
+     "taken": 806,
+     "declined": 1348,
+     "docs": 14271,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -797,9 +797,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1429,
+     "taken": 1443,
      "declined": 711,
-     "docs": 23048,
+     "docs": 23574,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -813,9 +813,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1429,
+     "taken": 1443,
      "declined": 711,
-     "docs": 23048,
+     "docs": 23574,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -829,9 +829,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1435,
+     "taken": 1449,
      "declined": 705,
-     "docs": 23132,
+     "docs": 23658,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -845,9 +845,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1429,
+     "taken": 1443,
      "declined": 711,
-     "docs": 23048,
+     "docs": 23574,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -861,9 +861,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1429,
+     "taken": 1443,
      "declined": 711,
-     "docs": 23048,
+     "docs": 23574,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
