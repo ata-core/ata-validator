@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.1 at commit `013efdc`, with uncommitted changes to `lib/aot-build.js`, `lib/aot-impl.js`, `lib/error-runtime.js`, `lib/js-compiler.js`, `lib/shared-scanners.js`, `scripts/gate.js`, `tests/run.js`, `tests/test_build_shared_scanners.js`. Node v25.2.1 on darwin-arm64.
-- Gate: 31 paths, each held to the Validator on the same documents. Official suite: 2140 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.1 at commit `9048873`. Node v25.2.1 on darwin-arm64.
+- Gate: 36 paths, each held to the Validator on the same documents. Official suite: 2140 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
-- Native engine: not loaded. @ata-validator/native-darwin-arm64 reports version 1.65.0, and the package refuses an engine whose version is not its own (2.0.0-rc.1). The native paths did not run, and nothing below reports them as passing.
+- Native engine: loaded from local build, version 2.0.0-rc.1.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -16,7 +16,7 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 `scripts/gate.js` builds each schema through every path the package answers by and compares each path with `new Validator(schema)`, default options, or the options a path is the counterpart of (plain errors, no default filling). For every document it compares:
 
 - the verdict of `validate()` and of the boolean check;
-- the error fields the path promises, in order where it promises order (`rich`: every field of a Validator error; `module`: code, keyword, instancePath, schemaPath, params, message, docUrl; `plain`: keyword, instancePath, schemaPath, params, message, and no other keys);
+- the error fields the path promises, in order where it promises order (`rich`: every field of a Validator error; `module`: code, keyword, instancePath, schemaPath, params, message, docUrl; `plain`: keyword, instancePath, schemaPath, params, message, and no other keys; `nodes`: instancePath and message, which is all the nodes form gives);
 - the document afterwards, where the path fills defaults itself.
 
 A path may decline a schema. A declined schema is counted and not compared: that path refuses to build it, and the Validator answers it instead. Two differences are allowed and counted apart. A module that cannot build error detail reports the single error ATA9000 ("allowed as ATA9000"). A path that promises the errors but not their order is compared without order ("other order, none promised"). An entry under "known" is listed in `scripts/gate.js` with its reason, below.
@@ -69,6 +69,11 @@ The suite checkout is at the commit this tree pins.
 | ir table, plain errors | plain | yes | 1880 | 260 | 29048 | 0 | 0 | 0 | 0 | 0 |
 | ir plan as JSON | rich | yes | 1839 | 301 | 28479 | 0 | 0 | 0 | 0 | 0 |
 | ir closure module | plain | yes | 798 | 1342 | 13956 | 0 | 0 | 0 | 0 | 0 |
+| nodes | nodes | yes | 1429 | 711 | 23048 | 0 | 0 | 0 | 0 | 0 |
+| nodes, kernel for the schema's checks | nodes | yes | 1429 | 711 | 23048 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 1435 | 705 | 23132 | 0 | 0 | 0 | 0 | 0 |
+| nodes, one table | nodes | yes | 1429 | 711 | 23048 | 0 | 0 | 0 | 0 | 0 |
+| nodes, fast | nodes | yes | 1429 | 711 | 23048 | 0 | 0 | 0 | 0 | 0 |
 
 ## Paths, SchemaStore
 
@@ -107,6 +112,11 @@ The suite checkout is at the commit this tree pins.
 | ir table, plain errors | plain | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
 | ir plan as JSON | rich | yes | 358 | 134 | 11318 | 0 | 0 | 0 | 0 | 0 |
 | ir closure module | plain | yes | 34 | 458 | 775 | 0 | 0 | 0 | 0 | 0 |
+| nodes | nodes | yes | 237 | 255 | 6323 | 0 | 0 | 0 | 0 | 0 |
+| nodes, kernel for the schema's checks | nodes | yes | 237 | 255 | 6323 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 334 | 158 | 10290 | 0 | 0 | 0 | 0 | 0 |
+| nodes, one table | nodes | yes | 237 | 255 | 6323 | 0 | 0 | 0 | 0 | 0 |
+| nodes, fast | nodes | yes | 237 | 255 | 6323 | 0 | 0 | 0 | 0 | 0 |
 
 ## Differences
 
@@ -169,7 +179,7 @@ Code generation attempts blocked: 1. Standard Schema check with code generation 
 
 ## Native engine
 
-The native engine was not loaded. @ata-validator/native-darwin-arm64 reports version 1.65.0, and the package refuses an engine whose version is not its own (2.0.0-rc.1). The package uses its JavaScript engine in that case, and so did every run in this report. The native paths did not run: neither the native reading of JSON text nor the buffer APIs on the native walker are covered here.
+The gate loaded the native engine from local build. With it loaded, the JSON text path hands long text to it. The gate has no path of its own for the buffer APIs (`isValid(buffer)`, `countValid`, `isValidParallel`, `isValidNDJSON`, `batchIsValid`).
 
 ## Sweep classes
 
@@ -210,13 +220,12 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Known open items
 
-- The native paths did not run (see Native engine).
 - The error order exception "unevaluatedItems with $dynamicRef (2020-12)" in `scripts/gate.js`.
 - The error order exception "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef" in `scripts/gate.js`.
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `013efdc`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `9048873`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -235,18 +244,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "013efdc6851a8d97bcd6b98b89922ea8f25225c1",
+  "commit": "9048873f38b3f06fde9e7f37018967855960016e",
   "version": "2.0.0-rc.1",
-  "uncommitted": [
-   "lib/aot-build.js",
-   "lib/aot-impl.js",
-   "lib/error-runtime.js",
-   "lib/js-compiler.js",
-   "lib/shared-scanners.js",
-   "scripts/gate.js",
-   "tests/run.js",
-   "tests/test_build_shared_scanners.js"
-  ]
+  "uncommitted": []
  },
  "corpora": {
   "suite": {
@@ -272,13 +272,17 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "platform": "darwin",
    "arch": "arm64",
    "native": {
-    "loaded": false,
+    "loaded": true,
     "noNative": false,
-    "source": null,
+    "source": "local build",
     "found": [
      {
       "source": "@ata-validator/native-darwin-arm64",
       "version": "1.65.0"
+     },
+     {
+      "source": "local build",
+      "version": "2.0.0-rc.1"
      }
     ]
    },
@@ -785,6 +789,86 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abort": 0,
      "known": 0,
      "unordered": 0
+    },
+    {
+     "name": "nodes",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1429,
+     "declined": 711,
+     "docs": 23048,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, kernel for the schema's checks",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1429,
+     "declined": 711,
+     "docs": 23048,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, no defaults",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1435,
+     "declined": 705,
+     "docs": 23132,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, one table",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1429,
+     "declined": 711,
+     "docs": 23048,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, fast",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1429,
+     "declined": 711,
+     "docs": 23048,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
     }
    ],
    "kinds": [],
@@ -937,13 +1021,17 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "platform": "darwin",
    "arch": "arm64",
    "native": {
-    "loaded": false,
+    "loaded": true,
     "noNative": false,
-    "source": null,
+    "source": "local build",
     "found": [
      {
       "source": "@ata-validator/native-darwin-arm64",
       "version": "1.65.0"
+     },
+     {
+      "source": "local build",
+      "version": "2.0.0-rc.1"
      }
     ]
    },
@@ -1445,6 +1533,86 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "taken": 34,
      "declined": 458,
      "docs": 775,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 237,
+     "declined": 255,
+     "docs": 6323,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, kernel for the schema's checks",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 237,
+     "declined": 255,
+     "docs": 6323,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, no defaults",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 334,
+     "declined": 158,
+     "docs": 10290,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, one table",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 237,
+     "declined": 255,
+     "docs": 6323,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, fast",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 237,
+     "declined": 255,
+     "docs": 6323,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
