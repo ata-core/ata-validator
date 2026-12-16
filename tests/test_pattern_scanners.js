@@ -19,6 +19,9 @@ const { scannerFor } = require('../lib/pattern-scanners.js');
 assert.strictEqual(fs.readFileSync(gen.file, 'utf8'), gen.render(), 'lib/pattern-scanners.js is not what scripts/gen-pattern-scanners.js writes from the pattern texts');
 assert.strictEqual(fs.readFileSync(gen.textsFile, 'utf8'), gen.renderTexts(), 'lib/pattern-texts.js is not what scripts/gen-pattern-scanners.js writes');
 
+// The generator loads the file only for a text that passes this test.
+for (const p of gen.PATTERNS) assert.ok(require('../lib/js-compiler.js')._internal.mayHaveScanner(p), 'mayHaveScanner (lib/js-compiler.js) turns away a pattern with a scanner: ' + p);
+
 for (const bad of ['^.{2}$', '^[^a]$', '^a(?=b)$', '^a\\1$', 'a$', '^a', '^a*?$', '^\\p{L}$', '^[é]$', '^(?<n>a)$', '^a$|^b$'])
   assert.throws(() => patternTables(bad), Error, bad);
 

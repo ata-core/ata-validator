@@ -76,6 +76,13 @@ const withPattern = loadedBy(`
 `)
 assert.deepStrictEqual(withPattern.filter((f) => !EXPECTED.includes(f)), [], 'modules joined the cold path of an inline pattern')
 
+// One that runs as an expression asks for the engine, not for a scanner.
+const withExpression = loadedBy(`
+  const v = new Validator({ type: 'object', properties: { p: { type: 'string', pattern: '^(a|b)+c?$' } } })
+  if (!v.validate({ p: 'abc' }).valid || v.validate({ p: 'x' }).valid) throw new Error('pattern')
+`)
+assert.ok(withExpression.includes('lib/pattern-choice.js') && !withExpression.includes('lib/pattern-scanners.js'), 'a pattern with no scanner does not load the scanners')
+
 // With defaults filled (useDefaults: true) the closure pass loads, where the
 // generated pass is not available, and still fills them in.
 const withDefaults = loadedBy(`

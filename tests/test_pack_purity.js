@@ -573,7 +573,8 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // kernel, types and documentation.
 // 903,998 with an items loop's question asked once for JavaScriptCore (askOnce).
 // 904,086 with the scanner question asked after the inline check, and why.
-assert.ok(manifest.size <= 904086, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 904,935 with the generators' rare branches in functions of their own.
+assert.ok(manifest.size <= 904935, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
