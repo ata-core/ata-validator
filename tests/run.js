@@ -21,6 +21,7 @@ const FILES = [
   "tests/test_no_eval.js",
   "tests/test_csp_verdict_engine.js",
   "tests/test_small_twin.js",
+  "tests/test_late_add_schema.js",
   "tests/test_property_dependencies.js",
   "tests/test_v1_dialect.js",
   "tests/test_buffer_path_parity.js",
@@ -518,8 +519,8 @@ for (const file of FILES) {
   // A process that meets many schemas answers a small one's first calls on
   // the interpreted engine (lib/codegen-engine.js SmallTwin); the tests compare
   // the generated code with the interpreter, so they turn that off, except
-  // the test of the twin itself.
-  const env = file.endsWith("test_small_twin.js") ? process.env : { ...process.env, ATA_NO_SMALL_TWIN: "1" }
+  // the tests of the twin itself.
+  const env = /test_(?:small_twin|late_add_schema)\.js$/.test(file) ? process.env : { ...process.env, ATA_NO_SMALL_TWIN: "1" }
   const r = spawnSync(process.execPath, [file], { cwd: root, stdio: "inherit", env })
   if (r.status !== 0) failed.push(`${file} (${r.signal || "exit " + r.status})`)
 }
