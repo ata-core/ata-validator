@@ -35,3 +35,12 @@ const check = (label, head, pages, budget) => {
   console.log(`ok: ${label}, bytes gzipped: ${out.join(', ')}`)
 }
 check('the 2.0 browser entry', "import { Validator } from './index.v2.browser.mjs'", PAGES, { entry: 10107, 'login form': 11320, 'any schema': 19320 })
+// The keyword-table core, which nothing public reaches yet, on the same pages.
+check('the table core', "import { Validator } from './lib/core/table/index.mjs'", {
+  entry: PAGES.entry,
+  'login form': PAGES['login form'],
+  'any schema': ['pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'draft7', 'uniqueItems', 'patterns'].map((n) => `import { ${n} } from './lib/core/table/pieces/${n}.mjs'\n`).join('') + `import { formats } from './lib/features/formats.mjs'
+import { uri } from './lib/features/uri.mjs'
+Validator.use(pattern, deepEqual, more, unevaluated, dynamic, draft7, uniqueItems, patterns, formats, uri)
+globalThis.V = Validator`,
+}, { entry: 7699, 'login form': 8919, 'any schema': 19920 })

@@ -21,3 +21,4 @@ const check = (label, script) => {
 }
 const RUN = `e.isValid({ a: 'x' }); e.isValid({ b: 1 })`
 check('lib/core/web.mjs', `import { compile } from ${at('../lib/core/web.mjs')}; const e = compile(${SCHEMA}); ${RUN}`)
+check('lib/core/table', `import { compile } from ${at('../lib/core/table/engine.mjs')}; import { K } from ${at('../lib/core/table/table.mjs')}; const e = compile(${SCHEMA}, { K, pre: [] }); ${RUN}`)

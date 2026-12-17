@@ -364,6 +364,11 @@ async function entries () {
     if (!M.Validator) continue
     add(f, (s) => { let v; try { v = new M.Validator(s); v.isValidObject(null) } catch (e) { if (/^ata2:/.test(String(e && e.message))) return null; throw e } return { isValid: (d) => v.isValidObject(d), validate: (d) => v.validate(d).valid, standard: v['~standard'] ? (d) => !v['~standard'].validate(d).issues : undefined } })
   }
+  if (exists('lib/core/table/entry.mjs')) {
+    const { Validator } = await imp('lib/core/table/entry.mjs'); const { PIECE } = await imp('tests/_table_pieces.mjs')
+    Validator.use(...Object.values(PIECE))
+    add('lib/core/table', (s) => { let v; try { v = new Validator(s); v.isValidObject(null) } catch (e) { if (/^ata2:/.test(String(e && e.message))) return null; throw e } return { isValid: (d) => v.isValidObject(d), validate: (d) => v.validate(d).valid, standard: (d) => !v['~standard'].validate(d).issues } })
+  }
   const compat = require(path.join(ROOT, 'compat.js'))
   const Ajvish = compat.default || compat.Ajv || compat
   if (typeof Ajvish === 'function') add('compat', (s) => { const a = new Ajvish({ allErrors: false }); const f = a.compile(s); return { validate: (d) => f(d) } })

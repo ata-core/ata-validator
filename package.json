@@ -375,6 +375,7 @@
     "lib/",
     "!lib/plan-source.js",
     "!lib/core/engine.js",
+    "!lib/core/table/",
     "compat.js",
     "compat.mjs",
     "compat.d.ts",
