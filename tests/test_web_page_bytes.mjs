@@ -43,4 +43,4 @@ check('the table core', "import { Validator } from './lib/core/table/index.mjs'"
 import { uri } from './lib/features/uri.mjs'
 Validator.use(pattern, deepEqual, more, unevaluated, dynamic, draft7, uniqueItems, patterns, formats, uri)
 globalThis.V = Validator`,
-}, { entry: 7699, 'login form': 8919, 'any schema': 19920 })
+}, { entry: 7631, 'login form': 8860, 'any schema': 19854 })
