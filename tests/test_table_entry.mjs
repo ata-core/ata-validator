@@ -208,6 +208,8 @@ console.log(JSON.stringify(['idn-email', 'idn-hostname'].map((format) => { try {
     const want = [idna && piece !== 'formatIdnHostname' ? [true, false] : no('idn-email'), idna && piece !== 'formatIdnEmail' ? [false, true] : no('idn-hostname')]
     assert.deepStrictEqual(JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8' })), want, `${piece}, IDNA2008 ${idna ? 'loaded' : 'not loaded'}`)
   }
+  // The shipped features under those pieces ask nobody for IDNA2008 here, so they are not taken.
+  for (const n of ['formats', 'formatIdnEmail', 'formatIdnHostname']) assert.throws(() => Validator.use(load1(n)), TypeError, n)
   console.log('ok: an idn format is refused until IDNA2008 is loaded')
 }
 

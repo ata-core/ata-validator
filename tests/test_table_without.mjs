@@ -15,7 +15,7 @@
 import assert from 'node:assert'
 import { compile } from '../lib/core/table/engine.mjs'
 import { registered, Validator } from '../lib/core/table/index.mjs'
-import { ALL, registry } from './_table_pieces.mjs'
+import { ALL, OPTIONS, PIECE, registry } from './_table_pieces.mjs'
 import { attempt, clone, show, extraDocs, suiteCases, schemaStoreCases, schemaStoreDir } from './_web_corpus.mjs'
 
 const THREE = ['lax', 'branches', 'order']
@@ -94,4 +94,21 @@ if (dir) run('SchemaStore', schemaStoreCases(dir), false, (st) => st.schemas > 9
   const v = new Validator({ properties: { a: { $ref: '#/$defs/no' } } })
   for (const d of [{}, { a: 1 }, {}]) { assert.throws(() => v.validate(d), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no$/); assert.throws(() => v.isValidObject(d), /^Error: ata2: cannot resolve/) }
   console.log('ok: the entry registers none of the three, and refuses a reference that names nothing')
+}
+
+// The options and Standard Schema on an entry without the three: the verdicts
+// and the places they report are those with the three registered.
+{
+  Validator.use(...ALL.filter((n) => !THREE.includes(n)).map((n) => PIECE[n]), ...Object.values(OPTIONS))
+  const S = { type: 'object', properties: { b: { type: 'string', minLength: 3 }, a: { anyOf: [{ type: 'string' }, { type: 'object', required: ['k'] }] }, o: { oneOf: [{ type: 'number' }, { minimum: 1 }] }, m: { type: 'string', errorMessage: 'text' } }, required: ['b', 'z'], additionalProperties: false }
+  const OLD = { ...S, $schema: 'http://json-schema.org/draft-07/schema#', properties: { ...S.properties, t: { items: [{ type: 'number' }], additionalItems: false } } }
+  const docs = () => [{}, { b: 1, a: 1, o: 5, m: 2, q: 1 }, { a: {}, b: 'x', z: 1 }, { a: [], o: 'x', t: [1, 2] }, 5, { b: 'abc', a: 'x' }]
+  const answers = () => [S, OLD].flatMap((s) => [{}, { richErrors: false }, { verbose: true }, { abortEarly: true }, { coerceTypes: true }, { useDefaults: true, removeAdditional: true, verbose: true }].flatMap((o) => docs().map((d, i) => {
+    const v = new Validator(s, o); const r = v.validate(d); const std = v['~standard'].validate(docs()[i])
+    return [r.valid, v.isValidObject(docs()[i]), r.errors.map((e) => `${e.keyword} ${e.instancePath} ${e.schemaPath}`).sort(), std.issues && std.issues.map((x) => x.path.map((p) => p.key).join('/')).sort(), d]
+  })))
+  const without = answers(); Validator.use(...THREE.map((n) => PIECE[n])); const full = answers()
+  assert.deepStrictEqual(without, full)
+  assert.ok(new Set(full.map((x) => JSON.stringify(x))).size > 10)
+  console.log(`ok: the options report the same places without the three, ${full.length} answers`)
 }
