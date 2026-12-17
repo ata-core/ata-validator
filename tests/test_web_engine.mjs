@@ -19,6 +19,8 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { compile } from '../lib/core/web.mjs'
+import { compile as compileTable } from '../lib/core/table/engine.mjs'
+import { ALL, registry, named } from './_table_pieces.mjs'
 const require = createRequire(import.meta.url)
 const suite = require('./suite-loader.js')
 // IDNA2008 registered, as scripts/gate.js does for the files it loads by path:
@@ -36,6 +38,10 @@ const PIECES = { meta, checks, safe: require('../lib/safe-regex.js').compileSafe
 const refusal = (e) => (e && /^ata2:/.test(String(e.message)) ? String(e.message) : null)
 const entry = (schema, schemas) => { const v = new Validator(schema, { schemas, richErrors: false, useDefaults: false }); v.isValidObject(null); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) } }
 const engine = (schema, schemas, pieces = PIECES) => { const e = compile(schema, { ...pieces, schemas }); e.isValid(null); return e }
+// The keyword-table core (lib/core/table), every piece registered, held to the named cases below too. Its own run of the
+// suite is tests/test_table_core.mjs.
+const table = (schema, schemas, pieces) => { const e = compileTable(schema, { ...registry(ALL), ...pieces, schemas }); e.isValid(null); return e }
+const ENGINES = [['web', engine], ['table', table]]
 const attempt = (f) => { try { return { v: f() } } catch (e) { return { e } } }
 const show = (d) => { try { return String(JSON.stringify(d)).slice(0, 80) } catch { return String(typeof d) } }
 const clone = (d) => { try { return structuredClone(d) } catch { return d } }
@@ -79,9 +85,12 @@ if (suite.HAVE_SUITE) {
 
 // ---- named cases: the same answer as the entry
 const same = (label, schema, docs, schemas) => {
-  const a = attempt(() => entry(schema, schemas)); const b = attempt(() => engine(schema, schemas))
-  if (a.e || b.e) { assert.ok(a.e && b.e && a.e.constructor === b.e.constructor && refusal(a.e) === null === (refusal(b.e) === null), `${label}: entry ${a.e ? a.e.message : 'built'}, engine ${b.e ? b.e.message : 'built'}`); return }
-  for (const d of docs) assert.strictEqual(answer(b.v, d), answer(a.v, d), `${label} on ${show(d)}`)
+  const a = attempt(() => entry(schema, schemas))
+  for (const [which, make] of ENGINES) {
+  const b = attempt(() => make(schema, schemas))
+  if (a.e || b.e) { assert.ok(a.e && b.e && a.e.constructor === b.e.constructor && refusal(a.e) === null === (refusal(b.e) === null), `${label}, ${which}: entry ${a.e ? a.e.message : 'built'}, engine ${b.e ? b.e.message : 'built'}`); continue }
+  for (const d of docs) assert.strictEqual(answer(b.v, d), answer(a.v, d), `${label}, ${which}, on ${show(d)}`)
+  }
 }
 const deep = (n, leaf = 1) => { let d = leaf; for (let i = 0; i < n; i++) d = [d]; return d }
 const cyc = { name: 'x', subs: [] }; cyc.subs.push(cyc)
@@ -152,9 +161,11 @@ same('const and enum by contents', { properties: { a: { const: { a: 1, b: 2 } },
 // is not enumerable and what a prototype holds.
 {
   const S = { properties: { a: { const: { a: 1, b: 2 } }, e: { enum: [{ a: 1, c: 2 }, { a: 1, b: 2 }] } } }
-  const a = entry(S); const b = engine(S)
+  for (const [, make] of ENGINES) {
+  const a = entry(S); const b = make(S)
   for (const d of EQ_DOCS) for (const k of ['a', 'e']) { const doc = { [k]: d }; const raw = (v) => { const r = v.validate(doc); return JSON.stringify([r.valid, r.valid ? [] : r.errors, v.isValid(doc)]) }; assert.strictEqual(raw(b), raw(a), 'equality by contents, as handed over, on ' + show(d)) }
   assert.strictEqual(b.isValid({ a: Object.defineProperty({ a: 1, c: 2 }, 'b', { value: 2, enumerable: false }) }), false)
+  }
 }
 // The instance path is put together only for an error: names that need escaping, the empty name, names that look
 // like indexes, under each keyword that walks the document's own names, and the steps that add nothing.
@@ -198,14 +209,14 @@ console.log('ok: hostile schemas and documents answer as the entry does')
 
 // ---- a walk that threw leaves nothing behind: the next document is answered
 // as a new engine answers it.
-{
+for (const [which, make] of ENGINES) {
   let n = 0
   const S = { $defs: { t: { type: 'object', properties: { s: { format: 'flaky' }, t: { $ref: '#/$defs/t' } } } }, $ref: '#/$defs/t', $dynamicAnchor: 'x' }
-  const pieces = { ...PIECES, formats: { flaky: (v) => { if (n++ == 0) throw new Error('flaky'); return v == 'ok' } } }
+  const pieces = { ...(which === 'web' && PIECES), formats: { flaky: (v) => { if (n++ == 0) throw new Error('flaky'); return v == 'ok' } } }
   const doc = { t: { t: { s: 'no' } } }
-  const e = engine(S, undefined, pieces)
+  const e = make(S, undefined, pieces)
   assert.throws(() => e.isValid(doc), /flaky/)
-  const fresh = engine(S, undefined, pieces)
+  const fresh = make(S, undefined, pieces)
   for (const d of [doc, { t: doc }, { s: 'ok', t: doc }]) {
     assert.strictEqual(e.isValid(d), fresh.isValid(d), 'isValid after a throw on ' + show(d))
     assert.deepStrictEqual(e.validate(d), fresh.validate(d), 'validate after a throw on ' + show(d))
@@ -232,6 +243,18 @@ refused('uniqueItems with no duplicate search behind a $dynamicRef', { $dynamicR
 refused('errorMessage', { type: 'string', errorMessage: 'no' }, {}, 'errorMessage')
 refused('a registered meta-schema with $vocabulary', { $schema: 'https://x.test/meta' }, {}, 'vocabularies', { 'https://x.test/meta': { $vocabulary: {} } })
 refused('an unresolved reference under not', { not: { $ref: 'missing.json' } }, {}, 'cannot resolve $ref missing.json')
+// The table core, with every piece but the one withheld.
+const without = (label, schema, piece, schemas) => assert.throws(() => compileTable(schema, { ...registry(ALL.filter((n) => n !== piece)), schemas }), (e) => named(e.message) === piece, label)
+without('a pattern that backtracks behind two references', { items: { $ref: '#/$defs/a' }, $defs: { a: { anyOf: [{ $ref: '#/$defs/b' }] }, b: { pattern: '^(a+)+$' } } }, 'patterns')
+without('a patternProperties name that backtracks', { patternProperties: { '^(a|aa)+$': {} } }, 'patterns')
+without('uniqueItems behind a $dynamicRef', { $dynamicRef: '#n', $defs: { x: { $dynamicAnchor: 'n', uniqueItems: true } } }, 'uniqueItems')
+without('a format behind a reference, before any document', { properties: { a: { $ref: '#/$defs/e' } }, $defs: { e: { format: 'email' } } }, 'formats')
+without('a reference to a meta-schema', { $ref: 'https://json-schema.org/draft/2020-12/schema' }, 'metaschemas')
+assert.throws(() => table({ type: 'string', errorMessage: 'no' }), (e) => named(e.message) === 'errorMessages')
+assert.throws(() => table({ $schema: 'https://x.test/meta' }, { 'https://x.test/meta': { $vocabulary: {} } }), /^Error: ata2: vocabularies$/)
+assert.throws(() => table({ not: { $ref: 'missing.json' } }), /^Error: ata2: cannot resolve \$ref missing\.json$/)
+// A node nothing reaches is not read, so what it names is not asked for: the one refusal of the web engine the table core does not make.
+assert.strictEqual(compileTable({ $defs: { unused: { format: 'idn-email' } } }, registry([])).isValid(1), true)
 // A format the caller gives is the check, and nothing is refused.
 assert.strictEqual(compile({ format: 'idn-hostname' }, { formats: { 'idn-hostname': (s) => s === 'ok' } }).isValid('no'), false)
 assert.strictEqual(compile({ format: 'not-a-built-in' }, {}).isValid('anything'), true)

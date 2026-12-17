@@ -3,6 +3,7 @@
 // and a reference that waits for a document is refused by every method at the
 // first call, whether or not the document gets there.
 import assert from 'node:assert'
+import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import { Validator } from '../lib/core/table/entry.mjs'
 import { Validator as Today } from '../index.v2.browser.mjs'
@@ -27,6 +28,18 @@ const refused = (f, piece, label) => assert.throws(f, (e) => e.message.startsWit
   ]) refused(() => new Validator(schema), piece, JSON.stringify(schema))
   for (const [o, piece] of [[{ coerceTypes: true }, 'coerceTypes'], [{ removeAdditional: true }, 'removeAdditional'], [{ verbose: true }, 'verbose'], [{ richErrors: true }, 'richErrors'], [{ useDefaults: true }, 'defaults'], [{ assertFormat: false }, 'formatsOff'], [{ schemas: { 'http://x.test/a': {} } }, 'resources']]) refused(() => new Validator({}, o), piece, JSON.stringify(o))
   assert.throws(() => new Validator({}, { nope: 1 }), /^Error: ata2: option nope$/)
+  // Every option of the entry's own table is refused by a piece's name, or is one this class carries itself.
+  {
+    const src = fs.readFileSync(new URL('../lib/core/table/entry.mjs', import.meta.url), 'utf8')
+    const options = /const KNOWN = new Set\('([^']+)'/.exec(src)[1].split(' ')
+    const VALUE = { assertFormat: false, schemas: { 'http://x.test/a': {} }, formats: { even: (s) => s.length % 2 === 0 }, baseURI: 'http://x.test/b' }
+    const OWN = ['abortEarly', 'baseURI', 'formats']
+    for (const o of options) {
+      const make = () => new Validator({ format: 'even' }, { [o]: VALUE[o] ?? true })
+      if (!OWN.includes(o)) assert.throws(make, /^Error: ata2: .* needs 'ata-validator\/features\/\w+'$/, o)
+      else assert.strictEqual(make().isValidObject('abc'), o !== 'formats', o)
+    }
+  }
   refused(() => new Validator({}).addSchema({ $id: 'http://x.test/a' }), 'resources', 'addSchema')
   for (const s of [{ $ref: '#/$defs/no' }, { properties: { a: { $ref: '#/$defs/no' } } }]) assert.throws(() => new Validator(s), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no$/, 'no document can bring it: refused at once')
   for (const f of [null, {}, { name: 'x' }, { checks: {} }]) assert.throws(() => Validator.use(f), TypeError)
