@@ -579,8 +579,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // Object.prototype, and why the written ones keep it.
 // 547,044 bytes, the tarball made without the comments in its code
 // (scripts/pack-release.js), which is what is published from here on. The same
-// tree with its comments, as every figure above counts it, is 905,712.
-assert.ok(size <= 547044, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// tree with its comments, as every figure above counts it, is 905,712. The
+// ceiling leaves 556 bytes over the figure, measured on macOS arm64: the zlib of
+// another platform may write the same files as a few bytes more.
+assert.ok(size <= 547600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
