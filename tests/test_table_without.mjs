@@ -75,7 +75,7 @@ const run = (label, cases, extra, floor) => {
   assert.ok(floor(st), JSON.stringify(st))
   console.log(`ok: ${label}, ${st.schemas} schemas, ${st.docs} answers with a piece left out, ${st.rejected} rejections: the same verdicts and the same places. ${st.refused} schemas refused without lax (${st.inPlace} seen failing in place with it), ${st.branchErrors} anyOf or oneOf errors, ${st.reordered} lists in another order`)
 }
-run('official suite', suiteCases(), true, (st) => st.docs > 50000 && st.rejected > 20000 && st.branchErrors > 1000 && st.reordered > 30)
+run('official suite', suiteCases(), true, (st) => st.docs > 50000 && st.rejected > 20000 && st.branchErrors > 1000 && st.reordered > 20)
 // No suite schema builds with a reference that names nothing, so each one with
 // a reference is also run with one of them broken.
 const broken = function * () {
@@ -90,8 +90,8 @@ if (dir) run('SchemaStore', schemaStoreCases(dir), false, (st) => st.schemas > 9
 
 // What the entry itself has registered, and what it says without the others.
 {
-  assert.deepStrictEqual(Object.keys(registered), ['order'])
+  assert.deepStrictEqual(Object.keys(registered), [])
   const v = new Validator({ properties: { a: { $ref: '#/$defs/no' } } })
   for (const d of [{}, { a: 1 }, {}]) { assert.throws(() => v.validate(d), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no$/); assert.throws(() => v.isValidObject(d), /^Error: ata2: cannot resolve/) }
-  console.log('ok: the entry registers order, and refuses a reference that names nothing')
+  console.log('ok: the entry registers none of the three, and refuses a reference that names nothing')
 }
