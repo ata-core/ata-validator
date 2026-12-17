@@ -180,10 +180,6 @@ function bothEngines (schema, cases, label) {
     // Value expression to the property its prototype test reads first; set
     // and restored by withPlain beside plainOf.
     'firstKeyOf',
-    // The questions written inside the outermost items loop being generated,
-    // by line; set and cleared around that loop (askOnce). It decides where a
-    // question is asked, never whether a check is written.
-    'loopAsks',
     // The removeAdditional node set, fixed for the whole compile.
     'removeNodes',
     // The combined generator's subtree guards: how much verdict source they

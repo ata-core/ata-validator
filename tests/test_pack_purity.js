@@ -577,10 +577,11 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 904,979 with the error generators' map of required names without a prototype.
 // 905,679 with the in-process forms that leave out the question about a closed
 // Object.prototype, and why the written ones keep it.
-// 547,044 bytes, the tarball made without the comments in its code
+// The question of an items loop is asked per item again; askOnce is gone.
+// 546,696 bytes, the tarball made without the comments in its code
 // (scripts/pack-release.js), which is what is published from here on. The same
-// tree with its comments, as every figure above counts it, is 905,712. The
-// ceiling leaves 556 bytes over the figure, measured on macOS arm64: the zlib of
+// tree with its comments, as every figure above counts it, is 905,040. The
+// ceiling leaves 904 bytes over the figure, measured on macOS arm64: the zlib of
 // another platform may write the same files as a few bytes more.
 assert.ok(size <= 547600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 

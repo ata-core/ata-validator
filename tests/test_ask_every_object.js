@@ -1,11 +1,12 @@
 'use strict'
 
-// Verdicts generated for JavaScriptCore ask Object.prototype for the required names of an
-// array's items once, before the loop, and read the answer for each item
-// (lib/js-compiler.js askOnce). Held here to the interpreted engine with
+// Whether Object.prototype has a required name is asked where the name is
+// checked, for every object, and no answer is kept: a getter of one item or of
+// one part can give Object.prototype the name a later one lacks. Held here to
+// the interpreted engine for the three targets code is generated for, with
 // Object.prototype clean, carrying a required name from before the validator
-// was built, and given one between two calls, for items of every kind an
-// object can be.
+// was built, given one between two calls and given one during a call, for
+// items of every kind an object can be.
 const assert = require('assert')
 const { execFileSync } = require('child_process')
 // Again in a process whose Object.prototype is frozen from the start: the
@@ -17,7 +18,6 @@ const { toStandaloneModule } = require('../lib/aot')
 const { setTargetEngine, targetEngine } = require('../lib/js-compiler.js')
 
 const HOST = targetEngine()
-const text = (s) => { const t = toStandaloneModule(new Validator(s), { format: 'cjs' }); return t.slice(t.indexOf('const _fn'), t.indexOf('const _mkErr')) }
 
 const item = { type: 'object', properties: { a1: { type: 'number' }, b1: { type: 'string' } }, required: ['a1', 'b1'] }
 const schemas = {
@@ -83,19 +83,37 @@ for (const engine of ['jsc', 'jsc-aot', 'v8']) {
   }
 }
 
-// The names of an item are asked for once, outside the outermost loop, and
-// not at all for an empty array.
-setTargetEngine('jsc')
-const verdict = text(schemas.nested)
-for (const line of verdict.split('\n')) {
-  const at = line.indexOf('for(let _j')
-  if (at !== -1 && line.includes(' in _OP')) assert.ok(line.lastIndexOf(' in _OP') < at, 'asked before the loop opens')
+// A getter that gives Object.prototype a required name while the document is
+// read: what comes after it and lacks the name is still refused.
+if (!FROZEN) {
+  const three = { type: 'object', properties: { a1: { type: 'number' }, b1: { type: 'number' }, c1: { type: 'number' } }, required: ['a1', 'b1', 'c1'] }
+  const during = {
+    items: [{ type: 'array', items: three }, (x, y) => [x, y]],
+    rows: [{ type: 'object', properties: { rows: { type: 'array', items: three } }, required: ['rows'] }, (x, y) => ({ rows: [x, y] })],
+    nested: [{ type: 'array', items: { type: 'array', items: three } }, (x, y) => [[x], [y]]],
+    parts: [{ type: 'object', properties: { p: three, q: three }, required: ['p', 'q'] }, (x, y) => ({ p: x, q: y })],
+    refs: [{ $defs: { t: three }, type: 'object', properties: { p: { $ref: '#/$defs/t' }, q: { $ref: '#/$defs/t' } }, required: ['p', 'q'] }, (x, y) => ({ p: x, q: y })],
+    map: [{ type: 'object', additionalProperties: three }, (x, y) => ({ p: x, q: y })],
+    tree: [{ $defs: { n: { ...three, properties: { ...three.properties, kids: { type: 'array', items: { $ref: '#/$defs/n' } } } } }, $ref: '#/$defs/n' }, (x, y) => ({ a1: 1, b1: 2, c1: 3, kids: [x, y] })],
+  }
+  const whole = () => ({ a1: 1, b1: 2, c1: 3 })
+  const giving = () => Object.defineProperty({ a1: 1, c1: 3 }, 'b1', { enumerable: true, configurable: true, get () { put('c1', 9); return 2 } })
+  const given = (check) => { try { return check() } finally { delete Object.prototype.c1 } }
+  for (const engine of ['jsc', 'jsc-aot', 'v8']) {
+    setTargetEngine(engine)
+    for (const [name, [s, doc]] of Object.entries(during)) {
+      const v = new Validator(s); const full = new Validator(s); const mod = load(new Validator(s)); const ref = new Validator(s, { engine: 'interpreter' })
+      const paths = { isValidObject: (d) => v.isValidObject(d), validate: (d) => full.validate(d).valid, 'the written module': (d) => mod.isValid(d), 'the interpreter': (d) => ref.validate(d).valid }
+      for (const [path, check] of Object.entries(paths)) {
+        for (let k = 0; k < 100; k++) assert.strictEqual(check(doc(whole(), whole())), true, `${engine}, ${name}: ${path} of a whole document`)
+        assert.strictEqual(given(() => check(doc(giving(), whole()))), true, `${engine}, ${name}: ${path} with the getter and nothing missing`)
+        assert.strictEqual(given(() => check(doc(giving(), { a1: 1, b1: 2 }))), false, `${engine}, ${name}: ${path} of an object without c1, given to Object.prototype during the call`)
+        n += 102
+      }
+    }
+  }
 }
-assert.strictEqual(verdict.split('"a1" in _OP').length - 1, 2, 'one question for each of the two outermost loops')
-assert.ok(/const _q\d+=_r\d+\.length<=0\|\|!\(/.test(verdict), 'nothing is asked for an empty array')
-// V8 folds the question where it stands, so its text has no such local.
-setTargetEngine('v8')
-assert.ok(!/const _q\d+=/.test(text(schemas.nested)), 'the form for V8 asks in the loop')
+
 setTargetEngine(HOST)
 if (!FROZEN) process.stdout.write(execFileSync(process.execPath, [__filename, '--frozen-prototype'], { encoding: 'utf8' }))
-console.log(`ok${FROZEN ? ', frozen' : ''}: the names of an array's items are asked for once a loop, with the interpreter's answers on ${n} checks`)
+console.log(`ok${FROZEN ? ', frozen' : ''}: a required name is asked for at every object, with the interpreter's answers on ${n} checks`)
