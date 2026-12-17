@@ -575,7 +575,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 904,086 with the scanner question asked after the inline check, and why.
 // 904,935 with the generators' rare branches in functions of their own.
 // 904,979 with the error generators' map of required names without a prototype.
-assert.ok(manifest.size <= 904979, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 905,679 with the in-process forms that leave out the question about a closed
+// Object.prototype, and why the written ones keep it.
+assert.ok(manifest.size <= 905679, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

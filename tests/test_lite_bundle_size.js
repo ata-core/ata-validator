@@ -383,7 +383,9 @@ const esbuild = require('esbuild')
 // for the duplicate pair an error reports (_uqnp).
 // 65185 (65184 measured) on the rc.2 candidate: the same branches merged.
 // 65331 (65330 measured) with the url format check.
-const BUDGET = 65331
+// 65339 (65339 measured): the error path's compiles say that their functions
+// stay in the process (closedFor in lib/js-compiler.js).
+const BUDGET = 65339
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

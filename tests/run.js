@@ -430,6 +430,7 @@ const FILES = [
   "tests/test_unevaluated_branches.js",
   "tests/test_validator_own_registry.js",
   "tests/test_frozen_prototype_clone.js",
+  "tests/test_closed_prototype_forms.js",
   "tests/test_aot_error_shape.js",
   "tests/test_defaults_own_keys.js",
   "tests/test_defaults_undefined.js",

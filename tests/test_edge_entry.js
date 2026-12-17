@@ -342,7 +342,9 @@ const root = path.resolve(__dirname, '..');
     // 68280 (68279 measured) on the rc.2 candidate: the ownership tiers, the
     // scanner and table changes and the shared scanners together.
     // 68408 (68407 measured) with the url format.
-    assert.ok(size < 68408, `the Workers bundle is ${size} bytes gzipped, over 68408`);
+    // 68413 (68412 measured): the error path's compiles say that their
+    // functions stay in the process (closedFor in lib/js-compiler.js).
+    assert.ok(size < 68413, `the Workers bundle is ${size} bytes gzipped, over 68413`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');
