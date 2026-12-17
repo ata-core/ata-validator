@@ -5,11 +5,13 @@
 // piece is refused in the constructor.
 import assert from 'node:assert'
 import fs from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { Validator } from '../lib/core/table/entry.mjs'
 import { Validator as Today } from '../index.v2.browser.mjs'
-import { PIECE } from './_table_pieces.mjs'
+import { PIECE, OPTIONS } from './_table_pieces.mjs'
 const require = createRequire(import.meta.url)
+const load1 = (n) => Object.values(require(`../lib/features/${n}.js`))[0]
 const refused = (f, piece, label) => assert.throws(f, (e) => e.message.startsWith('ata2: ') && e.message.endsWith(` needs 'ata-validator/features/${piece}'`), label)
 
 // Every method that answers for a document.
@@ -39,7 +41,7 @@ const refusedAtCalls = (schema, piece) => {
   ]) refusedAtCalls(schema, piece)
   // Text that is no JSON is no document: it is answered as invalid, as by the entry that ships, and the engine is not asked.
   for (const V of [Today, Validator]) { const v = new V({ format: 'email' }); assert.deepStrictEqual([v.isValidJSON('{'), v.validateJSON('{').valid, v.validateJSON('{').errors[0].keyword], [false, false, '__parse__']) }
-  for (const [o, piece] of [[{ coerceTypes: true }, 'coerceTypes'], [{ removeAdditional: true }, 'removeAdditional'], [{ verbose: true }, 'verbose'], [{ richErrors: true }, 'richErrors'], [{ useDefaults: true }, 'defaults'], [{ assertFormat: false }, 'formatsOff'], [{ schemas: { 'http://x.test/a': {} } }, 'resources']]) refused(() => new Validator({}, o), piece, JSON.stringify(o))
+  for (const [o, piece] of [[{ coerceTypes: true }, 'coerceTypes'], [{ removeAdditional: true }, 'removeAdditional'], [{ verbose: true }, 'verbose'], [{ richErrors: true }, 'richErrors'], [{ useDefaults: true }, 'defaults'], [{ assertFormat: false }, 'formatsOff'], [{ schemas: { 'http://x.test/a': {} } }, 'resources'], [{ baseURI: 'http://x.test/b' }, 'resources'], [{ abortEarly: true }, 'abortEarly']]) refused(() => new Validator({}, o), piece, JSON.stringify(o))
   assert.throws(() => new Validator({}, { nope: 1 }), /^Error: ata2: option nope$/)
   // One the caller's object does not list, inherited or not enumerable, is refused by the first call, and so is it by the entry that ships.
   for (const how of [(o) => Object.create(o), (o) => Object.defineProperties({}, Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }])))]) for (const o of [{ coerceTypes: true }, { removeAdditional: true }, { useDefaults: true }, { assertFormat: false }]) {
@@ -53,7 +55,7 @@ const refusedAtCalls = (schema, piece) => {
     const options = [.../const OPT = \{ __proto__: null, ([^}]+)\}/.exec(src)[1].matchAll(/(\w+):/g)].map((m) => m[1])
     const VALUE = { assertFormat: false, schemas: { 'http://x.test/a': {} }, formats: { even: (s) => s.length % 2 === 0 }, baseURI: 'http://x.test/b' }
     assert.strictEqual(options.length, 10)
-    const OWN = ['abortEarly', 'baseURI', 'formats']
+    const OWN = ['formats']
     for (const o of options) {
       const make = () => new Validator({ format: 'even' }, { [o]: VALUE[o] ?? true })
       if (!OWN.includes(o)) assert.throws(make, /^Error: ata2: .* needs 'ata-validator\/features\/\w+'$/, o)
@@ -146,21 +148,77 @@ Validator.use(PIECE.lax)
   console.log('ok: with lax registered it fails in place, as the entry that ships does')
 }
 
-// ---- the option features that ship, on this class
+// ---- every option, alone and together, on this class and on the entry that ships
 {
-  const f = (n) => require(`../lib/features/${n}.js`)[n]
-  const names = ['defaults', 'coerceTypes', 'removeAdditional', 'richErrors', 'verbose', 'errorMessages', 'formatsOff', 'draft7']
-  const load = (n) => Object.values(require(`../lib/features/${n}.js`))[0]
-  const old = names.map(load)
-  Today.use(...old, f('formats'))
-  Validator.use(...Object.values(PIECE), ...old.filter((x) => x.name !== 'draft7'))
+  const names = ['defaults', 'coerceTypes', 'removeAdditional', 'richErrors', 'verbose', 'errorMessages', 'formatsOff', 'draft7', 'patterns', 'metaschemas', 'formats', 'uniqueItems', 'uri']
+  Today.use(...names.map(load1))
+  Validator.use(...Object.values(PIECE), ...Object.values(OPTIONS), load1('formatsOff'))
   const S = { type: 'object', properties: { n: { type: 'integer', default: 3 }, s: { type: 'string', format: 'email' }, m: { type: 'string', minLength: 2, errorMessage: 'two or more' } }, patternProperties: { '^x': { type: 'number' } }, additionalProperties: false, required: ['n'] }
-  const docs = () => [{}, { n: '4' }, { n: 'x' }, { s: 'q' }, { m: 'a' }, { xa: '1', y: 2 }, { y: 1 }, 5, { n: 1.5, m: 1, s: 1 }]
-  let n = 0
-  for (const o of [{}, { useDefaults: true }, { coerceTypes: true }, { removeAdditional: true }, { richErrors: true }, { verbose: true }, { assertFormat: false }, { abortEarly: true }, { baseURI: 'http://x.test/b' }, { useDefaults: true, coerceTypes: true, removeAdditional: true, richErrors: true, verbose: true }]) {
-    const a = new Today(S, o); const b = new Validator(S, o)
-    const x = docs(); const y = docs()
-    for (let i = 0; i < x.length; i++) { n++; const p = a.validate(x[i]); const q = b.validate(y[i]); assert.deepStrictEqual(JSON.parse(JSON.stringify([q.valid, q.errors, y[i]])), JSON.parse(JSON.stringify([p.valid, p.errors, x[i]])), `${JSON.stringify(o)} on ${JSON.stringify(docs()[i])}`) }
+  const D7 = 'http://json-schema.org/draft-07/schema#'; const D4 = 'http://json-schema.org/draft-04/schema#'
+  const SCHEMAS = {
+    plain: S,
+    'a key on the linear engine': { ...S, patternProperties: { '^(x+)+$': { type: 'number', default: 1 } } },
+    'draft-07': { ...S, $schema: D7, properties: { ...S.properties, l: { items: [{ type: 'integer', default: 1 }], additionalItems: false } }, dependencies: { s: ['m'] } },
+    'draft-04': { ...S, $schema: D4, id: 'http://x.test/r', properties: { ...S.properties, n: { type: 'integer', default: 3, minimum: 3, exclusiveMinimum: true } } },
+    '2019-09': { ...S, $schema: 'https://json-schema.org/draft/2019-09/schema', properties: { ...S.properties, l: { items: [{ type: 'integer' }], additionalItems: false } } },
+    nullable: { ...S, properties: { ...S.properties, n: { type: 'integer', nullable: true, default: 3 } } },
+    'a document': { ...S, properties: { ...S.properties, d: { $ref: 'http://x.test/d' }, l: { $ref: 'rel' } } },
   }
-  console.log(`ok: the option features answer ${n} documents as on the entry that ships`)
+  const DOCS = { 'http://x.test/d': { $id: 'http://x.test/d', type: 'object', properties: { k: { type: 'integer', default: 1 }, e: { format: 'email' } }, additionalProperties: false } }
+  const ADDED = { $id: 'http://x.test/rel', items: { type: 'integer' } }
+  const docs = () => [{}, { n: '4' }, { n: 'x' }, { n: null }, { n: 3 }, { n: 1, s: 'q' }, { n: 4, s: 'a@b.co', m: 'ab' }, { m: 'a' }, { xa: '1', y: 2 }, { xx: '1', x: 'q' }, { y: 1 }, 5, '5', { n: 1.5, m: 1, s: 1 }, { n: 4, l: ['1', 2] }, { n: 4, l: [1] }, { n: 4, d: { k: '1', z: 1, e: 'q' } }, { n: 4, d: {} }]
+  const ONE = { useDefaults: true, coerceTypes: true, removeAdditional: true, richErrors: true, verbose: true, assertFormat: false, abortEarly: true, baseURI: 'http://x.test/b' }
+  const keys = Object.keys(ONE); let n = 0; const seen = new Set()
+  for (const [label, schema] of Object.entries(SCHEMAS)) for (let bits = 0; bits < 1 << keys.length; bits++) {
+    const o = Object.fromEntries(keys.filter((_, i) => bits >> i & 1).map((k) => [k, ONE[k]]))
+    if (label === 'a document') o.schemas = DOCS
+    const make = (V) => { const v = new V(schema, { ...o }); if (label === 'a document') v.addSchema(ADDED); return v }
+    const a = make(Today); const b = make(Validator); const x = docs(); const y = docs()
+    for (let i = 0; i < x.length; i++) {
+      const say = `${label}, ${JSON.stringify(o)} on ${JSON.stringify(docs()[i])}`
+      const p = a.validate(x[i]); const q = b.validate(y[i]); n++
+      const P = JSON.stringify([p.valid, p.errors, x[i]]); seen.add(P)
+      assert.strictEqual(JSON.stringify([q.valid, q.errors, y[i]]), P, say)
+      const z = docs()[i]; const w = docs()[i]
+      assert.strictEqual(b.isValidObject(z), a.isValidObject(w), say); assert.deepStrictEqual(z, w, say)
+    }
+  }
+  assert.ok(seen.size > 300, `${seen.size} different answers`)
+  console.log(`ok: every set of ${keys.length} options answers ${n} documents as on the entry that ships, ${seen.size} different answers, in six spellings and with documents`)
+}
+
+// ---- a shipped feature that changes the document, without the step the
+// pieces share, is not passed over: the first call throws
+{
+  const src = `import { Validator } from ${JSON.stringify(new URL('../lib/core/table/index.mjs', import.meta.url).href)}
+import f from ${JSON.stringify(new URL('../lib/features/coerceTypes.js', import.meta.url).href)}
+Validator.use(f.coerceTypes); let r; try { r = new Validator({ type: 'number' }, { coerceTypes: true }).validate('1') } catch (e) { r = 'threw' } console.log(r)`
+  assert.strictEqual(execFileSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8' }).trim(), 'threw')
+}
+
+// ---- idn-hostname and idn-email: checks only where IDNA2008 is
+{
+  const at = (p) => JSON.stringify(new URL(p, import.meta.url).href)
+  for (const piece of ['formats', 'formatIdnEmail', 'formatIdnHostname']) for (const idna of [false, true]) {
+    const src = `${idna ? `import ${at('../idna.mjs')}\n` : ''}import { Validator } from ${at('../lib/core/table/index.mjs')}
+import { ${piece} as f } from ${at(`../lib/core/table/pieces/${piece}.mjs`)}
+Validator.use(f)
+console.log(JSON.stringify(['idn-email', 'idn-hostname'].map((format) => { try { const v = new Validator({ format }); return [v.isValidObject('a@b.co'), v.isValidObject('b.co')] } catch (e) { return e.message } })))`
+    const no = (f) => `ata2: format ${f} needs 'ata-validator/features/formats'`
+    const want = [idna && piece !== 'formatIdnHostname' ? [true, false] : no('idn-email'), idna && piece !== 'formatIdnEmail' ? [false, true] : no('idn-hostname')]
+    assert.deepStrictEqual(JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8' })), want, `${piece}, IDNA2008 ${idna ? 'loaded' : 'not loaded'}`)
+  }
+  console.log('ok: an idn format is refused until IDNA2008 is loaded')
+}
+
+// ---- codegen: a hot validator goes over to generated code, with the same answers
+{
+  Validator.use(load1('codegen'))
+  const v = new Validator({ type: 'object', properties: { n: { type: 'integer' } }, required: ['n'] }, { coerceTypes: true })
+  const w = new Today({ type: 'object', properties: { n: { type: 'integer' } }, required: ['n'] }, { coerceTypes: true })
+  const before = v.isValidObject({ n: 1 }) && v._engine
+  assert.strictEqual(await v._tierUp(), true)
+  assert.notStrictEqual(v._engine, before)
+  for (const d of [() => ({ n: 1 }), () => ({ n: '1' }), () => ({ n: 'x' }), () => ({}), () => 1]) { const x = d(); const y = d(); assert.strictEqual(JSON.stringify([v.validate(x).valid, v.validate(x).errors, x]), JSON.stringify([w.validate(y).valid, w.validate(y).errors, y])); assert.strictEqual(v.isValidObject(d()), w.isValidObject(d())) }
+  console.log('ok: the codegen feature takes a hot validator over, with the same answers')
 }

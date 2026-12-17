@@ -15,11 +15,22 @@ import { metaschemas } from '../lib/core/table/pieces/metaschemas.mjs'
 import { order } from '../lib/core/table/pieces/order.mjs'
 import { branches } from '../lib/core/table/pieces/branches.mjs'
 import { lax } from '../lib/core/table/pieces/lax.mjs'
+import '../idna.mjs'
+import { formats } from '../lib/core/table/pieces/formats.mjs'
+import { abortEarly } from '../lib/core/table/pieces/abortEarly.mjs'
+import { defaults } from '../lib/core/table/pieces/defaults.mjs'
+import { coerceTypes } from '../lib/core/table/pieces/coerceTypes.mjs'
+import { removeAdditional } from '../lib/core/table/pieces/removeAdditional.mjs'
+import { richErrors } from '../lib/core/table/pieces/richErrors.mjs'
+import { verbose } from '../lib/core/table/pieces/verbose.mjs'
+import { errorMessages } from '../lib/core/table/pieces/errorMessages.mjs'
 const require = createRequire(import.meta.url)
 // IDNA2008 registered, so that idn-hostname and idn-email are checks.
 require('../idna.js')
-const { formats } = require('../lib/features/formats.js'); const { uri } = require('../lib/features/uri.js')
+const { uri } = require('../lib/features/uri.js')
 export const PIECE = { pattern, patterns, deepEqual, uniqueItems, unevaluated, more, draft7, resources, dynamic, metaschemas, formats, uri, order, branches, lax }
+// The pieces the class reads, not the engine: an option each, and the messages.
+export const OPTIONS = { abortEarly, defaults, coerceTypes, removeAdditional, richErrors, verbose, errorMessages }
 export const ALL = Object.keys(PIECE)
 // The pieces that carry the resources piece.
 export const CARRIES = { dynamic: ['resources'], metaschemas: ['resources'] }
