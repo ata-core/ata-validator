@@ -208,6 +208,23 @@ jobs:
       - name: Install dependencies
         run: npm install --ignore-scripts --omit=optional --no-audit --no-fund
 
+      # The tarball of the core: the files npm packs, without the comments in
+      # the code (scripts/pack-release.js). It is made and checked before
+      # anything is published, so a failure here leaves nothing half released.
+      # release-assets.yml makes the same file with the same npm for the
+      # GitHub release.
+      - name: Check the package
+        run: npm run publish:check
+
+      - name: Pack
+        run: npm run pack:release
+
+      - name: Check the tarball
+        run: |
+          FILE=release/ata-validator-$(node -p "require('./package.json').version").tgz
+          node tests/test_pack_purity.js "$FILE"
+          node tests/test_packed_package.js "$FILE"
+
       - name: Download native packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -287,4 +304,6 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           case "$VERSION" in *-*) TAG=next ;; *) TAG=latest ;; esac
-          npm publish --tag "$TAG"
+          # The tarball checked above. npm runs no script for a tarball; a
+          # publish of the checkout is refused by prepublishOnly.
+          npm publish "./release/ata-validator-$VERSION.tgz" --tag "$TAG"

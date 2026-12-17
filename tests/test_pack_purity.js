@@ -1,22 +1,22 @@
 'use strict';
 
 // The core tarball must be pure JS: no binaries, no vendored C++ deps, no
-// build system, no install script. Runs `npm pack --dry-run --json` and
-// inspects the manifest. Sibling of the browser-imports guard.
+// build system, no install script. Reads the tarball that is published, the
+// one scripts/pack-release.js makes: the file named on the command line, as the
+// publish job does, or one made here. Sibling of the browser-imports guard.
 
 const assert = require('node:assert');
-const { execSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { packRelease, unpack, filesOf } = require('../scripts/pack-release');
 
 const root = path.join(__dirname, '..');
-// execSync (shell) rather than execFileSync: on Windows npm is npm.cmd,
-// which cannot be spawned directly. The command is a static string.
-const out = execSync('npm pack --dry-run --json', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-// npm <=11 prints an array of manifests, npm 12 an object keyed by package name
-const parsed = JSON.parse(out);
-const manifest = Array.isArray(parsed) ? parsed[0] : parsed[Object.keys(parsed)[0]];
-assert.ok(manifest && manifest.files, `unrecognized npm pack --json output: ${out.slice(0, 200)}`);
-const files = manifest.files.map((f) => f.path);
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-purity-'));
+process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
+const tarball = process.argv[2] || packRelease(tmp).file;
+const files = filesOf(unpack(tarball, path.join(tmp, 'unpacked')));
+const size = fs.statSync(tarball).size;
 
 const forbidden = [
   /\.node$/, /^prebuilds\//, /^deps\//, /^src\//, /^include\//, /^binding\//,
@@ -577,14 +577,16 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 904,979 with the error generators' map of required names without a prototype.
 // 905,679 with the in-process forms that leave out the question about a closed
 // Object.prototype, and why the written ones keep it.
-assert.ok(manifest.size <= 905679, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 547,044 bytes, the tarball made without the comments in its code
+// (scripts/pack-release.js), which is what is published from here on. The same
+// tree with its comments, as every figure above counts it, is 905,712.
+assert.ok(size <= 547044, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
 {
-  const fs = require('node:fs');
   const untyped = fs.readdirSync(path.join(root, 'lib/features')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).filter((n) => !files.includes(`features/${n}.d.ts`));
   assert.deepStrictEqual(untyped, [], `features without a .d.ts in the pack: ${untyped.join(', ')}`);
 }
 
-console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
+console.log(`ok: core tarball is pure JS (${files.length} files, ${size} bytes packed)`);

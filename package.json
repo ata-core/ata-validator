@@ -288,7 +288,9 @@
     "./lib/defaults-safety.js": false
   },
   "scripts": {
-    "prepublishOnly": "node tests/test_pack_purity.js && ATA_ALLOW_DOC_PLACEHOLDERS=1 node scripts/check-doc-coverage.js && node tests/test_error_codes_lock.js && node tests/test_safe_regex_embed.js && node tests/test_version_sync.js",
+    "prepublishOnly": "node scripts/refuse-publish.js",
+    "publish:check": "ATA_ALLOW_DOC_PLACEHOLDERS=1 node scripts/check-doc-coverage.js && node tests/test_error_codes_lock.js && node tests/test_safe_regex_embed.js && node tests/test_version_sync.js",
+    "pack:release": "node scripts/pack-release.js --out release",
     "release:check": "node tests/test_pack_purity.js && node scripts/check-doc-coverage.js && node tests/test_error_codes_lock.js && node tests/test_safe_regex_embed.js && node tests/test_version_sync.js && node tests/test_1x_fixes_ledger.js",
     "build": "cmake-js build --target ata",
     "rebuild": "cmake-js rebuild --target ata",
@@ -440,6 +442,7 @@
   "devDependencies": {
     "@sinclair/typebox": "^0.34.52",
     "@types/node": "^26.6.5",
+    "acorn": "8.17.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "cmake-js": "^8.0.0",

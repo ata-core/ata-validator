@@ -1,0 +1,232 @@
+'use strict';
+
+// Makes the tarball that is published: what `npm pack` packs, with the
+// comments of every .js, .mjs and .cjs file deleted and nothing else changed.
+//
+//   node scripts/pack-release.js --out <dir>     writes <dir>/<name>-<version>.tgz
+//
+// The publish job (.github/workflows/prebuild.yml) and the release assets
+// (.github/workflows/release-assets.yml) both take the file from here. The
+// working tree is only read: the files are packed, unpacked in a temporary
+// directory, changed there and packed again.
+//
+// A comment goes by the position a parser (acorn) gives it. What a tool reads
+// out of a comment stays: bundler annotations, legal comments, source map
+// links, type directives and a #! line. A comment that had a line to itself
+// takes the line with it.
+//
+// The file that was written is then unpacked and held against the first pack.
+// Any of these stops the run, and no tarball is left in <dir>:
+//   - a code file that does not parse;
+//   - a token whose type, text or preceding line break differs, template text
+//     included (the line break before a file's first token is not compared: a
+//     leading comment had its own lines);
+//   - a comment that should stay and did not, or stands elsewhere;
+//   - another list of files, another mode, or another byte in a file that is
+//     not code (package.json, declarations, README, LICENSE);
+//   - a file package.json names that is not in the tarball.
+
+const { execSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const CODE = /\.(?:js|mjs|cjs)$/;
+// ECMAScript's line terminators: LF, CR, U+2028, U+2029.
+const LINE = new RegExp('[' + String.fromCharCode(10, 13, 0x2028, 0x2029) + ']');
+
+// Comments a tool reads. Each is recognized at the comment's start, where the
+// tools look for it, except the legal tags, which bundlers accept anywhere.
+const KEEP = [
+  /^\s*[@#]__\w+__/, // @__PURE__, #__PURE__, @__NO_SIDE_EFFECTS__
+  /^\s*(?:@vite-ignore\b|webpack[A-Z]\w*\s*:|turbopack[A-Z]\w*\s*:)/,
+  /^\s*[@#]\s*source(?:Mapping)?URL=/,
+  /^\s*@ts-/, /^\/\s*<(?:reference|amd-)/,
+  /^!/, /@(?:license|preserve|copyright)\b/i,
+];
+
+function read(text, name) {
+  const module = name.endsWith('.mjs');
+  const tokens = [];
+  const comments = [];
+  require('acorn').parse(text, {
+    ecmaVersion: 'latest',
+    sourceType: module ? 'module' : 'script',
+    allowReturnOutsideFunction: !module,
+    allowHashBang: true,
+    onToken: tokens,
+    onComment: (block, value, start, end) => comments.push({
+      start, end, text: text.slice(start, end),
+      keep: (start === 0 && text.startsWith('#!')) || KEEP.some((re) => re.test(value)),
+    }),
+  });
+  return { tokens, comments };
+}
+
+// The text without its comments.
+function withoutComments(text, name) {
+  const blank = (i) => text[i] === ' ' || text[i] === '\t';
+  const breaks = (i) => i >= text.length || LINE.test(text[i]);
+  let out = '';
+  let at = 0;
+  for (const c of read(text, name).comments) {
+    if (c.keep) continue;
+    let from = c.start;
+    while (from > at && blank(from - 1)) from--;
+    let to = c.end;
+    while (blank(to)) to++;
+    const opens = from === 0 || LINE.test(text[from - 1]);
+    out += text.slice(at, from);
+    if (opens && breaks(to)) {
+      at = Math.min(to + (text[to] === '\r' && text[to + 1] === '\n' ? 2 : 1), text.length);
+    } else if (breaks(to)) {
+      at = to;
+    } else {
+      // Code follows on the line: its indentation, or what separates it from
+      // the code before, which is a line break where the comment held one.
+      out += opens ? text.slice(from, c.start) : LINE.test(c.text) ? '\n' : ' ';
+      at = to;
+    }
+  }
+  return out + text.slice(at);
+}
+
+// null when the two texts differ in comments that may go and in nothing else,
+// otherwise what differs first.
+function difference(before, after, name) {
+  let a, b;
+  try { a = read(before, name); } catch (e) { return `does not parse as packed: ${e.message}`; }
+  try { b = read(after, name); } catch (e) { return `does not parse without its comments: ${e.message}`; }
+  const list = (text, tokens) => tokens.map((t, i) => ({
+    at: t.start,
+    key: `${t.type.label} ${text.slice(t.start, t.end)}`,
+    newLine: i > 0 && LINE.test(text.slice(tokens[i - 1].end, t.start)),
+  }));
+  const x = list(before, a.tokens), y = list(after, b.tokens);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if (x[i] && y[i] && x[i].key === y[i].key && x[i].newLine === y[i].newLine) continue;
+    const line = before.slice(0, x[i] ? x[i].at : before.length).split('\n').length;
+    return `token ${i} differs (line ${line} of the source): ${JSON.stringify(x[i])} became ${JSON.stringify(y[i])}`;
+  }
+  // Each comment that stays, with the number of the token it stands before.
+  const kept = (comments, tokens) => {
+    let t = 0;
+    return comments.map((c) => { while (t < tokens.length && tokens[t].start < c.end) t++; return `${t} ${c.text}`; });
+  };
+  const p = kept(a.comments, a.tokens).filter((_, i) => a.comments[i].keep), q = kept(b.comments, b.tokens);
+  const i = p.findIndex((c, n) => c !== q[n]);
+  if (i !== -1 || p.length !== q.length) return `the comments that stay differ: ${JSON.stringify(p[i === -1 ? p.length : i])} became ${JSON.stringify(q[i === -1 ? p.length : i])}`;
+  return null;
+}
+
+function filesOf(dir) {
+  const out = [];
+  (function walk(rel) {
+    for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const f = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(f);
+      else if (e.isFile()) out.push(f);
+      else throw new Error(`${f} is neither a file nor a directory`);
+    }
+  })('');
+  return out.sort();
+}
+
+// The files package.json names one by one. `npm pack` leaves a missing one out
+// without a word.
+function namedFiles(pkg) {
+  const named = new Set([pkg.main, pkg.module, pkg.types, ...Object.values(pkg.bin || {})].filter(Boolean));
+  for (const f of pkg.files || []) if (!f.startsWith('!') && !f.endsWith('/')) named.add(f);
+  (function walk(v) {
+    if (typeof v === 'string') { if (!v.includes('*')) named.add(v); } else if (v) Object.values(v).forEach(walk);
+  })(pkg.exports);
+  for (const [k, v] of Object.entries(pkg.browser || {})) { if (k.startsWith('.')) named.add(k); if (v) named.add(v); }
+  return [...named].map((f) => f.replace(/^\.\//, ''));
+}
+
+// Every way <after> is not <before> without its comments.
+function problems(before, after) {
+  const found = [];
+  const x = filesOf(before), y = filesOf(after);
+  const has = new Set(y), had = new Set(x);
+  for (const f of x) if (!has.has(f)) found.push(`${f} is missing`);
+  for (const f of y) if (!had.has(f)) found.push(`${f} was not packed from the tree`);
+  for (const f of x) {
+    if (!has.has(f)) continue;
+    const a = fs.readFileSync(path.join(before, f)), b = fs.readFileSync(path.join(after, f));
+    if (fs.statSync(path.join(before, f)).mode !== fs.statSync(path.join(after, f)).mode) found.push(`${f} has another mode`);
+    if (!CODE.test(f)) { if (!a.equals(b)) found.push(`${f} is not code and its bytes differ`); continue; }
+    const d = difference(a.toString('utf8'), b.toString('utf8'), f);
+    if (d !== null) found.push(`${f}: ${d}`);
+  }
+  if (!x.some((f) => CODE.test(f))) found.push('no code was packed');
+  if (had.has('package.json')) {
+    for (const f of namedFiles(JSON.parse(fs.readFileSync(path.join(before, 'package.json'), 'utf8')))) if (!has.has(f)) found.push(`package.json names ${f}, which is not in the tarball`);
+  } else found.push('no package.json was packed');
+  return found;
+}
+
+// Commands go through the shell (npm is npm.cmd on Windows) and carry no path:
+// each runs in the directory it works on.
+function npmPack(dir) {
+  // --json is an array up to npm 11 and an object keyed by name from 12.
+  const parsed = JSON.parse(execSync('npm pack --ignore-scripts --json', { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 }));
+  const m = Array.isArray(parsed) ? parsed[0] : parsed[Object.keys(parsed)[0]];
+  return { file: path.join(dir, m.filename), size: m.size, unpacked: m.unpackedSize, files: m.files.length };
+}
+
+// Unpacks a tarball into <dir> and returns the package's directory.
+function unpack(tarball, dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(tarball, path.join(dir, 'p.tgz'));
+  execSync('tar -xzf p.tgz', { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
+  fs.rmSync(path.join(dir, 'p.tgz'));
+  return path.join(dir, 'package');
+}
+
+// Writes the tarball into <out>. `root` and `change` are for the test: another
+// tree, and a hand in the unpacked copy before it is packed again.
+function packRelease(out, { root = ROOT, change } = {}) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const target = path.join(path.resolve(out), `${pkg.name.replace('@', '').replace('/', '-')}-${pkg.version}.tgz`);
+  fs.rmSync(target, { force: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-pack-'));
+  try {
+    const plainDir = path.join(tmp, 'plain');
+    fs.mkdirSync(plainDir);
+    // --pack-destination keeps the first tarball out of the tree.
+    execSync(`npm pack --ignore-scripts --silent --pack-destination ${JSON.stringify(plainDir)}`, { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+    const [plain] = fs.readdirSync(plainDir);
+    const before = unpack(path.join(plainDir, plain), path.join(tmp, 'before'));
+    const work = unpack(path.join(plainDir, plain), path.join(tmp, 'work'));
+    for (const f of filesOf(work)) {
+      if (!CODE.test(f)) continue;
+      const p = path.join(work, f);
+      try { fs.writeFileSync(p, withoutComments(fs.readFileSync(p, 'utf8'), f)); } catch (e) { throw new Error(`${f}: ${e.message}`); }
+    }
+    if (change) change(work);
+    const packed = npmPack(work);
+    const found = problems(before, unpack(packed.file, path.join(tmp, 'after')));
+    if (found.length) throw new Error(`the tarball is not the packed tree without its comments\n  ${found.join('\n  ')}`);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(packed.file, target);
+    return { ...packed, file: target, plainSize: fs.statSync(path.join(plainDir, plain)).size };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+module.exports = { packRelease, unpack, withoutComments, difference, filesOf, CODE };
+
+if (require.main === module) {
+  const i = process.argv.indexOf('--out');
+  if (i === -1 || !process.argv[i + 1]) { console.error('usage: node scripts/pack-release.js --out <dir>'); process.exit(1); }
+  try {
+    const r = packRelease(process.argv[i + 1]);
+    console.log(`${r.files} files, ${r.size} bytes packed (${r.plainSize} with comments), ${r.unpacked} bytes unpacked\n${r.file}`);
+  } catch (e) {
+    console.error(`pack-release: ${e.message}${e.stderr ? `\n${e.stderr}` : ''}`);
+    process.exit(1);
+  }
+}
