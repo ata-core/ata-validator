@@ -69,3 +69,25 @@ for (const [engine, a, b, c] of rows2) {
   assert.strictEqual(c, true, `${engine}: parse() must copy constructor and valueOf as own properties`);
 }
 console.log(`ok: with Object.prototype frozen, validate() and parse() keep required names Object.prototype carries (${rows2.length} engines)`);
+
+// The same names when the errors are read: the two generators that collect them
+// kept the required names in a plain map as well, and the first read threw.
+const child3 = `
+Object.freeze(Object.prototype);
+const { Validator } = require(${JSON.stringify(ROOT)});
+const s = { type: 'object', properties: { constructor: { type: 'string' }, toString: { type: 'string' }, n: { type: 'integer' } }, required: ['constructor', 'toString', 'n', 'valueOf'] };
+const list = (r) => r.errors.map((e) => e.keyword + ' ' + e.instancePath + ' ' + JSON.stringify(e.params)).sort().join('; ');
+const out = [];
+for (const richErrors of [true, false]) {
+  const v = new Validator(s, { richErrors });
+  const ref = new Validator(s, { richErrors, engine: 'interpreter' });
+  for (let i = 0; i < 5; i++) { const d = JSON.parse('{"constructor":1,"n":1}'); out.push([richErrors, list(v.validate(d)), list(ref.validate(d))]); }
+}
+const { compileToJSCodegenWithErrors } = require(${JSON.stringify(path.join(ROOT, 'lib/js-compiler.js'))});
+const f = compileToJSCodegenWithErrors(s, null, null, { runtimeShape: true });
+out.push(['error function', list(f(JSON.parse('{"constructor":1,"n":1}'), true)), out[0][2]]);
+process.stdout.write(JSON.stringify(out));
+`;
+const rows3 = JSON.parse(execFileSync(process.execPath, ['-e', child3], { encoding: 'utf8', env: { ...process.env, ATA_NO_NATIVE: '1' } }));
+for (const [what, a, b] of rows3) assert.strictEqual(a, b, `richErrors ${what}: the errors must name what is missing`);
+console.log(`ok: with Object.prototype frozen, the errors of required names Object.prototype carries can be read (${rows3.length} reads)`);
