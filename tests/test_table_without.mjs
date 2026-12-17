@@ -90,8 +90,8 @@ if (dir) run('SchemaStore', schemaStoreCases(dir), false, (st) => st.schemas > 9
 
 // What the entry itself has registered, and what it says without the others.
 {
-  assert.deepStrictEqual(Object.keys(registered), ['order', 'branches'])
+  assert.deepStrictEqual(Object.keys(registered), ['order'])
   const v = new Validator({ properties: { a: { $ref: '#/$defs/no' } } })
   for (const d of [{}, { a: 1 }, {}]) { assert.throws(() => v.validate(d), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no$/); assert.throws(() => v.isValidObject(d), /^Error: ata2: cannot resolve/) }
-  console.log('ok: the entry registers order and branches, and refuses a reference that names nothing')
+  console.log('ok: the entry registers order, and refuses a reference that names nothing')
 }
