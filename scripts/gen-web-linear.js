@@ -2,7 +2,8 @@
 // Writes lib/core/web-linear.mjs: the test that sends a pattern to the
 // platform RegExp (plainLinear and plainGroupLinear of lib/interpreter-core.js,
 // and the expression lib/engine-shared-core.js exports as onPlatform), as an
-// ES module for lib/core/web.mjs, which reaches no CommonJS file.
+// ES module for the table core's pattern piece (lib/core/table/pieces/pattern.mjs),
+// which reaches no CommonJS file.
 // tests/test_web_linear_sync.js fails when the copy and its source differ.
 const fs = require('fs');
 const path = require('path');

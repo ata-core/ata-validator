@@ -319,7 +319,7 @@ function withIdna (label, ctx, o) {
       // index.v2.browser.js requires an ES module, which Node does from 20.19
       // and 22.12; on a Node that cannot, its rows are skipped with a message.
       let requireEsm = true
-      try { require(path.join(root, 'lib', 'core', 'entry.mjs')) } catch (e) { if (e && (e.code === 'ERR_REQUIRE_ESM' || e.code === 'ERR_REQUIRE_ASYNC_MODULE')) requireEsm = false; else throw e }
+      try { require(path.join(root, 'lib', 'core', 'table', 'entry.mjs')) } catch (e) { if (e && (e.code === 'ERR_REQUIRE_ESM' || e.code === 'ERR_REQUIRE_ASYNC_MODULE')) requireEsm = false; else throw e }
       if (!requireEsm) console.log(`skip: node ${process.version} cannot require() an ES module; index.v2.browser.js by require is not run`)
       for (const f of ['index.v2.edge.js', 'index.v2.full.js', ...(requireEsm ? ['index.v2.browser.js'] : [])]) assert.deepStrictEqual(node(`const { Validator } = require(${JSON.stringify(path.join(root, f))}); ${f === 'index.v2.browser.js' ? USE : ''}console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), f === 'index.v2.browser.js' ? JSON.parse(N(JSON.stringify(refused)).replace(/format (idn-\w+), import 'ata-validator\/idna'/g, "format $1 needs 'ata-validator/idna'")) : refused, f + ' by path, nothing registered')
       if (requireEsm) assert.deepStrictEqual(node(`require('ata-validator/idna'); const { Validator } = require(${JSON.stringify(path.join(root, 'index.v2.browser.js'))}); ${USE}console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), want, 'index.v2.browser.js by path after ata-validator/idna')

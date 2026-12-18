@@ -1,4 +1,4 @@
-// The web run-time engine (lib/core/web.mjs) under schema mutation. For every
+// The table engine (lib/core/table/engine.mjs) under schema mutation. For every
 // group of the official suite, six dialects, with a document the 2.0 browser
 // entry's class accepts: each schema is changed one keyword at a time, in
 // every subschema (tests/_schema_mutations.js), and every document whose
@@ -6,11 +6,9 @@
 // engine. An engine that ignores a keyword where it sits (behind a $ref, in a
 // branch, beside unevaluated*) passes the unchanged suite and fails here.
 // A schema either side refuses is counted, never passed. Verdicts only, from
-// isValid and validate both; the errors are held by tests/test_web_engine.mjs
-// and the gate.
+// isValid and validate both; the errors are held by the gate.
 import assert from 'node:assert'
 import { createRequire } from 'node:module'
-import { compile as web } from '../lib/core/web.mjs'
 import { compile as table } from '../lib/core/table/engine.mjs'
 import { ALL, registry } from './_table_pieces.mjs'
 const require = createRequire(import.meta.url)
@@ -43,7 +41,7 @@ function * groups () {
   }
 }
 const show = (d) => { try { return JSON.stringify(d).slice(0, 100) } catch { return String(d) } }
-for (const [engine, make] of [['lib/core/web.mjs', build(web, PIECES)], ['lib/core/table', build(table, registry(ALL))]]) {
+for (const [engine, make] of [['lib/core/table', build(table, registry(ALL))]]) {
   const st = run(groups(), make)
   for (const f of st.failures.slice(0, 20)) console.log(`  ${f.label} | ${f.pointer} ${f.what} | [${f.contexts.join(', ')}] | ${show(f.doc)}: entry ${f.oracle}, engine ${f.candidate}`)
   assert.strictEqual(st.failures.length, 0, `${st.failures.length} mutated verdicts differ`)

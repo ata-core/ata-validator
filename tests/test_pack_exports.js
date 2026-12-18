@@ -234,7 +234,7 @@ assert.deepStrictEqual([...new Set(missing)], [], 'files the exports need that t
 // require form requires an ES module, which Node does from 20.19 and 22.12;
 // on a Node that cannot, its rows are skipped with a message.
 const requireEsm = (() => {
-  try { require(path.join(root, 'lib', 'core', 'entry.mjs')); return true; } catch (e) {
+  try { require(path.join(root, 'lib', 'core', 'table', 'entry.mjs')); return true; } catch (e) {
     if (e && (e.code === 'ERR_REQUIRE_ESM' || e.code === 'ERR_REQUIRE_ASYNC_MODULE')) return false;
     throw e;
   }

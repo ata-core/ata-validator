@@ -154,10 +154,8 @@ async function paths () {
     const Node = require(path.join(ROOT, 'index.v2.node.js')).Validator
     const Edge = require(path.join(ROOT, 'index.v2.edge.js')).Validator
     const Core = require(path.join(ROOT, 'index.v2.core.node.js')).Validator
-    const { Validator: Web } = await import(require('node:url').pathToFileURL(path.join(ROOT, 'lib/core/entry.mjs')).href)
     const { Validator: Table } = await import(require('node:url').pathToFileURL(path.join(ROOT, 'tests/_table_full.mjs')).href)
-    Web.use(F('formats'), F('uri'), F('patterns'), F('uniqueItems'), F('defaults'), F('metaschemas'), F('draft7'))
-    for (const [n, V] of [['v2 full', Full], ['v2 node (verdict core)', Node], ['v2 edge (verdict core)', Edge], ['v2 plugin core', Core], ['v2 browser', Web], ['v2 table core', Table]]) {
+    for (const [n, V] of [['v2 full', Full], ['v2 node (verdict core)', Node], ['v2 edge (verdict core)', Edge], ['v2 plugin core', Core], ['v2 table core', Table]]) {
       for (const [m, f] of Object.entries(validatorPaths(V, n + ', ', undefined))) {
         out[m] = (s) => { try { return f(s) } catch (e) { if (refused(e)) return null; throw e } }
       }
