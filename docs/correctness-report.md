@@ -4,8 +4,8 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.1 at commit `93b3179`. Node v24.19.0 on darwin-arm64.
-- Gate: 44 paths, each held to the Validator on the same documents. Official suite: 2154 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.1 at commit `2bf6fef`. Node v24.19.0 on darwin-arm64.
+- Gate: 41 paths, each held to the Validator on the same documents. Official suite: 2154 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - Native engine: loaded from local build, version 2.0.0-rc.1.
@@ -48,9 +48,6 @@ The suite checkout is at the commit this tree pins.
 | v2 core + featuresFor, formats off | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
 | v2 core + featuresFor, formats given | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
 | v2 core + featuresFor, schemas map | plain | yes | 2146 | 8 | 32606 | 0 | 0 | 0 | 0 | 0 |
-| web engine | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
-| web engine, schemas map | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
-| web engine, formats given | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
 | table core | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
 | table core, defaults | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
 | table core, formats off | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
@@ -99,9 +96,6 @@ The suite checkout is at the commit this tree pins.
 | v2 core + featuresFor, formats off | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
 | v2 core + featuresFor, formats given | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
 | v2 core + featuresFor, schemas map | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
-| web engine | plain | yes | 482 | 10 | 15917 | 0 | 0 | 0 | 0 | 0 |
-| web engine, schemas map | plain | yes | 484 | 8 | 15989 | 0 | 0 | 0 | 0 | 0 |
-| web engine, formats given | plain | yes | 482 | 10 | 15917 | 0 | 0 | 0 | 0 | 0 |
 | table core | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
 | table core, defaults | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
 | table core, formats off | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
@@ -245,7 +239,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `93b3179`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `2bf6fef`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -264,7 +258,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "93b31799afdda8c997a3dff39261d3afec5de44f",
+  "commit": "2bf6fef3092c119b0d4a101186c43d1f2b155459",
   "version": "2.0.0-rc.1",
   "uncommitted": []
  },
@@ -468,54 +462,6 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "taken": 2146,
      "declined": 8,
      "docs": 32606,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "web engine",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 2154,
-     "declined": 0,
-     "docs": 32746,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "web engine, schemas map",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 2154,
-     "declined": 0,
-     "docs": 32746,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "web engine, formats given",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 2154,
-     "declined": 0,
-     "docs": 32746,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -1369,54 +1315,6 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "taken": 447,
      "declined": 45,
      "docs": 14614,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "web engine",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 482,
-     "declined": 10,
-     "docs": 15917,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "web engine, schemas map",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 484,
-     "declined": 8,
-     "docs": 15989,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "web engine, formats given",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 482,
-     "declined": 10,
-     "docs": 15917,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
