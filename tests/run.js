@@ -24,6 +24,7 @@ const FILES = [
   "tests/test_late_add_schema.js",
   "tests/test_ir_error_params_own.mjs",
   "tests/test_error_params_own.mjs",
+  "tests/test_coerce_inherited_name.mjs",
   "tests/test_property_dependencies.js",
   "tests/test_v1_dialect.js",
   "tests/test_buffer_path_parity.js",
