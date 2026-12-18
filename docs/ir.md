@@ -455,6 +455,15 @@ catch.
   of date by the time a later name is read. Data from `JSON.parse`,
   `structuredClone` or a plain object literal has no getters and no traps, so
   it cannot run that code and cannot meet this. The `Validator` and the modules
-  of `ata build` ask about each name after it is read and refuse such a
-  document. tests/test_required_after_caller_code.js lists every case the IR
-  still gets wrong, by name, and fails if one is added.
+  of `ata build` ask about each name after it is read, so they refuse a
+  document when that code puts plain data on `Object.prototype`.
+  tests/test_required_after_caller_code.js lists every case the IR still gets
+  wrong, by name, and fails if one is added.
+- The `Validator` and the modules of `ata build` also accept a document that
+  lacks a required name in these cases, all of them caller code: an accessor
+  on `Object.prototype` that takes itself off, or gives the document its own
+  copy, as it is read; a getter read earlier that puts such an accessor there,
+  or swaps the document's prototype for one that has the name; a getter of a
+  class instance that deletes a later name the class's prototype also holds;
+  and a `Proxy` that answers a name it does not own. None of them can come
+  from `JSON.parse` data.
