@@ -63,7 +63,7 @@ const refusedAtCalls = (schema, piece) => {
     }
   }
   refused(() => new Validator({}).addSchema({ $id: 'http://x.test/a' }), 'resources', 'addSchema')
-  for (const s of [{ $ref: '#/$defs/no' }, { properties: { a: { $ref: '#/$defs/no' } } }]) for (const [name, call] of Object.entries(METHODS)) for (const v = new Validator(s), ds = [{}, { a: 1 }, {}]; ds.length;) assert.throws(() => call(v, ds.pop()), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources'$/, name)
+  for (const s of [{ $ref: '#/$defs/no' }, { properties: { a: { $ref: '#/$defs/no' } } }]) for (const [name, call] of Object.entries(METHODS)) for (const v = new Validator(s), ds = [{}, { a: 1 }, {}]; ds.length;) assert.throws(() => call(v, ds.pop()), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources', or 'ata-validator\/features\/lax' beside it$/, name)
   for (const f of [null, {}, { checks: {} }]) assert.throws(() => Validator.use(f), TypeError)
   // An object with a name and no piece's `e` is taken for a feature of the Node Validators, and refused by its name.
   assert.throws(() => Validator.use({ name: 'x' }), { name: 'Error', message: 'ata2: feature x is the require() form, import it' })
@@ -125,7 +125,7 @@ Validator.use(PIECE.resources)
   for (const [name, call] of Object.entries(METHODS)) {
     const v = new Validator(S)
     // {} never reaches the reference. Twice: the refusal is not used up.
-    for (const d of [{}, { a: 1 }, {}, 1]) assert.throws(() => call(v, d), /^Error: ata2: cannot resolve \$ref http:\/\/x\.test\/a: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources'$/, `${name} of ${JSON.stringify(d)}`)
+    for (const d of [{}, { a: 1 }, {}, 1]) assert.throws(() => call(v, d), /^Error: ata2: cannot resolve \$ref http:\/\/x\.test\/a: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources', or 'ata-validator\/features\/lax' beside it$/, `${name} of ${JSON.stringify(d)}`)
     v.addSchema(DOC)
     assert.deepStrictEqual([valid(call(v, {})), valid(call(v, { a: 1 })), valid(call(v, { a: 'x' }))], [true, false, true], name)
     assert.throws(() => v.addSchema(DOC), /Cannot add schema after compilation/)

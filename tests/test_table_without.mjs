@@ -92,7 +92,7 @@ if (dir) run('SchemaStore', schemaStoreCases(dir), false, (st) => st.schemas > 9
 {
   assert.deepStrictEqual(Object.keys(registered), [])
   const v = new Validator({ properties: { a: { $ref: '#/$defs/no' } } })
-  for (const d of [{}, { a: 1 }, {}]) { assert.throws(() => v.validate(d), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources'$/); assert.throws(() => v.isValidObject(d), /^Error: ata2: cannot resolve/) }
+  for (const d of [{}, { a: 1 }, {}]) { assert.throws(() => v.validate(d), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources', or 'ata-validator\/features\/lax' beside it$/); assert.throws(() => v.isValidObject(d), /^Error: ata2: cannot resolve/) }
   console.log('ok: the entry registers none of the three, and refuses a reference that names nothing')
 }
 

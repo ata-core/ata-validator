@@ -24,7 +24,7 @@ for (const [m, name] of [["ata2: pattern needs 'ata-validator/features/pattern'"
   const x = NEEDS.exec(m)
   assert.strictEqual(x && (x[1] || x[2]), name, m)
 }
-for (const m of ['ata2: option zzz', 'ata2: vocabularies', "ata2: cannot resolve $ref #/x: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources'", 'ata2: feature x is the require() form, import it']) assert.strictEqual(NEEDS.exec(m), null, m)
+for (const m of ['ata2: option zzz', 'ata2: vocabularies', "ata2: cannot resolve $ref #/x: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources'", "ata2: cannot resolve $ref #/x: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources', or 'ata-validator/features/lax' beside it", 'ata2: feature x is the require() form, import it']) assert.strictEqual(NEEDS.exec(m), null, m)
 console.log('ok: load reads the piece and idna forms of the refusal lock and no other')
 
 // The suite, in a process of its own: load() of each schema against the table core with every piece.
@@ -71,7 +71,7 @@ assert.deepStrictEqual(one({ type: 'object' }, [{}], { useDefaults: true }), [[t
 // A patternProperties key only the linear engine runs, where defaults fills: the filling pass refuses it in the table form, so load fetches patterns.
 assert.deepStrictEqual(one({ patternProperties: { '^(a+)+$': { properties: { d: { default: 1 } } } } }, [{ aa: {} }], { useDefaults: true }), [[true], ['defaults', 'pattern', 'patterns']], 'a key pattern for the linear engine beside a default')
 assert.deepStrictEqual(run(`const { Validator } = await import('./lib/core/table/entry.mjs'); const { defaults } = await import('./lib/core/table/pieces/defaults.mjs'); const { pattern } = await import('./lib/core/table/pieces/pattern.mjs'); Validator.use(defaults, pattern)\nconsole.log(JSON.stringify(await out(() => new Validator({ patternProperties: { '^(a+)+$': { properties: { d: { default: 1 } } } } }, { useDefaults: true }).validate({}))))`), "ata2: pattern ^(a+)+$ needs 'ata-validator/features/patterns'", 'refused by name in the form load reads')
-assert.deepStrictEqual(one({ properties: { a: { $ref: '#/$defs/nowhere' } } }, [{}]), ["ata2: cannot resolve $ref #/$defs/nowhere: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources'", []], 'a reference that names nothing stays refused')
+assert.deepStrictEqual(one({ properties: { a: { $ref: '#/$defs/nowhere' } } }, [{}]), ["ata2: cannot resolve $ref #/$defs/nowhere: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources', or 'ata-validator/features/lax' beside it", []], 'a reference that names nothing stays refused, naming lax beside resources but not loading it')
 assert.deepStrictEqual(one({ anyOf: [{ type: 'string' }, { type: 'number' }] }, ['a', null]), [[true, false], []], 'a failed anyOf loads no branches')
 assert.deepStrictEqual(one({ type: 'object' }, [{}], { zzz: 1 }), ['ata2: option zzz', []], 'an unknown option stays refused')
 assert.deepStrictEqual(one({ enum: 3 }, [{}]), ['invalid schema: "enum" must be an array', []], 'a malformed schema is refused as the Validator refuses it')

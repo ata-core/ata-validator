@@ -136,8 +136,9 @@ const root = path.resolve(__dirname, '..');
     // applied to every number, finite or not, in lib/core/web.mjs.
     // 10108 (10107 measured) with the name of the url format.
     // 5797 (5796 measured) on the table core (lib/core/table/), which
-    // replaced the web engine as the entry.
-    assert.ok(size2 < 5797, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 5797`);
+    // replaced the web engine as the entry. 5818 (5817 measured) with lax
+    // named in the refusal of a reference that resolves to nothing.
+    assert.ok(size2 < 5818, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 5818`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, the table core alone`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
