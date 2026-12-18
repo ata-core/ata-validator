@@ -47,3 +47,18 @@ const blocked = spawnSync(process.execPath, ['--disallow-code-generation-from-st
 assert.strictEqual(blocked.status, 0, blocked.stdout + blocked.stderr)
 assert.strictEqual(blocked.stdout.trim(), line, 'the same with code generation blocked')
 console.log(`ok: the table core with every piece answers the official suite as the Node root, 0 differences, ${refused.size} schemas refused by name: ${line}; the same with code generation blocked`)
+
+// assertFormat: false reaches the meta-schemas the core adds itself: their
+// formats are annotations too, as on the Node root's interpreted engine.
+{
+  let n = 0
+  for (const $ref of ['http://json-schema.org/draft-07/schema#', 'http://json-schema.org/draft-06/schema#', 'http://json-schema.org/draft-04/schema#', 'https://json-schema.org/draft/2019-09/schema', 'https://json-schema.org/draft/2020-12/schema']) {
+    for (const d of [{ $id: 'a b' }, { pattern: '(' }, { $ref: 'a b' }, { properties: { a: { $id: 'a b' } } }, { type: 'string' }]) {
+      for (const o of [{ assertFormat: false }, {}]) {
+        assert.strictEqual(new Validator({ $ref }, o).validate(d).valid, new Root({ $ref }, { ...o, engine: 'interpreter' }).validate(d).valid, `${$ref} ${JSON.stringify(d)} ${JSON.stringify(o)}`)
+        n++
+      }
+    }
+  }
+  if (!CHILD) console.log(`ok: ${n} documents against an official meta-schema, with formats asserted and not, as the Node root`)
+}
