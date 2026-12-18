@@ -53,6 +53,7 @@ const FILES = [
   "tests/test_table_without.mjs",
   "tests/test_table_error_params.mjs",
   "tests/test_refusal_format.mjs",
+  "tests/test_feature_matrix.mjs",
   "tests/test_validator_small_facts.js",
   "tests/test_validator_small_core.js",
   "tests/test_validator_small_lifecycle.js",
