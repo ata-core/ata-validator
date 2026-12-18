@@ -164,7 +164,9 @@ const root = path.resolve(__dirname, '..');
       // (45036 measured) with the same table for the duplicate pair (_uqnp).
       // 45165 (45164 measured) with the url format check.
       // 45209 (45208 measured) with use() refusing by name a feature it does not take.
-      assert.ok(gz(a) < 45209, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45209`);
+      // 45223 (45222 measured): an error's params are a copy per schema node,
+      // not the schema's own value (the error params fix).
+      assert.ok(gz(a) < 45223, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45223`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
@@ -348,7 +350,9 @@ const root = path.resolve(__dirname, '..');
     // 68408 (68407 measured) with the url format.
     // 68413 (68412 measured): the error path's compiles say that their
     // functions stay in the process (closedFor in lib/js-compiler.js).
-    assert.ok(size < 68413, `the Workers bundle is ${size} bytes gzipped, over 68413`);
+    // 68427 (68426 measured): an error's params are a copy per schema node,
+    // not the schema's own value (the error params fix).
+    assert.ok(size < 68427, `the Workers bundle is ${size} bytes gzipped, over 68427`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

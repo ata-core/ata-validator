@@ -255,6 +255,8 @@ Messages match ajv's wording for the common keywords. If your tests snapshot mes
 
 `params` carries the same names, so code that branches on them keeps working: `missingProperty` for `required`, `additionalProperty` for `additionalProperties`, `unevaluatedProperty` for `unevaluatedProperties`, `limit` for the bounds and for `unevaluatedItems`.
 
+A list or an object in `params` (`allowedValues`, an object `allowedValue`, a list `type`) is never the schema's own value, and writing to it changes neither the schema nor an answer. It is shared, though: between the errors of one validator, and in generated code between validators with an equal schema, so a write shows in later errors. Copy it (`structuredClone(e.params)`) before changing it.
+
 Under `verbose: true` an error also carries `parentSchema`, `schema` and `data`, the same three the default class attaches: the schema object owning the failing keyword, that keyword's own value, and the value the error points at. Without the option none of the three is present, so a consumer that tests `'data' in err` can tell the two modes apart.
 
 ## Error UX

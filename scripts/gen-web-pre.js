@@ -20,7 +20,7 @@ const file = path.join(__dirname, '..', 'lib', 'core', 'pre.js');
 function render () {
   const full = fs.readFileSync(path.join(__dirname, '..', 'lib', 'validator-full.js'), 'utf8');
   const line = (re) => { const m = re.exec(full); if (m === null) throw new Error('gen-web-pre: lib/validator-full.js has no ' + re); return m[0]; };
-  const fns = take('validator-full.js', ['clone', 'normalize', 'declaredId', 'schemaMapOf', 'resolveRefForPreprocess', 'resolveSchemaForPreprocess']);
+  const fns = take('engine-shared.js', ['clone']) + '\n' + take('validator-full.js', ['normalize', 'declaredId', 'schemaMapOf', 'resolveRefForPreprocess', 'resolveSchemaForPreprocess']);
   const lazy = "const d = require('./draft7');";
   if (!fns.includes(lazy)) throw new Error('gen-web-pre: normalize of lib/validator-full.js no longer reads lib/draft7.js where it did');
   return `'use strict';

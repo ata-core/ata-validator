@@ -385,7 +385,9 @@ const esbuild = require('esbuild')
 // 65331 (65330 measured) with the url format check.
 // 65339 (65339 measured): the error path's compiles say that their functions
 // stay in the process (closedFor in lib/js-compiler.js).
-const BUDGET = 65339
+// 65340 (65340 measured): an error's params are a copy per schema node, not
+// the schema's own value (the error params fix).
+const BUDGET = 65340
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],
