@@ -41,6 +41,19 @@ for (const dialect of Object.keys(suite.DIALECTS)) {
 for (const w of wrong.slice(0, 30)) console.log('  ' + w)
 if (!CHILD) for (const [k, m] of refused) console.log(`  refused: ${k}: ${m}`)
 assert.strictEqual(wrong.length, 0, `${wrong.length} differences`)
+// The four schemas the core refuses: a meta-schema of the case's own with a
+// $vocabulary, which the core does not read.
+assert.deepStrictEqual([...refused].map(([k, m]) => k.replace(/:.*/, '') + ' ' + m), [
+  'draft2019-09 vocabulary.json ata2: vocabularies', 'draft2019-09 vocabulary.json ata2: vocabularies',
+  'draft2020-12 vocabulary.json ata2: vocabularies', 'draft2020-12 vocabulary.json ata2: vocabularies',
+])
+// A format named like a method of Object is a format the core does not
+// know, as the Node root has it, asserted or not.
+for (const format of ['hasOwnProperty', 'isPrototypeOf', 'toString', 'constructor', '__proto__', 'valueOf']) {
+  for (const assertFormat of [true, false]) {
+    for (const d of ['x', 1]) assert.strictEqual(new Validator({ format }, { assertFormat }).validate(d).valid, new Root({ format }, { assertFormat }).validate(d).valid, format)
+  }
+}
 const line = `${known} where the Node root parts from the suite; ` + Object.entries(counts).map(([d, c]) => `${d} ${c.required} and ${c.assertion} format-assertion${c.refused ? `, ${c.refused} in refused schemas` : ''}`).join(', ')
 if (CHILD) { console.log(line); process.exit(0) }
 const blocked = spawnSync(process.execPath, ['--disallow-code-generation-from-strings', fileURLToPath(import.meta.url), '--child'], { encoding: 'utf8' })

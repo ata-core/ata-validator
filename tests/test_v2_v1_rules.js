@@ -232,6 +232,39 @@ const tableRefused = new Set()
     }
   }
 
+  // The same references on the table core. Without lax, a reference that
+  // names nothing is refused by name. ata-validator/v2/web on the table core,
+  // handed lax as rc.1's compile() had it, fails it in place or refuses the
+  // schema, and never accepts.
+  {
+    const { compile } = await import(url('lib/core/table/web.mjs'))
+    const { PIECE } = await import(url('tests/_table_pieces.mjs'))
+    const web = (s, o) => compile(s, { schemas: o && o.schemas, pieces: ['dynamic', 'resources', 'draft7', 'lax', 'branches', 'order'].map((n) => PIECE[n]) })
+    const nowhere = { $schema: V1, type: 'array', items: { $dynamicRef: 'nowhere' } }
+    assert.throws(() => new table(nowhere).validate(['a']), { message: /^ata2: cannot resolve \$dynamicRef nowhere: add its schema by / })
+    const want = new OneX(nowhere, { richErrors: false }).validate(['a']).errors
+    const got = web(nowhere).validate(['a']).errors
+    assert.deepStrictEqual(got.map((e) => [e.keyword, e.instancePath, e.schemaPath, e.params, e.message]), want.map((e) => [e.keyword, e.instancePath, e.schemaPath, e.params, e.message]), 'the table web engine names the reference as written')
+    checks += 2
+    for (const [schema, opts, ref] of [
+      [{ $schema: V1, not: { $dynamicRef: 'nowhere' } }, undefined, 'nowhere'],
+      [{ $schema: V1, $id: 'https://example.com/root', not: { $dynamicRef: 'foo' }, $defs: { x: { $id: 'foo', type: 'string' } } }, undefined, 'foo'],
+      [{ $schema: V1, $id: 'https://example.com/root', not: { $dynamicRef: 'foo' } }, { schemas: { 'https://example.com/foo': { $schema: V1, type: 'string' } } }, 'foo'],
+      [{ $schema: V1, $id: 'https://example.com/root', if: { $dynamicRef: 'foo' }, then: false, $defs: { x: { $id: 'foo', type: 'string' } } }, undefined, 'foo'],
+    ]) {
+      for (const d of ['x', 1]) {
+        for (const [route, call] of ROUTES) {
+          assert.throws(() => call(new table(schema, opts), d), { message: new RegExp('^ata2: cannot resolve \\$dynamicRef ' + ref + ': add its schema by ') }, `table core, ${route}: ${JSON.stringify(schema)}`)
+          checks++
+        }
+        let v = null
+        try { v = web(schema, opts); v.isValid(d) } catch (e) { if (!/^ata2: cannot resolve \$dynamicRef /.test(e.message)) throw e; v = null }
+        if (v) { assert.strictEqual(v.isValid(d), false, 'table web engine: ' + JSON.stringify(schema)); assert.strictEqual(v.validate(d).valid, false, 'table web engine: ' + JSON.stringify(schema)) }
+        checks++
+      }
+    }
+  }
+
   // ---- each engine by itself ----
   const interp = require('../lib/interpreter-core')
   const full = require('../lib/engine-full')

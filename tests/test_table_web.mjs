@@ -69,4 +69,7 @@ for (const s of [{}, { constructor: 1, toString: {}, hasOwnProperty: 'x', type: 
   const a = today(s, RC1); const b = compile(s, { ...RC1, pieces: PIECES })
   for (const d of [{}, { constructor: 'a', toString: 1 }, { constructor: 1 }, JSON.parse('{"__proto__":"a","constructor":"b","toString":2}'), JSON.parse('{"__proto__":1}')]) assert.strictEqual(answer(b, d), answer(a, d), `${JSON.stringify(s)} on ${JSON.stringify(d)}`)
 }
-console.log('ok: keywords and properties named like the methods of Object are read as any other')
+for (const format of ['hasOwnProperty', 'isPrototypeOf', 'toString', 'constructor', '__proto__', 'valueOf']) {
+  for (const d of ['x', 1]) assert.strictEqual(answer(compile({ format }, { ...RC1, pieces: PIECES }), d), answer(today({ format }, RC1), d), format)
+}
+console.log('ok: keywords, properties and formats named like the methods of Object are read as any other')
