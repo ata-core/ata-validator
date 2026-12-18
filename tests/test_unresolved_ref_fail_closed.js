@@ -410,7 +410,7 @@ check('mutant: the closure tree compiling a reference whose failure could be inv
 })
 
 check('mutant: the abort closure failing without setting the flag', () => {
-  withPlanMutant("if (interp._abort === null) interp._abort = err(kw, kw, '', '#',", "if (false) interp._abort = err(kw, kw, '', '#',", () => {
+  withPlanMutant("if (interp._abort === null) interp._abort = err(kw, '', '#',", "if (false) interp._abort = err(kw, '', '#',", () => {
     for (const [label, s, d] of NOT_IF()) assert.strictEqual(tree(s).isValid(d), true, `${label}: the mutant tree accepts, so this case catches it`)
   })
 })
