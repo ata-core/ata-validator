@@ -404,6 +404,7 @@ const FILES = [
   "tests/test_aot_entry.js",
   "tests/test_tier0_format.js",
   "tests/test_url_format.js",
+  "tests/test_url_warm.js",
   "tests/test_uuid_table.js",
   "tests/test_format_char_masks.js",
   "tests/test_stream.js",
