@@ -217,7 +217,7 @@ function corePath(opts, wrap) {
 // functions, which stand before the built-in checks.
 const WEB = PLAIN.concat(['code', 'path']);
 let web = null;
-function webPath(wrap, formats) {
+function webPath(wrap, formats, table) {
   const refused = (e) => { if (/^ata2:/.test(String(e && e.message))) return null; throw e; };
   const make = (s) => (wrap && isDoc(s) ? wrapped(s, {}) : [s, {}]);
   const given = formats ? { formats } : {};
@@ -228,10 +228,10 @@ function webPath(wrap, formats) {
     build: async (s) => {
       if (web === null) {
         const meta = new Map(); require(path.join(ROOT, 'lib/features/metaschemas.js')).metaschemas.add(meta);
-        web = { compile: (await import(at('lib/core/web.mjs'))).compile, opts: { meta, checks: { ...require(path.join(ROOT, 'lib/features/formats.js')).formats.checks, ...require(path.join(ROOT, 'lib/features/uri.js')).uri.checks }, safe: require(path.join(ROOT, 'lib/safe-regex.js')).compileSafe, dup: require(path.join(ROOT, 'lib/unique-dup.js')).duplicatePair } };
+        web = { compile: (await import(at('lib/core/web.mjs'))).compile, table: (await import(at('lib/core/table/web.mjs'))).compile, pieces: await tablePieces(WEB_PIECES), opts: { meta, checks: { ...require(path.join(ROOT, 'lib/features/formats.js')).formats.checks, ...require(path.join(ROOT, 'lib/features/uri.js')).uri.checks }, safe: require(path.join(ROOT, 'lib/safe-regex.js')).compileSafe, dup: require(path.join(ROOT, 'lib/unique-dup.js')).duplicatePair } };
       }
       const [r, o] = make(s);
-      try { const e = web.compile(r, { ...web.opts, ...given, schemas: o.schemas }); e.isValid(null); e.validate(null); return e; } catch (e) { return refused(e); }
+      try { const e = table ? web.table(r, { ...web.opts, ...given, schemas: o.schemas, pieces: web.pieces }) : web.compile(r, { ...web.opts, ...given, schemas: o.schemas }); e.isValid(null); e.validate(null); return e; } catch (e) { return refused(e); }
     },
   };
 }
@@ -251,6 +251,49 @@ const CORE_PATHS = {
 // errors and not their order; `abort` where ATA9000 may stand for the list;
 // `json` where it answers JSON text. `fills`: it fills defaults itself; a
 // module does not (its caller asks it to), so its reference does not either.
+// The table core (lib/core/table/entry.mjs), the 2.0 browser and worker
+// Validator from rc.2: its registry is the module's, so one Validator with
+// every piece registered but lax (a reference that names nothing is refused,
+// as the reference declines it) and the option pieces. Held, as the plugin's
+// core is, to the 2.0 Validator with plain errors. That exactly the pieces
+// featuresFor() names take a schema, and that one fewer is refused by name,
+// is held by tests/test_table_features_for.mjs, whose engine has a registry
+// per call.
+let tableV = null;
+const TABLE_PIECES = ['pattern', 'patterns', 'deepEqual', 'uniqueItems', 'unevaluated', 'more', 'draft7', 'resources', 'dynamic', 'metaschemas', 'formats', 'uri', 'order', 'branches', 'abortEarly', 'defaults', 'coerceTypes', 'removeAdditional', 'richErrors', 'verbose', 'errorMessages', 'formatsOff'];
+// What ata-validator/v2/web on the table core is handed beside rc.1's options:
+// the keywords rc.1's compile() had built in, its error order and branches,
+// and lax, as rc.1 failed a reference that names nothing in place.
+const WEB_PIECES = ['pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'resources', 'draft7', 'lax', 'branches', 'order'];
+// IDNA2008 registered for the ES module files as for the CommonJS ones above.
+const tablePieces = async (names) => { await import(at('idna.mjs')); return Promise.all(names.map(async (n) => (await import(at(`lib/core/table/pieces/${n}.mjs`)))[n])); };
+function tablePath(opts, wrap) {
+  const make = (s) => { const O = OFF ? { ...OFF, ...opts } : opts; return wrap && isDoc(s) ? wrapped(s, O) : [s, O]; };
+  const base = corePath(opts, wrap);
+  return {
+    fields: PLAIN, ref: { ...opts, richErrors: false }, fills: true, async: true, refMake: base.refMake,
+    build: async (s) => {
+      if (tableV === null) {
+        const { Validator } = await import(at('lib/core/table/entry.mjs'));
+        Validator.use(...(await tablePieces(TABLE_PIECES)));
+        tableV = Validator;
+      }
+      const [r, o] = make(s);
+      let v;
+      // The richErrors piece is registered, so errors are rich unless asked otherwise.
+      try { v = new tableV(r, { ...o, richErrors: false }); v.isValidObject(null); v.validate(null); } catch (e) { if (/^ata2:/.test(String(e && e.message))) return null; throw e; }
+      return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) };
+    },
+  };
+}
+const TABLE_PATHS = {
+  'table core': tablePath({}),
+  'table core, defaults': tablePath({ useDefaults: true }),
+  'table core, formats off': tablePath({ assertFormat: false }),
+  'table core, formats given': tablePath({ formats: FMT }),
+  'table core, schemas map': tablePath({}, true),
+};
+
 const PATHS = {
   'interpreted engine': { fields: RICH, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, engine: 'interpreter' }); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
   'generated code, warm': { fields: RICH, fills: true, build: (s, o) => { const v = new Validator(s, o); for (let i = 0; i < 80; i++) v.isValidObject(i % 2 ? {} : []); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
@@ -284,6 +327,10 @@ const PATHS = {
   'web engine': webPath(false),
   'web engine, schemas map': webPath(true),
   'web engine, formats given': webPath(false, FMT),
+  ...TABLE_PATHS,
+  'table web engine': webPath(false, undefined, true),
+  'table web engine, schemas map': webPath(true, undefined, true),
+  'table web engine, formats given': webPath(false, FMT, true),
   'closure tree': { fields: RICH, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, engine: 'interpreter' }); for (let i = 0; i < 1100; i++) v.isValidObject(i % 2 ? {} : []); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
   'JSON text': { fields: RICH, json: true, fills: false, build: (s, o) => { const v = new Validator(s, o); return { validate: (d) => v.validateJSON(JSON.stringify(d)), isValid: (d) => v.isValidJSON(JSON.stringify(d)) }; } },
   'plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, richErrors: false, engine: 'interpreter' }); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
