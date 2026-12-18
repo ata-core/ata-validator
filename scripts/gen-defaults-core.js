@@ -35,9 +35,9 @@ module.exports = {
 `;
 
 const CORE = `const { G, refuse } = require("./groups");
-function safeKeyMatcher(src, safe) {
+function safeKeyMatcher(src, safe, no) {
   if (G.plain(src)) return keyPattern(src);
-  if (!safe) refuse("patterns");
+  if (!safe) no ? no(src) : refuse("patterns");
   try {
     return safe.compileSafe(src);
   } catch {}
@@ -45,7 +45,7 @@ function safeKeyMatcher(src, safe) {
 }
 
 module.exports = {
-  buildDefaultsApplier: (schema, safe) => buildDefaultsApplier(schema, (src) => safeKeyMatcher(src, safe)),
+  buildDefaultsApplier: (schema, safe, no) => buildDefaultsApplier(schema, (src) => safeKeyMatcher(src, safe, no)),
   setOwn, localRef, resourceRoots, refTarget, reachGraph, reachesDefault, safeKeyMatcher, MAX_DEPTH, EMBED,
 };
 `;
