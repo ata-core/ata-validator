@@ -11,7 +11,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { compile } from '../lib/core/table/engine.mjs'
-import { Validator } from '../lib/core/table/index.mjs'
+import { Validator } from '../lib/core/table/entry.mjs'
 import { PIECE, OPTIONS, ALL, registry } from './_table_pieces.mjs'
 import { suiteCases } from './_web_corpus.mjs'
 const require = createRequire(import.meta.url)
@@ -43,7 +43,7 @@ for (const [s, o] of [[{ $ref: '#/$defs/no' }], [{ $ref: 'http://x.test/no' }, {
 for (const k of ['abortEarly', 'schemas', 'baseURI', 'assertFormat', 'richErrors', 'verbose', 'coerceTypes', 'removeAdditional', 'useDefaults', 'zzz']) take(caught(() => new Validator({}, { [k]: k == 'assertFormat' ? false : k == 'schemas' ? [] : k == 'baseURI' ? 'http://x.test/' : true })), 'option ' + k)
 take(caught(() => new Validator({}).addSchema({ $id: 'http://x.test/a' })), 'addSchema')
 // An idn format with the formats piece and without IDNA2008, in a process of its own.
-const idn = spawnSync(process.execPath, ['--input-type=module', '-e', `import { Validator } from ${JSON.stringify(new URL('../lib/core/table/index.mjs', import.meta.url).href)}; import { formats } from ${JSON.stringify(new URL('../lib/core/table/pieces/formats.mjs', import.meta.url).href)}; Validator.use(formats); for (const f of ['idn-hostname', 'idn-email']) try { new Validator({ format: f }).isValidObject('a'); console.log('built') } catch (e) { console.log(e.constructor.name + ' ' + e.message) }`], { encoding: 'utf8' })
+const idn = spawnSync(process.execPath, ['--input-type=module', '-e', `import { Validator } from ${JSON.stringify(new URL('../lib/core/table/entry.mjs', import.meta.url).href)}; import { formats } from ${JSON.stringify(new URL('../lib/core/table/pieces/formats.mjs', import.meta.url).href)}; Validator.use(formats); for (const f of ['idn-hostname', 'idn-email']) try { new Validator({ format: f }).isValidObject('a'); console.log('built') } catch (e) { console.log(e.constructor.name + ' ' + e.message) }`], { encoding: 'utf8' })
 for (const line of idn.stdout.trim().split('\n')) { const [, name, message] = /^(\w+) ([^]*)$/.exec(line); const e = new (name == 'Error' ? Error : TypeError)(message); take(e, 'idn without IDNA2008') }
 // use(): each feature the Node Validators take, on the table core; each piece, on them.
 const small = require('../index.v2.core.node.js').Validator; const full = require('../index.v2.node.js').Validator

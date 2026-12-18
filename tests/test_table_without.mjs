@@ -14,7 +14,7 @@
 // Without order the errors are the same ones.
 import assert from 'node:assert'
 import { compile } from '../lib/core/table/engine.mjs'
-import { registered, Validator } from '../lib/core/table/index.mjs'
+import { registered, Validator } from '../lib/core/table/entry.mjs'
 import { ALL, OPTIONS, PIECE, registry } from './_table_pieces.mjs'
 import { attempt, clone, show, extraDocs, suiteCases, schemaStoreCases, schemaStoreDir } from './_web_corpus.mjs'
 

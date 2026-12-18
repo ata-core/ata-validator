@@ -11,7 +11,7 @@ import assert from 'node:assert'
 import { compile } from '../lib/core/table/engine.mjs'
 import { K } from '../lib/core/table/table.mjs'
 import { featuresFor, PIECES } from '../lib/core/table/features.mjs'
-import { Validator } from '../lib/core/table/index.mjs'
+import { Validator } from '../lib/core/table/entry.mjs'
 import { suiteCases, schemaStoreCases, schemaStoreDir, attempt, verdict } from './_web_corpus.mjs'
 
 const registry = (names) => {

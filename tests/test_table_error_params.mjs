@@ -5,7 +5,7 @@
 // neither the schema, nor the verdict of the document it rejected, nor what
 // another validator of an equal schema answers.
 import assert from 'node:assert'
-import { Validator } from '../lib/core/table/index.mjs'
+import { Validator } from '../lib/core/table/entry.mjs'
 import { compile } from '../lib/core/table/engine.mjs'
 import { PIECE, OPTIONS, ALL, registry } from './_table_pieces.mjs'
 import { createRequire } from 'node:module'

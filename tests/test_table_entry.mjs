@@ -136,8 +136,7 @@ Validator.use(PIECE.resources)
   console.log('ok: with the resources registered an unresolved reference is refused at the first call by every method, also for a document that never reaches it')
 }
 
-// ---- lax registered, as lib/core/table/index.mjs does and the entry that
-// ships has built in: the reference fails where it stands
+// ---- lax registered: the reference fails where it stands
 Validator.use(PIECE.lax)
 {
   const S = { properties: { a: { $ref: 'http://x.test/a' } } }
@@ -192,7 +191,7 @@ Validator.use(PIECE.lax)
 // ---- a shipped feature that changes the document, without the step the
 // pieces share, is refused by its name
 {
-  const src = `import { Validator } from ${JSON.stringify(new URL('../lib/core/table/index.mjs', import.meta.url).href)}
+  const src = `import { Validator } from ${JSON.stringify(new URL('../lib/core/table/entry.mjs', import.meta.url).href)}
 import f from ${JSON.stringify(new URL('../lib/features/coerceTypes.js', import.meta.url).href)}
 let r; try { Validator.use(f.coerceTypes); r = new Validator({ type: 'number' }, { coerceTypes: true }).validate('1') } catch (e) { r = e.message } console.log(r)`
   assert.strictEqual(execFileSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8' }).trim(), 'ata2: feature coerceTypes is the require() form, import it')
@@ -202,7 +201,7 @@ let r; try { Validator.use(f.coerceTypes); r = new Validator({ type: 'number' },
 {
   const at = (p) => JSON.stringify(new URL(p, import.meta.url).href)
   for (const piece of ['formats', 'formatIdnEmail', 'formatIdnHostname']) for (const idna of [false, true]) {
-    const src = `${idna ? `import ${at('../idna.mjs')}\n` : ''}import { Validator } from ${at('../lib/core/table/index.mjs')}
+    const src = `${idna ? `import ${at('../idna.mjs')}\n` : ''}import { Validator } from ${at('../lib/core/table/entry.mjs')}
 import { ${piece} as f } from ${at(`../lib/core/table/pieces/${piece}.mjs`)}
 Validator.use(f)
 console.log(JSON.stringify(['idn-email', 'idn-hostname'].map((format) => { try { const v = new Validator({ format }); return [v.isValidObject('a@b.co'), v.isValidObject('b.co')] } catch (e) { return e.message } })))`

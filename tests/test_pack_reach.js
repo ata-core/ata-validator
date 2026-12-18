@@ -19,9 +19,6 @@ const { packRelease, unpack } = require('../scripts/pack-release');
 // `_ataRequire('schema-runtime-entry')` into the modules it generates and
 // reads the file's text to put beside it.
 const BY_NAME = new Set(['lib/schema-runtime-entry.js']);
-// lib/core/table/index.mjs is the table core's index for the repository's
-// tests; npm packs it whatever `files` says.
-const KEPT = new Set(['lib/core/table/index.mjs']);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-pack-reach-'));
 try {
@@ -80,7 +77,7 @@ try {
   const code = [];
   const list = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) list(p); else if (/\.(c|m)?js$/.test(e.name)) code.push(p); } };
   list(root);
-  const unreached = code.filter((f) => !seen.has(f) && !BY_NAME.has(rel(f)) && !KEPT.has(rel(f))).map(rel);
+  const unreached = code.filter((f) => !seen.has(f) && !BY_NAME.has(rel(f))).map(rel);
   assert.deepStrictEqual(missing, [], 'named and not packed');
   assert.deepStrictEqual(unreached, [], 'packed and reached from nothing the package names');
   console.log(`ok: ${code.length} code files packed, each reached from the export map, bin or main, and each file they name packed`);

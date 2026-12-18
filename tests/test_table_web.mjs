@@ -14,7 +14,7 @@ import assert from 'node:assert'
 import { createRequire } from 'node:module'
 import { compile as today } from '../lib/core/web.mjs'
 import { compile } from '../lib/core/table/web.mjs'
-import { Validator } from '../lib/core/table/index.mjs'
+import { Validator } from '../lib/core/table/entry.mjs'
 import { PIECE } from './_table_pieces.mjs'
 import { attempt, answer, show, suiteCases, schemaStoreCases, schemaStoreDir } from './_web_corpus.mjs'
 const require = createRequire(import.meta.url)

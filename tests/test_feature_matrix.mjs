@@ -30,7 +30,7 @@ const RC1 = readdirSync(at('../lib/features/')).filter((f) => f.endsWith('.js'))
 const NEW = ['pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'resources', 'lax', 'branches', 'order', 'abortEarly']
 // The verdict core as Node resolves ata-validator/v2/verdict-core: its Node
 // file, which registers IDNA2008 (index.v2.edge.mjs is the same class without).
-const ENGINES = { 'table core': at('../lib/core/table/index.mjs'), 'verdict core': at('../index.v2.node.js'), 'Node root': at('../index.js') }
+const ENGINES = { 'table core': at('../lib/core/table/entry.mjs'), 'verdict core': at('../index.v2.node.js'), 'Node root': at('../index.js') }
 const D7 = 'http://json-schema.org/draft-07/schema#'
 const BASE = [[{ type: 'object', properties: { a: { type: 'integer' } }, required: ['a'] }, undefined, [{ a: 1 }, { a: 'x' }, {}]]]
 const FORMAT = { formatDate: 'date', formatDateTime: 'date-time', formatDuration: 'duration', formatEmail: 'email', formatHostname: 'hostname', formatIdnEmail: 'idn-email', formatIdnHostname: 'idn-hostname', formatIpv4: 'ipv4', formatIpv6: 'ipv6', formatIri: 'iri', formatIriReference: 'iri-reference', formatJsonPointer: 'json-pointer', formatRegex: 'regex', formatRelativeJsonPointer: 'relative-json-pointer', formatTime: 'time', formatUri: 'uri', formatUriReference: 'uri-reference', formatUriTemplate: 'uri-template', formatUrl: 'url', formatUuid: 'uuid' }
