@@ -112,8 +112,9 @@ imports the pieces a schema names and builds the validator; on Node,
 `ata-validator/load` builds the Node entry's Validator instead.
 
 It behaves the same everywhere, Node included. A schema that needs a piece
-that is not registered (`formats`, `uri`, `patterns`, `uniqueItems`,
-`defaults`, `metaschemas`, `draft7`) is refused on its first call with an
+that is not registered (`formats`, `uri`, `pattern`, `patterns`,
+`uniqueItems`, `deepEqual`, `defaults`, `metaschemas`, `draft7` and the
+others in docs/migration-2.0.md) is refused on its first call with an
 Error that starts with `ata2:` and names the import, never answered without
 it, so a test that runs in Node sees what the bundle will do. It does not
 register IDNA2008 by itself: a schema that asserts `idn-hostname` or

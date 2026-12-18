@@ -115,7 +115,7 @@ piece of `ata-validator/features/groups`' `all` 28,651 B.
 `import 'ata-validator/idna'` adds 2,864 B beside `formats`. With every piece
 registered the entry answers every group of the official suite, in all six
 dialects, as the Node Validator does (`scripts/gate.js`, the `table core`
-paths, and `tests/test_table_entry.mjs`). The cases that declare a
+paths). The cases that declare a
 meta-schema with `$vocabulary` are refused with `ata2: vocabularies`.
 
 The 1.66.0 browser entry also loads the code generator later, in chunks of
@@ -227,7 +227,7 @@ piece.
 | both | | `formats` and `uri` | 4,000 |
 | one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,149, uri 1,541, date-time 477, date 211, time 389, uuid 201, hostname 372, ipv4 97, ipv6 457, url 162 |
 | `pattern` or `patternProperties` | `ata2: pattern needs 'ata-validator/features/pattern'` | `ata-validator/features/pattern` | 949 |
-| a pattern the platform RegExp does not run in linear time | `ata2: pattern ^(a+)+$ needs 'ata-validator/features/patterns'` | `ata-validator/features/patterns`, beside `pattern` | 3,269 |
+| a pattern the platform RegExp does not run in linear time | `ata2: pattern ^(a+)+$ needs 'ata-validator/features/patterns'` | `ata-validator/features/patterns`; the schema needs `pattern` too | 3,269 |
 | `uniqueItems: true` | `ata2: uniqueItems needs 'ata-validator/features/uniqueItems'` | `ata-validator/features/uniqueItems` | 1,754 |
 | `const` or `enum` of an object or an array | `ata2: const of an object or an array needs 'ata-validator/features/deepEqual'` | `ata-validator/features/deepEqual` | 174 |
 | `contains`, `propertyNames`, `dependentRequired`, `dependentSchemas` and the rarer keywords | `ata2: dependentRequired needs 'ata-validator/features/more'` | `ata-validator/features/more` | 466 |
@@ -470,9 +470,9 @@ paths have no measurement in these docs.
   a 1.x copy inside it, also when the application installs 2.0, so rjsf
   forms keep working and keep the 1.x browser entry. Do not force it onto
   2.0 with an `overrides` entry: the package passes `verbose: true`, every
-  validator then throws `ata2: verbose, Validator.use(verbose)`, the package
+  validator then throws an `ata2:` refusal that names `verbose`, the package
   reads that as invalid, and every document fails (3,845 of 3,845 documents
-  of the JSON Schema Test Suite, draft-07 and 2020-12, in our run). With
+  of the JSON Schema Test Suite, draft-07 and 2020-12, in our run on 2.0.0-rc.1). With
   `verbose` and `metaschemas` registered before the package loads, the same
   run gave the answers of 1.65.0 on all 3,845 and on 33 playground samples.
   No release of the package supports 2.0 yet.
@@ -527,10 +527,12 @@ What changes for code that ran on rc.1:
 - A schema that declares draft-06 or draft-04 needs `draft7`. rc.1 read
   every dialect with no piece.
 - A `$ref` that resolves to nothing is refused when the validator is built,
-  unless `lax` is registered, which fails the document where the reference
-  stands and refuses only where a failure could turn into an acceptance, as
-  rc.1 did. Of the 492 SchemaStore schemas the gate runs, 447 are taken
-  where rc.1 took 484; the others refer to files of their own directory.
+  unless `lax` is registered beside `resources`: then the document fails
+  where the reference stands, and the schema is refused only where a failure
+  could turn into an acceptance. `featuresFor()` and `load()` do not name
+  `lax`. Of the 492 SchemaStore schemas the gate runs, the plugin core with
+  the pieces `featuresFor()` names takes 447 where rc.1's took 484; the
+  schemas it refuses hold a `$ref` to a document they do not carry.
 - A `$ref` to a meta-schema inside a document given by `addSchema()` or
   `schemas` is refused, with `metaschemas` and `resources` registered too:
   8 of the 2,154 schemas of the official suite in the gate's schemas-map run.
@@ -540,8 +542,6 @@ What changes for code that ran on rc.1:
   (`ata-validator/features/formatEmail` and the like) works by either form.
 - Pieces are plain objects. The format pieces are frozen as before; the
   others are not.
-- `Validator.use()` no longer changes what `compile()` of
-  `ata-validator/v2/web` uses: each has a registry of its own.
 
 ## Checklist for a browser or worker bundle
 
