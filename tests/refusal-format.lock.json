@@ -1,5 +1,5 @@
 {
-  "piece": "^ata2: (.+) needs 'ata-validator/features/(\\w+)'$",
+  "piece": "^ata2: ([\\s\\S]+) needs 'ata-validator/features/(\\w+)'$",
   "idna": "^ata2: format (idn-hostname|idn-email) needs 'ata-validator/idna'$",
   "option": "^ata2: option (\\w+)$",
   "unresolved": "^ata2: cannot resolve (\\$ref|\\$dynamicRef) (.*): add its schema by addSchema\\(\\) or the schemas option, with 'ata-validator/features/resources'$",
