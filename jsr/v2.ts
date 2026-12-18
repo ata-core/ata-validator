@@ -2,8 +2,9 @@
  * The 2.0 Validator, `ata-validator/v2` on npm: the Validator a browser or
  * worker bundle gets from the package root, by a name that resolves to the
  * same file everywhere. It interprets the schema and generates no code. A
- * schema that needs a piece (`formats`, `uri`, `patterns`, `uniqueItems`,
- * `defaults`) is refused by name until the piece is registered with
+ * schema that needs a piece (`formats`, `uri`, `pattern`, `uniqueItems`,
+ * `deepEqual`, `defaults` and others) is refused by name until the piece is
+ * registered with
  * `Validator.use`, imported from `ata-validator/features/<name>` on npm.
  *
  * ```ts
