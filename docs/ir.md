@@ -443,3 +443,18 @@ catch.
 - Patterns run on the platform's RegExp. The `Validator` runs the patterns its
   linear-time engine accepts on that engine, so a pattern that backtracks
   badly costs more here on a hostile input.
+
+## Known limitations
+
+- A required name can pass on a value the document only inherits, when code of
+  the caller's runs while the document is read and puts that name on
+  `Object.prototype`: a getter on the document, on a nested object or on an
+  array item, or a `Proxy` trap. The modules this compiler writes (the module,
+  the page module, the one export and the closures) ask `Object.prototype`
+  about the required names once, before those reads, so the answer can be out
+  of date by the time a later name is read. Data from `JSON.parse`,
+  `structuredClone` or a plain object literal has no getters and no traps, so
+  it cannot run that code and cannot meet this. The `Validator` and the modules
+  of `ata build` ask about each name after it is read and refuse such a
+  document. tests/test_required_after_caller_code.js lists every case the IR
+  still gets wrong, by name, and fails if one is added.
