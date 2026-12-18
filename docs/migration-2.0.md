@@ -171,6 +171,12 @@ Without the `richErrors` feature, an error has the five fields that
   params: { type: 'integer' }, message: 'must be integer' }
 ```
 
+A value in `params` that comes from the schema, such as the list of an
+`enum` or the value of a `const`, is a copy and not the schema's own object,
+so editing it changes neither the schema nor a verdict. On the browser and
+worker entry the errors of one validator share that copy: copy a params value
+before editing it.
+
 1.x gave the rich fields by default (`code`, `docUrl`, `expected`,
 `received`, `detail`, `rank` and the rest). To get them on 2.0:
 
