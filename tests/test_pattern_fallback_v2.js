@@ -79,10 +79,10 @@ async function entryChecks (kind) {
   const { Validator } = await load(ENTRY[kind])
   const F = await load('index.v2.features.mjs')
   // Every feature the entry takes: the full entries carry the schema-decided
-  // groups built in and refuse to register them.
+  // groups built in and refuse to register them, by name.
   for (const f of Object.values(F)) {
     if (typeof f !== 'object' || f === null) continue
-    try { Validator.use(f) } catch (e) { if (!(e instanceof TypeError && /not an ata-validator feature/.test(e.message))) throw e }
+    try { Validator.use(f) } catch (e) { if (!(e instanceof Error && /^ata2: feature \w+ is not one this Validator takes$/.test(e.message))) throw e }
   }
   const codegenAllowed = (() => { try { return new Function('return 1')() === 1 } catch { return false } })()
 

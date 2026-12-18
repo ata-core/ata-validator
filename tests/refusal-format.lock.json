@@ -1,0 +1,9 @@
+{
+  "piece": "^ata2: (.+) needs 'ata-validator/features/(\\w+)'$",
+  "idna": "^ata2: format (idn-hostname|idn-email) needs 'ata-validator/idna'$",
+  "option": "^ata2: option (\\w+)$",
+  "unresolved": "^ata2: cannot resolve (\\$ref|\\$dynamicRef) (.*): add its schema by addSchema\\(\\) or the schemas option, with 'ata-validator/features/resources'$",
+  "require form": "^ata2: feature (\\w+) is the require\\(\\) form, import it$",
+  "other Validator": "^ata2: feature (\\w+) is not one this Validator takes$",
+  "vocabularies": "^ata2: vocabularies$"
+}

@@ -49,7 +49,7 @@ const run = (label, cases, extra, floor) => {
         else if (n === 'lax') {
           st.refused++
           // The reference the refusal names is in the schema, and the core with lax has nothing behind it.
-          const ref = b.e.message.replace(UNRESOLVED, ''); if (!JSON.stringify([c.schema, c.schemas]).includes(JSON.stringify(ref))) wrong.push(`${c.label}: refused for ${ref}, which is not in it`)
+          const ref = b.e.message.replace(UNRESOLVED, '').replace(/: add its schema by [^]*$/, ''); if (!JSON.stringify([c.schema, c.schemas]).includes(JSON.stringify(ref))) wrong.push(`${c.label}: refused for ${ref}, which is not in it`)
           const probe = attempt(() => compile({ ...(Object(c.schema) === c.schema ? c.schema : {}), $ref: undefined, not: { $ref: ref } }, { ...P.full, schemas: c.schemas }))
           if (!probe.e) wrong.push(`${c.label}: refused for ${ref}, which the core with lax resolves`)
         }
@@ -92,7 +92,7 @@ if (dir) run('SchemaStore', schemaStoreCases(dir), false, (st) => st.schemas > 9
 {
   assert.deepStrictEqual(Object.keys(registered), [])
   const v = new Validator({ properties: { a: { $ref: '#/$defs/no' } } })
-  for (const d of [{}, { a: 1 }, {}]) { assert.throws(() => v.validate(d), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no$/); assert.throws(() => v.isValidObject(d), /^Error: ata2: cannot resolve/) }
+  for (const d of [{}, { a: 1 }, {}]) { assert.throws(() => v.validate(d), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources'$/); assert.throws(() => v.isValidObject(d), /^Error: ata2: cannot resolve/) }
   console.log('ok: the entry registers none of the three, and refuses a reference that names nothing')
 }
 

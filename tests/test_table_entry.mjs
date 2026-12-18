@@ -63,8 +63,10 @@ const refusedAtCalls = (schema, piece) => {
     }
   }
   refused(() => new Validator({}).addSchema({ $id: 'http://x.test/a' }), 'resources', 'addSchema')
-  for (const s of [{ $ref: '#/$defs/no' }, { properties: { a: { $ref: '#/$defs/no' } } }]) for (const [name, call] of Object.entries(METHODS)) for (const v = new Validator(s), ds = [{}, { a: 1 }, {}]; ds.length;) assert.throws(() => call(v, ds.pop()), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no$/, name)
-  for (const f of [null, {}, { name: 'x' }, { checks: {} }]) assert.throws(() => Validator.use(f), TypeError)
+  for (const s of [{ $ref: '#/$defs/no' }, { properties: { a: { $ref: '#/$defs/no' } } }]) for (const [name, call] of Object.entries(METHODS)) for (const v = new Validator(s), ds = [{}, { a: 1 }, {}]; ds.length;) assert.throws(() => call(v, ds.pop()), /^Error: ata2: cannot resolve \$ref #\/\$defs\/no: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources'$/, name)
+  for (const f of [null, {}, { checks: {} }]) assert.throws(() => Validator.use(f), TypeError)
+  // An object with a name and no piece's `e` is taken for a feature of the Node Validators, and refused by its name.
+  assert.throws(() => Validator.use({ name: 'x' }), { name: 'Error', message: 'ata2: feature x is the require() form, import it' })
   console.log('ok: a keyword or a reference that needs a piece is refused by every method at every call, and an option in the constructor, by its name')
 }
 
@@ -123,7 +125,7 @@ Validator.use(PIECE.resources)
   for (const [name, call] of Object.entries(METHODS)) {
     const v = new Validator(S)
     // {} never reaches the reference. Twice: the refusal is not used up.
-    for (const d of [{}, { a: 1 }, {}, 1]) assert.throws(() => call(v, d), /^Error: ata2: cannot resolve \$ref http:\/\/x\.test\/a$/, `${name} of ${JSON.stringify(d)}`)
+    for (const d of [{}, { a: 1 }, {}, 1]) assert.throws(() => call(v, d), /^Error: ata2: cannot resolve \$ref http:\/\/x\.test\/a: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources'$/, `${name} of ${JSON.stringify(d)}`)
     v.addSchema(DOC)
     assert.deepStrictEqual([valid(call(v, {})), valid(call(v, { a: 1 })), valid(call(v, { a: 'x' }))], [true, false, true], name)
     assert.throws(() => v.addSchema(DOC), /Cannot add schema after compilation/)
@@ -152,7 +154,7 @@ Validator.use(PIECE.lax)
 {
   const names = ['defaults', 'coerceTypes', 'removeAdditional', 'richErrors', 'verbose', 'errorMessages', 'formatsOff', 'draft7', 'patterns', 'metaschemas', 'formats', 'uniqueItems', 'uri']
   Today.use(...names.map(load1))
-  Validator.use(...Object.values(PIECE), ...Object.values(OPTIONS), load1('formatsOff'))
+  Validator.use(...Object.values(PIECE), ...Object.values(OPTIONS), (await import('../lib/core/table/pieces/formatsOff.mjs')).formatsOff)
   const S = { type: 'object', properties: { n: { type: 'integer', default: 3 }, s: { type: 'string', format: 'email' }, m: { type: 'string', minLength: 2, errorMessage: 'two or more' } }, patternProperties: { '^x': { type: 'number' } }, additionalProperties: false, required: ['n'] }
   const D7 = 'http://json-schema.org/draft-07/schema#'; const D4 = 'http://json-schema.org/draft-04/schema#'
   const SCHEMAS = {
@@ -188,12 +190,12 @@ Validator.use(PIECE.lax)
 }
 
 // ---- a shipped feature that changes the document, without the step the
-// pieces share, is not passed over: the first call throws
+// pieces share, is refused by its name
 {
   const src = `import { Validator } from ${JSON.stringify(new URL('../lib/core/table/index.mjs', import.meta.url).href)}
 import f from ${JSON.stringify(new URL('../lib/features/coerceTypes.js', import.meta.url).href)}
-Validator.use(f.coerceTypes); let r; try { r = new Validator({ type: 'number' }, { coerceTypes: true }).validate('1') } catch (e) { r = 'threw' } console.log(r)`
-  assert.strictEqual(execFileSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8' }).trim(), 'threw')
+let r; try { Validator.use(f.coerceTypes); r = new Validator({ type: 'number' }, { coerceTypes: true }).validate('1') } catch (e) { r = e.message } console.log(r)`
+  assert.strictEqual(execFileSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8' }).trim(), 'ata2: feature coerceTypes is the require() form, import it')
 }
 
 // ---- idn-hostname and idn-email: checks only where IDNA2008 is
@@ -204,18 +206,20 @@ Validator.use(f.coerceTypes); let r; try { r = new Validator({ type: 'number' },
 import { ${piece} as f } from ${at(`../lib/core/table/pieces/${piece}.mjs`)}
 Validator.use(f)
 console.log(JSON.stringify(['idn-email', 'idn-hostname'].map((format) => { try { const v = new Validator({ format }); return [v.isValidObject('a@b.co'), v.isValidObject('b.co')] } catch (e) { return e.message } })))`
-    const no = (f) => `ata2: format ${f} needs 'ata-validator/features/formats'`
+    // A format the piece has no check for needs the formats piece; one it has needs IDNA2008.
+    const no = (f) => piece == 'formats' || piece == (f == 'idn-email' ? 'formatIdnEmail' : 'formatIdnHostname') ? `ata2: format ${f} needs 'ata-validator/idna'` : `ata2: format ${f} needs 'ata-validator/features/formats'`
     const want = [idna && piece !== 'formatIdnHostname' ? [true, false] : no('idn-email'), idna && piece !== 'formatIdnEmail' ? [false, true] : no('idn-hostname')]
     assert.deepStrictEqual(JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8' })), want, `${piece}, IDNA2008 ${idna ? 'loaded' : 'not loaded'}`)
   }
-  // The shipped features under those pieces ask nobody for IDNA2008 here, so they are not taken.
-  for (const n of ['formats', 'formatIdnEmail', 'formatIdnHostname']) assert.throws(() => Validator.use(load1(n)), TypeError, n)
+  // The shipped features under those pieces ask nobody for IDNA2008 here, so they are refused by name, the name each
+  // carries, which is formats for one format's own file too.
+  for (const n of ['formats', 'formatIdnEmail', 'formatIdnHostname']) assert.throws(() => Validator.use(load1(n)), { message: 'ata2: feature formats is the require() form, import it' }, n)
   console.log('ok: an idn format is refused until IDNA2008 is loaded')
 }
 
 // ---- codegen: a hot validator goes over to generated code, with the same answers
 {
-  Validator.use(load1('codegen'))
+  Validator.use((await import('../lib/core/table/pieces/codegen.mjs')).codegen)
   const v = new Validator({ type: 'object', properties: { n: { type: 'integer' } }, required: ['n'] }, { coerceTypes: true })
   const w = new Today({ type: 'object', properties: { n: { type: 'integer' } }, required: ['n'] }, { coerceTypes: true })
   const before = v.isValidObject({ n: 1 }) && v._engine

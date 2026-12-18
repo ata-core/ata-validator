@@ -110,7 +110,7 @@ async function main () {
   const feats = ['metaschemas', 'formats', 'uri', 'draft7', 'defaults', 'uniqueItems', 'branchCollapse', 'patterns', 'richErrors', 'codegen'].map((n) => F[n])
   const entry = async (file) => { const m = await import(at(file)); const V = m.Validator
     // Each feature the entry takes; the verdict core entry carries the schema-decided groups itself.
-    for (const f of feats) { try { V.use(f) } catch (e) { if (!/not an ata-validator feature/.test(e.message)) throw e } }
+    for (const f of feats) { try { V.use(f) } catch (e) { if (!/^ata2: feature \w+ is not one this Validator takes$/.test(e.message)) throw e } }
     return V
   }
   const Vb = await entry('index.v2.browser.mjs')

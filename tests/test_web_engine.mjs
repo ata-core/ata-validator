@@ -252,7 +252,7 @@ without('a format behind a reference, before any document', { properties: { a: {
 without('a reference to a meta-schema', { $ref: 'https://json-schema.org/draft/2020-12/schema' }, 'metaschemas')
 assert.throws(() => table({ type: 'string', errorMessage: 'no' }), (e) => named(e.message) === 'errorMessages')
 assert.throws(() => table({ $schema: 'https://x.test/meta' }, { 'https://x.test/meta': { $vocabulary: {} } }), /^Error: ata2: vocabularies$/)
-assert.throws(() => table({ not: { $ref: 'missing.json' } }), /^Error: ata2: cannot resolve \$ref missing\.json$/)
+assert.throws(() => table({ not: { $ref: 'missing.json' } }), /^Error: ata2: cannot resolve \$ref missing\.json: add its schema by addSchema\(\) or the schemas option, with 'ata-validator\/features\/resources'$/)
 // A node nothing reaches is not read, so what it names is not asked for: the one refusal of the web engine the table core does not make.
 assert.strictEqual(compileTable({ $defs: { unused: { format: 'idn-email' } } }, registry([])).isValid(1), true)
 // A format the caller gives is the check, and nothing is refused.

@@ -206,7 +206,7 @@ const HAND = ['^(/|\\./|[A-Za-z]:\\\\)?[^/]+$', '^[^\\u0000]*$', '^(?:a|bc)?x*$'
   for (const s of [{ pattern: deep }, pp, pn]) assert.strictEqual(typeof new FULL(s).validate('xz').valid, 'boolean')
   const edge = await import(pathToFileURL(path.join(ROOT, 'index.v2.edge.mjs')).href)
   for (const V of [FULL, edge.Validator]) {
-    assert.throws(() => V.use(F.patterns), { name: 'TypeError', message: 'Validator.use: not an ata-validator feature' })
+    assert.throws(() => V.use(F.patterns), { name: 'Error', message: 'ata2: feature patterns is not one this Validator takes' })
     assert.strictEqual(answer(V, { pattern: deep }, ['xz', 'z', 'xyyxz']), answer(coreWith(['patterns']), { pattern: deep }, ['xz', 'z', 'xyyxz']))
   }
 

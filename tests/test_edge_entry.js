@@ -161,7 +161,8 @@ const root = path.resolve(__dirname, '..');
       // open-addressing table of indices (_uqn in lib/unique-items.js). 45037
       // (45036 measured) with the same table for the duplicate pair (_uqnp).
       // 45165 (45164 measured) with the url format check.
-      assert.ok(gz(a) < 45165, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45165`);
+      // 45209 (45208 measured) with use() refusing by name a feature it does not take.
+      assert.ok(gz(a) < 45209, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45209`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
@@ -178,7 +179,8 @@ const root = path.resolve(__dirname, '..');
       // 15381 (15380 measured on the 2.0.0-rc.1 tree): the numeric keywords
       // applied to every number, finite or not, in the small engine.
       // 15383 (15382 measured) with the url format.
-      assert.ok(p < 15383, `the plugin core is ${p} bytes gzipped, over 15383`);
+      // 15430 (15429 measured) with use() refusing by name a feature it does not take.
+      assert.ok(p < 15430, `the plugin core is ${p} bytes gzipped, over 15430`);
       console.log(`ok: the plugin core, ${p} bytes gzipped`);
       fs.writeFileSync(named, "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n");
     }
