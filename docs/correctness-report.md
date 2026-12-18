@@ -4,8 +4,8 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.1 at commit `3fd5948`. Node v25.2.1 on darwin-arm64.
-- Gate: 36 paths, each held to the Validator on the same documents. Official suite: 2154 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.1 at commit `3cd87d1`. Node v24.19.0 on darwin-arm64.
+- Gate: 44 paths, each held to the Validator on the same documents. Official suite: 2154 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - Native engine: loaded from local build, version 2.0.0-rc.1.
@@ -51,6 +51,14 @@ The suite checkout is at the commit this tree pins.
 | web engine | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
 | web engine, schemas map | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
 | web engine, formats given | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
+| table core | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| table core, defaults | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| table core, formats off | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| table core, formats given | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
+| table core, schemas map | plain | yes | 2146 | 8 | 32606 | 0 | 0 | 0 | 0 | 0 |
+| table web engine | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
+| table web engine, schemas map | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
+| table web engine, formats given | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 0 |
 | closure tree | rich | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
 | JSON text | rich | yes | 2154 | 0 | 28453 | 0 | 0 | 0 | 0 | 0 |
 | plain errors | plain | yes | 2154 | 0 | 32746 | 0 | 0 | 0 | 0 | 1 |
@@ -94,6 +102,14 @@ The suite checkout is at the commit this tree pins.
 | web engine | plain | yes | 482 | 10 | 15917 | 0 | 0 | 0 | 0 | 0 |
 | web engine, schemas map | plain | yes | 484 | 8 | 15989 | 0 | 0 | 0 | 0 | 0 |
 | web engine, formats given | plain | yes | 482 | 10 | 15917 | 0 | 0 | 0 | 0 | 0 |
+| table core | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table core, defaults | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table core, formats off | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table core, formats given | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table core, schemas map | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table web engine | plain | yes | 482 | 10 | 15917 | 0 | 0 | 0 | 0 | 0 |
+| table web engine, schemas map | plain | yes | 484 | 8 | 15989 | 0 | 0 | 0 | 0 | 0 |
+| table web engine, formats given | plain | yes | 482 | 10 | 15917 | 0 | 0 | 0 | 0 | 0 |
 | closure tree | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
 | JSON text | rich | yes | 492 | 0 | 13028 | 0 | 0 | 0 | 0 | 0 |
 | plain errors | plain | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
@@ -132,6 +148,10 @@ None. No path gave an answer that differs from the Validator's, and no path thre
   - v2 core + featuresFor, defaults, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - v2 core + featuresFor, formats off, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - v2 core + featuresFor, formats given, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - table core, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - table core, defaults, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - table core, formats off, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - table core, formats given, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - closure tree, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - plain errors, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - compact module, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
@@ -210,7 +230,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 ## Not covered
 
 - The gate holds paths to the Validator, not to the specification. A defect the Validator shares with every path does not show in it. The official suite figures are the check against the specification, and they cover what the suite's cases cover.
-- Every run here is Node v25.2.1 on darwin-arm64. Deno, Bun, browsers and Cloudflare Workers were not run, and neither were other operating systems.
+- Every run here is Node v24.19.0 on darwin-arm64. Deno, Bun, browsers and Cloudflare Workers were not run, and neither were other operating systems.
 - The package entries for browsers and Workers (`index.browser.mjs`, `index.edge.js`), `ata-validator/lite`, `ata-validator/compat` and `ata-validator/stream` are not gate paths. How `ata-validator/compat` differs from the default validator is not part of this report.
 - The `ata` command line binary is not run. The modules the gate checks are built through library calls (`toStandaloneModule`, `toCompactModule`, `toSchemaModule`, `compiledModuleFor`), not through the binary.
 - The buffer APIs have no gate path. The native engine with code generation blocked is not run anywhere here: the run with code generation blocked turns the native engine off.
@@ -225,7 +245,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `3fd5948`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `3cd87d1`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -244,7 +264,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "3fd5948ce4e0b10d9e812e83bdae22ab0c8681ac",
+  "commit": "3cd87d163235c3a381123e9b5adad6ef863e5d21",
   "version": "2.0.0-rc.1",
   "uncommitted": []
  },
@@ -268,7 +288,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
   "suite": {
    "format": "ata-gate/1",
    "ata": "2.0.0-rc.1",
-   "node": "v25.2.1",
+   "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
    "native": {
@@ -488,6 +508,134 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "web engine, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2154,
+     "declined": 0,
+     "docs": 32746,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2154,
+     "declined": 0,
+     "docs": 32746,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "table core, defaults",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2154,
+     "declined": 0,
+     "docs": 32746,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "table core, formats off",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2154,
+     "declined": 0,
+     "docs": 32746,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "table core, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2154,
+     "declined": 0,
+     "docs": 32746,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "table core, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2146,
+     "declined": 8,
+     "docs": 32606,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2154,
+     "declined": 0,
+     "docs": 32746,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2154,
+     "declined": 0,
+     "docs": 32746,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine, formats given",
      "fields": "plain",
      "ordered": true,
      "abortAllowed": false,
@@ -922,6 +1070,30 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "table core",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "table core, defaults",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "table core, formats off",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "table core, formats given",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "closure tree",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
@@ -1017,7 +1189,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
   "schemastore": {
    "format": "ata-gate/1",
    "ata": "2.0.0-rc.1",
-   "node": "v25.2.1",
+   "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
    "native": {
@@ -1237,6 +1409,134 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "web engine, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 482,
+     "declined": 10,
+     "docs": 15917,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core, defaults",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core, formats off",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 482,
+     "declined": 10,
+     "docs": 15917,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 484,
+     "declined": 8,
+     "docs": 15989,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine, formats given",
      "fields": "plain",
      "ordered": true,
      "abortAllowed": false,
