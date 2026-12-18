@@ -19,6 +19,16 @@ import { formatDateTime } from 'ata-validator/features/formatDateTime'
 import { formatUri } from 'ata-validator/features/formatUri'
 import { standardSchema } from 'ata-validator/features/standardSchema'
 import { patterns } from 'ata-validator/features/patterns'
+import { pattern } from 'ata-validator/features/pattern'
+import { deepEqual } from 'ata-validator/features/deepEqual'
+import { more } from 'ata-validator/features/more'
+import { unevaluated } from 'ata-validator/features/unevaluated'
+import { dynamic } from 'ata-validator/features/dynamic'
+import { resources } from 'ata-validator/features/resources'
+import { lax } from 'ata-validator/features/lax'
+import { branches } from 'ata-validator/features/branches'
+import { order } from 'ata-validator/features/order'
+import { abortEarly } from 'ata-validator/features/abortEarly'
 import { patternFallback, type PatternFallback, type PatternMatcher } from 'ata-validator/features/patternFallback'
 const names: FeatureName[] = featuresFor({ format: 'date' }, { verbose: true }, [{ $id: 'x' }])
 const all: Feature[] = [formats, uri, draft7, defaults, uniqueItems, branchCollapse, richErrors, verbose, metaschemas, errorMessages, coerceTypes, formatsOff, removeAdditional, codegen, formatDateTime, formatUri, standardSchema, patterns, patternFallback]
@@ -34,3 +44,6 @@ const one: Feature<'formats'> = formats
 const bad: FeatureName = 'nope'
 const joined: FeatureName[] = joinFeatures(names, ['formats'], [])
 void pf; void modes; void badMode; void names; void all; void pt; void one; void bad; void dt; void joined
+// The names 2.0.0-rc.2 adds, for the table core.
+const added: Feature[] = [pattern, deepEqual, more, unevaluated, dynamic, resources, lax, branches, order, abortEarly]
+const addedNames: FeatureName[] = ['pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'resources', 'lax', 'branches', 'order', 'abortEarly']

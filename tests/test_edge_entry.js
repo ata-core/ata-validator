@@ -101,7 +101,7 @@ const root = path.resolve(__dirname, '..');
     // wrangler hands esbuild.
     const gz = (r) => require('zlib').gzipSync(r.outputFiles[0].contents, { level: 9 }).length;
     // The files of the package in the root import's bundle.
-    const ENTRY_FILES = ['lib/core/entry.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.mjs'];
+    const ENTRY_FILES = ['lib/core/table/engine.mjs', 'lib/core/table/entry.mjs', 'lib/core/table/kw.mjs', 'lib/core/table/table.mjs'];
     const sizes = new Set();
     for (const c of ['workerd', 'edge-light']) {
       for (const platform of ['neutral', undefined]) {

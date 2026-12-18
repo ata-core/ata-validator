@@ -2,6 +2,7 @@
 
 /** The name of a feature, as ata-validator/features/<name> exports it. */
 export type FeatureName = 'formats' | 'uri' | 'draft7' | 'defaults' | 'uniqueItems' | 'branchCollapse' | 'patterns' | 'richErrors' | 'verbose' | 'metaschemas' | 'errorMessages' | 'coerceTypes' | 'formatsOff' | 'removeAdditional' | 'codegen' | 'standardSchema' | 'patternFallback' |
+  'pattern' | 'deepEqual' | 'more' | 'unevaluated' | 'dynamic' | 'resources' | 'lax' | 'branches' | 'order' | 'abortEarly' |
   'formatEmail' | 'formatDate' | 'formatDateTime' | 'formatTime' | 'formatDuration' | 'formatUuid' | 'formatIpv4' | 'formatIpv6' | 'formatHostname' | 'formatRegex' | 'formatJsonPointer' | 'formatRelativeJsonPointer' | 'formatUriTemplate' | 'formatIdnEmail' | 'formatIdnHostname' | 'formatUri' | 'formatUriReference' | 'formatIri' | 'formatIriReference' | 'formatUrl';
 
 /** A feature for the 2.0 Validator's Validator.use(). Its contents are internal. */
@@ -11,9 +12,13 @@ export interface Feature<N extends FeatureName = FeatureName> {
 }
 
 /**
- * The features a 2.0 Validator built from `schema` with `options`, and given
- * `schemas` through addSchema(), needs registered, by export name. Throws
- * where any Validator would refuse the schema for another reason.
+ * The pieces the 2.0 browser and worker Validator (the keyword-table core)
+ * built from `schema` with `options`, and given `schemas` through
+ * addSchema(), needs registered, by export name: the schema is built with the
+ * pieces named so far, and each refusal that names a piece adds it, as the
+ * first call would find them. Throws where the Validator would refuse the
+ * schema for another reason. It never names lax, branches or order, which
+ * change what a rejection reports and no verdict.
  *
  * It never names standardSchema: a schema does not say whether its validator
  * is handed to a Standard Schema consumer, so a caller that hands one over

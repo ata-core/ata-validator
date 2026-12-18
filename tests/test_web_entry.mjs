@@ -10,7 +10,6 @@
 // - A schema either side refuses is refused by both.
 // - With nothing registered, a schema that needs a piece is refused by name,
 //   on every call, a format among them, and a schema that needs none answers.
-// - ata-validator/load fetches what a schema names and nothing else.
 //
 // scripts/gate.js holds the same entry to the 1.x Validator from a bundle
 // (the `v2 entry` paths). This file runs with the unit suite.
@@ -340,43 +339,4 @@ if (suite.HAVE_SUITE) {
   console.log(`ok: with nothing registered, ${cases.length} schemas and options that need a piece are refused by name on every call, and what needs none answers`)
 }
 
-// ---- ata-validator/load, each in a process of its own: nothing is registered there
-{
-  const dir = fileURLToPath(new URL('..', import.meta.url))
-  const run = (body) => {
-    const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import { load } from './lib/core/load.mjs'\nimport { Validator, registered } from './lib/core/entry.mjs'\nconst out = async (f) => { try { return await f() } catch (e) { return 'threw ' + e.message } }\n${body}`], { cwd: dir, encoding: 'utf8' })
-    assert.strictEqual(r.status, 0, r.stderr)
-    return JSON.parse(r.stdout)
-  }
-  const one = (schema, docs, opts) => run(`const v = await out(() => load(${JSON.stringify(schema)}, ${JSON.stringify(opts)}))\nconsole.log(JSON.stringify([typeof v === 'string' ? v : ${JSON.stringify(docs)}.map((d) => { const r = v.validate(d); return [r.valid, d] }), Object.keys(registered).sort()]))`)
-  assert.deepStrictEqual(one({ type: 'object', required: ['a'] }, [{}, { a: 1 }]), [[[false, {}], [true, { a: 1 }]], []], 'a schema that names no piece loads none')
-  assert.deepStrictEqual(one({ format: 'email' }, ['a@b.co', 'no']), [[[true, 'a@b.co'], [false, 'no']], ['formats', 'uri']])
-  assert.deepStrictEqual(one({ format: 'duration' }, ['P1D', 'no']), [[[true, 'P1D'], [false, 'no']], ['formats', 'uri']])
-  assert.deepStrictEqual(one({ properties: { a: { default: 1 } } }, [{}], { useDefaults: true }), [[[true, { a: 1 }]], ['defaults']])
-  assert.deepStrictEqual(one({ properties: { a: { default: 1 } } }, [{}]), [[[true, {}]], []], 'a default alone is an annotation and loads nothing')
-  assert.deepStrictEqual(one({ uniqueItems: true }, [[1, 1], [1, 2]]), [[[false, [1, 1]], [true, [1, 2]]], ['uniqueItems']])
-  assert.deepStrictEqual(one({ pattern: '^(a+)+$' }, ['aaa', 'b']), [[[true, 'aaa'], [false, 'b']], ['patterns']])
-  assert.deepStrictEqual(one({ pattern: '^[a-z]+$' }, ['aaa', 'B']), [[[true, 'aaa'], [false, 'B']], []], 'a pattern the platform runs loads no engine')
-  assert.deepStrictEqual(one({ $ref: 'https://json-schema.org/draft/2020-12/schema' }, [{ type: 'string' }, { type: 3 }]), [[[true, { type: 'string' }], [false, { type: 3 }]], ['formats', 'metaschemas', 'uniqueItems', 'uri']], 'the meta-schemas, and the formats and the duplicate search they name')
-  assert.deepStrictEqual(one({ format: 'idn-hostname' }, ['münchen.de', 'a..b']), [[[true, 'münchen.de'], [false, 'a..b']], ['formats', 'uri']], 'IDNA2008 is fetched for an idn format')
-  assert.deepStrictEqual(one({ type: 'object', properties: { e: { format: 'email' }, t: { type: 'array', uniqueItems: true }, n: { default: 1 } } }, [{ e: 'no' }, { t: [1, 1] }, {}], { useDefaults: true }), [[[false, { e: 'no', n: 1 }], [false, { t: [1, 1], n: 1 }], [true, { n: 1 }]], ['defaults', 'formats', 'uniqueItems', 'uri']])
-  assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ properties: { a: { default: 1 } } }], additionalItems: false }, [[{}], [{}, 1]], { useDefaults: true }), [[[true, [{ a: 1 }]], [false, [{ a: 1 }, 1]]], ['defaults', 'draft7']], 'the rewrite is fetched for a default in an older spelling')
-  assert.deepStrictEqual(one({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ type: 'string' }] }, [['a'], [1]]), [[[true, ['a']], [false, [1]]], []], 'and not for a schema the engine reads alone')
-  // The idn formats by their own files with no IDNA2008 in the process: refused, naming the import.
-  assert.deepStrictEqual(run(`const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url + '/../lib/x.js')\nValidator.use(req('./features/formatIdnHostname.js').formatIdnHostname, req('./features/formatIdnEmail.js').formatIdnEmail)\nconst t = (n) => { try { return new Validator({ format: n }).isValidObject('a') } catch (e) { return e.message } }\nconsole.log(JSON.stringify([t('idn-hostname'), t('idn-email')]))`), ["ata2: format idn-hostname, import 'ata-validator/idna'", "ata2: format idn-email, import 'ata-validator/idna'"])
-  // Without IDNA2008, the idn format whose piece is registered names the import, the other the formats feature.
-  assert.deepStrictEqual(run(`const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url + '/../lib/x.js')\nValidator.use(req('./features/formatIdnHostname.js').formatIdnHostname)\nconst t = (n) => { try { return new Validator({ format: n }).isValidObject('a') } catch (e) { return e.message } }\nconsole.log(JSON.stringify([t('idn-hostname'), t('idn-email')]))`), ["ata2: format idn-hostname, import 'ata-validator/idna'", "ata2: format idn-email, Validator.use(formats) after import { formats } from 'ata-validator/features/formats' (or load(schema) from 'ata-validator/load')"])
-  // A format piece registered beforehand does not stop load() from fetching an idn format's.
-  assert.deepStrictEqual(run(`const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url + '/../lib/x.js')\nValidator.use(req('./features/formatDuration.js').formatDuration)\nconst v = await out(() => load({ format: 'idn-hostname' }))\nconsole.log(JSON.stringify(typeof v === 'string' ? v : [v.validate('m\u00fcnchen.de').valid, v.validate('a..b').valid]))`), [true, false])
-  // What no piece answers stays refused, and an error that is no refusal is the caller's.
-  assert.ok(one({ type: 'string' }, [], { verbose: true })[0].startsWith('threw ata2: verbose, Validator.use(verbose) after import { verbose }'))
-  assert.ok(one({ type: 'string', errorMessage: 'no' }, [])[0].startsWith('threw ata2: errorMessage, Validator.use(errorMessages)'))
-  assert.deepStrictEqual(one({ enum: 3 }, [])[0], 'threw invalid schema: "enum" must be an array')
-  // On Node the same import builds the Validator there, which carries every piece.
-  const node = spawnSync(process.execPath, ['--input-type=module', '-e', `import { load } from './load.mjs'\nconst v = await load({ type: 'object', properties: { e: { format: 'email' }, n: { default: 1 } } }, { useDefaults: true })\nconst d = { e: 'no' }\nconsole.log(JSON.stringify([v.validate(d).valid, d, (await import('./index.mjs')).Validator === v.constructor]))`], { cwd: dir, encoding: 'utf8' })
-  assert.strictEqual(node.status, 0, node.stderr)
-  assert.deepStrictEqual(JSON.parse(node.stdout), [false, { e: 'no', n: 1 }, true])
-  const cjs = spawnSync(process.execPath, ['-e', `require('./load.js').load({ format: 'email' }).then((v) => console.log(JSON.stringify([v.validate('no').valid, v.constructor === require('./index.js').Validator])))`], { cwd: dir, encoding: 'utf8' })
-  assert.deepStrictEqual(JSON.parse(cjs.stdout), [false, true])
-  console.log('ok: ata-validator/load fetches the pieces a schema names and no other, IDNA2008 among them, leaves a refusal no piece answers as it is, and on Node builds the Validator there')
-}
+// ata-validator/load serves the table core from 2.0.0-rc.2: tests/test_table_load.mjs.

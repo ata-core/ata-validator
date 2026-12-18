@@ -89,6 +89,7 @@ async function loadIr() {
   // The 2.0 features, for the v2 paths: loaded here so that a caller that
   // takes PATHS without run() (tests/test_keyword_named_names.js) has them.
   v2f = await import(at('index.v2.features.mjs'));
+  ({ featuresFor: tableFor } = await import(at('features/index.mjs')));
 }
 const irModule = (src) => new Function('K', functionBody(src))(K);
 const irData = (src) => { const m = /^import \{([^}]*)\} from "[^"\n]*"\n/.exec(src); return new Function('K', `const {${m[1]}}=K\n` + src.slice(m[0].length).replace(/^export const\{isValid,validate\}=/m, 'const{isValid,validate}=') + 'return{isValid,validate}')(K); };
@@ -158,14 +159,12 @@ const { createSmall } = require(path.join(ROOT, 'lib/engine-small.js'));
 require(path.join(ROOT, 'idna.js'));
 require(path.join(ROOT, 'lib/validator-small.js')).Validator.use(...require(path.join(ROOT, 'lib/features/groups.js')).all);
 
-// The plugin's core (index.v2.core.mjs) with exactly the features
-// featuresFor() names registered. The registry is the module's, and the
-// pieces the engine reads are lib/groups.js's, so each set of features gets
-// its own copy of the two and of the engine that reads them: a schema built
-// with fewer features than it needs is refused, never answered by what an
-// earlier schema registered. tests/test_v2_core_features.js holds the same
-// copies to refusing when one feature is withheld.
-let v2f = null;
+// The small core of 2.0.0-rc.1 (lib/validator-small.js) with the features
+// named registered, the reference of the core paths registered behind a $ref
+// (refMake below). The registry is the module's, and the pieces the engine
+// reads are lib/groups.js's, so each set of features gets its own copy of the
+// two and of the engine that reads them.
+let v2f = null; let tableFor = null;
 const cores = new Map();
 const FRESH = ['validator-small.js', 'groups.js', 'engine-small.js'].map((f) => path.join(ROOT, 'lib', f));
 function coreWith(names) {
@@ -181,8 +180,11 @@ function coreWith(names) {
   return V;
 }
 // The core paths: each schema with options, and optionally registered
-// through `schemas` behind a $ref (`wrap`), on the core with exactly the
-// features featuresFor() names, against the Validator built the same way.
+// through `schemas` behind a $ref (`wrap`), on the plugin's core (the table
+// core, lib/core/table/entry.mjs) with exactly the pieces featuresFor() names,
+// against the Validator built the same way. A schema built with fewer pieces
+// than it needs is refused, never answered by what an earlier schema
+// registered.
 const asDoc = (s) => { const id = typeof s.$id === 'string' && s.$id !== '' && s.$id[0] !== '#' ? s.$id : 'https://example.com/gate-root.json'; return [id, id === s.$id ? s : { ...s, $id: id }]; };
 const wrapped = (s, opts) => { const [id, doc] = asDoc(s); return [typeof s.$schema === 'string' ? { $schema: s.$schema, $ref: id } : { $ref: id }, { ...opts, schemas: [doc] }]; };
 // A boolean schema cannot be a registered document with an $id, so it is given directly.
@@ -198,10 +200,17 @@ function corePath(opts, wrap) {
     // differently (SchemaStore's foundryvtt and cinnamon schemas), which is
     // not a question of features.
     refMake: wrap ? (s) => { const [r, o] = make(s); try { const v = new (coreWith(FULL))(r, o); v.isValidObject(null); return v; } catch (e) { if (/^ata2:/.test(String(e && e.message))) return null; throw e; } } : null,
-    build: (s) => {
+    async: true,
+    build: async (s) => {
       const [r, o] = make(s);
-      const V = coreWith(v2f.featuresFor(r, o));
-      const v = new V(r, o); v.isValidObject(null); v.validate(null);
+      // featuresFor() names what the verdict needs; branches and order, which
+      // it never names, give the errors the Validator's anyOf/oneOf details
+      // and order, which is what these paths compare.
+      // A reference that resolves to nothing is refused (fail closed), and the
+      // schema declined, as on the table core paths; any other refusal is a
+      // set of pieces featuresFor() got wrong, and throws.
+      let v;
+      try { const V = await tableWith([...tableFor(r, o), 'branches', 'order']); v = new V(r, o); v.isValidObject(null); v.validate(null); } catch (e) { if (/^ata2: cannot resolve /.test(String(e && e.message))) return null; throw e; }
       return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) };
     },
   };
@@ -266,7 +275,19 @@ const TABLE_PIECES = ['pattern', 'patterns', 'deepEqual', 'uniqueItems', 'uneval
 // and lax, as rc.1 failed a reference that names nothing in place.
 const WEB_PIECES = ['pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'resources', 'draft7', 'lax', 'branches', 'order'];
 // IDNA2008 registered for the ES module files as for the CommonJS ones above.
-const tablePieces = async (names) => { await import(at('idna.mjs')); return Promise.all(names.map(async (n) => (await import(at(`lib/core/table/pieces/${n}.mjs`)))[n])); };
+// A piece is its module under lib/core/table/pieces, or the format or uri twin
+// under lib/features that carries the piece's marks.
+const pieceFile = (n) => fs.existsSync(path.join(ROOT, `lib/core/table/pieces/${n}.mjs`)) ? `lib/core/table/pieces/${n}.mjs` : `lib/features/${n}.mjs`;
+const tablePieces = async (names) => { await import(at('idna.mjs')); return Promise.all(names.map(async (n) => (await import(at(pieceFile(n))))[n])); };
+// The table core with exactly the pieces named: a fresh instance of its entry
+// module per set, so each has a registry of its own, as a page that registers
+// only those has.
+const tables = new Map();
+const tableWith = async (names) => {
+  const key = [...names].sort().join(',');
+  if (!tables.has(key)) { const { Validator } = await import(at('lib/core/table/entry.mjs') + '?with=' + encodeURIComponent(key)); if (names.length) Validator.use(...(await tablePieces(names))); tables.set(key, Validator); }
+  return tables.get(key);
+};
 function tablePath(opts, wrap) {
   const make = (s) => { const O = OFF ? { ...OFF, ...opts } : opts; return wrap && isDoc(s) ? wrapped(s, O) : [s, O]; };
   const base = corePath(opts, wrap);

@@ -30,16 +30,18 @@ const { NAMES, featureOf } = require('../lib/groups.js')
 const TOLERANCE = 64
 const URI = new Set(['uri', 'uri-reference', 'iri', 'iri-reference'])
 const FMT = new Set(NAMES.map(featureOf))
-const FRESH = ['validator-small.js', 'groups.js', 'engine-small.js'].map((f) => path.join(__dirname, '..', 'lib', f))
+const LIB = path.join(__dirname, '..', 'lib')
+const pieceURL = (n) => pathToFileURL(fs.existsSync(path.join(LIB, 'core/table/pieces', n + '.mjs')) ? path.join(LIB, 'core/table/pieces', n + '.mjs') : path.join(LIB, 'features', n + '.mjs')).href
 
 ;(async () => {
+  await import('../idna.mjs')
   const { featuresFor, joinFeatures } = await import('../features/index.mjs')
-  const F = await import(pathToFileURL(path.join(__dirname, '..', 'index.v2.features.mjs')).href)
-  const coreWith = (names) => {
-    for (const f of FRESH) delete require.cache[f]
-    const V = require(FRESH[0]).Validator
-    if (names.length) V.use(...names.map((n) => F[n]))
-    for (const f of FRESH) delete require.cache[f]
+  // The plugin's core (the table core) with exactly these pieces: an instance
+  // of its entry module of its own, so a registration does not carry over.
+  let made = 0
+  const coreWith = async (names) => {
+    const { Validator: V } = await import(pathToFileURL(path.join(LIB, 'core/table/entry.mjs')).href + '?join=' + made++)
+    if (names.length) V.use(...(await Promise.all(names.map(async (n) => (await import(pieceURL(n)))[n]))))
     return V
   }
   // The format names a list registers.
@@ -74,7 +76,7 @@ const FRESH = ['validator-small.js', 'groups.js', 'engine-small.js'].map((f) => 
   assert.ok(cases.length > 60, cases.length + ' schemas with formats')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-join-features-test-'))
   const cost = new Map()
-  const build = async (names) => { const k = [...new Set(names)].sort().join(','); if (!cost.has(k)) cost.set(k, (await gz(page([...new Set(names)].filter((n) => FMT.has(n) || n === 'formats' || n === 'uri').map((n) => [n, n + '.js'])), dir)).gz); return cost.get(k) }
+  const build = async (names) => { const k = [...new Set(names)].sort().join(','); if (!cost.has(k)) cost.set(k, (await gz(page([...new Set(names)].filter((n) => FMT.has(n) || n === 'formats' || n === 'uri').map((n) => [n, n + '.mjs'])), dir)).gz); return cost.get(k) }
   let pairs = 0; let smaller = 0
   try {
     for (let i = 0; i < cases.length; i++) {
@@ -85,7 +87,7 @@ const FRESH = ['validator-small.js', 'groups.js', 'engine-small.js'].map((f) => 
         for (const n of [...a.names, ...b.names]) if (!FMT.has(n) && n !== 'formats' && n !== 'uri') assert.ok(joined.includes(n), `${n} kept: ${joined}`)
         const need = new Set([...checks(a.names), ...checks(b.names)]); const got = checks(joined)
         for (const x of need) assert.ok(got.has(x), `${x} covered by ${joined}`)
-        const V = coreWith(joined)
+        const V = await coreWith(joined)
         for (const c of [a, b]) new V(c.schema).validate(structuredClone(c.data))
         const together = await build(a.names.concat(b.names)); const mine = await build(joined)
         assert.ok(mine <= together, `${a.names} + ${b.names}: joined ${joined} at ${mine}, both lists at ${together}`)

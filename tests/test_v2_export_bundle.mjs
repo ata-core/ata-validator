@@ -34,7 +34,7 @@ const page = build(PROGRAM('ata-validator'), { platform: 'browser' })
 // over them. Nothing of the Node entry (index.js, index.bundle.mjs, the code
 // generators), which is what `import { Validator } from 'ata-validator'`
 // gives a bundle for Node.
-const ENTRY = ['lib/core/entry.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.mjs']
+const ENTRY = ['lib/core/table/engine.mjs', 'lib/core/table/entry.mjs', 'lib/core/table/kw.mjs', 'lib/core/table/table.mjs']
 assert.deepStrictEqual(files(node), ENTRY, 'ata-validator/v2 in a bundle for Node reads the 2.0 entry and nothing else')
 assert.deepStrictEqual(files(page), ENTRY)
 assert.ok(Object.keys(node.metafile.inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'through index.v2.browser.mjs')

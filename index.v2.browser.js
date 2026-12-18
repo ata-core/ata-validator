@@ -5,7 +5,7 @@
 // both `import` and `require` holds one Validator and one set of pieces. The
 // file is an ES module: a bundler takes it either way, and Node requires it
 // where require() of an ES module is available (docs/server-bundles.md).
-exports.Validator = require('./lib/core/entry.mjs').Validator;
+exports.Validator = require('./lib/core/table/entry.mjs').Validator;
 // Identity at run time, written here rather than required, so the require
 // form adds a few bytes to a bundle and no second file.
 exports.defineSchema = function defineSchema (schema) { return schema; };

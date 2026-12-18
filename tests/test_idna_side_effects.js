@@ -30,7 +30,10 @@ console.log(JSON.stringify([typeof globalThis[Symbol.for('ata-validator.idna')],
 const entries = {
   // From 2.0 the browser entry holds no format check: the page registers them.
   esm: `import 'ata-validator/idna'\nimport { Validator } from 'ata-validator'\nimport { formats } from 'ata-validator/features/formats'\nValidator.use(formats)\n${body}`,
-  cjs: `require('ata-validator/idna')\nconst { Validator } = require('ata-validator')\nValidator.use(require('ata-validator/features/formats').formats)\n${body}`,
+  // By require(), the Validator that takes the require() form of the format
+  // checks: the verdict core, which holds them. The browser entry (the table
+  // core) refuses that form by name and takes the import form.
+  cjs: `require('ata-validator/idna')\nconst { Validator } = require('ata-validator/v2/verdict-core')\n${body}`,
 }
 
 try {

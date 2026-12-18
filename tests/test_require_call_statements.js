@@ -89,11 +89,11 @@ fs.symlinkSync(root, path.join(dir, 'node_modules', 'ata-validator'), 'junction'
 // The last is registerDocuments(): the errors found in a registered document
 // come in that document's order (/b before /a) only when it ran, and in the
 // value's order (/a /b) when the statement was dropped.
-// The root import is the Validator on the web engine, where the format checks
-// are a feature the page registers: with them and without IDNA2008 the idn
-// formats are refused at each site.
+// The root import is the Validator on the table core, where the format checks
+// and registered documents are pieces the page registers (and order, for the
+// Validator's order of errors): with them and without IDNA2008 the idn formats are refused at each site, in its form.
 const PAGE = (spec) => `import { Validator } from '${spec}'
-${spec === 'ata-validator' ? "import { formats } from 'ata-validator/features/formats'\nValidator.use(formats)" : ''}
+${spec === 'ata-validator' ? "import { formats } from 'ata-validator/features/formats'\nimport { resources } from 'ata-validator/features/resources'\nimport { order } from 'ata-validator/features/order'\nValidator.use(formats, resources, order)" : ''}
 const out = []
 const t = (f) => { try { out.push(f()) } catch (e) { out.push('threw ' + e.message) } }
 t(() => new Validator({ format: 'idn-hostname' }).validate('a').valid)
@@ -102,8 +102,9 @@ t(() => { const s = { type: 'string' }; Object.defineProperty(s, 'format', { val
 t(() => new Validator({ $ref: 'https://e.com/d.json' }, { schemas: [{ $id: 'https://e.com/d.json', properties: { b: { type: 'integer' }, a: { type: 'integer' } } }] }).validate({ a: 'x', b: 'y' }).errors.map((e) => e.instancePath).join(' '))
 globalThis.__out = out
 `
-const REFUSED = (n) => `threw ata2: format ${n}, import 'ata-validator/idna'`
-const WANT = [REFUSED('idn-hostname'), REFUSED('idn-email'), REFUSED('idn-hostname'), '/b /a']
+const REFUSED = (n, table) => table ? `threw ata2: format ${n} needs 'ata-validator/idna'` : `threw ata2: format ${n}, import 'ata-validator/idna'`
+const WANTS = (t) => [REFUSED('idn-hostname', t), REFUSED('idn-email', t), REFUSED('idn-hostname', t), '/b /a']
+const WANT_OF = { 'ata-validator': WANTS(true), 'ata-validator/v2/verdict-core': WANTS(false) }
 const run = (code) => {
   const g = { console, queueMicrotask, structuredClone, TextEncoder, TextDecoder, URL, WeakRef, setTimeout, clearTimeout }
   g.self = g
@@ -126,10 +127,10 @@ const run = (code) => {
     }
     for (const spec of ['ata-validator', 'ata-validator/v2/verdict-core']) {
       const plain = await esbuild.build({ stdin: { contents: PAGE(spec), resolveDir: dir, sourcefile: 'in.mjs' }, bundle: true, format: 'iife', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
-      assert.deepStrictEqual(run(plain.outputFiles[0].text), WANT, spec + ', minified')
+      assert.deepStrictEqual(run(plain.outputFiles[0].text), WANT_OF[spec], spec + ', minified')
       const r = await esbuild.build({ stdin: { contents: PAGE(spec), resolveDir: dir, sourcefile: 'in.mjs' }, bundle: true, format: 'iife', minify: true, write: false, logLevel: 'silent', platform: 'browser', plugins: [pure] })
       assert.ok(r.outputFiles[0].text.length > 20000)
-      assert.deepStrictEqual(run(r.outputFiles[0].text), WANT, spec + ', every require annotated pure, minified')
+      assert.deepStrictEqual(run(r.outputFiles[0].text), WANT_OF[spec], spec + ', every require annotated pure, minified')
     }
     console.log('ok: with every require annotated pure and the bundle minified, the root import and ata-validator/v2/verdict-core still refuse idn-hostname and idn-email at each site and register their documents')
 
@@ -151,7 +152,7 @@ const run = (code) => {
         const out = await build({ root: proj, logLevel: 'silent', configFile: false, build: { write: false, minify: minify ? undefined : false, rollupOptions: { input: path.join(proj, 'main.js') } } })
         const code = (Array.isArray(out) ? out[0] : out).output.find((o) => o.type === 'chunk').code
         assert.ok(!/^\s*(import|export)\s/m.test(code.replace(/^export\s*\{[^}]*\};?\s*$/m, '')), 'one chunk with no import')
-        assert.deepStrictEqual(run(code.replace(/^export\s*\{[^}]*\};?\s*$/m, '')), WANT, `${spec}, vite build${minify ? '' : ', not minified'}`)
+        assert.deepStrictEqual(run(code.replace(/^export\s*\{[^}]*\};?\s*$/m, '')), WANT_OF[spec], `${spec}, vite build${minify ? '' : ', not minified'}`)
       }
     }
     console.log(`ok: a default vite build (Vite ${require(path.join(viteDir, 'package.json')).version}) of both entries, minified and not, refuses at each site and registers its documents`)

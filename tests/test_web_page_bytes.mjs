@@ -1,7 +1,7 @@
 // The bytes of three pages on the 2.0 browser entry, each bundled and
 // minified by esbuild and gzipped at level 9: the entry alone, a login form
 // with the one format it names and its errors read, and a page that takes any
-// schema (every format, the linear pattern engine, uniqueItems). A budget is
+// schema (every keyword and format, with the 2.0 Validator's errors). A budget is
 // the size measured when it was set, so it only moves by an edit here.
 import assert from 'node:assert'
 import { createRequire } from 'node:module'
@@ -18,12 +18,6 @@ const PAGES = {
 Validator.use(formatEmail)
 const v = new Validator(${JSON.stringify(LOGIN)})
 export const login = (d) => { const r = v.validate(d); return r.valid ? null : r.errors.map((e) => e.instancePath + ' ' + e.message) }`,
-  'any schema': `import { formats } from './lib/features/formats.mjs'
-import { uri } from './lib/features/uri.mjs'
-import { patterns } from './lib/features/patterns.js'
-import { uniqueItems } from './lib/features/uniqueItems.js'
-Validator.use(formats, uri, uniqueItems, patterns)
-globalThis.V = Validator`,
 }
 const check = (label, head, pages, budget) => {
   const out = []
@@ -34,14 +28,12 @@ const check = (label, head, pages, budget) => {
   }
   console.log(`ok: ${label}, bytes gzipped: ${out.join(', ')}`)
 }
-check('the 2.0 browser entry', "import { Validator } from './index.v2.browser.mjs'", PAGES, { entry: 10107, 'login form': 11320, 'any schema': 19320 })
-// The keyword-table core, which nothing public reaches yet, on the same pages.
-// Any schema: every keyword, with the errors the entry that ships gives.
-check('the table core', "import { Validator } from './lib/core/table/index.mjs'", {
-  entry: PAGES.entry,
-  'login form': PAGES['login form'],
-  'any schema': ['pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'draft7', 'uniqueItems', 'patterns', 'lax', 'branches', 'order'].map((n) => `import { ${n} } from './lib/core/table/pieces/${n}.mjs'\n`).join('') + `import { formats } from './lib/core/table/pieces/formats.mjs'
+// The 2.0 browser entry (index.v2.browser.mjs), the table core from
+// 2.0.0-rc.2. Any schema: every keyword, with the errors of the 2.0 Validator
+// (lax, branches, order). On 2.0.0-rc.1's entry the three pages were 10107,
+// 11320 and 19320 bytes, its any-schema page with fewer keywords than this.
+const ANY = ['pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'draft7', 'uniqueItems', 'patterns', 'lax', 'branches', 'order'].map((n) => `import { ${n} } from './lib/core/table/pieces/${n}.mjs'\n`).join('') + `import { formats } from './lib/core/table/pieces/formats.mjs'
 import { uri } from './lib/features/uri.mjs'
 Validator.use(pattern, deepEqual, more, unevaluated, dynamic, draft7, uniqueItems, patterns, lax, branches, order, formats, uri)
-globalThis.V = Validator`,
-}, { entry: 5787, 'login form': 7025, 'any schema': 20019 })
+globalThis.V = Validator`
+check('the 2.0 browser entry', "import { Validator } from './index.v2.browser.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 5796, 'login form': 7045, 'any schema': 20030 })

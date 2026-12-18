@@ -1,5 +1,5 @@
-// The keyword-table core (lib/core/table) against the 2.0 browser entry that
-// ships (index.v2.browser.mjs), every piece registered on both: the same
+// The keyword-table core (lib/core/table) against the 2.0 browser entry of
+// 2.0.0-rc.1 (lib/core/entry.mjs), every piece registered on both: the same
 // schemas refused, and for every document the same verdict from
 // isValidObject and validate and the same errors, every field, in order. On
 // the official suite, six dialects, and on SchemaStore where a checkout is
@@ -8,7 +8,7 @@
 //   node tests/test_table_core.mjs [--schemastore <dir>]
 import assert from 'node:assert'
 import { createRequire } from 'node:module'
-import { Validator as Today } from '../index.v2.browser.mjs'
+import { Validator as Today } from '../lib/core/entry.mjs'
 import { Validator } from '../lib/core/table/index.mjs'
 import { PIECE } from './_table_pieces.mjs'
 import { attempt, answer, show, extraDocs, suiteCases, schemaStoreCases, schemaStoreDir } from './_web_corpus.mjs'

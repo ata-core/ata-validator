@@ -18,6 +18,7 @@
 
 const assert = require('node:assert')
 const path = require('node:path')
+const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
 
 const ROOT = path.join(__dirname, '..')
@@ -108,14 +109,19 @@ async function main () {
   await gate.loadIr()
   const F = await import(at('index.v2.features.mjs'))
   const feats = ['metaschemas', 'formats', 'uri', 'draft7', 'defaults', 'uniqueItems', 'branchCollapse', 'patterns', 'richErrors', 'codegen'].map((n) => F[n])
-  const entry = async (file) => { const m = await import(at(file)); const V = m.Validator
+  // The browser entry and the plugin's core are the table core: they take the
+  // pieces, the import forms, every one a verdict can need with those above.
+  await import(at('idna.mjs'))
+  const piece = (n) => import(at(fs.existsSync(path.join(ROOT, 'lib/core/table/pieces', n + '.mjs')) ? `lib/core/table/pieces/${n}.mjs` : `lib/features/${n}.mjs`)).then((m) => m[n])
+  const pieces = await Promise.all(['metaschemas', 'formats', 'uri', 'draft7', 'defaults', 'uniqueItems', 'branchCollapse', 'patterns', 'richErrors', 'codegen', 'pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'resources'].map(piece))
+  const entry = async (file, table) => { const m = await import(at(file)); const V = m.Validator
     // Each feature the entry takes; the verdict core entry carries the schema-decided groups itself.
-    for (const f of feats) { try { V.use(f) } catch (e) { if (!/^ata2: feature \w+ is not one this Validator takes$/.test(e.message)) throw e } }
+    for (const f of table ? pieces : feats) { try { V.use(f) } catch (e) { if (!/^ata2: feature \w+ is not one this Validator takes$/.test(e.message)) throw e } }
     return V
   }
-  const Vb = await entry('index.v2.browser.mjs')
+  const Vb = await entry('index.v2.browser.mjs', true)
   const Ve = await entry('index.v2.edge.mjs')
-  const Vc = await entry('index.v2.core.mjs')
+  const Vc = await entry('index.v2.core.mjs', true)
   // The table core with every piece but lax (tests/_table_full.mjs).
   const Vt = (await import(at('tests/_table_full.mjs'))).Validator
   const aot = require(path.join(ROOT, 'lib/aot-impl'))

@@ -72,18 +72,20 @@ const BUILDS = {
 }
 
 const IDNA = "import 'ata-validator/idna'\n"
-// The root import is the Validator on the web engine, which holds no format
-// check: a page registers them (the formats feature). With them registered
-// and IDNA2008 not imported, the two idn formats are refused by name.
-const FULL = "import { Validator } from 'ata-validator'\nimport { formats } from 'ata-validator/features/formats'\nimport { formatsOff } from 'ata-validator/features/formatsOff'\nValidator.use(formats, formatsOff)\n"
+// The root import is the Validator on the table core, which holds no format
+// check: a page registers them (the formats piece), and here every piece the
+// other shapes can need (ata-validator/features/groups). With them
+// registered and IDNA2008 not imported, the two idn formats are refused by name.
+const FULL = "import { Validator } from 'ata-validator'\nimport { formats } from 'ata-validator/features/formats'\nimport { formatsOff } from 'ata-validator/features/formatsOff'\nimport { all } from 'ata-validator/features/groups'\nValidator.use(...all, formats, formatsOff)\n"
 const BARE = "import { Validator } from 'ata-validator'\n"
 const FULL_CJS = "const { Validator } = require('ata-validator')\nValidator.use(require('ata-validator/features/formats').formats, require('ata-validator/features/formatsOff').formatsOff)\n"
 // The plugin's core with what featuresFor() names for the schemas below, as
 // the build plugin writes it, and the entry that keeps the verdict core.
-const CORE = "import { Validator } from 'ata-validator/v2/plugin-core'\n" + ['formatIdnHostname', 'formatIdnEmail', 'formatHostname', 'branchCollapse', 'defaults', 'formatsOff'].map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + 'Validator.use(formatIdnHostname, formatIdnEmail, formatHostname, branchCollapse, defaults, formatsOff)\n'
-const CORE_GROUP = "import { Validator } from 'ata-validator/v2/plugin-core'\nimport { formats } from 'ata-validator/features/formats'\nimport { branchCollapse } from 'ata-validator/features/branchCollapse'\nimport { defaults } from 'ata-validator/features/defaults'\nimport { formatsOff } from 'ata-validator/features/formatsOff'\nValidator.use(formats, branchCollapse, defaults, formatsOff)\n"
+const CORE = "import { Validator } from 'ata-validator/v2/plugin-core'\n" + ['formatIdnHostname', 'formatIdnEmail', 'formatHostname', 'branchCollapse', 'defaults', 'formatsOff', 'resources', 'more', 'deepEqual', 'unevaluated', 'dynamic', 'pattern', 'uniqueItems'].map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + 'Validator.use(formatIdnHostname, formatIdnEmail, formatHostname, branchCollapse, defaults, formatsOff, resources, more, deepEqual, unevaluated, dynamic, pattern, uniqueItems)\n'
+const CORE_GROUP = "import { Validator } from 'ata-validator/v2/plugin-core'\nimport { formats } from 'ata-validator/features/formats'\nimport { branchCollapse } from 'ata-validator/features/branchCollapse'\nimport { defaults } from 'ata-validator/features/defaults'\nimport { formatsOff } from 'ata-validator/features/formatsOff'\nimport { resources } from 'ata-validator/features/resources'\nimport { more } from 'ata-validator/features/more'\nimport { deepEqual } from 'ata-validator/features/deepEqual'\nimport { unevaluated } from 'ata-validator/features/unevaluated'\nimport { dynamic } from 'ata-validator/features/dynamic'\nimport { pattern } from 'ata-validator/features/pattern'\nimport { uniqueItems } from 'ata-validator/features/uniqueItems'\nValidator.use(formats, branchCollapse, defaults, formatsOff, resources, more, deepEqual, unevaluated, dynamic, pattern, uniqueItems)\n"
 const VERDICT = "import { Validator } from 'ata-validator/v2/verdict-core'\nimport { formatsOff } from 'ata-validator/features/formatsOff'\nValidator.use(formatsOff)\n"
-const TIERED = "import { Validator } from 'ata-validator'\nimport { formats } from 'ata-validator/features/formats'\nimport { codegen } from 'ata-validator/features/codegen'\nValidator.use(formats, codegen)\n"
+const TIERED = "import { Validator } from 'ata-validator'\nimport { formats } from 'ata-validator/features/formats'\nimport { codegen } from 'ata-validator/features/codegen'\nimport { all } from 'ata-validator/features/groups'\nimport { lax } from 'ata-validator/features/lax'\nValidator.use(...all, lax, formats, codegen)\n"
+// (lax: a reference that names nothing fails in place, as the Node root has it, where the table core refuses it.)
 // Every feature a page can register on the entry but codegen, which loads
 // the code generator and is not for a worker, and patternFallback, which the
 // web entry refuses when it is registered (it is written for the small
@@ -132,6 +134,10 @@ function load (text) {
 const METHODS = ['validate', 'isValidObject', 'validateJSON', 'isValidJSON']
 const run = (ctx, schema, doc, method, opts, extra) => ctx.__run(JSON.stringify(schema), opts ? vm.runInContext('(' + opts + ')', ctx) : null, JSON.stringify(doc), method, extra ? JSON.stringify(extra) : null)
 const refusal = (name) => `threw ata2: format ${name}, import 'ata-validator/idna'`
+// The browser and worker Validator (the table core) words it in the form of
+// its other refusals; the verdict core as above. tests/refusal-format.lock.json
+// holds both forms, so the answers here are compared in one.
+const N = (s) => typeof s === 'string' ? s.replace(/format (idn-\w+) needs 'ata-validator\/idna'/g, "format $1, import 'ata-validator/idna'") : s
 
 // The suite's own documents for the two formats, and what Node answers.
 const SUITE = {}
@@ -158,8 +164,8 @@ function without (label, ctx, o) {
         // The entry with the verdict core asks its questions of the core's scan,
         // which holds no format name: behind a reference it refuses when a
         // value reaches the format, and answers a value that does not.
-        if (o.lazyRefs && doc === 1 && /\$ref/.test(s.label) && got !== refusal(name)) { assert.strictEqual(got, 'false', `${label}: ${name} ${s.label}, ${m}, a value that does not reach it`); continue }
-        assert.strictEqual(got, refusal(name), `${label}: ${name} ${s.label}, ${m}`); n++
+        if (o.lazyRefs && doc === 1 && /\$ref/.test(s.label) && N(got) !== refusal(name)) { assert.strictEqual(N(got), 'false', `${label}: ${name} ${s.label}, ${m}, a value that does not reach it`); continue }
+        assert.strictEqual(N(got), refusal(name), `${label}: ${name} ${s.label}, ${m}`); n++
       }
       // An annotation with assertFormat: false: every string passes.
       for (const m of METHODS) { assert.strictEqual(run(ctx, s.schema, s.reach, m, '() => ({ assertFormat: false })'), 'true', `${label}: ${name} ${s.label}, assertFormat: false, ${m}`); n++ }
@@ -176,8 +182,8 @@ function without (label, ctx, o) {
     const doc = { $id: 'https://example.com/host.json', format: name }
     const root = { type: 'object', properties: { h: { $ref: 'https://example.com/host.json' } } }
     for (const m of METHODS) {
-      assert.strictEqual(run(ctx, root, { h: 'a' }, m, `() => ({ schemas: [${JSON.stringify(doc)}] })`), refusal(name), `${label}: ${name} in a schemas document, ${m}`)
-      assert.strictEqual(run(ctx, root, { h: 'a' }, m, null, doc), refusal(name), `${label}: ${name} in an addSchema document, ${m}`)
+      assert.strictEqual(N(run(ctx, root, { h: 'a' }, m, `() => ({ schemas: [${JSON.stringify(doc)}] })`)), refusal(name), `${label}: ${name} in a schemas document, ${m}`)
+      assert.strictEqual(N(run(ctx, root, { h: 'a' }, m, null, doc)), refusal(name), `${label}: ${name} in an addSchema document, ${m}`)
       n += 2
     }
     // The same document reached under a keyword that turns a failure into a
@@ -186,13 +192,13 @@ function without (label, ctx, o) {
     const R = { $ref: 'https://example.com/host.json' }
     for (const [where, s, d] of [['not', { not: R }, 'a'], ['oneOf', { oneOf: [R, { type: 'number' }] }, 'a'], ['anyOf', { anyOf: [{ type: 'number' }, R] }, 'a'], ['if', { if: R, then: false }, 'a'], ['else', { if: { type: 'number' }, else: R }, 'a'],
       ['contains', { contains: R }, ['a']], ['contains with maxContains', { contains: R, maxContains: 0 }, ['a']], ['unevaluatedProperties', { unevaluatedProperties: R }, { h: 'a' }], ['propertyNames', { propertyNames: R }, { h: 1 }], ['dependentSchemas', { dependentSchemas: { h: { properties: { h: R } } } }, { h: 'a' }]]) {
-      for (const m of METHODS) { assert.strictEqual(run(ctx, s, d, m, `() => ({ schemas: [${JSON.stringify(doc)}] })`), refusal(name), `${label}: ${name} in a schemas document under ${where}, ${m}`); n++ }
+      for (const m of METHODS) { assert.strictEqual(N(run(ctx, s, d, m, `() => ({ schemas: [${JSON.stringify(doc)}] })`)), refusal(name), `${label}: ${name} in a schemas document under ${where}, ${m}`); n++ }
     }
     // A keyword the schema's JSON text does not show is refused where the
     // engine builds it.
-    assert.strictEqual(vm.runInContext(`(() => { try { const s = { type: 'string' }; Object.defineProperty(s, 'format', { value: ${JSON.stringify(name)} }); return String(new __ata.Validator(s).validate('a').valid) } catch (e) { return 'threw ' + e.message } })()`, ctx), refusal(name), `${label}: ${name} not enumerable`)
+    assert.strictEqual(N(vm.runInContext(`(() => { try { const s = { type: 'string' }; Object.defineProperty(s, 'format', { value: ${JSON.stringify(name)} }); return String(new __ata.Validator(s).validate('a').valid) } catch (e) { return 'threw ' + e.message } })()`, ctx)), refusal(name), `${label}: ${name} not enumerable`)
     // The same validator refuses again on every later call.
-    assert.strictEqual(vm.runInContext(`(() => { const v = new __ata.Validator({ format: ${JSON.stringify(name)} }); const out = []; for (let i = 0; i < 3; i++) { try { out.push(v.isValidObject('a')) } catch (e) { out.push(e.message) } } return out.join('|') })()`, ctx), Array(3).fill(refusal(name).slice(6)).join('|'), `${label}: ${name} refuses on every call`)
+    assert.strictEqual(N(vm.runInContext(`(() => { const v = new __ata.Validator({ format: ${JSON.stringify(name)} }); const out = []; for (let i = 0; i < 3; i++) { try { out.push(v.isValidObject('a')) } catch (e) { out.push(e.message) } } return out.join('|') })()`, ctx)), Array(3).fill(refusal(name).slice(6)).join('|'), `${label}: ${name} refuses on every call`)
     n += 2
   }
   // Data that only looks like the keyword is no assertion, and refuses
@@ -237,7 +243,7 @@ function withIdna (label, ctx, o) {
       assert.ok(bare.named.includes('index.v2.browser.mjs'), `${name}: resolves to the browser entry (${bare.named.filter((f) => /^index\./.test(f)).join(', ')})`)
       // The root import alone is the web engine, its pattern test and the
       // Validator over them.
-      assert.deepStrictEqual(bare.files.filter((f) => /^lib\//.test(f)), ['lib/core/entry.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.mjs'], `${name}: the engine alone`)
+      assert.deepStrictEqual(bare.files.filter((f) => /^lib\//.test(f)), ['lib/core/table/engine.mjs', 'lib/core/table/entry.mjs', 'lib/core/table/kw.mjs', 'lib/core/table/table.mjs'], `${name}: the engine alone`)
       // lib/formats.js and lib/idna.js are the 1.x files: the first requires
       // the second, which is IDNA2008 itself in a build that does not read the
       // `browser` field. The formats feature names the stand-in.
@@ -263,13 +269,14 @@ function withIdna (label, ctx, o) {
     }
 
     // require('ata-validator') under the worker conditions is the same class.
+    // The require() form of the formats group is the verdict core's feature,
+    // which the table core refuses by name: a page imports the piece.
     {
       const opts = BUILDS['workerd, neutral, no browser field']
       const plain = bundle(FULL_CJS, opts, true)
       assert.ok(plain.files.includes('index.v2.browser.js') && !plain.files.some((f) => /^lib\/core\/(verdict|feature|engine)|validator-full|engine-full|idna-impl|native-message/.test(f)), 'require under workerd: the browser entry, one engine, no IDNA')
-      const a = without('workerd, require', load(plain.text), {})
-      const b = withIdna('workerd, require, with idna', load(bundle("require('ata-validator/idna')\n" + FULL_CJS, opts, true).text), {})
-      console.log(`ok: workerd, require: ${a} answers without the idna import, ${b} with it`)
+      assert.throws(() => load(plain.text), { message: 'ata2: feature formats is the require() form, import it' }, 'require under workerd: the formats group by require() is refused by name')
+      console.log('ok: workerd, require: the browser entry, and the require() form of the formats group refused by name')
     }
 
     // The plugin's core, with the per-name features and with the group, and
@@ -306,15 +313,15 @@ function withIdna (label, ctx, o) {
       assert.deepStrictEqual(node(`import { Validator } from 'ata-validator/v2/plugin-core'; import { formats } from 'ata-validator/features/formats'; ${CORE_USE}; console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'module'), want, 'the plugin core with the formats group in Node')
       assert.deepStrictEqual(node(`import { Validator } from 'ata-validator/v2/plugin-core'; import { formatIdnHostname } from 'ata-validator/features/formatIdnHostname'; import { formatIdnEmail } from 'ata-validator/features/formatIdnEmail'; import { formatHostname } from 'ata-validator/features/formatHostname'; Validator.use(formatIdnHostname, formatIdnEmail, formatHostname); console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'module'), want, 'the plugin core with the per-name features in Node')
       const refused = [refusal('idn-hostname').slice(6), refusal('idn-hostname').slice(6), refusal('idn-email').slice(6), false, false]
-      // The browser entry holds no format check: the formats feature is
+      // The browser entry holds no format check: the formats piece is
       // registered on it here, by path as well.
-      const USE = `Validator.use(require(${JSON.stringify(path.join(root, 'lib/features/formats.js'))}).formats); `
+      const USE = `Validator.use(require(${JSON.stringify(path.join(root, 'lib/core/table/pieces/formats.mjs'))}).formats); `
       // index.v2.browser.js requires an ES module, which Node does from 20.19
       // and 22.12; on a Node that cannot, its rows are skipped with a message.
       let requireEsm = true
       try { require(path.join(root, 'lib', 'core', 'entry.mjs')) } catch (e) { if (e && (e.code === 'ERR_REQUIRE_ESM' || e.code === 'ERR_REQUIRE_ASYNC_MODULE')) requireEsm = false; else throw e }
       if (!requireEsm) console.log(`skip: node ${process.version} cannot require() an ES module; index.v2.browser.js by require is not run`)
-      for (const f of ['index.v2.edge.js', 'index.v2.full.js', ...(requireEsm ? ['index.v2.browser.js'] : [])]) assert.deepStrictEqual(node(`const { Validator } = require(${JSON.stringify(path.join(root, f))}); ${f === 'index.v2.browser.js' ? USE : ''}console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), refused, f + ' by path, nothing registered')
+      for (const f of ['index.v2.edge.js', 'index.v2.full.js', ...(requireEsm ? ['index.v2.browser.js'] : [])]) assert.deepStrictEqual(node(`const { Validator } = require(${JSON.stringify(path.join(root, f))}); ${f === 'index.v2.browser.js' ? USE : ''}console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), f === 'index.v2.browser.js' ? JSON.parse(N(JSON.stringify(refused)).replace(/format (idn-\w+), import 'ata-validator\/idna'/g, "format $1 needs 'ata-validator/idna'")) : refused, f + ' by path, nothing registered')
       if (requireEsm) assert.deepStrictEqual(node(`require('ata-validator/idna'); const { Validator } = require(${JSON.stringify(path.join(root, 'index.v2.browser.js'))}); ${USE}console.log(JSON.stringify((${ANSWERS})(Validator)))`, 'commonjs'), want, 'index.v2.browser.js by path after ata-validator/idna')
       console.log('ok: in Node, ata-validator/v2/verdict-core and ata-validator/v2/plugin-core check idn-hostname, idn-email and xn-- hostnames with no import and read IDNA2008 on first use; the same files by path, with nothing registered, refuse')
     }
@@ -342,7 +349,7 @@ function withIdna (label, ctx, o) {
           if (v1 && b !== 'browser') continue
           const r = bundle("import './early.mjs'\nimport 'ata-validator/idna'\nimport './late.mjs'\nconst { Validator } = globalThis.__early\n", BUILDS[b])
           const ctx = load(r.text)
-          const got = JSON.parse(JSON.stringify({ before: ctx.__early.before, ...ctx.__late }))
+          const got = JSON.parse(N(JSON.stringify({ before: ctx.__early.before, ...ctx.__late })))
           // The 1.x Validator does not refuse: without IDNA2008 it rejects.
           const R = v1 ? false : refusal('idn-hostname')
           const node = [true, false, true, true, false]
@@ -356,7 +363,7 @@ function withIdna (label, ctx, o) {
     // A core that was not given the feature refuses for the feature, as before.
     {
       const ctx = load(bundle("import { Validator } from 'ata-validator/v2/plugin-core'\n", BUILDS.browser).text)
-      assert.strictEqual(run(ctx, { format: 'idn-hostname' }, 'a', 'validate'), 'threw ata2: formatIdnHostname, Validator.use(formatIdnHostname)')
+      assert.strictEqual(run(ctx, { format: 'idn-hostname' }, 'a', 'validate'), "threw ata2: format idn-hostname needs 'ata-validator/features/formats'")
     }
 
     // Generated code for a hot validator (Validator.use(codegen)) is the 1.x
@@ -375,7 +382,7 @@ function withIdna (label, ctx, o) {
         const up = await ok._tierUp()
         return JSON.stringify([[...seen], direct, up, ok.validate(1).valid])
       })()`, ctx)
-      assert.strictEqual(got, JSON.stringify([[refusal('idn-hostname').slice(6)], refusal('idn-hostname').slice(6), true, false]), 'a refused validator does not tier up')
+      assert.strictEqual(N(got), JSON.stringify([[refusal('idn-hostname').slice(6)], refusal('idn-hostname').slice(6), true, false]), 'a refused validator does not tier up')
       // The chunk that feature loads holds the 1.x core, which takes its
       // platform files from whatever loaded it (core._internals.host). The
       // chunk gave it none, so a schema the generator declines, which the

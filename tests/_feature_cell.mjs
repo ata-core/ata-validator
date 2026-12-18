@@ -1,6 +1,6 @@
 // One cell of tests/test_feature_matrix.mjs, in a process of its own, as
 // Validator.use() registers for the whole module:
-//   node tests/_feature_cell.mjs <engine file> <import|require> <feature file> <export> <probes as JSON>
+//   node tests/_feature_cell.mjs <engine file or specifier> <import|require> <feature file or specifier> <export> <probes as JSON>
 // Prints, as JSON, for use() and then for each probe: "ok", true or false
 // for a verdict, or the constructor and message of what was thrown.
 import { createRequire } from 'node:module'
@@ -9,9 +9,11 @@ const [engine, form, file, name, json] = process.argv.slice(2)
 const require = createRequire(import.meta.url)
 const out = []
 const run = (f) => { try { return f() } catch (e) { return [e && e.constructor && e.constructor.name, e && e.message] } }
-const { Validator } = engine.endsWith('.mjs') ? await import(pathToFileURL(engine).href) : require(engine)
+// A path, or a package specifier resolved from where this file sits.
+const spec = (p) => p.startsWith('/') ? pathToFileURL(p).href : p
+const { Validator } = engine.endsWith('.js') ? require(engine) : await import(spec(engine))
 let mod
-try { mod = form == 'import' ? await import(pathToFileURL(file).href) : require(file) } catch (e) { out.push([e.constructor.name, e.message]) }
+try { mod = form == 'import' ? await import(spec(file)) : require(file) } catch (e) { out.push([e.constructor.name, e.message]) }
 if (mod) {
   const f = mod[name]
   out.push(run(() => { Validator.use(...[].concat(f)); return 'ok' }))

@@ -126,19 +126,245 @@
       "types": "./features/index.d.ts",
       "import": "./features/index.mjs"
     },
+    "./features/abortEarly": {
+      "types": "./features/abortEarly.d.ts",
+      "import": "./lib/core/table/pieces/abortEarly.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/branchCollapse": {
+      "types": "./features/branchCollapse.d.ts",
+      "import": "./lib/core/table/pieces/branchCollapse.mjs",
+      "default": "./lib/features/branchCollapse.js"
+    },
+    "./features/branches": {
+      "types": "./features/branches.d.ts",
+      "import": "./lib/core/table/pieces/branches.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/codegen": {
+      "types": "./features/codegen.d.ts",
+      "import": "./lib/core/table/pieces/codegen.mjs",
+      "default": "./lib/features/codegen.js"
+    },
+    "./features/coerceTypes": {
+      "types": "./features/coerceTypes.d.ts",
+      "import": "./lib/core/table/pieces/coerceTypes.mjs",
+      "default": "./lib/features/coerceTypes.js"
+    },
+    "./features/deepEqual": {
+      "types": "./features/deepEqual.d.ts",
+      "import": "./lib/core/table/pieces/deepEqual.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/defaults": {
+      "types": "./features/defaults.d.ts",
+      "import": "./lib/core/table/pieces/defaults.mjs",
+      "default": "./lib/features/defaults.js"
+    },
+    "./features/draft7": {
+      "types": "./features/draft7.d.ts",
+      "import": "./lib/core/table/pieces/draft7.mjs",
+      "default": "./lib/features/draft7.js"
+    },
+    "./features/dynamic": {
+      "types": "./features/dynamic.d.ts",
+      "import": "./lib/core/table/pieces/dynamic.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/errorMessages": {
+      "types": "./features/errorMessages.d.ts",
+      "import": "./lib/core/table/pieces/errorMessages.mjs",
+      "default": "./lib/features/errorMessages.js"
+    },
+    "./features/formatDate": {
+      "types": "./features/formatDate.d.ts",
+      "import": "./lib/features/formatDate.mjs",
+      "default": "./lib/features/formatDate.js"
+    },
+    "./features/formatDateTime": {
+      "types": "./features/formatDateTime.d.ts",
+      "import": "./lib/features/formatDateTime.mjs",
+      "default": "./lib/features/formatDateTime.js"
+    },
+    "./features/formatDuration": {
+      "types": "./features/formatDuration.d.ts",
+      "import": "./lib/features/formatDuration.mjs",
+      "default": "./lib/features/formatDuration.js"
+    },
+    "./features/formatEmail": {
+      "types": "./features/formatEmail.d.ts",
+      "import": "./lib/features/formatEmail.mjs",
+      "default": "./lib/features/formatEmail.js"
+    },
+    "./features/formatHostname": {
+      "types": "./features/formatHostname.d.ts",
+      "import": "./lib/features/formatHostname.mjs",
+      "default": "./lib/features/formatHostname.js"
+    },
+    "./features/formatIdnEmail": {
+      "types": "./features/formatIdnEmail.d.ts",
+      "import": "./lib/core/table/pieces/formatIdnEmail.mjs",
+      "default": "./lib/features/formatIdnEmail.js"
+    },
+    "./features/formatIdnHostname": {
+      "types": "./features/formatIdnHostname.d.ts",
+      "import": "./lib/core/table/pieces/formatIdnHostname.mjs",
+      "default": "./lib/features/formatIdnHostname.js"
+    },
+    "./features/formatIpv4": {
+      "types": "./features/formatIpv4.d.ts",
+      "import": "./lib/features/formatIpv4.mjs",
+      "default": "./lib/features/formatIpv4.js"
+    },
+    "./features/formatIpv6": {
+      "types": "./features/formatIpv6.d.ts",
+      "import": "./lib/features/formatIpv6.mjs",
+      "default": "./lib/features/formatIpv6.js"
+    },
+    "./features/formatIri": {
+      "types": "./features/formatIri.d.ts",
+      "import": "./lib/features/formatIri.mjs",
+      "default": "./lib/features/formatIri.js"
+    },
+    "./features/formatIriReference": {
+      "types": "./features/formatIriReference.d.ts",
+      "import": "./lib/features/formatIriReference.mjs",
+      "default": "./lib/features/formatIriReference.js"
+    },
+    "./features/formatJsonPointer": {
+      "types": "./features/formatJsonPointer.d.ts",
+      "import": "./lib/features/formatJsonPointer.mjs",
+      "default": "./lib/features/formatJsonPointer.js"
+    },
+    "./features/formatRegex": {
+      "types": "./features/formatRegex.d.ts",
+      "import": "./lib/features/formatRegex.mjs",
+      "default": "./lib/features/formatRegex.js"
+    },
+    "./features/formatRelativeJsonPointer": {
+      "types": "./features/formatRelativeJsonPointer.d.ts",
+      "import": "./lib/features/formatRelativeJsonPointer.mjs",
+      "default": "./lib/features/formatRelativeJsonPointer.js"
+    },
+    "./features/formats": {
+      "types": "./features/formats.d.ts",
+      "import": "./lib/core/table/pieces/formats.mjs",
+      "default": "./lib/features/formats.js"
+    },
+    "./features/formatsOff": {
+      "types": "./features/formatsOff.d.ts",
+      "import": "./lib/core/table/pieces/formatsOff.mjs",
+      "default": "./lib/features/formatsOff.js"
+    },
+    "./features/formatTime": {
+      "types": "./features/formatTime.d.ts",
+      "import": "./lib/features/formatTime.mjs",
+      "default": "./lib/features/formatTime.js"
+    },
+    "./features/formatUri": {
+      "types": "./features/formatUri.d.ts",
+      "import": "./lib/features/formatUri.mjs",
+      "default": "./lib/features/formatUri.js"
+    },
+    "./features/formatUriReference": {
+      "types": "./features/formatUriReference.d.ts",
+      "import": "./lib/features/formatUriReference.mjs",
+      "default": "./lib/features/formatUriReference.js"
+    },
+    "./features/formatUriTemplate": {
+      "types": "./features/formatUriTemplate.d.ts",
+      "import": "./lib/features/formatUriTemplate.mjs",
+      "default": "./lib/features/formatUriTemplate.js"
+    },
+    "./features/formatUrl": {
+      "types": "./features/formatUrl.d.ts",
+      "import": "./lib/features/formatUrl.mjs",
+      "default": "./lib/features/formatUrl.js"
+    },
+    "./features/formatUuid": {
+      "types": "./features/formatUuid.d.ts",
+      "import": "./lib/features/formatUuid.mjs",
+      "default": "./lib/features/formatUuid.js"
+    },
+    "./features/groups": {
+      "types": "./features/groups.d.ts",
+      "import": "./lib/core/table/pieces/groups.mjs",
+      "default": "./lib/features/groups.js"
+    },
+    "./features/lax": {
+      "types": "./features/lax.d.ts",
+      "import": "./lib/core/table/pieces/lax.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/metaschemas": {
+      "types": "./features/metaschemas.d.ts",
+      "import": "./lib/core/table/pieces/metaschemas.mjs",
+      "default": "./lib/features/metaschemas.js"
+    },
+    "./features/more": {
+      "types": "./features/more.d.ts",
+      "import": "./lib/core/table/pieces/more.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/order": {
+      "types": "./features/order.d.ts",
+      "import": "./lib/core/table/pieces/order.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/pattern": {
+      "types": "./features/pattern.d.ts",
+      "import": "./lib/core/table/pieces/pattern.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/patternFallback": {
+      "types": "./features/patternFallback.d.ts",
+      "import": "./lib/core/table/pieces/patternFallback.mjs",
+      "default": "./lib/features/patternFallback.js"
+    },
+    "./features/patterns": {
+      "types": "./features/patterns.d.ts",
+      "import": "./lib/core/table/pieces/patterns.mjs",
+      "default": "./lib/features/patterns.js"
+    },
+    "./features/removeAdditional": {
+      "types": "./features/removeAdditional.d.ts",
+      "import": "./lib/core/table/pieces/removeAdditional.mjs",
+      "default": "./lib/features/removeAdditional.js"
+    },
+    "./features/resources": {
+      "types": "./features/resources.d.ts",
+      "import": "./lib/core/table/pieces/resources.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/richErrors": {
+      "types": "./features/richErrors.d.ts",
+      "import": "./lib/core/table/pieces/richErrors.mjs",
+      "default": "./lib/features/richErrors.js"
+    },
+    "./features/standardSchema": {
+      "types": "./features/standardSchema.d.ts",
+      "import": "./lib/core/table/pieces/standardSchema.mjs",
+      "default": "./lib/features/standardSchema.js"
+    },
+    "./features/unevaluated": {
+      "types": "./features/unevaluated.d.ts",
+      "import": "./lib/core/table/pieces/unevaluated.mjs",
+      "default": "./lib/core/table/pieces/require.js"
+    },
+    "./features/uniqueItems": {
+      "types": "./features/uniqueItems.d.ts",
+      "import": "./lib/core/table/pieces/uniqueItems.mjs",
+      "default": "./lib/features/uniqueItems.js"
+    },
     "./features/uri": {
       "types": "./features/uri.d.ts",
       "import": "./lib/features/uri.mjs",
       "default": "./lib/features/uri.js"
     },
-    "./features/format*": {
-      "types": "./features/format*.d.ts",
-      "import": "./lib/features/format*.mjs",
-      "default": "./lib/features/format*.js"
-    },
-    "./features/*": {
-      "types": "./features/*.d.ts",
-      "default": "./lib/features/*.js"
+    "./features/verbose": {
+      "types": "./features/verbose.d.ts",
+      "import": "./lib/core/table/pieces/verbose.mjs",
+      "default": "./lib/features/verbose.js"
     },
     "./load": {
       "types": "./load.d.ts",
@@ -149,6 +375,7 @@
       "require": "./load.js"
     },
     "./v2/plugin-core": {
+      "types": "./index.v2.d.ts",
       "workerd": "./index.v2.core.mjs",
       "edge-light": "./index.v2.core.mjs",
       "browser": "./index.v2.core.mjs",
@@ -156,7 +383,7 @@
     },
     "./v2/web": {
       "types": "./lib/core/web.d.ts",
-      "import": "./lib/core/web.mjs"
+      "import": "./lib/core/table/web.mjs"
     },
     "./v2/verdict-core": {
       "workerd": {
@@ -355,8 +582,6 @@
     "index.edge.mjs",
     "index.v2.browser.mjs",
     "index.v2.browser.js",
-    "index.v2.full.mjs",
-    "index.v2.full.js",
     "load.js",
     "load.mjs",
     "load.d.ts",
@@ -375,7 +600,13 @@
     "lib/",
     "!lib/plan-source.js",
     "!lib/core/engine.js",
-    "!lib/core/table/",
+    "!lib/validator-small.js",
+    "!lib/engine-small.js",
+    "!lib/gates.js",
+    "!lib/engine-shared-core.js",
+    "!lib/core/entry.mjs",
+    "!lib/core/web.mjs",
+    "!lib/core/small-features.mjs",
     "compat.js",
     "compat.mjs",
     "compat.d.ts",
@@ -409,8 +640,6 @@
     "stream.js",
     "stream.mjs",
     "stream.d.ts",
-    "lite.js",
-    "lite.mjs",
     "lite.d.ts",
     "idna.js",
     "idna.mjs",

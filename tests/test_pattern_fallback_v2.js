@@ -13,7 +13,7 @@
 //
 // Registration belongs to a module, and the browser and edge entries share
 // one (lib/validator-full.js), so each entry is checked in a process of its
-// own: the plugin's core (index.v2.core.mjs) with its features registered,
+// own: the small core (lib/validator-small.js) with its features registered,
 // the browser entry and the edge entry, whose verdict core keeps compiled
 // patterns in a table the whole process shares. A fourth process per entry
 // sets the option without registering the feature, where the constructor
@@ -29,7 +29,10 @@ const { pathToFileURL } = require('node:url')
 
 const ROOT = path.join(__dirname, '..')
 const KIND = process.env.ATA_PF2_KIND || ''
-const ENTRY = { core: 'index.v2.core.mjs', browser: 'index.v2.full.mjs', edge: 'index.v2.edge.mjs' }
+// The plugin's core until 2.0.0-rc.2 was the small core (lib/validator-small.js);
+// the table core that replaced it refuses patternFallback by name
+// (tests/test_feature_exports.js).
+const ENTRY = { core: 'lib/validator-small.js', browser: 'index.v2.full.mjs', edge: 'index.v2.edge.mjs' }
 const load = (f) => import(pathToFileURL(path.join(ROOT, f)).href)
 
 let passed = 0

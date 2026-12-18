@@ -34,7 +34,10 @@ const same = (a, b, what) => {
   else if (b instanceof RegExp) assert.strictEqual(String(a), String(b), what)
   else if (b && typeof b === 'object' && b.checks) {
     assert.strictEqual(a.name, b.name, what + ': name'); assert.ok(Object.isFrozen(a), what + ': frozen')
-    assert.deepStrictEqual(Object.keys(a), Object.keys(b), what + ': members')
+    // A format or uri twin is also the piece the table core takes: it adds
+    // the piece's marks, `e` and `shared`, and nothing else.
+    assert.deepStrictEqual(Object.keys(a).filter((k) => k !== 'e' && k !== 'shared'), Object.keys(b), what + ': members')
+    if ('e' in a) assert.ok(a.shared === 1 && !b.idna, what + ': the marks of a piece, on a check that needs no IDNA')
     assert.deepStrictEqual(Object.keys(a.checks), Object.keys(b.checks), what + ': checks')
     for (const k of Object.keys(b.checks)) assert.strictEqual(String(a.checks[k]), String(b.checks[k]), what + ': the check of ' + k)
     if (b.idna) assert.strictEqual(String(a.idna), String(b.idna), what + ': idna')
@@ -42,7 +45,6 @@ const same = (a, b, what) => {
 }
 const mods = new Map()
 for (const t of twins) {
-  if (t === path.join('features', 'formatsOff.mjs')) continue
   const js = t.replace(/\.mjs$/, '.js')
   assert.strictEqual(body(fs.readFileSync(path.join(LIB, t), 'utf8')), body(fs.readFileSync(path.join(LIB, js), 'utf8')), `lib/${t} holds the statements of lib/${js}`)
   const a = await import(pathToFileURL(path.join(LIB, t)).href); const b = require(path.join(LIB, js))
@@ -50,10 +52,8 @@ for (const t of twins) {
   for (const k of Object.keys(b)) same(a[k], b[k], `lib/${t} ${k}`)
   mods.set(t, [a, b])
 }
-{
-  const a = await import(pathToFileURL(path.join(LIB, 'features/formatsOff.mjs')).href)
-  assert.strictEqual(a.formatsOff, require('../lib/features/formatsOff.js').formatsOff, 'formatsOff is the CommonJS feature, handed on')
-}
+// formatsOff has no twin: its import form is the table piece (lib/core/table/pieces/formatsOff.mjs).
+assert.ok(!fs.existsSync(path.join(LIB, 'features/formatsOff.mjs')))
 
 // The answers: each twin's checks against its file's, name by name.
 let seed = 5; const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 12) % n }

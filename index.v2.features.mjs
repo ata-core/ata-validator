@@ -1,7 +1,7 @@
-// 2.0 features a page registers with Validator.use(), work in progress, and
-// featuresFor(). Each is also its own export, ata-validator/features/<name>
-// (lib/features/<name>.js), and featuresFor() is ata-validator/features;
-// importing this module loads every feature.
+// The require() forms of the 2.0 features (lib/features/<name>.js), and
+// featuresFor() of 2.0.0-rc.1's small core, for the tests and gate paths of
+// that core and of the verdict core. Not in the package; importing this
+// module loads every feature.
 import _formats from './lib/features/formats.js';
 export const formats = _formats.formats;
 import _uri from './lib/features/uri.js';
@@ -76,4 +76,4 @@ import _standardSchema from './lib/features/standardSchema.js';
 export const standardSchema = _standardSchema.standardSchema;
 import _patternFallback from './lib/features/patternFallback.js';
 export const patternFallback = _patternFallback.patternFallback;
-export { featuresFor } from './features/index.mjs';
+export { featuresFor } from './lib/core/small-features.mjs';

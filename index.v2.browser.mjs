@@ -1,13 +1,11 @@
 // 2.0 browser and worker entry, what the `browser`, `workerd` and
-// `edge-light` conditions resolve: the Validator on the web engine
-// (lib/core/entry.mjs, lib/core/web.mjs). Its first load is the engine. A
-// schema that names a format, a default, uniqueItems, a reference to a
-// meta-schema or a pattern for the linear engine needs that piece registered,
-// `Validator.use(...)` with imports from `ata-validator/features/<name>`, or
-// fetched for it by `load` of `ata-validator/load`. Without the piece the
-// schema is refused with an "ata2:" Error on its first call. The same files
-// are `ata-validator/v2` under every condition. defineSchema is the authoring
-// helper of the Node entry, identity at run time, so a module shared by a
-// server and a page can import it from either.
-export { Validator } from './lib/core/entry.mjs';
+// `edge-light` conditions resolve, and `ata-validator/v2` everywhere: the
+// Validator on the keyword-table core (lib/core/table/entry.mjs) with nothing
+// registered. A schema that needs a piece the page did not register (a
+// pattern, a format, uniqueItems, an object or array enum, a reference into
+// another resource, an older dialect's spelling) is refused at its first call
+// with an Error naming the piece: `ata2: <what> needs
+// 'ata-validator/features/<name>'`. Validator.use(piece) registers one;
+// `ata-validator/load` fetches them for a schema that arrives at run time.
+export { Validator } from './lib/core/table/entry.mjs';
 export { defineSchema } from './lib/schema-helpers.mjs';

@@ -1,7 +1,8 @@
 'use strict'
 
 // The patterns feature (ata-validator/features/patterns): the linear pattern
-// engine (lib/safe-regex.js) on the 2.0 plugin core. A pattern the platform
+// engine (lib/safe-regex.js) on the small core of 2.0.0-rc.1
+// (lib/validator-small.js), which the plugin's core was until rc.2. A pattern the platform
 // RegExp takes (onPlatform: a Unicode property escape, or plainLinear) runs
 // there without it; any other needs it. Held here:
 // - featuresFor()'s question and compilePattern's routing are one function:
@@ -86,7 +87,9 @@ const HAND = ['^(/|\\./|[A-Za-z]:\\\\)?[^/]+$', '^[^\\u0000]*$', '^(?:a|bc)?x*$'
 
 ;(async () => {
   const F = await import(pathToFileURL(path.join(ROOT, 'index.v2.features.mjs')).href)
-  const { featuresFor } = await import(pathToFileURL(path.join(ROOT, 'features', 'index.mjs')).href)
+  // The small core of 2.0.0-rc.1 and its featuresFor(): the table core's
+  // patterns piece is held by tests/test_table_features_for.mjs and the gate.
+  const { featuresFor } = await import(pathToFileURL(path.join(ROOT, 'lib', 'core', 'small-features.mjs')).href)
   const cores = new Map()
   const coreWith = (names) => {
     const key = [...names].sort().join(',')
@@ -215,7 +218,7 @@ const HAND = ['^(/|\\./|[A-Za-z]:\\\\)?[^/]+$', '^[^\\u0000]*$', '^(?:a|bc)?x*$'
 
   // 5. Bundles: the engine only with patterns (and removeAdditional).
   const carries = async (names) => {
-    const src = `import { Validator } from ${JSON.stringify(path.join(ROOT, 'index.v2.core.mjs'))}\n` + names.map((n, i) => `import { ${n} as f${i} } from ${JSON.stringify(path.join(ROOT, 'lib/features', n + '.js'))}\n`).join('') + (names.length ? `Validator.use(${names.map((_, i) => 'f' + i).join(', ')})\n` : '') + 'export { Validator }\n'
+    const src = `import { Validator } from ${JSON.stringify(path.join(ROOT, 'lib/validator-small.js'))}\n` + names.map((n, i) => `import { ${n} as f${i} } from ${JSON.stringify(path.join(ROOT, 'lib/features', n + '.js'))}\n`).join('') + (names.length ? `Validator.use(${names.map((_, i) => 'f' + i).join(', ')})\n` : '') + 'export { Validator }\n'
     const r = await esbuild.build({ stdin: { contents: src, resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'browser', metafile: true, logLevel: 'silent' })
     return Object.keys(r.metafile.inputs).some((f) => f.endsWith('lib/safe-regex.js'))
   }

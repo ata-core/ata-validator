@@ -11,13 +11,16 @@
 //
 // From 2.0 those conditions resolve the 2.0 entry (index.v2.browser.mjs and
 // its require form, under the worker conditions too): the Validator on the
-// web engine, where the rich error fields, the json-schema.org meta-schemas
-// and every piece only some schemas need (the format checks, the linear
-// pattern engine, the duplicate search, default filling) are features a page
-// registers. The bundles here register all of them, and then every group
-// must agree with Node. A last bundle registers nothing: its errors must
-// carry the fields of `richErrors: false`, and what it lacks must be refused
-// by name, never answered without it.
+// table core from 2.0.0-rc.2, where the rich error fields, the json-schema.org
+// meta-schemas, the Validator's anyOf/oneOf details and order of errors, and
+// every piece only some schemas need are pieces a page registers by their
+// import form. The bundles here register all of them, lax among them (a
+// reference that names nothing fails in place, as Node has it), and then every
+// group must agree with Node. The bundles by require() register nothing, since
+// the require() form of those features is the verdict core's, which the table
+// core refuses by name: like the last bundle, which imports and registers
+// nothing, their errors must carry the fields of `richErrors: false`, and what
+// they lack must be refused by name, never answered without it.
 //
 // What differs is documented and goes one way only. Without the idna import
 // no bundle carries IDNA2008: a schema that asserts `idn-hostname` or
@@ -43,19 +46,19 @@ fs.symlinkSync(root, path.join(dir, 'node_modules', 'ata-validator'), 'junction'
 
 const RICH = ['code', 'keyword', 'instancePath', 'schemaPath', 'params', 'message', 'expected', 'received', 'detail', 'suggestion', 'related', 'rank', 'docUrl']
 const PLAIN = ['keyword', 'instancePath', 'schemaPath', 'params', 'message']
-const NAMES = ['richErrors', 'metaschemas', 'formats', 'uri', 'patterns', 'uniqueItems', 'defaults', 'draft7']
+const NAMES = ['richErrors', 'metaschemas', 'formats', 'uri', 'patterns', 'uniqueItems', 'defaults', 'draft7', 'pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'resources', 'branches', 'order', 'lax']
 const USE = NAMES.map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + `Validator.use(${NAMES.join(', ')})\n`
 const ESM = (pre, use = USE) => `${pre}import { Validator } from 'ata-validator'\n${use}globalThis.__ata = { Validator }\n`
-const CJS = `const { Validator } = require('ata-validator')\nValidator.use(${NAMES.map((n) => `require('ata-validator/features/${n}').${n}`).join(', ')})\nglobalThis.__ata = { Validator }\n`
+const CJS = `const { Validator } = require('ata-validator')\nglobalThis.__ata = { Validator }\n`
 const WORKERD = { platform: 'neutral', conditions: ['workerd', 'worker', 'browser'], mainFields: ['browser', 'module', 'main'] }
 const CONFIGS = [
   { name: 'browser, import', src: ESM(''), idna: false, opts: { platform: 'browser' } },
   { name: 'browser, import with idna', src: ESM("import 'ata-validator/idna'\n"), idna: true, opts: { platform: 'browser' } },
-  { name: 'browser, require', src: CJS, cjs: true, idna: false, opts: { platform: 'browser' } },
+  { name: 'browser, require, no feature registered', src: CJS, cjs: true, idna: false, bare: true, opts: { platform: 'browser' } },
   { name: 'workerd, import', src: ESM(''), idna: false, opts: WORKERD },
   { name: 'workerd, import with idna', src: ESM("import 'ata-validator/idna'\n"), idna: true, opts: WORKERD },
   { name: 'workerd, platform unset as wrangler builds, import', src: ESM(''), idna: false, opts: { conditions: ['workerd', 'worker', 'browser'] } },
-  { name: 'workerd, require', src: CJS, cjs: true, idna: false, opts: WORKERD },
+  { name: 'workerd, require, no feature registered', src: CJS, cjs: true, idna: false, bare: true, opts: WORKERD },
   { name: 'browser, import, no feature registered', src: ESM('', ''), idna: false, bare: true, opts: { platform: 'browser' } },
 ]
 
@@ -112,6 +115,7 @@ function inNode (schema, docs, F, opts) {
       const idnRefused = new Set()
       const differ = []
       const refused = new Map()
+      const shape = new Set()
       // With nothing registered the default errors are the plain ones, and
       // asking for the rich ones is refused.
       // Both fill defaults only under `useDefaults: true`. The bundles that
@@ -133,7 +137,16 @@ function inNode (schema, docs, F, opts) {
           // the validator or threw on a document is never a documented difference.
           const answered = got !== 'ctor' && JSON.parse(got).every((r) => r[0] !== 'threw')
           const idn = /^format-idn-(hostname|email)\.json$/.exec(grp.file)
-          if (!c.idna && idn && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === "ata2: format idn-" + idn[1] + ", import 'ata-validator/idna'")) { idnRefused.add(grp.label); continue }
+          if (!c.idna && idn && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === "ata2: format idn-" + idn[1] + " needs 'ata-validator/idna'")) { idnRefused.add(grp.label); continue }
+          // Without branches and order (a bare bundle) the verdicts are Node's,
+          // and a rejection's errors are those of the table core alone: anyOf
+          // and oneOf report themselves without the branches' details, and
+          // the errors come in the engine's order. Each still has the plain
+          // fields and no more.
+          if (c.bare && answered) {
+            const w = JSON.parse(want)
+            if (rows.every((r, i) => r[0] === w[i][0] && r[1] === w[i][1] && (r[0] ? r[2] === null : Array.isArray(r[2]) && r[2].length > 0 && r[2].every((e) => e.length === F.length + 1)))) { shape.add(grp.label); continue }
+          }
           // `hostname`: only a value Node accepts and the bundle rejects.
           if (answered && !c.idna && grp.file === 'format-hostname.json') {
             const w = JSON.parse(want)
@@ -148,23 +161,19 @@ function inNode (schema, docs, F, opts) {
       if (c.idna) assert.strictEqual(hostnameOnly.size + idnRefused.size, 0)
       else if (!c.bare) assert.ok(idnRefused.size > 0 && hostnameOnly.size > 0, c.name + ': the idn groups are refused and the xn-- names rejected')
       if (c.bare) {
-        // Each refusal names the piece the schema needs and how a page gets
-        // it. The suite at e2a68a1 keeps its references to a meta-schema in
-        // cases with external documents, which are left out above, so that
-        // refusal is asked for by name.
-        const USE = (f) => `, Validator.use(${f}) after import { ${f} } from 'ata-validator/features/${f}'`
-        const HOW = " (or load(schema) from 'ata-validator/load')"
-        const piece = (m) => { const x = /^ata2: (?:format ([\w-]+)|(uniqueItems|patterns))(.*)$/.exec(m); return x !== null && x[3] === USE(x[2] || (/^[ui]ri(-reference)?$/.test(x[1]) ? 'uri' : 'formats')) + HOW }
-        const PIECE = { test: piece }
+        // Each refusal names the piece the schema needs, the address a page
+        // imports it from.
+        const PIECE = /^ata2: [^]+ needs 'ata-validator\/(?:features\/\w+|idna)'$/
         assert.deepStrictEqual([...refused.keys()].filter((m) => !PIECE.test(m)), [], c.name + ': nothing but a missing piece is refused')
-        for (const piece of ['format duration', 'format idn-hostname', 'format uri-reference', 'uniqueItems']) assert.ok([...refused.keys()].some((m) => m.startsWith('ata2: ' + piece + ',')), c.name + ': a schema that needs ' + piece + ' is refused')
-
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ \$ref: "https://json-schema.org/draft/2020-12/schema" }).validate({}); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: metaschemas' + USE('metaschemas') + HOW)
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ pattern: "^(a+)+$" }).validate("a"); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: patterns' + USE('patterns') + HOW)
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { richErrors: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: richErrors' + USE('richErrors'))
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { verbose: true }).validate(1); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: verbose' + USE('verbose'))
-        assert.strictEqual(vm.runInContext(`(() => { try { new __ata.Validator({ type: "string" }, { engine: "interpreter" }); return "answered" } catch (e) { return e.message } })()`, ctx), 'ata2: option engine')
-        console.log(`ok: ${c.name}: ${compared - [...refused.values()].reduce((a, b) => a + b, 0)} group runs carry the fields of richErrors: false as Node does, ${[...refused.values()].reduce((a, b) => a + b, 0)} that need a piece are refused by name, as are a reference to a meta-schema, a pattern for the linear engine, richErrors: true, verbose and an unknown option`)
+        for (const [what, piece] of [['format duration', 'formats'], ['format idn-hostname', 'formats'], ['format uri-reference', 'uri'], ['uniqueItems', 'uniqueItems']]) assert.ok([...refused.keys()].some((m) => m === `ata2: ${what} needs 'ata-validator/features/${piece}'`), c.name + ': a schema that needs ' + what + ' is refused')
+        const ask = (src) => vm.runInContext(`(() => { try { ${src}; return "answered" } catch (e) { return e.message } })()`, ctx)
+        assert.strictEqual(ask('new __ata.Validator({ $ref: "https://json-schema.org/draft/2020-12/schema" }).validate({})'), "ata2: $ref https://json-schema.org/draft/2020-12/schema needs 'ata-validator/features/resources'")
+        // With resources registered, the same reference asks for metaschemas.
+        assert.strictEqual(ask('new __ata.Validator({ pattern: "^(a+)+$" }).validate("a")'), "ata2: pattern needs 'ata-validator/features/pattern'")
+        assert.strictEqual(ask('new __ata.Validator({ type: "string" }, { richErrors: true }).validate(1)'), "ata2: option richErrors needs 'ata-validator/features/richErrors'")
+        assert.strictEqual(ask('new __ata.Validator({ type: "string" }, { verbose: true }).validate(1)'), "ata2: option verbose needs 'ata-validator/features/verbose'")
+        assert.strictEqual(ask('new __ata.Validator({ type: "string" }, { engine: "interpreter" })'), 'ata2: option engine')
+        console.log(`ok: ${c.name}: ${compared - [...refused.values()].reduce((a, b) => a + b, 0)} group runs carry the fields of richErrors: false as Node does, ${[...refused.values()].reduce((a, b) => a + b, 0)} that need a piece are refused by name, as are a reference to a meta-schema, a pattern, richErrors: true, verbose and an unknown option; ${shape.size} groups answer as Node with the errors of the core alone (no branches, no order)`)
         continue
       }
       console.log(`ok: ${c.name}: ${compared} group runs agree with Node${c.idna ? '' : `, but, without the idna import, ${idnRefused.size} idn-hostname and idn-email groups refused by name and ${hostnameOnly.size} hostname groups whose xn-- names are rejected`}`)

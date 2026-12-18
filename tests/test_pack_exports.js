@@ -70,7 +70,7 @@ for (const c of ['workerd', 'edge-light']) {
   // A plain file under the web conditions: with `import` alone there, a
   // require fell through to the Node file, which carries IDNA2008.
   const core = './index.v2.core.mjs';
-  assert.deepStrictEqual(pkg.exports['./v2/plugin-core'], { workerd: core, 'edge-light': core, browser: core, default: './index.v2.core.node.js' });
+  assert.deepStrictEqual(pkg.exports['./v2/plugin-core'], { types: './index.v2.d.ts', workerd: core, 'edge-light': core, browser: core, default: './index.v2.core.node.js' });
 }
 // What a platform file is reached by. Not the `imports` field of
 // package.json, which 2.0.0-rc.0 used: a resolver that does not read it
@@ -93,7 +93,7 @@ assert.strictEqual(pkg.browser['./lib/host.js'], './lib/host.browser.js');
 for (const f of ['lib/idna.js', 'lib/idna.browser.js', 'lib/idna-impl.js', 'lib/formats-full.js', 'lib/host.js', 'lib/host.browser.js', 'lib/host.edge.js', 'lib/native-slot.js', 'lib/buffer-slow.js', 'index.v2.node.js', 'index.v2.core.node.js']) assert.ok(packed.has(f), f + ' is in the tarball');
 // The 2.0 files do not name lib/formats.js or lib/idna.js, which reach
 // IDNA2008 in a build that does not read the `browser` field.
-for (const f of ['lib/engine-full.js', 'lib/validator-full.js', 'lib/validator-small.js', 'lib/need-idna.js', 'lib/core/verdict.js', 'lib/core/verdict-more.js', 'lib/core/feature.js', 'lib/formats-full.js', 'lib/fmt/idna.js', 'lib/features/formats.js']) {
+for (const f of ['lib/engine-full.js', 'lib/validator-full.js', 'lib/need-idna.js', 'lib/core/verdict.js', 'lib/core/verdict-more.js', 'lib/core/feature.js', 'lib/formats-full.js', 'lib/fmt/idna.js', 'lib/features/formats.js']) {
   assert.ok(!/require\('(?:\.\.?\/)+(?:formats|idna)(?:\.js)?'\)/.test(fs.readFileSync(path.join(root, f), 'utf8')), f + ' names neither lib/formats.js nor lib/idna.js');
 }
 for (const c of ['browser', 'workerd', 'edge-light']) assert.strictEqual(dot[c].types, './index.v2.d.ts');
@@ -182,15 +182,20 @@ for (const f of ['index.v2.browser.mjs', 'index.v2.browser.js', 'index.v2.d.ts',
   // throws ERR_REQUIRE_ESM, which docs/server-bundles.md states.
   assert.ok(viaRequire === true || viaRequire === 'ERR_REQUIRE_ESM', 'require of ata-validator/v2: ' + viaRequire);
 }
-// ata-validator/v2/web: the web engine (lib/core/web.mjs) for the
-// integrations' wrappers, an ES module under every condition with its
-// declarations. A page that imports it reads the engine and its linear
-// pattern test, no CommonJS file and no Validator.
-assert.deepStrictEqual(pkg.exports['./v2/web'], { types: './lib/core/web.d.ts', import: './lib/core/web.mjs' });
-for (const f of ['lib/core/web.mjs', 'lib/core/web-linear.mjs', 'lib/core/web.d.ts']) assert.ok(packed.has(f), f + ' is in the tarball');
+// ata-validator/v2/web: compile() on the table core (lib/core/table/web.mjs)
+// for the integrations' wrappers, an ES module under every condition with its
+// declarations. A page that imports it reads the table engine and the adapter,
+// no piece, no CommonJS file and no Validator.
+assert.deepStrictEqual(pkg.exports['./v2/web'], { types: './lib/core/web.d.ts', import: './lib/core/table/web.mjs' });
+for (const f of ['lib/core/table/web.mjs', 'lib/core/table/engine.mjs', 'lib/core/web.d.ts']) assert.ok(packed.has(f), f + ' is in the tarball');
+for (const f of ['lib/core/web.mjs', 'lib/core/entry.mjs', 'lib/validator-small.js', 'lib/engine-small.js']) assert.ok(!packed.has(f), f + ' is not in the tarball');
 for (const platform of ['browser', 'node']) {
   const r = esbuild.buildSync({ stdin: { contents: "import { compile } from 'ata-validator/v2/web'\nglobalThis.C = compile\n", resolveDir: root, sourcefile: 'in.mjs' }, bundle: true, write: false, metafile: true, format: 'esm', logLevel: 'silent', platform });
-  assert.deepStrictEqual(Object.keys(r.metafile.inputs).filter((k) => k !== 'in.mjs').sort(), ['lib/core/web-linear.mjs', 'lib/core/web.mjs'], 'ata-validator/v2/web on ' + platform);
+  const inputs = Object.keys(r.metafile.inputs).filter((k) => k !== 'in.mjs').sort();
+  // The engine's own helpers under pieces/ (meta, unique) and no file a
+  // feature export names.
+  const exported = new Set(Object.keys(pkg.exports).filter((k) => k.startsWith('./features/')).map((k) => pkg.exports[k].import.slice(2)));
+  assert.ok(inputs.includes('lib/core/table/web.mjs') && inputs.every((k) => k.startsWith('lib/core/table/') && !exported.has(k)), 'ata-validator/v2/web on ' + platform + ': ' + inputs);
 }
 // Node keeps the entries it had.
 assert.strictEqual(dot.require, './index.js');
@@ -250,10 +255,8 @@ if (!requireEsm) console.log(`skip: node ${process.version} cannot require() an 
   const s0 = { type: 'string' };
   if (b) assert.strictEqual(b.defineSchema(s0), s0, 'defineSchema is identity at run time');
   // The browser require form is the class of the ES module the import form
-  // gives (lib/core/entry.mjs), one class either way; the full Validator is
-  // index.v2.full.js.
-  if (b) assert.strictEqual(b.Validator, require(path.join(root, 'lib/core/entry.mjs')).Validator, 'the browser require form is the class of lib/core/entry.mjs');
-  assert.strictEqual(require(path.join(root, 'index.v2.full.js')).Validator, full.Validator, 'index.v2.full.js is the class of lib/validator-full.js');
+  // gives (lib/core/table/entry.mjs), one class either way.
+  if (b) assert.strictEqual(b.Validator, require(path.join(root, 'lib/core/table/entry.mjs')).Validator, 'the browser require form is the class of lib/core/table/entry.mjs');
   assert.ok(e.Validator.prototype instanceof full.Validator, 'the require form of ata-validator/v2/verdict-core extends it');
   assert.strictEqual(e.Validator.prototype.core, require(path.join(root, 'lib/core/feature.js')), 'with the verdict core');
   assert.strictEqual(new e.Validator({ type: 'string' }).validate(1).valid, false);
