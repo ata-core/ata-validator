@@ -96,28 +96,30 @@ errors, can pass `only` and get a module of that one export:
   (`['message']` for a page that shows the messages and reads nothing else).
 
 Without `only` and `fields` the module exports both `isValid` and
-`validate`, as earlier versions wrote it. On a login form (two strings, an email
-format and two `minLength`), plain errors, `smallFormats`, no defaults, a
-page that imports the one export it calls, bundled and minified with esbuild
-0.28.2 and gzipped at level 9:
+`validate`, as earlier versions wrote it. On a login form (two required
+strings, an email format and two `minLength`), plain errors, `smallFormats`,
+no defaults, a page that imports the one export it calls, bundled and minified
+with esbuild 0.28.2 and gzipped at level 9 (`node scripts/ir-doc-sizes.mjs`
+writes these and the other sizes and times below):
 
 | page | without `only` | `only` |
 |---|---:|---:|
-| `validate`, email format | 1,004 B | 978 B |
-| `validate`, no format | 676 B | 652 B |
-| `isValid` (without `only`: `verdict: true`), email format | 688 B | 621 B |
-| `isValid` (without `only`: `verdict: true`), no format | 396 B | 327 B |
+| `validate`, email format | 1,012 B | 997 B |
+| `validate`, no format | 687 B | 673 B |
+| `isValid` (without `only`: `verdict: true`), email format | 702 B | 636 B |
+| `isValid` (without `only`: `verdict: true`), no format | 411 B | 346 B |
 
-The module bundled on its own, which keeps its export names, is 2 to 5 B
-larger in the `only` column: 980, 654, 626 and 331 B.
+The module bundled on its own is 1 to 4 B smaller than the page in the
+`only` column: 995, 669, 635 and 342 B.
 
 A schema with `errorMessage` is written too: the message an error takes is
 chosen when the module is written, from the error's schemaPath, as
 `lib/error-messages.js` chooses it for the `Validator`, so the module carries
 the message and not the schema. That needs every schemaPath known then: an
 error of a procedure reached through a `$ref`, or of a branch of `anyOf` or
-`oneOf`, refuses the schema with an `ir:` error. The login form with its four
-messages as `errorMessage` is 1,021 B as a `validate` page, 868 B with
+`oneOf`, refuses the schema with an `ir:` error. The login form with four
+messages as `errorMessage` (two for `required`, one each for `format` and a
+`minLength`) is 1,023 B as a `validate` page, 878 B with
 `fields: ['message']`.
 
 ### parse
@@ -153,9 +155,12 @@ same `isValid` and `validate`, with the same verdicts and errors, every
 field in order, rich or plain, and the same default fill. A bundle carries
 the interpreter once and only the handlers its plans name, so a page with
 many forms pays for each form about what its schema weighs: on six-field
-order forms about 90 bytes gzipped a form, where a written module costs about
-400. It is slower per call than written code (445 against 22 ns on a valid
-order form), which a form submission does not notice and a server would.
+order forms (a patterned SKU, a bounded quantity, an email, a note, a
+two-value shipping enum and a boolean, plain errors, the forms differing only
+in the name of the SKU key) about 19 bytes gzipped a form, where a written
+module costs about 143. It is slower per call than
+written code (471 against 38 ns on a valid order form, Node 24.19.0), which a
+form submission does not notice and a server would.
 
 ```js
 import { tableModule } from 'ata-validator/ir'
@@ -212,10 +217,13 @@ between the two for a whole application by which bundle is smaller.
 `closureModule(schema, { richErrors: false })` writes the schema as calls that
 build one closure per schema node when the module loads. A page carries the
 closures' kernels once and each form as a line of calls. It is for a bundle of
-several forms: on twenty signup-like forms, minified and gzipped, 3.4 KB
-against 5.0 KB for their plans and 8.6 KB for written modules, and a valid
-form is checked in 237 ns against 643 ns for a plan (82 ns for a written
-module, which stays the fastest and, for a single form, the smallest).
+several forms: on twenty signup-like forms (a name of two to 40 characters,
+an email, an age of at least 13, a plan from three values, a two-letter
+country and an accepted terms flag, each form with its own name key, plain
+errors), minified and gzipped on one page, 2,592 B against 2,547 B for table
+modules, 45 B more, and 4,715 B for written modules, and a valid form is
+checked in 257 ns against 473 ns for a table module (45 ns for a written module, which
+stays the fastest and, for a single form, the smallest; Node 24.19.0).
 
 ```js
 import { closureModule } from 'ata-validator/ir'

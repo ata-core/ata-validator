@@ -22,6 +22,7 @@ const FILES = [
   "tests/test_csp_verdict_engine.js",
   "tests/test_small_twin.js",
   "tests/test_late_add_schema.js",
+  "tests/test_ir_error_params_own.mjs",
   "tests/test_property_dependencies.js",
   "tests/test_v1_dialect.js",
   "tests/test_buffer_path_parity.js",
