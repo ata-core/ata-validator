@@ -209,6 +209,9 @@ const HAND = ['^(/|\\./|[A-Za-z]:\\\\)?[^/]+$', '^[^\\u0000]*$', '^(?:a|bc)?x*$'
     assert.throws(() => V.use(F.patterns), { name: 'Error', message: 'ata2: feature patterns is not one this Validator takes' })
     assert.strictEqual(answer(V, { pattern: deep }, ['xz', 'z', 'xyyxz']), answer(coreWith(['patterns']), { pattern: deep }, ['xz', 'z', 'xyyxz']))
   }
+  // The table core with every piece, patterns among them.
+  const table = (await import(pathToFileURL(path.join(ROOT, 'tests/_table_full.mjs')).href)).Validator
+  for (const s of [{ pattern: deep }, pp, pn]) assert.strictEqual(answer(table, s, ['xz', 'z', 'xyyxz', { xz: 1 }, { z: 'x' }]), answer(FULL, s, ['xz', 'z', 'xyyxz', { xz: 1 }, { z: 'x' }]), 'the table core: ' + JSON.stringify(s))
 
   // 5. Bundles: the engine only with patterns (and removeAdditional).
   const carries = async (names) => {

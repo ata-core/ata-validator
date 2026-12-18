@@ -56,6 +56,7 @@ const FILES = [
   "tests/test_feature_matrix.mjs",
   "tests/test_table_features_for.mjs",
   "tests/test_table_web.mjs",
+  "tests/test_table_suite.mjs",
   "tests/test_validator_small_facts.js",
   "tests/test_validator_small_core.js",
   "tests/test_validator_small_lifecycle.js",

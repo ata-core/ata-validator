@@ -58,6 +58,7 @@ const ROUTES = [
   ['validate, twenty calls', (v, d) => { let r; for (let i = 0; i < 20; i++) r = v.validate(structuredClone(d)).valid; return r }],
 ]
 
+const tableRefused = new Set()
 ;(async () => {
   const F = await import(url('index.v2.features.mjs'))
   const browser = (await import(url('index.v2.full.mjs'))).Validator
@@ -69,6 +70,9 @@ const ROUTES = [
   const all = Object.keys(F).filter((k) => F[k] !== null && typeof F[k] === 'object' && k !== 'standardSchema').map((k) => F[k])
   const coreAll = freshCore(all)
   const ENTRIES = [['browser', browser], ['edge', edge], ['core, every feature', coreAll.V]]
+  // The table core with every piece but lax: it refuses a reference that
+  // names nothing, by name, where the entries above fail it in place.
+  const table = (await import(url('tests/_table_full.mjs'))).Validator
 
   // One schema and document on every entry and route, and through the 1.x
   // Validator, which must say the same.
@@ -88,6 +92,12 @@ const ROUTES = [
         assert.strictEqual(hot.isValidObject(doc), want, `${name}, ${label}, tiered up, isValidObject: ${JSON.stringify(doc)}`)
         checks += 2
       }
+    }
+    for (const [route, call] of ROUTES) {
+      let got
+      try { got = call(new table(schema, opts), doc, pass) } catch (e) { if (!/^ata2: cannot resolve \$dynamicRef \S+: add its schema by /.test(e.message)) throw e; tableRefused.add(e.message.split(':')[1] + ', ' + JSON.stringify(schema)); continue }
+      assert.strictEqual(got, want, `table core, ${label}, ${route}: ${JSON.stringify(doc)}`)
+      checks++
     }
     // The core with exactly the features featuresFor() names.
     const names = F.featuresFor(schema, opts || {})
@@ -284,5 +294,9 @@ const ROUTES = [
     }
   }
 
-  console.log(`ok: the v1 rules for time and $dynamicRef on the 2.0 entries and engines, ${checks} checks`)
+  // Two references that name nothing, which the entries above fail in place:
+  // `items` under 2020-12 is a URI no resource has, `nowhere` a name no
+  // resource declares.
+  assert.deepStrictEqual([...tableRefused].map((r) => r.split(',')[0]).sort(), [' cannot resolve $dynamicRef items', ' cannot resolve $dynamicRef nowhere'])
+  console.log(`ok: the v1 rules for time and $dynamicRef on the 2.0 entries and engines and the table core, ${checks} checks; ${tableRefused.size} schemas refused by the table core for a reference that names nothing`)
 })().catch((e) => { console.error(e); process.exit(1) })

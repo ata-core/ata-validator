@@ -116,6 +116,8 @@ async function main () {
   const Vb = await entry('index.v2.browser.mjs')
   const Ve = await entry('index.v2.edge.mjs')
   const Vc = await entry('index.v2.core.mjs')
+  // The table core with every piece but lax (tests/_table_full.mjs).
+  const Vt = (await import(at('tests/_table_full.mjs'))).Validator
   const aot = require(path.join(ROOT, 'lib/aot-impl'))
   const Module = require('node:module')
   const loadCjs = (src) => { const m = new Module('t'); m.filename = path.join(ROOT, 't-module.cjs'); m.paths = Module._nodeModulePaths(ROOT); m._compile(src, m.filename); return m.exports }
@@ -133,6 +135,7 @@ async function main () {
     'v2 verdict core entry': vpath(Ve),
     'v2 verdict core entry, tiered up': vpath(Ve, true),
     'v2 plugin core entry': vpath(Vc),
+    'v2 table core, every piece': vpath(Vt),
     // The generator entry points called directly, each answering on its own:
     // validate() takes its verdict from the verdict function, so the error
     // generator's own verdict and the closure fallback (compileToJS) were
