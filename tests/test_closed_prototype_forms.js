@@ -59,7 +59,7 @@ const INVALID = {
   uneval: [{ id: 1, b: 2, c: 3 }, { id: 1 }],
   deps: [{ id: 1, k: 'k' }, { id: 1 }],
 }
-const QUOTED = /"((?:[^"\\]|\\.)+)" in _OP/g
+const QUOTED = /"((?:[^"\\]|\\.)+)" in _S/g
 const asked = (text) => [...String(text).matchAll(QUOTED)].map((m) => m[1])
 
 // ---- what runs in the child processes ---------------------------------------
