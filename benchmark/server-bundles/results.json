@@ -7,72 +7,140 @@
   "rows": {
    "root": {
     "esbuild": {
-     "raw": 725174,
-     "gzip": 181331
+     "raw": 745478,
+     "gzip": 187752
     },
     "rspack": {
-     "raw": 729534,
-     "gzip": 173545
+     "raw": 749220,
+     "gzip": 179256
     }
    },
    "rootAlone": {
     "esbuild": {
-     "raw": 596463,
-     "gzip": 175264
+     "raw": 616769,
+     "gzip": 181583
     },
     "rspack": {
-     "raw": 584903,
-     "gzip": 167033
+     "raw": 604589,
+     "gzip": 172986
     }
    },
    "v2": {
     "esbuild": {
-     "raw": 173429,
-     "gzip": 23637
+     "raw": 165054,
+     "gzip": 20580
     },
     "rspack": {
-     "raw": 187794,
-     "gzip": 22801
+     "raw": 180046,
+     "gzip": 20291
     }
    },
    "v2Alone": {
     "esbuild": {
-     "raw": 24547,
-     "gzip": 10153
+     "raw": 12445,
+     "gzip": 5864
     },
     "rspack": {
-     "raw": 24205,
-     "gzip": 9786
+     "raw": 12225,
+     "gzip": 5567
     }
    },
    "v2Pieces": {
     "esbuild": {
-     "raw": 44720,
-     "gzip": 17494
+     "raw": 36351,
+     "gzip": 14435
     },
     "rspack": {
-     "raw": 43174,
-     "gzip": 16230
+     "raw": 35418,
+     "gzip": 13541
+    }
+   },
+   "v2cg": {
+    "esbuild": {
+     "raw": 785857,
+     "gzip": 203209
+    },
+    "rspack": {
+     "raw": 789070,
+     "gzip": 194343
+    },
+    "esbuildSplit": {
+     "entry": {
+      "raw": 168952,
+      "gzip": 22406
+     },
+     "small-tier-JSMUK4ED.js": {
+      "raw": 609180,
+      "gzip": 179695
+     },
+     "chunk-HWNPOIRI.js": {
+      "raw": 7542,
+      "gzip": 2472
+     }
+    },
+    "rspackSplit": {
+     "370.main.mjs": {
+      "raw": 597845,
+      "gzip": 171350
+     },
+     "entry": {
+      "raw": 191831,
+      "gzip": 24214
+     }
+    }
+   },
+   "v2cgPieces": {
+    "esbuild": {
+     "raw": 657146,
+     "gzip": 197207
+    },
+    "rspack": {
+     "raw": 644444,
+     "gzip": 187639
+    },
+    "esbuildSplit": {
+     "entry": {
+      "raw": 40245,
+      "gzip": 16257
+     },
+     "small-tier-JSMUK4ED.js": {
+      "raw": 609180,
+      "gzip": 179695
+     },
+     "chunk-HWNPOIRI.js": {
+      "raw": 7542,
+      "gzip": 2472
+     }
+    },
+    "rspackSplit": {
+     "370.main.mjs": {
+      "raw": 597845,
+      "gzip": 171350
+     },
+     "entry": {
+      "raw": 47207,
+      "gzip": 17366
+     }
     }
    },
    "built": {
     "esbuild": {
-     "raw": 748147,
-     "gzip": 106365
+     "raw": 726596,
+     "gzip": 104078
     },
     "rspack": {
-     "raw": 722514,
-     "gzip": 77629
+     "raw": 705458,
+     "gzip": 80393
     }
    },
    "builtRuntime": {
     "esbuild": {
-     "raw": 77774,
-     "gzip": 24971
+     "raw": 81846,
+     "gzip": 25962
     },
     "rspack": {
-     "raw": 75506,
-     "gzip": 23195
+     "raw": 79796,
+     "gzip": 24230
     }
    },
    "literals": {
@@ -86,7 +154,7 @@
     }
    }
   },
-  "builtPerSchema": 407
+  "builtPerSchema": 391
  },
  "time": {
   "start": {
