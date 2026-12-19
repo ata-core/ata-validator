@@ -302,6 +302,8 @@ const FILES = [
   "tests/test_formats_reference.js",
   "tests/test_formats_reference_dates.js",
   "tests/test_pattern_implies_format.js",
+  "tests/test_date_pair_proof.js",
+  "tests/test_date_pair_grid.js",
   "tests/test_pattern_scanners.js",
   "tests/test_openapi.js",
   "tests/test_ir_static_unevaluated.mjs",
