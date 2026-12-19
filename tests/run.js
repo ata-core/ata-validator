@@ -100,6 +100,7 @@ const FILES = [
   "tests/test_engine_differential.js",
   "tests/test_error_shape_differential.js",
   "tests/test_error_list_differential.js",
+  "tests/test_rich_errors_false_shape.js",
   "tests/test_output_format.js",
   "tests/test_output_annotations.js",
   "tests/test_v1_dynamic_ref.js",

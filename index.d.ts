@@ -449,9 +449,11 @@ export interface ValidatorOptions {
    */
   source?: { path: string; content: string };
   /**
-   * When true (default), validate() returns enriched errors with stable codes,
-   * docUrl, expected/received hints. Set to false to opt back into the
-   * v0.14 error shape.
+   * The error shape. True (default on this entry) adds `code`, `docUrl`,
+   * `expected`, `received`, `detail`, `suggestion` and the other rich fields.
+   * False gives five fields, `keyword`, `instancePath`, `schemaPath`,
+   * `params` and `message` (anyOf and oneOf errors keep three more): the
+   * same errors in the same order, cheaper to read.
    */
   richErrors?: boolean;
   /**

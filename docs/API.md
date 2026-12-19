@@ -107,14 +107,29 @@ const result = v.validate({ name: 'Mert', age: 26 });
 - `additional_property` - property not defined in schema
 - `min_items_violation` / `max_items_violation` - array length out of range
 
-**Additional fields under `richErrors` (the default):**
+**Some of the fields of the rich shape (see [Error shape](#error-shape)):**
 
 - `detail` - the observation, for example `expected integer, found string`. `message` keeps its existing wording, so `detail` is opt-in.
 - `related` - indices of other errors in the same array that are part of the same mistake. A key typed `nmae` where `name` was required produces two errors that point at each other. Nothing is removed; the array length is unchanged.
 - `anchor` - `{ line, col, length }` of the failing value, plus `keyLine`, `keyCol`, `keyLength` when the error names a property. Present only on the text path (`validateJSON`), where positions exist.
 - `rank` - ordering hint, lower first: 0 key shape, 1 type, 2 value content, 3 composition.
 
-Under `richErrors: false` none of these appear and the error shape is exactly the v0.14 one.
+### Error shape
+
+`richErrors` chooses between two shapes of the same errors. The default depends on the entry, and only there: the Node entries give the rich shape, and the browser and worker entry gives the five fields until `Validator.use(richErrors)` registers the feature.
+
+With `richErrors: false` each error has five fields, `keyword`, `instancePath`, `schemaPath`, `params` and `message`. The list holds the same errors in the same order as the rich list, and those five fields have the same values. Left out, beside the four fields above:
+
+- `code`, `docUrl`, `expected`, `received`, `suggestion`, `path` and `dataPath`
+- `parentSchema`, which the rich shape carries as a key even when its value is undefined
+- `schemaSource`, given when the `source` option is set
+- `dataFrame`, beside `anchor`, on the text path
+
+One kind of error keeps three more fields under both settings, as on 1.x: an `anyOf` or `oneOf` error reported as one error for the whole keyword has `code` and `path`, and `branchErrors` where the branches are reported, each branch error following the same rule.
+
+`verbose: true` adds `parentSchema`, `schema` and `data` under either setting. The `~standard` issues are the same under both.
+
+Most of the cost of reading a rejection's errors is the rich fields. On the product schema of schemabenchmarks.dev, reading the 16 errors of the rejected document took 4,979 to 5,004 ns with rich errors and 963 ns with `richErrors: false` on Node 24.19.0, and 4,377 to 4,473 ns against 802 ns on Bun 1.4.6 (Apple M4 Pro, 2.0.0-rc.1 at 196004b1, medians of interleaved processes). Keep the rich shape where the codes, the hints and the positions are read; choose the five fields where many rejections are read for a message and a path.
 
 ### Rendering errors
 

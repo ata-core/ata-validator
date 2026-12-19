@@ -436,9 +436,9 @@ v.validate({}).errors[0].message              // 'email is required'
 
 Schemas without an `errorMessage` keyword pay nothing: the override pass is only installed when one is present.
 
-### Opting out
+### Error shape
 
-For consumers who built log dashboards on the v0.14 error shape, `new Validator(schema, { richErrors: false })` returns the legacy shape exactly. For high-throughput paths, `abortEarly: true` continues to short-circuit; the returned error carries `code: 'ATA9000'` and no enrichment.
+`new Validator(schema, { richErrors: false })` gives each error five fields, `keyword`, `instancePath`, `schemaPath`, `params` and `message`, with the same errors in the same order (an `anyOf` or `oneOf` error keeps three more). Most of the cost of reading a rejection's errors is the rich fields, so a caller that reads many rejections and needs a message and a path can choose this shape. The fields it leaves out and the figures are in [API.md](docs/API.md#error-shape). `abortEarly: true` stops at the first failure; the returned error carries `code: 'ATA9000'` and no enrichment.
 
 ## Which path, and where
 

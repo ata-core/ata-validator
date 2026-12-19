@@ -583,7 +583,13 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // tree with its comments, as every figure above counts it, is 905,040. The
 // ceiling leaves 904 bytes over the figure, measured on macOS arm64: the zlib of
 // another platform may write the same files as a few bytes more.
-assert.ok(size <= 547600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 547,585 on the rc.2 candidate, 889 of those bytes spent on features, which
+// left 15 for another platform's zlib. From here the ceiling is the figure
+// measured on macOS arm64 plus 300 for that, and the growth past 547,585 stays
+// at or under 1,000 bytes. 547,659 with `richErrors: false` described as a
+// choice of error shape, the fields it leaves out named (74 more: README.md and
+// index.d.ts).
+assert.ok(size <= 547959, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
