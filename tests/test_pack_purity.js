@@ -597,7 +597,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // schema converter writes for it, in the in-process verdict (330 more: the
 // two pattern texts, the question whether a node has them, and the date-time
 // residual).
-assert.ok(size <= 548548, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 548,365 with the generated functions that stay in this process written in
+// parentheses, so V8 compiles each with its factory once (117 more).
+assert.ok(size <= 548665, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
