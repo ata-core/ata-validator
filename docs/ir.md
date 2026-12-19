@@ -466,4 +466,7 @@ catch.
   or swaps the document's prototype for one that has the name; a getter of a
   class instance that deletes a later name the class's prototype also holds;
   and a `Proxy` that answers a name it does not own. None of them can come
-  from `JSON.parse` data.
+  from `JSON.parse` data. tests/test_prototype_ask_matrix.js lists them for
+  the three code generation entry points, and the API reference says what
+  `engine: 'interpreter'` answers for each
+  ([API.md](API.md#required-names-and-code-that-runs-during-a-check)).

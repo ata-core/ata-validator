@@ -320,13 +320,6 @@ const KNOWN = new Set(['proxy answering reads for names it does not own', 'proxy
 // lib/ir/run.mjs, plainProto) and are not held to the accessor that answers
 // by receiver: counted apart, under the entry's name.
 const knownFor = (e, k) => e === 'gate: ir closures' && k.includes('(getter by receiver)')
-// Generated code that asks Object.prototype with a read (VALUE_READ in
-// lib/js-compiler.js) takes an accessor that answers by receiver for the
-// document's own property; under `in`, the default, it is held.
-if (require(path.join(ROOT, 'lib/js-compiler.js'))._internal.VALUE_READ) {
-  for (const r of ['accepts', 'refuses']) KNOWN.add(`polluted Object.prototype (getter by receiver), value it ${r}`)
-  KNOWN.add('optimized, then polluted Object.prototype (getter by receiver)')
-}
 // A default written where the prototype holds an accessor of that name with
 // no setter: the engines assign, which throws or is refused, where the rule
 // would write an own property. Counted apart; never a wrong accept.
