@@ -388,7 +388,8 @@ const esbuild = require('esbuild')
 // 65342 (65342 measured): an error's params are a copy per schema node, not
 // the schema's own value (the error params fix), and format url asks the URL
 // constructor again after a false from URL.canParse.
-const BUDGET = 65342
+// 65407 (65407 measured): +65 for refusing bytes that are not UTF-8.
+const BUDGET = 65407
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

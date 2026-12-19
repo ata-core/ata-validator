@@ -599,7 +599,14 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // residual).
 // 548,365 with the generated functions that stay in this process written in
 // parentheses, so V8 compiles each with its factory once (117 more).
-assert.ok(size <= 548665, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 548,842 with bytes that are not UTF-8 refused on every entry instead of
+// decoded lossily: +461 for refusing bytes that are not UTF-8 (the strict
+// decode in lib/validator-core.js, the NDJSON lines split as bytes when the
+// input is not UTF-8, the fatal stream decoder, and the decode in the 2.0
+// entries, the verdict core, the compiled wrappers and the positions
+// template). A wrong accept, not a speed trade, so this sits outside the
+// 1,000 bytes the speed changes may add past 547,585.
+assert.ok(size <= 549142, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

@@ -583,7 +583,9 @@ function cmdValidate (args) {
 
   let data;
   try {
-    data = fs.readFileSync(dataPath, 'utf8');
+    // Bytes, so validateJSON holds them to UTF-8: read as 'utf8', a byte that
+    // is not UTF-8 became U+FFFD and was validated.
+    data = fs.readFileSync(dataPath);
   } catch (e) {
     process.stderr.write(`error: cannot read ${dataPath}: ${e.message}\n`);
     process.exit(2);

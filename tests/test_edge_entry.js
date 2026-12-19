@@ -138,7 +138,8 @@ const root = path.resolve(__dirname, '..');
     // 5797 (5796 measured) on the table core (lib/core/table/), which
     // replaced the web engine as the entry. 5818 (5817 measured) with lax
     // named in the refusal of a reference that resolves to nothing.
-    assert.ok(size2 < 5818, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 5818`);
+    // 5881 (5880 measured): +63 for refusing bytes that are not UTF-8.
+    assert.ok(size2 < 5881, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 5881`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, the table core alone`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
@@ -167,7 +168,8 @@ const root = path.resolve(__dirname, '..');
       // 45209 (45208 measured) with use() refusing by name a feature it does not take.
       // 45223 (45222 measured): an error's params are a copy per schema node,
       // not the schema's own value (the error params fix).
-      assert.ok(gz(a) < 45223, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45223`);
+      // 45282 (45279 measured): +59 for refusing bytes that are not UTF-8.
+      assert.ok(gz(a) < 45282, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45282`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
@@ -185,7 +187,8 @@ const root = path.resolve(__dirname, '..');
       // applied to every number, finite or not, in the small engine.
       // 15383 (15382 measured) with the url format.
       // 15430 (15429 measured) with use() refusing by name a feature it does not take.
-      assert.ok(p < 15430, `the plugin core is ${p} bytes gzipped, over 15430`);
+      // 15493 (5880 measured): +63 for refusing bytes that are not UTF-8.
+      assert.ok(p < 15493, `the plugin core is ${p} bytes gzipped, over 15493`);
       console.log(`ok: the plugin core, ${p} bytes gzipped`);
       fs.writeFileSync(named, "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n");
     }
@@ -354,7 +357,8 @@ const root = path.resolve(__dirname, '..');
     // 68428 (68427 measured): an error's params are a copy per schema node,
     // not the schema's own value (the error params fix), and format url asks
     // the URL constructor again after a false from URL.canParse.
-    assert.ok(size < 68428, `the Workers bundle is ${size} bytes gzipped, over 68428`);
+    // 68567 (68566 measured): +139 for refusing bytes that are not UTF-8.
+    assert.ok(size < 68567, `the Workers bundle is ${size} bytes gzipped, over 68567`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

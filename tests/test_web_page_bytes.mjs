@@ -36,4 +36,5 @@ const ANY = ['pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'draft7',
 import { uri } from './lib/features/uri.mjs'
 Validator.use(pattern, deepEqual, more, unevaluated, dynamic, draft7, uniqueItems, patterns, lax, branches, order, formats, uri)
 globalThis.V = Validator`
-check('the 2.0 browser entry', "import { Validator } from './index.v2.browser.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 5817, 'login form': 7065, 'any schema': 20054 })
+// +63, +60 and +65 for refusing bytes that are not UTF-8.
+check('the 2.0 browser entry', "import { Validator } from './index.v2.browser.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 5880, 'login form': 7125, 'any schema': 20119 })
