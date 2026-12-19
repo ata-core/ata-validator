@@ -71,10 +71,10 @@ one line:
 import { Validator, validate } from 'ata-validator/v1'
 ```
 
-Measured as the table in the next section: 60,183 B first load in a browser
+Measured as the table in the next section: 60,945 B first load in a browser
 bundle (the entry and the chunks it imports statically, in a build with code
 splitting), and in a Workers bundle of `import { Validator } from
-'ata-validator/v1'` alone 67,647 B on esbuild's neutral platform and 67,793 B
+'ata-validator/v1'` alone 68,566 B on esbuild's neutral platform and 68,712 B
 built as wrangler builds it (esbuild's browser platform with the `browser`
 condition). The 1.x edge entry registers IDNA2008
 itself from 2.0, so both builds check `hostname` and `idn-hostname`; a
