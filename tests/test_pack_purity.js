@@ -589,8 +589,11 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // at or under 1,000 bytes. 547,659 with `richErrors: false` described as a
 // choice of error shape, the fields it leaves out named (74 more: README.md and
 // index.d.ts). 547,622 with the unused value-read form of the Object.prototype
-// question taken out of the compiler (37 fewer).
-assert.ok(size <= 547922, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// question taken out of the compiler (37 fewer). 547,903 with the constant
+// helpers of generated code compiled once per process for the functions that
+// stay in it (281 more: the table of their names and the binding in
+// hoistOnce).
+assert.ok(size <= 548203, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

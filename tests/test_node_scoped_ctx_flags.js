@@ -149,6 +149,10 @@ function bothEngines (schema, cases, label) {
     'refSized',
     // The verdict `ata build` writes checks cheap properties first (cheapFirst).
     'cheapFirst',
+    // A program that stays in this process takes the constant helpers from one
+    // compile per process (hoistOnce, LIVE_RT): whether it does, the names and
+    // values bound so far, and the size of the text they stand for.
+    'live', 'ln', 'lv', 'lc',
     // Closure name to caller format name, one map per program like closureVars (bindUserFormat).
     'formatNames',
     // Pattern text to the name of its table scanner, one per program like regExpMap (lib/pattern-scanners.js).
