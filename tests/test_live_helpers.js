@@ -116,4 +116,15 @@ assert.ok(a('a@b.co') && !a('x') && b({ m: 'a@b.co' }) && !b({ m: 'xyz' }))
 assert.strictEqual(_live.size, before, 'a second schema with the same helper compiled it again')
 const written = jc.compileToJSCodegen({ type: 'string', format: 'email' }, null, null, { full: true })
 assert.ok(/function _em\(/.test(written._preambleSource), 'the written verdict keeps the email helper as text')
+
+// 4. The rule for Bun (on Bun the format helpers are not shared, the own-name ones are), with Bun stood in for.
+const bun = JSON.parse(require('child_process').execFileSync(process.execPath, ['-e', `
+  globalThis.Bun = {}
+  const jc = require(${JSON.stringify(path.join(ROOT, 'lib/js-compiler.js'))})
+  const f = jc.compileToJSCodegen({ type: 'object', required: ['m'], properties: { m: { type: 'string', format: 'email' }, u: { type: 'string', format: 'uri' } } }, null, null, {})
+  const ok = f({ m: 'a@b.co', u: 'http://x' }) && !f({ m: 'x' }) && !f({}) && !f({ m: 'a@b.co', u: 'no' })
+  const l = jc._internal._live
+  process.stdout.write(JSON.stringify({ ok, live: l && [...l.keys()] }))`], { env: { ...process.env, ATA_NO_SMALL_TWIN: '1' } }))
+assert.ok(bun.ok && bun.live.length > 0, 'on Bun the own-name helpers are shared')
+assert.ok(!bun.live.some((c) => /^function _em\(|^const _ufa=/.test(c)), 'on Bun a format helper was shared')
 console.log(`ok: shared helpers, ${texts} texts, ${schemas} schemas, ${answers} answers equal to the written text`)

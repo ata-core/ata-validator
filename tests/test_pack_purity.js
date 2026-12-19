@@ -592,8 +592,8 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // question taken out of the compiler (37 fewer). 547,903 with the constant
 // helpers of generated code compiled once per process for the functions that
 // stay in it (281 more: the table of their names and the binding in
-// hoistOnce).
-assert.ok(size <= 548203, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// hoistOnce). 547,918 with the format helpers not shared on Bun (15 more).
+assert.ok(size <= 548218, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
