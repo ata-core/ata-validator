@@ -136,9 +136,9 @@ What changes for code written for 1.x is in [docs/migration-2.0.md](docs/migrati
 
 On Node, `ata-validator` stays the 1.x Validator, which compiles each schema to JavaScript. The
 2.0 Validator is `ata-validator/v2` on every platform, Node included. With 200 generated schemas
-a server bundle is 180.4 kB with `ata-validator` and 23.6 kB with `ata-validator/v2` and the
-pieces those schemas need (esbuild, gzip level 9), and building the 200 validators takes about
-half the time, or a tenth once each has rejected a document. A hot check on the 2.0 Validator
+a server bundle is 188.3 kB with `ata-validator` and 20.6 kB with `ata-validator/v2` and the
+pieces those schemas need (esbuild, gzip level 9), and building the 200 validators takes less
+than half the time, or a tenth once each has rejected a document. A hot check on the 2.0 Validator
 is slower: about four times across many validators called in turn, more for one validator in a
 loop. The table, with start, hot and heap for each entry, is in
 [docs/server-bundles.md](docs/server-bundles.md).

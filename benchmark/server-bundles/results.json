@@ -7,71 +7,71 @@
   "rows": {
    "root": {
     "esbuild": {
-     "raw": 745478,
-     "gzip": 187752
+     "raw": 746574,
+     "gzip": 188286
     },
     "rspack": {
-     "raw": 749220,
-     "gzip": 179256
+     "raw": 750281,
+     "gzip": 179801
     }
    },
    "rootAlone": {
     "esbuild": {
-     "raw": 616769,
-     "gzip": 181583
+     "raw": 617869,
+     "gzip": 182141
     },
     "rspack": {
-     "raw": 604589,
-     "gzip": 172986
+     "raw": 605650,
+     "gzip": 173511
     }
    },
    "v2": {
     "esbuild": {
-     "raw": 165054,
-     "gzip": 20580
+     "raw": 165201,
+     "gzip": 20641
     },
     "rspack": {
-     "raw": 180046,
-     "gzip": 20291
+     "raw": 180192,
+     "gzip": 20355
     }
    },
    "v2Alone": {
     "esbuild": {
-     "raw": 12445,
-     "gzip": 5864
+     "raw": 12592,
+     "gzip": 5925
     },
     "rspack": {
-     "raw": 12225,
-     "gzip": 5567
+     "raw": 12369,
+     "gzip": 5631
     }
    },
    "v2Pieces": {
     "esbuild": {
-     "raw": 36351,
-     "gzip": 14435
+     "raw": 36498,
+     "gzip": 14496
     },
     "rspack": {
-     "raw": 35418,
-     "gzip": 13541
+     "raw": 35564,
+     "gzip": 13600
     }
    },
    "v2cg": {
     "esbuild": {
-     "raw": 785857,
-     "gzip": 203209
+     "raw": 787092,
+     "gzip": 203802
     },
     "rspack": {
-     "raw": 789070,
-     "gzip": 194343
+     "raw": 790281,
+     "gzip": 194937
     },
     "esbuildSplit": {
      "entry": {
-      "raw": 168952,
-      "gzip": 22406
+      "raw": 169099,
+      "gzip": 22478
      },
-     "small-tier-JSMUK4ED.js": {
-      "raw": 609180,
-      "gzip": 179695
+     "small-tier-NSMAQR2W.js": {
+      "raw": 610280,
+      "gzip": 180262
      },
      "chunk-HWNPOIRI.js": {
       "raw": 7542,
@@ -80,32 +80,32 @@
     },
     "rspackSplit": {
      "370.main.mjs": {
-      "raw": 597845,
-      "gzip": 171350
+      "raw": 598906,
+      "gzip": 171861
      },
      "entry": {
-      "raw": 191831,
-      "gzip": 24214
+      "raw": 191980,
+      "gzip": 24286
      }
     }
    },
    "v2cgPieces": {
     "esbuild": {
-     "raw": 657146,
-     "gzip": 197207
+     "raw": 658391,
+     "gzip": 197784
     },
     "rspack": {
-     "raw": 644444,
-     "gzip": 187639
+     "raw": 645655,
+     "gzip": 188238
     },
     "esbuildSplit": {
      "entry": {
-      "raw": 40245,
-      "gzip": 16257
+      "raw": 40392,
+      "gzip": 16314
      },
-     "small-tier-JSMUK4ED.js": {
-      "raw": 609180,
-      "gzip": 179695
+     "small-tier-NSMAQR2W.js": {
+      "raw": 610280,
+      "gzip": 180262
      },
      "chunk-HWNPOIRI.js": {
       "raw": 7542,
@@ -114,12 +114,12 @@
     },
     "rspackSplit": {
      "370.main.mjs": {
-      "raw": 597845,
-      "gzip": 171350
+      "raw": 598906,
+      "gzip": 171861
      },
      "entry": {
-      "raw": 47207,
-      "gzip": 17366
+      "raw": 47354,
+      "gzip": 17435
      }
     }
    },
@@ -161,34 +161,34 @@
    "rounds": 11,
    "node": "v24.19.0",
    "load": [
-    4.93017578125,
-    4.935546875
+    4.86328125,
+    4.8740234375
    ],
-   "cpuOverWall": 1.1009874879504866,
+   "cpuOverWall": 1.1181110301704298,
    "arms": {
     "empty": {
-     "end": 11.17025
+     "end": 10.089041
     },
     "root": {
-     "end": 48.93
+     "end": 43.718834
     },
     "root (again)": {
-     "end": 48.999667
+     "end": 44.821125
     },
     "v2": {
-     "end": 26.511875
+     "end": 24.6705
     },
     "v2 (again)": {
-     "end": 26.104542
+     "end": 23.772542
     },
     "v2cg": {
-     "end": 34.573041
+     "end": 31.947209
     },
     "v2cg (again)": {
-     "end": 35.29075
+     "end": 31.633042
     },
     "built": {
-     "end": 30.203917
+     "end": 27.241584
     }
    }
   },
@@ -196,34 +196,34 @@
    "rounds": 11,
    "node": "v24.19.0",
    "load": [
-    4.935546875,
-    4.7001953125
+    4.8740234375,
+    5.3642578125
    ],
-   "cpuOverWall": 1.2955482353205783,
+   "cpuOverWall": 1.2844088054400402,
    "arms": {
     "empty": {
-     "end": 11.377458
+     "end": 10.325542
     },
     "root": {
-     "end": 180.6015
+     "end": 150.689292
     },
     "root (again)": {
-     "end": 181.08675
+     "end": 150.122417
     },
     "v2": {
-     "end": 27.232917
+     "end": 24.796792
     },
     "v2 (again)": {
-     "end": 26.741208
+     "end": 24.698583
     },
     "v2cg": {
-     "end": 35.372
+     "end": 33.168542
     },
     "v2cg (again)": {
-     "end": 36.151292
+     "end": 33.205291
     },
     "built": {
-     "end": 44.540875
+     "end": 40.940541
     }
    }
   },
@@ -231,53 +231,53 @@
    "rounds": 5,
    "node": "v24.19.0",
    "load": [
-    5.20458984375,
-    6.47705078125
+    5.3642578125,
+    5.0556640625
    ],
-   "cpuOverWall": 1.353325780716415,
+   "cpuOverWall": 1.3789291861523039,
    "arms": {
     "root": {
-     "end": 635.073417,
+     "end": 543.386625,
      "warm": {
-      "validate, accepted": 188.3385,
-      "validate, rejected, errors read": 1447.77075,
-      "isValid, accepted": 175.8125,
-      "isValid, rejected": 103.963625
+      "validate, accepted": 180.807375,
+      "validate, rejected, errors read": 1334.0415,
+      "isValid, accepted": 154.18225,
+      "isValid, rejected": 100.755125
      },
-     "heap": 63911176
+     "heap": 63076200
     },
     "root (again)": {
-     "end": 645.325833,
+     "end": 547.448416,
      "warm": {
-      "validate, accepted": 189.901,
-      "validate, rejected, errors read": 1461.21875,
-      "isValid, accepted": 177.2135,
-      "isValid, rejected": 106.864625
+      "validate, accepted": 181.598875,
+      "validate, rejected, errors read": 1369.927,
+      "isValid, accepted": 152.198,
+      "isValid, rejected": 100.057375
      },
-     "heap": 67321448
+     "heap": 62981640
     },
     "v2": {
-     "end": 272.276041,
+     "end": 255.82525,
      "warm": {
-      "validate, accepted": 715.765625,
-      "validate, rejected, errors read": 694.0625,
-      "isValid, accepted": 691.49475,
-      "isValid, rejected": 626.864625
+      "validate, accepted": 668.2605,
+      "validate, rejected, errors read": 661.08325,
+      "isValid, accepted": 643.572875,
+      "isValid, rejected": 591.99475
      },
-     "heap": 12247824
+     "heap": 12125944
     },
     "v2 (again)": {
-     "end": 271.713459,
+     "end": 256.714625,
      "warm": {
-      "validate, accepted": 719.0105,
-      "validate, rejected, errors read": 716.2915,
-      "isValid, accepted": 696.0105,
-      "isValid, rejected": 615.442625
+      "validate, accepted": 669.546875,
+      "validate, rejected, errors read": 661.8645,
+      "isValid, accepted": 658.5,
+      "isValid, rejected": 600.38025
      },
-     "heap": 12163504
+     "heap": 12114952
     },
     "v2cg": {
-     "end": 299.190834,
+     "end": 282.184542,
      "handed": [
       0,
       0,
@@ -286,15 +286,15 @@
       0
      ],
      "warm": {
-      "validate, accepted": 738.24475,
-      "validate, rejected, errors read": 818.573,
-      "isValid, accepted": 720.6875,
-      "isValid, rejected": 644.78125
+      "validate, accepted": 701.598875,
+      "validate, rejected, errors read": 779.86475,
+      "isValid, accepted": 679.692625,
+      "isValid, rejected": 612.140625
      },
-     "heap": 13691496
+     "heap": 13659304
     },
     "v2cg (again)": {
-     "end": 303.301208,
+     "end": 287.024958,
      "handed": [
       0,
       0,
@@ -303,22 +303,22 @@
       0
      ],
      "warm": {
-      "validate, accepted": 769.640625,
-      "validate, rejected, errors read": 820.03125,
-      "isValid, accepted": 724.00525,
-      "isValid, rejected": 656.260375
+      "validate, accepted": 698.953125,
+      "validate, rejected, errors read": 773.67725,
+      "isValid, accepted": 686.817625,
+      "isValid, rejected": 612.427125
      },
-     "heap": 13692768
+     "heap": 13721744
     },
     "built": {
-     "end": 233.676167,
+     "end": 213.375417,
      "warm": {
-      "validate, accepted": 143.161375,
-      "validate, rejected, errors read": 1044.3125,
-      "isValid, accepted": 132.828125,
-      "isValid, rejected": 44.104125
+      "validate, accepted": 135.046875,
+      "validate, rejected, errors read": 916.948,
+      "isValid, accepted": 143.953125,
+      "isValid, rejected": 43.229125
      },
-     "heap": 21042856
+     "heap": 21076776
     }
    }
   },
@@ -326,28 +326,28 @@
    "rounds": 5,
    "node": "v24.19.0",
    "load": [
-    6.47705078125,
-    4.2939453125
+    5.0556640625,
+    8.68017578125
    ],
-   "cpuOverWall": 1.0170955254283827,
+   "cpuOverWall": 1.017489693331658,
    "arms": {
     "root": {
-     "end": 1130.955083,
+     "end": 1108.756666,
      "hot": {
       "small": {
-       "accepted": 8.814375,
-       "rejected": 85.06584,
-       "isValid": 4.605
+       "accepted": 8.71125,
+       "rejected": 83.675,
+       "isValid": 4.5075
       },
       "median": {
-       "accepted": 18.956665,
-       "rejected": 63.02,
-       "isValid": 16.015
+       "accepted": 18.67104,
+       "rejected": 62.4025,
+       "isValid": 15.6225
       },
       "large": {
-       "accepted": 256.251875,
-       "rejected": 578.26668,
-       "isValid": 253.95625
+       "accepted": 251.501665,
+       "rejected": 575.8275,
+       "isValid": 251.52458
       }
      },
      "sizes": {
@@ -362,22 +362,22 @@
      }
     },
     "root (again)": {
-     "end": 1117.338542,
+     "end": 1117.800583,
      "hot": {
       "small": {
-       "accepted": 9.00375,
-       "rejected": 85.28,
-       "isValid": 4.55396
+       "accepted": 8.693125,
+       "rejected": 83.93418,
+       "isValid": 4.735625
       },
       "median": {
-       "accepted": 19.060835,
-       "rejected": 62.6625,
-       "isValid": 15.692915
+       "accepted": 18.46125,
+       "rejected": 62.61668,
+       "isValid": 15.61958
       },
       "large": {
-       "accepted": 254.135,
-       "rejected": 574.21,
-       "isValid": 251.426045
+       "accepted": 253.555625,
+       "rejected": 570.36582,
+       "isValid": 246.85604
       }
      },
      "sizes": {
@@ -392,22 +392,22 @@
      }
     },
     "v2": {
-     "end": 7268.920375,
+     "end": 7369.335083,
      "hot": {
       "small": {
-       "accepted": 77.50875,
-       "rejected": 125.75918,
-       "isValid": 65.65833
+       "accepted": 75.458335,
+       "rejected": 124.35666,
+       "isValid": 64.177705
       },
       "median": {
-       "accepted": 233.706875,
-       "rejected": 246.74,
-       "isValid": 216.326875
+       "accepted": 231.963335,
+       "rejected": 246.85584,
+       "isValid": 217.72146
       },
       "large": {
-       "accepted": 1865.34729,
-       "rejected": 1908.22832,
-       "isValid": 2043.95021
+       "accepted": 2111.54625,
+       "rejected": 2149.14584,
+       "isValid": 1800.764165
       }
      },
      "sizes": {
@@ -422,22 +422,22 @@
      }
     },
     "v2 (again)": {
-     "end": 7259.853792,
+     "end": 7262.441375,
      "hot": {
       "small": {
-       "accepted": 76.49,
-       "rejected": 125.82084,
-       "isValid": 65.49854
+       "accepted": 75.85479,
+       "rejected": 123.86084,
+       "isValid": 64.732915
       },
       "median": {
-       "accepted": 236.380835,
-       "rejected": 253.15916,
-       "isValid": 219.42125
+       "accepted": 231.766455,
+       "rejected": 248.16666,
+       "isValid": 216.385205
       },
       "large": {
-       "accepted": 2088.335205,
-       "rejected": 2130.4675,
-       "isValid": 1810.809375
+       "accepted": 2086.47396,
+       "rejected": 2125.67832,
+       "isValid": 1767.29
       }
      },
      "sizes": {
@@ -452,7 +452,7 @@
      }
     },
     "v2cg": {
-     "end": 6989.075083,
+     "end": 6910.08525,
      "handed": [
       0,
       0,
@@ -462,19 +462,19 @@
      ],
      "hot": {
       "small": {
-       "accepted": 77.44083,
-       "rejected": 141.43584,
-       "isValid": 65.394375
+       "accepted": 77.837705,
+       "rejected": 141.74082,
+       "isValid": 64.407085
       },
       "median": {
-       "accepted": 239.08292,
-       "rejected": 256.19,
-       "isValid": 220.77292
+       "accepted": 233.208125,
+       "rejected": 249.98,
+       "isValid": 217.975625
       },
       "large": {
-       "accepted": 1881.03375,
-       "rejected": 1900.22666,
-       "isValid": 1801.507295
+       "accepted": 1853.323125,
+       "rejected": 1884.57084,
+       "isValid": 1789.06875
       }
      },
      "sizes": {
@@ -489,7 +489,7 @@
      }
     },
     "v2cg (again)": {
-     "end": 6965.566292,
+     "end": 6957.834875,
      "handed": [
       0,
       0,
@@ -499,19 +499,19 @@
      ],
      "hot": {
       "small": {
-       "accepted": 77.55292,
-       "rejected": 141.735,
-       "isValid": 65.462915
+       "accepted": 77.161665,
+       "rejected": 141.4275,
+       "isValid": 64.725415
       },
       "median": {
-       "accepted": 235.138125,
-       "rejected": 252.88916,
-       "isValid": 218.842705
+       "accepted": 235.71896,
+       "rejected": 252.93668,
+       "isValid": 220.527295
       },
       "large": {
-       "accepted": 1871.652705,
-       "rejected": 1888.805,
-       "isValid": 1790.85917
+       "accepted": 1866.42104,
+       "rejected": 1890.69166,
+       "isValid": 1798.486665
       }
      },
      "sizes": {
@@ -526,22 +526,22 @@
      }
     },
     "built": {
-     "end": 2034.634416,
+     "end": 2009.778667,
      "hot": {
       "small": {
-       "accepted": 6.765835,
-       "rejected": 387.05332,
-       "isValid": 5.257085
+       "accepted": 6.86729,
+       "rejected": 398.9825,
+       "isValid": 5.04646
       },
       "median": {
-       "accepted": 17.835415,
-       "rejected": 354.685,
-       "isValid": 16.477295
+       "accepted": 17.43354,
+       "rejected": 353.43918,
+       "isValid": 16.560415
       },
       "large": {
-       "accepted": 257.080415,
-       "rejected": 2480.26582,
-       "isValid": 258.82
+       "accepted": 256.944585,
+       "rejected": 2416.43832,
+       "isValid": 253.962705
       }
      },
      "sizes": {
@@ -561,53 +561,53 @@
    "rounds": 5,
    "node": "v24.19.0",
    "load": [
-    4.2939453125,
-    4.42529296875
+    8.68017578125,
+    7.18505859375
    ],
-   "cpuOverWall": 1.3401298404714383,
+   "cpuOverWall": 1.3313083247125164,
    "arms": {
     "root": {
-     "end": 835.2455,
+     "end": 765.802,
      "warm": {
-      "validate, accepted": 171.541625,
-      "validate, rejected, errors read": 666.33325,
-      "isValid, accepted": 143.770875,
-      "isValid, rejected": 106.859375
+      "validate, accepted": 166.619875,
+      "validate, rejected, errors read": 656.552,
+      "isValid, accepted": 131.755125,
+      "isValid, rejected": 101.713625
      },
-     "heap": 67721584
+     "heap": 66437512
     },
     "root (again)": {
-     "end": 837.922875,
+     "end": 769.922,
      "warm": {
-      "validate, accepted": 174.276,
-      "validate, rejected, errors read": 675.5,
-      "isValid, accepted": 141.573,
-      "isValid, rejected": 109.484375
+      "validate, accepted": 171.74475,
+      "validate, rejected, errors read": 670.5105,
+      "isValid, accepted": 129.197875,
+      "isValid, rejected": 102.59375
      },
-     "heap": 66635216
+     "heap": 66086184
     },
     "v2": {
-     "end": 527.555,
+     "end": 519.362958,
      "warm": {
-      "validate, accepted": 701.166625,
-      "validate, rejected, errors read": 683.1875,
-      "isValid, accepted": 679.328125,
-      "isValid, rejected": 612.609375
+      "validate, accepted": 681.75,
+      "validate, rejected, errors read": 664.875,
+      "isValid, accepted": 670.494875,
+      "isValid, rejected": 608.270875
      },
-     "heap": 12125224
+     "heap": 12243536
     },
     "v2 (again)": {
-     "end": 525.042917,
+     "end": 518.560167,
      "warm": {
-      "validate, accepted": 703.015625,
-      "validate, rejected, errors read": 689.30225,
-      "isValid, accepted": 684.729125,
-      "isValid, rejected": 614.953125
+      "validate, accepted": 686.421875,
+      "validate, rejected, errors read": 671.5105,
+      "isValid, accepted": 673.40625,
+      "isValid, rejected": 599.625
      },
-     "heap": 11898016
+     "heap": 11933016
     },
     "v2cg": {
-     "end": 754.423667,
+     "end": 697.178875,
      "handed": [
       200,
       200,
@@ -616,15 +616,15 @@
       200
      ],
      "warm": {
-      "validate, accepted": 239.567625,
-      "validate, rejected, errors read": 504.23975,
-      "isValid, accepted": 193.27075,
-      "isValid, rejected": 127.078125
+      "validate, accepted": 229.61975,
+      "validate, rejected, errors read": 466.854,
+      "isValid, accepted": 173.3125,
+      "isValid, rejected": 122.03125
      },
-     "heap": 52043968
+     "heap": 51861248
     },
     "v2cg (again)": {
-     "end": 752.571083,
+     "end": 708.349125,
      "handed": [
       200,
       200,
@@ -633,22 +633,22 @@
       200
      ],
      "warm": {
-      "validate, accepted": 232.4115,
-      "validate, rejected, errors read": 495.03125,
-      "isValid, accepted": 185.494875,
-      "isValid, rejected": 126.8125
+      "validate, accepted": 233.541625,
+      "validate, rejected, errors read": 497.5,
+      "isValid, accepted": 170.7395,
+      "isValid, rejected": 124
      },
-     "heap": 51955432
+     "heap": 67564032
     },
     "built": {
-     "end": 447.877875,
+     "end": 435.521583,
      "warm": {
-      "validate, accepted": 143.291625,
-      "validate, rejected, errors read": 945.625,
-      "isValid, accepted": 132.692625,
-      "isValid, rejected": 44.140625
+      "validate, accepted": 145.29175,
+      "validate, rejected, errors read": 905.98975,
+      "isValid, accepted": 126.510375,
+      "isValid, rejected": 44.171875
      },
-     "heap": 23952992
+     "heap": 23170448
     }
    }
   },
@@ -656,28 +656,28 @@
    "rounds": 5,
    "node": "v24.19.0",
    "load": [
-    4.42529296875,
-    4.45556640625
+    7.18505859375,
+    4.2177734375
    ],
-   "cpuOverWall": 0.9302639276793937,
+   "cpuOverWall": 0.9287080383519747,
    "arms": {
     "root": {
-     "end": 1461.414458,
+     "end": 1454.135833,
      "hot": {
       "small": {
-       "accepted": 12.40625,
-       "rejected": 88.68334,
-       "isValid": 4.655625
+       "accepted": 12.29771,
+       "rejected": 88.12084,
+       "isValid": 4.51333
       },
       "median": {
-       "accepted": 24.619375,
-       "rejected": 62.70084,
-       "isValid": 16.38375
+       "accepted": 23.70458,
+       "rejected": 62.01582,
+       "isValid": 15.53208
       },
       "large": {
-       "accepted": 253.872295,
-       "rejected": 589.16084,
-       "isValid": 251.33083
+       "accepted": 255.99042,
+       "rejected": 583.90832,
+       "isValid": 247.382085
       }
      },
      "sizes": {
@@ -692,22 +692,22 @@
      }
     },
     "root (again)": {
-     "end": 1493.486084,
+     "end": 1449.313542,
      "hot": {
       "small": {
-       "accepted": 12.35458,
-       "rejected": 88.1925,
-       "isValid": 4.50854
+       "accepted": 12.453335,
+       "rejected": 87.98418,
+       "isValid": 4.506875
       },
       "median": {
-       "accepted": 25.333335,
-       "rejected": 62.93,
-       "isValid": 15.845415
+       "accepted": 23.888335,
+       "rejected": 62.3525,
+       "isValid": 15.49333
       },
       "large": {
-       "accepted": 260.04625,
-       "rejected": 599.17584,
-       "isValid": 256.063955
+       "accepted": 249.84396,
+       "rejected": 568.97334,
+       "isValid": 250.691045
       }
      },
      "sizes": {
@@ -722,22 +722,22 @@
      }
     },
     "v2": {
-     "end": 7232.462375,
+     "end": 7120.73475,
      "hot": {
       "small": {
-       "accepted": 76.21958,
-       "rejected": 125.31,
-       "isValid": 65.022085
+       "accepted": 75.729375,
+       "rejected": 122.81166,
+       "isValid": 65.092295
       },
       "median": {
-       "accepted": 234.261875,
-       "rejected": 249.40918,
-       "isValid": 216.48521
+       "accepted": 230.283125,
+       "rejected": 244.94084,
+       "isValid": 215.188545
       },
       "large": {
-       "accepted": 1858.721455,
-       "rejected": 1886.455,
-       "isValid": 1780.131665
+       "accepted": 1821.801665,
+       "rejected": 1870.04416,
+       "isValid": 1758.41667
       }
      },
      "sizes": {
@@ -752,22 +752,22 @@
      }
     },
     "v2 (again)": {
-     "end": 7239.425125,
+     "end": 7129.637291,
      "hot": {
       "small": {
-       "accepted": 76.265415,
-       "rejected": 126.6825,
-       "isValid": 65.097915
+       "accepted": 76.275,
+       "rejected": 124.4425,
+       "isValid": 64.65979
       },
       "median": {
-       "accepted": 234.283545,
-       "rejected": 247.36334,
-       "isValid": 219.663955
+       "accepted": 227.57604,
+       "rejected": 244.05834,
+       "isValid": 214.151875
       },
       "large": {
-       "accepted": 1867.39646,
-       "rejected": 1898.41918,
-       "isValid": 1780.18458
+       "accepted": 1818.457915,
+       "rejected": 1855.3825,
+       "isValid": 1754.01146
       }
      },
      "sizes": {
@@ -782,7 +782,7 @@
      }
     },
     "v2cg": {
-     "end": 1374.913334,
+     "end": 1350.876375,
      "handed": [
       3,
       3,
@@ -792,19 +792,19 @@
      ],
      "hot": {
       "small": {
-       "accepted": 16.219165,
-       "rejected": 35.1775,
-       "isValid": 9.63271
+       "accepted": 16.26375,
+       "rejected": 35.63,
+       "isValid": 9.39021
       },
       "median": {
-       "accepted": 30.50896,
-       "rejected": 26.97832,
-       "isValid": 22.51917
+       "accepted": 29.161875,
+       "rejected": 26.8375,
+       "isValid": 21.64146
       },
       "large": {
-       "accepted": 261.02208,
-       "rejected": 269.20334,
-       "isValid": 260.974585
+       "accepted": 258.849795,
+       "rejected": 259.18334,
+       "isValid": 258.615
       }
      },
      "sizes": {
@@ -819,7 +819,7 @@
      }
     },
     "v2cg (again)": {
-     "end": 1378.133417,
+     "end": 1360.290125,
      "handed": [
       3,
       3,
@@ -829,19 +829,19 @@
      ],
      "hot": {
       "small": {
-       "accepted": 16.222295,
-       "rejected": 34.89332,
-       "isValid": 9.593125
+       "accepted": 16.2975,
+       "rejected": 35.41082,
+       "isValid": 9.40396
       },
       "median": {
-       "accepted": 29.529375,
-       "rejected": 26.91418,
-       "isValid": 22.89
+       "accepted": 29.673125,
+       "rejected": 26.4575,
+       "isValid": 21.972295
       },
       "large": {
-       "accepted": 262.82146,
-       "rejected": 267.75,
-       "isValid": 259.957085
+       "accepted": 258.575415,
+       "rejected": 268.41666,
+       "isValid": 257.36729
       }
      },
      "sizes": {
@@ -856,22 +856,22 @@
      }
     },
     "built": {
-     "end": 2410.590791,
+     "end": 2384.672709,
      "hot": {
       "small": {
-       "accepted": 9.8025,
-       "rejected": 400.49416,
-       "isValid": 5.214795
+       "accepted": 8.566045,
+       "rejected": 399.0275,
+       "isValid": 5.013125
       },
       "median": {
-       "accepted": 22.36667,
-       "rejected": 385.35084,
-       "isValid": 16.59354
+       "accepted": 23.830415,
+       "rejected": 374.1525,
+       "isValid": 16.43625
       },
       "large": {
-       "accepted": 260.408125,
-       "rejected": 2460.13084,
-       "isValid": 258.20875
+       "accepted": 256.866045,
+       "rejected": 2447.26832,
+       "isValid": 255.33125
       }
      },
      "sizes": {

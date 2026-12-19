@@ -7,10 +7,10 @@ check costs once it has run many times.
 
 | | bundle, 200 schemas, esbuild / Rspack | the entry alone, esbuild / Rspack | 200 validators built, one accepted document each | the same, and one rejected each | a hot check, 200 validators in turn | a hot check, one validator alone | heap |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `ata-validator` on Node | 187.8 / 179.3 kB | 181.6 / 173.0 kB | 37.8 ms | 169.2 ms | 188 ns | 19 ns | 61.0 MiB |
-| `ata-validator/v2` with `formats`, `uri`, `patterns`, `pattern`, `more` | 20.6 / 20.3 kB | 5.9 / 5.6 kB | 15.3 ms | 15.9 ms | 716 ns | 234 ns | 11.7 MiB |
-| `ata-validator/v2` with `formats`, `uri`, `patterns`, `pattern`, `more`, `codegen` | 203.2 / 194.3 kB | 5.9 / 5.6 kB | 23.4 ms | 24.0 ms | 240 ns | 31 ns | 49.6 MiB |
-| modules written by `ata build` (production) | 104.1 / 80.4 kB | none | 19.0 ms | 33.2 ms | 143 ns | 18 ns | 20.1 MiB |
+| `ata-validator` on Node | 188.3 / 179.8 kB | 182.1 / 173.5 kB | 33.6 ms | 140.4 ms | 181 ns | 19 ns | 60.2 MiB |
+| `ata-validator/v2` with `formats`, `uri`, `patterns`, `pattern`, `more` | 20.6 / 20.4 kB | 5.9 / 5.6 kB | 14.6 ms | 14.5 ms | 668 ns | 232 ns | 11.6 MiB |
+| `ata-validator/v2` with `formats`, `uri`, `patterns`, `pattern`, `more`, `codegen` | 203.8 / 194.9 kB | 5.9 / 5.6 kB | 21.9 ms | 22.8 ms | 230 ns | 29 ns | 49.5 MiB |
+| modules written by `ata build` (production) | 104.1 / 80.4 kB | none | 17.2 ms | 30.6 ms | 135 ns | 17 ns | 20.1 MiB |
 
 How these were measured, all from this repository
 (`benchmark/server-bundles/`):
@@ -31,14 +31,14 @@ How these were measured, all from this repository
   `node benchmark/server-bundles/measure.mjs time start,start-rejected 11`.
   Milliseconds from process start to the end of the loop, less the same for an
   empty script, medians of 11 processes an arm with the arms rotated. Each arm
-  ran twice under two names: 37.8 and 37.8 ms, 15.3 and 14.9 ms, 23.4 and
-  24.1 ms in the first column, 169.2 and 169.7, 15.9 and 15.4, 24.0 and 24.8
+  ran twice under two names: 33.6 and 34.7 ms, 14.6 and 13.7 ms, 21.9 and
+  21.5 ms in the first column, 140.4 and 139.8, 14.5 and 14.4, 22.8 and 22.9
   in the second.
 - Hot: `node benchmark/server-bundles/measure.mjs time warm,hot 5`. "In turn"
   calls the 200 validators one after the other, as a server with many routes
   does, after 300 passes over them with an accepted and a rejected document;
   `validate()` of an accepted document, median of 5 processes (the arms run
-  twice read 188 and 190 ns, 716 and 719 ns). "Alone" is one validator in a
+  twice read 181 and 182 ns, 668 and 670 ns). "Alone" is one validator in a
   loop, the schema whose accepted document is the median length of the set
   (70 bytes). Heap is `heapUsed` at the end of the in-turn run.
 - The row with `codegen`: the same one-file bundle as the others, so the
@@ -47,11 +47,11 @@ How these were measured, all from this repository
   the same loops with the event loop turning while the validators warm up
   (a `setImmediate` after every pass, then 100 ms idle), because the hand-over
   to generated code waits for a timer. The run fails unless every validator
-  was handed over; the arm run twice read 240 and 232 ns in turn. In `warm`
+  was handed over; the arm run twice read 230 and 234 ns in turn. In `warm`
   and `hot`, which never yield, no validator is handed over, and the same
-  arm reads 738 ns in turn and 239 ns alone. Code splitting, measured with `bytes`: the generator is a chunk
-  of 179.7 kB with esbuild and 171.4 kB with Rspack, and the rest is 22.4 kB
-  plus a 2.5 kB chunk with esbuild, 24.2 kB with Rspack.
+  arm reads 702 ns in turn and 233 ns alone. Code splitting, measured with `bytes`: the generator is a chunk
+  of 180.3 kB with esbuild and 171.9 kB with Rspack, and the rest is 22.5 kB
+  plus a 2.5 kB chunk with esbuild, 24.3 kB with Rspack.
 - Node 24.19.0, Apple M4 Pro, one timed process at a time.
   `node benchmark/server-bundles/measure.mjs report` prints the table from
   `benchmark/server-bundles/results.json`.
@@ -71,13 +71,13 @@ that does not bundle, or where bundle size and start-up do not matter.
 bundle gets from `ata-validator`, importable by that name on every platform.
 It interprets the schema and generates no code. On these schemas its bundle is
 0.11 of the Node entry's, it builds 200 validators that accept a document in
-0.40 of the time (15.3 against 37.8 ms), and in 0.094 once each has rejected
-one (15.9 against 169.2 ms), and its heap is 0.19 of the Node entry's. A hot
-check of an accepted document is slower: 3.8 times across 200 validators
-called in turn (716 against 188 ns), and 7.3 to 12.3 times for one validator
-in a loop (234 against 19 ns at the median schema; 78 against 9 on the
-smallest, 1,865 against 256 on the largest). A rejected document with its
-errors read is faster in turn (694 against 1,448 ns). Choose it for a bundled
+0.43 of the time (14.6 against 33.6 ms), and in 0.10 once each has rejected
+one (14.5 against 140.4 ms), and its heap is 0.19 of the Node entry's. A hot
+check of an accepted document is slower: 3.7 times across 200 validators
+called in turn (668 against 181 ns), and 8.4 to 12.4 times for one validator
+in a loop (232 against 19 ns at the median schema; 75 against 9 on the
+smallest, 2,112 against 252 on the largest). A rejected document with its
+errors read is faster in turn (661 against 1,334 ns). Choose it for a bundled
 server, a function that starts often, or a program with many schemas.
 
 **`ata-validator/v2` with the `codegen` piece** starts as the 2.0 Validator
@@ -87,8 +87,8 @@ validator loads the code generator, and each hot validator is built as the
 Node entry's Validator on a timer, off the call path, and takes its own calls
 over. A function that starts often and a server that stays up can use the
 same import. Choose it for serverless functions and other processes that
-start cold, and for many schemas that reject documents: 24.0 ms against the
-Node entry's 169.2 with one rejection each, on the start columns above. What it
+start cold, and for many schemas that reject documents: 22.8 ms against the
+Node entry's 140.4 with one rejection each, on the start columns above. What it
 costs:
 
 - Every piece the schemas need has to be registered. These need `formats`,
@@ -98,19 +98,19 @@ costs:
   registered.
 - The hand-over waits for a timer. A loop that never yields to the event
   loop, a synchronous batch job for instance, never gets hot and keeps the
-  interpreted engine's speed: 738 ns in turn and 239 ns alone, against 240
-  and 31 once handed over.
-- It starts slower than the 2.0 Validator without the piece, 23.4 against
-  15.3 ms on the first start column, since the one-file bundle carries the
-  generator. Once hot its heap is 49.6 MiB, against 11.7 without the piece and
-  61.0 for the Node entry.
+  interpreted engine's speed: 702 ns in turn and 233 ns alone, against 230
+  and 29 once handed over.
+- It starts slower than the 2.0 Validator without the piece, 21.9 against
+  14.6 ms on the first start column, since the one-file bundle carries the
+  generator. Once hot its heap is 49.5 MiB, against 11.6 without the piece and
+  60.2 for the Node entry.
 - The generator is in the bundle, and it is most of it: in one file the
-  bundle is 203.2 kB. With code splitting the generator is a chunk of its
-  own, 179.7 kB with esbuild, which the first hot validator loads and a
-  process that never gets hot does not; the rest is two files of 22.4 and
+  bundle is 203.8 kB. With code splitting the generator is a chunk of its
+  own, 180.3 kB with esbuild, which the first hot validator loads and a
+  process that never gets hot does not; the rest is two files of 22.5 and
   2.5 kB.
-- Once hot, a warm accepted check is slower than the Node entry's: 1.397
-  times in turn (240 against 172 ns) and 1.239 times alone (31 against 25 ns
+- Once hot, a warm accepted check is slower than the Node entry's: 1.378
+  times in turn (230 against 167 ns) and 1.230 times alone (29 against 24 ns
   at the median schema), both against the Node entry in the same scenarios
   with the event loop turning.
 
@@ -125,10 +125,10 @@ use `ata build` for many, which in a production build moves the errors' detail
 into one file the modules share.
 
 When the Node entry's compile pays for itself: from the start columns, it
-costs about 0.767 ms a schema more than the 2.0 Validator takes to build one
-((169.2 - 15.9) / 200). A hot accepted call is 527 ns faster in turn and 215
-ns faster alone. A validator has to answer about 1,454 accepted documents in
-turn, or about 3,571 alone, before the compile is repaid. A server that checks
+costs about 0.629 ms a schema more than the 2.0 Validator takes to build one
+((140.4 - 14.5) / 200). A hot accepted call is 487 ns faster in turn and 213
+ns faster alone. A validator has to answer about 1,291 accepted documents in
+turn, or about 2,951 alone, before the compile is repaid. A server that checks
 a few hundred requests per route between deploys does not get there; one that
 checks millions does.
 
