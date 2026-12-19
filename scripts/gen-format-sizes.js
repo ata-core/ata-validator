@@ -41,8 +41,10 @@ async function gz (src, dir) {
   return { gz: r.outputFiles.reduce((n, f) => n + zlib.gzipSync(f.contents, { level: 9 }).length, 0), inputs: Object.keys(r.metafile.inputs) };
 }
 const lit = (p) => JSON.stringify(path.join(ROOT, p));
+// The formats group and the two idn twins live in lib/twins (scripts/gen-group-copies.js).
+const twin = (f) => (fs.existsSync(path.join(ROOT, 'lib/twins', f)) ? 'lib/twins/' : 'lib/features/') + f;
 const page = (uses, extra = '') => `import { Validator } from ${lit('index.v2.core.mjs')}\n` +
-  uses.map(([n, f], i) => `import { ${n} as f${i} } from ${lit('lib/features/' + f)}\n`).join('') +
+  uses.map(([n, f], i) => `import { ${n} as f${i} } from ${lit(twin(f))}\n`).join('') +
   (uses.length ? `Validator.use(${uses.map((_, i) => 'f' + i).join(', ')})\n` : '') + extra + 'export { Validator }\n';
 
 // Sets of format names the fit is made on, and the test checks: each name,

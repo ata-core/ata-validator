@@ -287,11 +287,29 @@ function esm (text, what) {
 }
 // The twins: the per-name features, the two groups and the parts they share,
 // and the two files those read (the URI walk and the IDNA2008 stand-in).
+// The twins no export names (the formats group and the two idn files, which
+// their pieces hand on) are written to lib/twins/ instead of lib/features/,
+// where the ./features/format* subpath pattern would reach them under some
+// spelling of a name on a filesystem that ignores case. lib/twins/ is as deep
+// as lib/features/, so their own imports stay as written; an import of one of
+// them from another twin is pointed at its new place.
+const MOVED = { 'features/formats.mjs': 'twins/formats.mjs', 'features/formatIdnEmail.mjs': 'twins/formatIdnEmail.mjs', 'features/formatIdnHostname.mjs': 'twins/formatIdnHostname.mjs' };
 function twins (out) {
   const t = {};
   for (const [f, text] of Object.entries(out)) if (/^(?:features\/(?:format[A-Z]\w*|formats|uri)|fmt\/[\w$]+)\.js$/.test(f)) t[f.replace(/\.js$/, '.mjs')] = esm(text, f);
   for (const f of ['uri-core.js', 'idna.browser.js']) t[f.replace(/\.js$/, '.mjs')] = esm(read(f), f);
-  return t;
+  const placed = {};
+  for (const [f, text] of Object.entries(t)) {
+    const to = MOVED[f] || f;
+    placed[to] = text.replace(/^(import \{[^}]*\} from ')(\.\.?\/[^']+)(';)$/gm, (m, a, spec, b) => {
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(f), spec));
+      if (!MOVED[target]) return m;
+      let rel = path.posix.relative(path.posix.dirname(to), MOVED[target]);
+      if (!rel.startsWith('.')) rel = './' + rel;
+      return a + rel + b;
+    });
+  }
+  return placed;
 }
 
 function render () {

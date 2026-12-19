@@ -26,7 +26,7 @@ const SCALE = +(process.env.FORMATS_REF_GEN || 1);
   const full = require('../lib/formats-full.js').formatChecks();
   const fgroup = require('../lib/features/formats.js').formats.checks;
   const ugroup = require('../lib/features/uri.js').uri.checks;
-  const mgroup = (await import('../lib/features/formats.mjs')).formats.checks;
+  const mgroup = (await import('../lib/twins/formats.mjs')).formats.checks;
   const mugroup = (await import('../lib/features/uri.mjs')).uri.checks;
   const one = async (name, key) => [(await import(`../lib/features/${name}.mjs`))[name].checks[key], require(`../lib/features/${name}.js`)[name].checks[key]];
 

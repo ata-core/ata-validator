@@ -22,7 +22,7 @@ const UNITS = FULL ? Array.from({ length: 0x10000 }, (_, i) => i) : Array.from({
   const fjs = require('../lib/formats.js').formatChecks();
   const full = require('../lib/formats-full.js').formatChecks();
   const fgroup = require('../lib/features/formats.js').formats.checks;
-  const mgroup = (await import('../lib/features/formats.mjs')).formats.checks;
+  const mgroup = (await import('../lib/twins/formats.mjs')).formats.checks;
   const one = async (name, key) => [(await import(`../lib/features/${name}.mjs`))[name].checks[key], require(`../lib/features/${name}.js`)[name].checks[key]];
   const { FORMAT_CODEGEN } = require('../lib/js-compiler.js')._internal;
   const inline = (name) => new Function('s', FORMAT_CODEGEN[name]('s', true) + ';return true');

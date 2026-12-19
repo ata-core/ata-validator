@@ -194,7 +194,7 @@ const problems = (compile, table, cases = everyCase, all = PIECE) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-table-'))
   try {
     const PIECES = ['pattern', 'resources']
-    const FILES = ['engine', 'kw', 'table', 'pieces/kind', ...PIECES.map((p) => 'pieces/' + p)].map((f) => `lib/core/table/${f}.mjs`).concat('lib/core/web-linear.mjs')
+    const FILES = ['engine', 'kw', 'table', 'helpers/kind', ...PIECES.map((p) => 'pieces/' + p)].map((f) => `lib/core/table/${f}.mjs`).concat('lib/core/web-linear.mjs')
     const src = Object.fromEntries(FILES.map((f) => [f, read(f)]))
     const sites = FILES.flatMap((f) => [...src[f].matchAll(/\bmiss\(/g)].map((m) => [f, m.index]))
     assert.ok(sites.length >= 15, `${sites.length} refusals found`)

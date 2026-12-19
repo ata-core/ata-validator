@@ -67,6 +67,7 @@ const FILES = [
   "tests/test_v2_idna_refusal.js",
   "tests/test_require_call_statements.js",
   "tests/test_feature_exports.js",
+  "tests/test_feature_exports_case.mjs",
   "tests/test_patterns_feature.js",
   "tests/test_pattern_fallback_v2.js",
   "tests/test_format_sizes.js",

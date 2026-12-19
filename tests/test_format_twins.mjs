@@ -19,7 +19,9 @@ const LIB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib')
 const suite = require('./suite-loader.js')
 
 const twins = []
-for (const dir of ['fmt', 'features', '.']) for (const f of fs.readdirSync(path.join(LIB, dir))) if (f.endsWith('.mjs') && fs.existsSync(path.join(LIB, dir, f.replace(/\.mjs$/, '.js'))) && (dir !== '.' || f === 'uri-core.mjs' || f === 'idna.browser.mjs')) twins.push(path.join(dir, f))
+// The twins no export names sit in lib/twins, their files in lib/features.
+const jsOf = (t) => t.replace(/^twins\//, 'features/').replace(/\.mjs$/, '.js')
+for (const dir of ['fmt', 'features', 'twins', '.']) for (const f of fs.readdirSync(path.join(LIB, dir))) if (f.endsWith('.mjs') && fs.existsSync(path.join(LIB, jsOf(path.join(dir, f)))) && (dir !== '.' || f === 'uri-core.mjs' || f === 'idna.browser.mjs')) twins.push(path.join(dir, f))
 // 32 since isDigit is read by the IPv6 check alone and sits in its module.
 assert.ok(twins.length >= 32, `only ${twins.length} twins found`)
 
@@ -45,7 +47,7 @@ const same = (a, b, what) => {
 }
 const mods = new Map()
 for (const t of twins) {
-  const js = t.replace(/\.mjs$/, '.js')
+  const js = jsOf(t)
   assert.strictEqual(body(fs.readFileSync(path.join(LIB, t), 'utf8')), body(fs.readFileSync(path.join(LIB, js), 'utf8')), `lib/${t} holds the statements of lib/${js}`)
   const a = await import(pathToFileURL(path.join(LIB, t)).href); const b = require(path.join(LIB, js))
   assert.deepStrictEqual(Object.keys(a).sort(), Object.keys(b).sort(), `lib/${t} exports what lib/${js} exports`)

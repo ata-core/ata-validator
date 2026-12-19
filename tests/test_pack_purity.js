@@ -606,9 +606,11 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // entries, the verdict core, the compiled wrappers and the positions
 // template). A wrong accept, not a speed trade, so this sits outside the
 // 1,000 bytes the speed changes may add past 547,585.
-// 548,714 with the exports map of package.json written one condition object
-// per line (128 fewer).
-assert.ok(size <= 549014, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 548,495 with the exports map of package.json taking the ./features/format*
+// and ./features/* patterns again, one condition object per line, and the
+// files no export names moved out of the directories the patterns reach
+// (lib/core/table/helpers, lib/twins): 347 fewer.
+assert.ok(size <= 548795, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
