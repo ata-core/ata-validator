@@ -192,10 +192,11 @@ for (const f of ['lib/core/web.mjs', 'lib/core/entry.mjs', 'lib/validator-small.
 for (const platform of ['browser', 'node']) {
   const r = esbuild.buildSync({ stdin: { contents: "import { compile } from 'ata-validator/v2/web'\nglobalThis.C = compile\n", resolveDir: root, sourcefile: 'in.mjs' }, bundle: true, write: false, metafile: true, format: 'esm', logLevel: 'silent', platform });
   const inputs = Object.keys(r.metafile.inputs).filter((k) => k !== 'in.mjs').sort();
-  // The engine's own helpers under pieces/ (meta, unique) and no file a
-  // feature export names.
-  const exported = new Set(Object.keys(pkg.exports).filter((k) => k.startsWith('./features/')).map((k) => pkg.exports[k].import.slice(2)));
-  assert.ok(inputs.includes('lib/core/table/web.mjs') && inputs.every((k) => k.startsWith('lib/core/table/') && !exported.has(k)), 'ata-validator/v2/web on ' + platform + ': ' + inputs);
+  // The engine's own helpers under helpers/ (meta, unique) and no file a
+  // feature export names, exact or through a pattern.
+  const targets = Object.keys(pkg.exports).filter((k) => k.startsWith('./features/') && pkg.exports[k]).map((k) => pkg.exports[k].import.slice(2));
+  const exported = (f) => targets.some((t) => { const i = t.indexOf('*'); return i < 0 ? t === f : f.startsWith(t.slice(0, i)) && f.endsWith(t.slice(i + 1)) && f.length >= t.length - 1; });
+  assert.ok(inputs.includes('lib/core/table/web.mjs') && inputs.every((k) => k.startsWith('lib/core/table/') && !exported(k)), 'ata-validator/v2/web on ' + platform + ': ' + inputs);
 }
 // Node keeps the entries it had.
 assert.strictEqual(dot.require, './index.js');
