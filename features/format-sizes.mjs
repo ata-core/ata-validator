@@ -2,9 +2,9 @@
 // Bytes (gzip -9, minified) each way of registering format checks adds to the
 // plugin's core, which featuresFor() (features/index.mjs) reads to name the
 // per-name features or the formats and uri groups, whichever is smaller.
-export const FLOOR = 5793;
-export const OWN = {"formatEmail":159,"formatDate":106,"formatDateTime":374,"formatTime":393,"formatDuration":104,"formatUuid":206,"formatIpv4":-22,"formatIpv6":-20,"formatHostname":-18,"formatRegex":65,"formatJsonPointer":-22,"formatRelativeJsonPointer":47,"formatUriTemplate":320,"formatIdnEmail":158,"formatIdnHostname":-17,"formatUri":-78,"formatUriReference":-13,"formatIri":-78,"formatIriReference":-13,"formatUrl":164};
-export const PART = {"URI_FAST":154,"idna":232,"ipv4":121,"ipv6":480,"jsonPointer":135,"pair":106,"_uriWalk":989,"hostname":165};
+export const FLOOR = 5878;
+export const OWN = {"formatEmail":168,"formatDate":108,"formatDateTime":375,"formatTime":390,"formatDuration":100,"formatUuid":198,"formatIpv4":-20,"formatIpv6":-19,"formatHostname":-22,"formatRegex":64,"formatJsonPointer":-22,"formatRelativeJsonPointer":47,"formatUriTemplate":324,"formatIdnEmail":160,"formatIdnHostname":-15,"formatUri":-75,"formatUriReference":-13,"formatIri":-75,"formatIriReference":-12,"formatUrl":162};
+export const PART = {"URI_FAST":153,"idna":231,"ipv4":117,"ipv6":477,"jsonPointer":132,"pair":103,"_uriWalk":987,"hostname":159};
 export const PARTS = {"formatEmail":["hostname","idna","ipv4","ipv6"],"formatDate":["pair"],"formatDateTime":["pair"],"formatTime":[],"formatDuration":[],"formatUuid":[],"formatIpv4":["ipv4"],"formatIpv6":["ipv6"],"formatHostname":["hostname","idna"],"formatRegex":[],"formatJsonPointer":["jsonPointer"],"formatRelativeJsonPointer":["jsonPointer"],"formatUriTemplate":[],"formatIdnEmail":["idna"],"formatIdnHostname":["idna"],"formatUri":["URI_FAST","_uriWalk","ipv6"],"formatUriReference":["_uriWalk","ipv6"],"formatIri":["URI_FAST","_uriWalk","ipv6"],"formatIriReference":["_uriWalk","ipv6"],"formatUrl":[]};
-export const GROUP = {"formats":2823,"uri":3912,"both":3905};
-export const SHARE = 7.8;
+export const GROUP = {"formats":2819,"uri":3911,"both":3903};
+export const SHARE = 7.2;
