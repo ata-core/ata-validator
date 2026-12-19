@@ -5,12 +5,13 @@
 // for a verdict, or the constructor and message of what was thrown.
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
+import { isAbsolute } from 'node:path'
 const [engine, form, file, name, json] = process.argv.slice(2)
 const require = createRequire(import.meta.url)
 const out = []
 const run = (f) => { try { return f() } catch (e) { return [e && e.constructor && e.constructor.name, e && e.message] } }
 // A path, or a package specifier resolved from where this file sits.
-const spec = (p) => p.startsWith('/') ? pathToFileURL(p).href : p
+const spec = (p) => isAbsolute(p) ? pathToFileURL(p).href : p
 const { Validator } = engine.endsWith('.js') ? require(engine) : await import(spec(engine))
 let mod
 try { mod = form == 'import' ? await import(spec(file)) : require(file) } catch (e) { out.push([e.constructor.name, e.message]) }

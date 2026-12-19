@@ -9,6 +9,7 @@ import assert from 'node:assert'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
@@ -84,6 +85,6 @@ for (const [name, make] of makers) {
 console.log(`ok: coerceTypes leaves a name only Object.prototype has alone, ${checked} cases${blocked ? ' with code generation blocked' : ''}`)
 if (!blocked) {
   const { spawnSync } = require('node:child_process')
-  const r = spawnSync(process.execPath, ['--disallow-code-generation-from-strings', new URL(import.meta.url).pathname], { stdio: 'inherit' })
+  const r = spawnSync(process.execPath, ['--disallow-code-generation-from-strings', fileURLToPath(import.meta.url)], { stdio: 'inherit' })
   assert.strictEqual(r.status, 0, 'with code generation blocked')
 }
