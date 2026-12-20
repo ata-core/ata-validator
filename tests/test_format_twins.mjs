@@ -21,7 +21,7 @@ const suite = require('./suite-loader.js')
 const twins = []
 // The twins no export names sit in lib/twins, their files in lib/features.
 const jsOf = (t) => t.replace(/^twins\//, 'features/').replace(/\.mjs$/, '.js')
-for (const dir of ['fmt', 'features', 'twins', '.']) for (const f of fs.readdirSync(path.join(LIB, dir))) if (f.endsWith('.mjs') && fs.existsSync(path.join(LIB, jsOf(path.join(dir, f)))) && (dir !== '.' || f === 'uri-core.mjs' || f === 'idna.browser.mjs')) twins.push(path.posix.join(dir, f))
+for (const dir of ['fmt', 'features', 'twins', '.']) for (const f of fs.readdirSync(path.join(LIB, dir))) if (f.endsWith('.mjs') && fs.existsSync(path.join(LIB, jsOf(path.posix.join(dir, f)))) && (dir !== '.' || f === 'uri-core.mjs' || f === 'idna.browser.mjs')) twins.push(path.posix.join(dir, f))
 // 32 since isDigit is read by the IPv6 check alone and sits in its module.
 assert.ok(twins.length >= 32, `only ${twins.length} twins found`)
 
