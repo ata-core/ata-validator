@@ -430,12 +430,26 @@ the module ranks each error's path with the functions of
 `lib/schema-order.js`, embedded as their text, over the schema's key skeleton.
 A module of a schema that declares a `default` also exports
 `applyDefaults(data)`, the runtime's defaults pass (in a `bundleStandalone`
-bundle, a property of each validator), which `validate()` does not
-call: the runtime fills defaults before it checks only under
-`useDefaults: true`, and a module cannot see that option. `bundleStandalone` takes `coerceTypes`,
-`removeAdditional` and `useDefaults: true` and runs the runtime's pass for
-them before each check; where that pass cannot be written into the module it
-throws rather than leave the option out.
+bundle, a property of each validator). `validate()` calls it before the
+check only when the module is written from a validator with
+`useDefaults: true`, as the runtime fills defaults only then.
+`toStandaloneModule`, `bundleStandalone` and `bundleCompact` take
+`coerceTypes`, `removeAdditional` and `useDefaults: true` and run the
+runtime's pass for them before each check; where that pass cannot be
+written into the module they throw rather than leave the option out. Under
+`abortEarly` a module hands out the runtime's stub, and under
+`richErrors: false` `toStandaloneModule` writes the plain errors.
+`bundleStandalone` and `bundleCompact` refuse `richErrors: false`, and
+`toStandaloneModule` and `bundleCompact` refuse `verbose`, by name, since
+they do not write those errors; `Validator.fromStandalone` refuses both.
+
+A schema with `errorMessage` gets its messages in every module that hands
+out errors, as the runtime gives them: the module carries the part of the
+schema that holds the messages and the runtime's functions that pick them.
+A schema without the keyword gets the module it got before. Where the module
+could report only the single ATA9000 error (the error generators declined
+the schema), the writer refuses a schema with `errorMessage` rather than
+drop its messages.
 
 Error detail comes from one of two generators. The default is the collector
 modules have always carried. `toStandaloneModule(schema, { onePass: true })`
@@ -459,8 +473,8 @@ document fails, the module hands it to `ata-errors.mjs` (or `.cjs`), one file
 the build writes beside the modules and every one of them imports, which walks
 the schema with the interpreted engine. The errors are the ones the runtime
 `Validator` reports with `richErrors: false`, in the order it reports them,
-with the codes and `docUrl` a module adds. Like the self-contained module, a
-compact module does not apply `errorMessage`. The build chooses per module, and writes the runtime only when the
+with the codes and `docUrl` a module adds, and the schema's `errorMessage`
+text where it has one. The build chooses per module, and writes the runtime only when the
 modules that use it save more than it weighs, so one small schema keeps its
 self-contained module. `--errors inline` keeps every module self-contained,
 `--errors shared` uses the runtime wherever a module can. A validator that

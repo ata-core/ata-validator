@@ -610,7 +610,11 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // and ./features/* patterns again, one condition object per line, and the
 // files no export names moved out of the directories the patterns reach
 // (lib/core/table/helpers, lib/twins): 347 fewer.
-assert.ok(size <= 548795, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 550,341 with module writers that carry errorMessage and the Validator
+// options that change a result (lib/aot-impl.js), or refuse them by name:
+// +1,814 from 548,527. Silent loss of the schema author's messages and of
+// those options, wrong accepts among them, not a speed trade.
+assert.ok(size <= 550641, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

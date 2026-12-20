@@ -358,7 +358,10 @@ const root = path.resolve(__dirname, '..');
     // not the schema's own value (the error params fix), and format url asks
     // the URL constructor again after a false from URL.canParse.
     // 68567 (68566 measured): +139 for refusing bytes that are not UTF-8.
-    assert.ok(size < 68567, `the Workers bundle is ${size} bytes gzipped, over 68567`);
+    // 68617 (68616 measured, 68564 before): +52 for Validator.fromStandalone
+    // handing out the stub under abortEarly and refusing richErrors: false
+    // and verbose, which it ignored.
+    assert.ok(size < 68617, `the Workers bundle is ${size} bytes gzipped, over 68617`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');
