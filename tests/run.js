@@ -32,6 +32,7 @@ const FILES = [
   "tests/test_text_path_errors.js",
   "tests/test_compiled_parity.js",
   "tests/test_module_error_fields.js",
+  "tests/test_build_error_message.js",
   "tests/test_engine_small.js",
   "tests/test_core_verdict.js",
   "tests/test_core_array_loops.js",
