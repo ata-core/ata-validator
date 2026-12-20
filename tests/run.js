@@ -424,6 +424,7 @@ const FILES = [
   "tests/test_json_plain_error_order.js",
   "tests/test_rejection_internals.js",
   "tests/test_lazy_instance.js",
+  "tests/test_lazy_method_define.js",
   "tests/test_cyclic_input.js",
   "tests/test_native_error_codes.js",
   "tests/test_verdict_preprocess.js",
