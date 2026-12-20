@@ -1,8 +1,9 @@
 'use strict';
 // A process that has met many schemas answers a small schema's first calls on
-// the interpreted engine alone (lib/codegen-engine.js SmallTwin): a verdict, and
-// a valid document's validate(). A document that fails, or a JSON-text call,
-// compiles the validator, which answers it as always. Run without
+// the interpreted engine alone (lib/codegen-engine.js SmallTwin): a verdict and
+// validate(), a failing document with its errors from the one-pass function.
+// A JSON-text call, or the sixty-fourth call, compiles the validator, which
+// answers as always. Run without
 // ATA_NO_SMALL_TWIN (tests/run.js sets it for every other test). Checked here:
 // the first schemas compile as before, later ones start on the twin, answers
 // and error lists do not change across the switch, the valid result keeps its
@@ -32,13 +33,14 @@ for (let i = 0; i < 24; i++) {
     assert.strictEqual(v.isValidObject(g), true, `schema ${i}: verdict`);
   }
   made.push({ i, v, twin: onTwin(v) });
-  // Then a mix: the first failing document compiles; every answer holds.
+  // Then a mix: the twin answers until the validator compiles at its
+  // sixty-fourth call (each iteration below is two); every answer holds.
   for (let k = 0; k < 40; k++) {
     const d = k % 3 ? good(i) : bad(i);
     assert.strictEqual(shape(v.validate(d)), shape(ref.validate(d)), `schema ${i}, call ${k}: errors`);
     assert.strictEqual(v.isValidObject(d), ref.isValidObject(d), `schema ${i}, call ${k}: verdict`);
   }
-  assert.ok(!onTwin(v), `schema ${i}: still on the twin after a failing document`);
+  assert.ok(!onTwin(v), `schema ${i}: still on the twin after sixty-four calls`);
 }
 const firstTwin = made.findIndex((m) => m.twin);
 assert.ok(firstTwin >= 15 && firstTwin <= 17, `the first schema on the twin was number ${firstTwin}`);

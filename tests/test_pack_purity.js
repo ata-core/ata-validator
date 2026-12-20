@@ -614,7 +614,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // options that change a result (lib/aot-impl.js), or refuse them by name:
 // +1,853 from 548,527. Silent loss of the schema author's messages and of
 // those options, wrong accepts among them, not a speed trade.
-assert.ok(size <= 550641, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// Design 3, one program at a twin's first rejection: +432 B, cold 258-schema start with rejections 0.57-0.85.
+// 550,812 measured; the ceiling is raised by the same 432 bytes.
+assert.ok(size <= 551073, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
