@@ -182,6 +182,13 @@ const checkAsync = async (label, fn) => { try { await fn() } catch (e) { e.messa
         const out = path.join(tmp, label.replace(/ /g, '-'))
         const report = await buildLib.build({ globs: [path.join(tmp, 'in', '*.json')], outDir: out, format: 'cjs', types: false, ...opts })
         assert.deepStrictEqual(report.failed, [], `${label}: failed ${JSON.stringify(report.failed)}`)
+        // The shared modes write the modules they name, or the comparison
+        // below would be of self-contained modules only.
+        if (opts.errors === 'shared' || opts.mode === 'schema') {
+          const kind = opts.mode === 'schema' ? 'schema' : 'compact'
+          const n = report.compiled.filter((c) => c.errors === kind).length
+          assert.ok(n >= names.length - 4, `${label}: only ${n} of ${names.length} modules are ${kind} modules`)
+        }
         for (let i = 0; i < names.length; i++) {
           check(label, () => {
             const file = path.join(out, `s${i}.compiled.cjs`)
@@ -209,6 +216,10 @@ const checkAsync = async (label, fn) => { try { await fn() } catch (e) { e.messa
       for (let i = 0; i < names.length; i++) {
         check('ata build mode nodes', () => compare('ata build mode nodes', names[i], mod['s' + i].validate, new Validator(SCHEMAS[names[i]]), { fields: ['instancePath', 'message'] }))
       }
+      // The nodes form takes fewer keywords than these schemas use: 8 of 25
+      // are in it, and only those are compared with something other than the
+      // Validator the module falls back to.
+      assert.ok(r.nodes.length >= 8, `nodes: only ${r.nodes.length} of ${names.length} schemas in the nodes form`)
       // A schema with errorMessage and a reference stays on the Validator.
       for (const n of ['under a reference', 'draft-07 definitions', 'recursive']) {
         assert.ok(r.refused.some((x) => x.input === files[names.indexOf(n)] && x.reason === 'errorMessage with a reference'), `nodes: ${n} refused`)
@@ -331,6 +342,37 @@ const checkAsync = async (label, fn) => { try { await fn() } catch (e) { e.messa
     for (const [fn, re] of [['bundleStandalone', /^Error: bundleStandalone: a schema has errorMessage/], ['bundleCompact', /^Error: bundleCompact: a schema has errorMessage/]]) {
       assert.throws(() => aot[fn](Validator, [declined], { formats }), re)
     }
+  })
+
+  // Schema-source frames, which a development build writes, keep the older
+  // collector. Where it declines a schema with errorMessage the module takes
+  // the one-pass function instead, without the frames, and says so; it
+  // neither refuses nor drops the messages.
+  check('source frames', () => {
+    const schema = { $defs: { base: { properties: { on: { type: 'boolean' }, id: { type: 'string' } } } }, type: 'object', allOf: [{ $ref: '#/$defs/base' }], unevaluatedProperties: false, errorMessage: 'Something is wrong.' }
+    const text = JSON.stringify(schema)
+    const warned = []
+    const src = aot.toStandaloneModule(new Validator(schema), { format: 'cjs', source: true, sourceMap: require('../lib/source-positions').buildPositionMap(text), schemaFile: 's.json', onWarning: (w, i) => warned.push(i && i.kind) })
+    assert.deepStrictEqual(warned, ['source-frames'])
+    const mod = load(src)
+    const want = new Validator(schema)
+    for (const d of [{ on: 1, x: 2 }, { id: 3 }, { on: true }]) assert.strictEqual(shape(mod.validate(d), FIELDS, true), shape(want.validate(d), FIELDS, true))
+  })
+
+  // The writers that do not carry errorMessage decline the schema, and the
+  // caller keeps it on the runtime: the compile-away of a bundler plugin
+  // (every form it asks for), the defaults source it reads, and the table
+  // and closure writers of ata-validator/ir.
+  await checkAsync('declined', async () => {
+    const schema = SCHEMAS['the report']
+    for (const o of [{}, { verdictOnly: true }, { errorRuntime: 'ata-validator/error-runtime' }, { plainErrors: true }, { onePass: true }, { order: true }]) {
+      assert.strictEqual(buildLib.compiledModuleFor(schema, { format: 'esm', ...o }), null, `compiledModuleFor ${JSON.stringify(o)}`)
+    }
+    assert.strictEqual(buildLib.defaultsSource({ type: 'object', properties: { a: { type: 'string', default: 'x', errorMessage: 'A.' } } }), null)
+    const ir = await import(pathToFileURL(path.join(__dirname, '../lib/ir/index.mjs')).href)
+    assert.strictEqual(ir.tableModule(schema, {}), null)
+    assert.strictEqual(ir.tablePlan(schema, {}), null)
+    assert.strictEqual(ir.closureModule(schema, { richErrors: false }), null)
   })
 
   // A schema without errorMessage gets the module it got before: none of the
