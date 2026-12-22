@@ -164,13 +164,14 @@ writes these and the other sizes and times below):
 
 | page | without `only` | `only` |
 |---|---:|---:|
-| `validate`, email format | 1,012 B | 997 B |
-| `validate`, no format | 687 B | 673 B |
-| `isValid` (without `only`: `verdict: true`), email format | 702 B | 636 B |
-| `isValid` (without `only`: `verdict: true`), no format | 411 B | 346 B |
+| `validate`, email format | 1,013 B | 995 B |
+| `validate`, no format | 685 B | 670 B |
+| `isValid` (without `only`: `verdict: true`), email format | 693 B | 704 B |
+| `isValid` (without `only`: `verdict: true`), no format | 403 B | 318 B |
 
-The module bundled on its own is 1 to 4 B smaller than the page in the
-`only` column: 995, 669, 635 and 342 B.
+With the email format the `isValid` page is larger with `only` than without.
+The module bundled on its own is at most 3 B smaller than the page in the
+`only` column: 993, 667, 704 and 317 B.
 
 A schema with `errorMessage` is written too: the message an error takes is
 chosen when the module is written, from the error's schemaPath, as
@@ -179,7 +180,7 @@ the message and not the schema. That needs every schemaPath known then: an
 error of a procedure reached through a `$ref`, or of a branch of `anyOf` or
 `oneOf`, refuses the schema with an `ir:` error. The login form with four
 messages as `errorMessage` (two for `required`, one each for `format` and a
-`minLength`) is 1,023 B as a `validate` page, 878 B with
+`minLength`) is 1,022 B as a `validate` page, 878 B with
 `fields: ['message']`.
 
 ### parse
@@ -218,7 +219,7 @@ many forms pays for each form about what its schema weighs: on six-field
 order forms (a patterned SKU, a bounded quantity, an email, a note, a
 two-value shipping enum and a boolean, plain errors, the forms differing only
 in the name of the SKU key) about 19 bytes gzipped a form, where a written
-module costs about 143. It is slower per call than
+module costs about 127. It is slower per call than
 written code (471 against 38 ns on a valid order form, Node 24.19.0), which a
 form submission does not notice and a server would.
 
@@ -280,8 +281,8 @@ closures' kernels once and each form as a line of calls. It is for a bundle of
 several forms: on twenty signup-like forms (a name of two to 40 characters,
 an email, an age of at least 13, a plan from three values, a two-letter
 country and an accepted terms flag, each form with its own name key, plain
-errors), minified and gzipped on one page, 2,592 B against 2,547 B for table
-modules, 45 B more, and 4,715 B for written modules, and a valid form is
+errors), minified and gzipped on one page, 2,800 B against 2,548 B for table
+modules, 252 B more, and 4,435 B for written modules, and a valid form is
 checked in 257 ns against 473 ns for a table module (45 ns for a written module, which
 stays the fastest and, for a single form, the smallest; Node 24.19.0).
 
@@ -371,20 +372,8 @@ own, and the `Validator` takes it there too. `tests/test_object_kinds_modules.mj
 holds the form to the `Validator` on 24 kinds of object and a polluted
 `Object.prototype`, as every other module form.
 
-Bytes, gzipped, of a bundle of the synthetic models and forms apps (esbuild,
-minified, ESM, production condition, gzip level 6), the kernel written for
-the app's flags and a repeated node named at the best of none, 2, 4 and 8:
-
-| schemas | models | forms |
-|---:|---:|---:|
-| 1 | 1,423 | 1,423 |
-| 10 | 2,749 | 3,052 |
-| 50 | 5,085 | 6,359 |
-| 100 | 7,252 | 9,666 |
-| 250 | 12,452 | 18,048 |
-| 500 | 20,838 | 31,386 |
-
-It is slower per call than a written module, which is why the build plugin
+A bundle carries the kernel once, written for the flags its schemas use, and
+each schema as a line of calls. It is slower per call than a written module, which is why the build plugin
 writes it only for a browser target and only where it makes what a page
 loads smaller (`@ata-project/unplugin`, option `prefer`).
 

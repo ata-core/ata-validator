@@ -149,7 +149,7 @@ export const POST: RequestHandler = async ({ request }) => {
 }
 ```
 
-No `ata-validator` in the runtime bundle, around 1 KB per schema.
+No `ata-validator` in the runtime bundle. For the `name`, `email` and `age` schema above, `isValid` is 731 B in a bundle (esbuild, minified, gzip level 9).
 
 ## Notes
 

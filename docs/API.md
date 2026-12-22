@@ -555,7 +555,7 @@ shipped matter more than the time per check: every module that can be is
 its schema and a few lines, and the verdict comes from the same runtime as
 the errors, the interpreted engine walking the schema (with its closure tree
 for a schema used more than 1000 times). On forty SchemaStore schemas in one
-app, minified, that is 101.6 KB gzipped against 212.6 for compact modules and
+app, minified, on ata 1.50.0, that is 101.6 KB gzipped against 212.6 for compact modules and
 513.8 for self-contained ones, and loading them and checking each once takes
 23.0 ms against 35.5 for compact modules; a check once warm costs about five
 times what generated code costs (3289 against 590 ns a document on
@@ -569,7 +569,7 @@ it would be alone. In schema mode such a module names its schema by `$id`, and
 the schemas are written once to `ata-registry.mjs` beside the runtime. On 64
 schemas that reference each other 1124 times, the 19 one application builds
 browser validators for come to 63.6 KB gzipped, minified, with the registry and
-the runtime, against 273.6 KB for self-contained modules, each of which
+the runtime (ata 1.51.0), against 273.6 KB for self-contained modules, each of which
 carries what it references. Most of those self-contained modules have no error
 detail, because the error generator declines their shape; `ata build` says so
 for each and points to `--mode schema`.
@@ -583,7 +583,7 @@ registry keeps only the definitions the modules reach, and checks that every
 reference still resolves before it drops one: for eight Kubernetes kinds whose
 schemas share one 1.1 MB definitions file, the registry is 68.5 KB rather than
 242.3 KB, and the eight modules, the registry and the runtime come to 32.6 KB
-gzipped, minified, against 68.6 KB for self-contained modules. On the 275
+gzipped, minified, against 68.6 KB for self-contained modules (ata 1.51.0). On the 275
 manifests of those kinds in the Kubernetes documentation, each with six broken
 copies, both answer as another validator does.
 
@@ -673,8 +673,9 @@ text once. The mapping goes through the error's `instancePath`, so when the
 same key appears in several sections each error points at its own
 occurrence, which a string search for the first occurrence does not. A
 syntax error comes back as the single ATA9001 error with a frame on the
-document. Off by default because the embedded walker adds about 5 KB
-to the module, 1.7 KB gzipped.
+document. Off by default because the embedded walker makes
+the module larger: 7,095 B on the ten-field user schema in
+`tests/fixtures/error-dx/user.schema.json`, 2,114 B gzipped.
 
 ```javascript
 const src = toStandaloneModule(schema, { positions: true, abortEarly: false });
@@ -717,7 +718,7 @@ Deduplicated bundle. Identical function bodies are shared.
 
 ```javascript
 const bundle = Validator.bundleCompact(schemas);
-// 5 schema types across 500 routes -> 17KB vs 3.6MB without dedup
+// a function body several schemas share is written once
 ```
 
 ### Validator.loadBundle(modules, schemas, options?)
@@ -778,8 +779,8 @@ absent before 1.37.0, where only calls without options can be replaced. Two test
 equivalence: `tests/test_compiled_parity.js` over the official suite and
 seeded schemas with defaults (15180 checks over 814 schemas), and
 `npm run test:schemastore` over SchemaStore's sample documents, where 725
-of the 977 schemas can be compiled away. The wrapper is 9.9 KB gzipped in
-a browser bundle.
+of the 977 schemas can be compiled away. The wrapper is 13,369 B
+gzipped in a browser bundle (esbuild, minified, gzip level 9).
 
 ## Standard Schema V1
 
@@ -996,7 +997,7 @@ non-joiner that does not follow a virama is allowed between letters of a
 joining script without reading their exact joining types.
 
 Node, Bun and Deno check these names with no setup. A browser bundle and,
-from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,867 B
+from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,865 B
 gzipped beside the `formats` piece, and a page or Worker that validates internationalised names adds
 them with one import:
 
@@ -1017,9 +1018,7 @@ carries IDNA2008 and checks with no setup.
 
 The `patternFallback` option is left out of browser and Workers bundles too. Node
 has it with no setup. The 2.0 entry that such a bundle gets refuses the option
-with `ata2: option patternFallback` until the application registers it once
-(4,013 B gzipped in a browser or Workers bundle, most of it the
-linearity proof):
+with `ata2: option patternFallback` until the application registers it once:
 
 ```javascript
 import { Validator } from 'ata-validator';

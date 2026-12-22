@@ -319,7 +319,7 @@ npx ata compile schemas/user.json -o src/user.validator.mjs --name User
 
 Output:
 
-- `src/user.validator.mjs`, a few KB gzipped: 2.6 KB for the ten-field user schema in `tests/fixtures/error-dx/user.schema.json`
+- `src/user.validator.mjs`, 2,519 B gzipped for the ten-field user schema in `tests/fixtures/error-dx/user.schema.json`
 - `src/user.validator.d.mts` - TypeScript declarations, `isValid` is a type predicate
 
 Usage:

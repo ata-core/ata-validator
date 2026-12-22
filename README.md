@@ -107,17 +107,17 @@ From 2.0, a browser bundle and a Workers or Vercel Edge bundle get a smaller Val
 does. The `browser`, `workerd` and `edge-light` export conditions all resolve to the 2.0 browser
 entry, which exports `Validator` and `defineSchema` and generates no code. For a page or a Worker whose only
 import is `import { Validator } from 'ata-validator'` (esbuild, minified, gzip level 9) the
-bundle is 5,880 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
+bundle is 6,007 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
 with esbuild's neutral platform. On 1.66.0 the browser first load was 58,843 B and a Workers
 bundle 68,579 B. That bundle is the engine alone. What only some schemas need is a piece the page registers, `Validator.use(formats)` with `import { formats } from 'ata-validator/features/formats'`
 and likewise `uri`, `pattern`, `patterns`, `uniqueItems`, `defaults`, `draft7` and `metaschemas`, or that
 `load(schema)` of `ata-validator/load` fetches for a schema that arrives at run time. With all of
-those but the meta-schemas registered the bundle is 22,407 B. A schema that needs a piece that is
+those but the meta-schemas registered the bundle is 22,536 B. A schema that needs a piece that is
 not registered is refused on its first call with the import line to add, never answered without
 it: a `format`, `uniqueItems`, a pattern the platform RegExp does not run in linear time. A
 `default` is an annotation on those entries: it is filled in only under `useDefaults: true`, which
 needs the `defaults` piece, and Node fills only under the same option. The bundle carries no IDNA2008 either: a schema that asserts `idn-hostname`
-or `idn-email` is refused by name until the bundle has `import 'ata-validator/idna'` (2,863 B beside `formats`).
+or `idn-email` is refused by name until the bundle has `import 'ata-validator/idna'` (2,865 B beside `formats`).
 
 On those entries an error has five fields (`keyword`, `instancePath`, `schemaPath`, `params`,
 `message`) until the page registers the rich ones, and a few options are features to register
@@ -126,7 +126,7 @@ the same way:
 ```js
 import { Validator } from 'ata-validator'
 import { richErrors } from 'ata-validator/features/richErrors'
-Validator.use(richErrors)   // 11,771 B more; a no-op on the Node entry
+Validator.use(richErrors)   // 11,776 B more; a no-op on the Node entry
 ```
 
 Something a validator needs that is not registered is refused by name, with an error that
@@ -136,7 +136,7 @@ What changes for code written for 1.x is in [docs/migration-2.0.md](docs/migrati
 
 On Node, `ata-validator` stays the 1.x Validator, which compiles each schema to JavaScript. The
 2.0 Validator is `ata-validator/v2` on every platform, Node included. With 200 generated schemas
-a server bundle is 188.3 kB with `ata-validator` and 20.6 kB with `ata-validator/v2` and the
+a server bundle is 193.5 kB with `ata-validator` and 20.6 kB with `ata-validator/v2` and the
 pieces those schemas need (esbuild, gzip level 9), and building the 200 validators takes less
 than half the time, or a tenth once each has rejected a document. A hot check on the 2.0 Validator
 is slower: about four times across many validators called in turn, more for one validator in a
@@ -208,7 +208,7 @@ An order form with six fields, an email format, a pattern and a default, its err
 | without the plugin (code split) | 55.3 KB | 779 ms | 13.9 ms |
 | with the plugin | 4.5 KB | 372 ms | 1.6 ms |
 
-The sizes are an esbuild build, minified, gzip level 9. The times are Chrome with Lighthouse's mobile throttling (CPU 4x slower, 1.6 Mbps, 150 ms round trip), the files served gzipped, medians of 11 runs; the submit is made as soon as the page has loaded, before the runtime warms itself up in idle time, so a later submit on the runtime takes less than that.
+Both rows were measured on ata-validator 1.63.0, whose browser entry was the 1.x one. The sizes are an esbuild build, minified, gzip level 9. The times are Chrome with Lighthouse's mobile throttling (CPU 4x slower, 1.6 Mbps, 150 ms round trip), the files served gzipped, medians of 11 runs; the submit is made as soon as the page has loaded, before the runtime warms itself up in idle time, so a later submit on the runtime takes less than that.
 
 What a page's validators add to its first load, gzipped, in applications built the usual way (Vite + React, Next.js 16), forms of six fields reading their errors on submit:
 
@@ -241,7 +241,7 @@ const v = await fromPlan(await (await fetch('/forms/signup')).json())
 v.validate(data)
 ```
 
-For the nine-field signup schema above, a Vite page that receives its schema at run time loads 53.0 KB of JavaScript gzipped with `new Validator(schema)` and 6.2 KB with `fromPlan`, the errors on the page the same. `ata-validator/plan-rich` reads plans with ata's rich errors as well. On ata-validator 1.63.1 a plan takes the keywords forms use: types, properties, required, additionalProperties, enum, const, the string, number and array bounds, format, pattern, nested objects and arrays, allOf, `$ref` within the document, not, if, dependentRequired, and defaults; `tablePlan` returns `null` for anything else (a `$ref` to another document, the unevaluated keywords, dynamic references, the keywords below), and such a schema keeps `new Validator` on the page. A name the engine ignores, such as a vendor's own keyword, means nothing to a plan either. The next release carries `patternProperties`, `propertyNames`, `contains`, `anyOf`, `oneOf`, `dependentSchemas` and `propertyDependencies` as well, which on the current SchemaStore covers 844 of 990 schemas and all 144 of its flat object schemas of twelve properties or fewer; that is not in 1.63.1. A plan is as trusted as a schema, so serve it from your own server: `fromPlan` refuses one that is not well formed before it runs, and says so once when a plan was written by another ata-validator version, whose answers may differ.
+On ata-validator 1.63.0, for the nine-field signup schema above, a Vite page that received its schema at run time loaded 53.0 KB of JavaScript gzipped with `new Validator(schema)` and 6.2 KB with `fromPlan`, the errors on the page the same. `ata-validator/plan-rich` reads plans with ata's rich errors as well. On ata-validator 1.63.1 a plan takes the keywords forms use: types, properties, required, additionalProperties, enum, const, the string, number and array bounds, format, pattern, nested objects and arrays, allOf, `$ref` within the document, not, if, dependentRequired, and defaults; `tablePlan` returns `null` for anything else (a `$ref` to another document, the unevaluated keywords, dynamic references, the keywords below), and such a schema keeps `new Validator` on the page. A name the engine ignores, such as a vendor's own keyword, means nothing to a plan either. The next release carries `patternProperties`, `propertyNames`, `contains`, `anyOf`, `oneOf`, `dependentSchemas` and `propertyDependencies` as well, which on the current SchemaStore covers 844 of 990 schemas and all 144 of its flat object schemas of twelve properties or fewer; that is not in 1.63.1. A plan is as trusted as a schema, so serve it from your own server: `fromPlan` refuses one that is not well formed before it runs, and says so once when a plan was written by another ata-validator version, whose answers may differ.
 
 ## Measured by others
 
@@ -711,7 +711,7 @@ const RE2 = require('re2');
 const v = new Validator(toolSchema, { patternFallback: (source, flags) => new RE2(source, flags) });
 ```
 
-Patterns the linear engine runs are not affected, and with no such pattern in the schema a validator compiles as it would without the option. The schema is scanned when the validator is built, every object in it, `default`, `const` and `enum` values included, since a `$ref` can point anywhere. The Node entry carries the option. A browser or Workers bundle, which gets the 2.0 entry, refuses it with `ata2: option patternFallback` until the application registers it once with `Validator.use(patternFallback)`, imported from `ata-validator/features/patternFallback` (4,009 B gzipped in a browser bundle, 3,064 in a Workers bundle, most of it the linearity proof). `ata-validator/v1` in such a bundle takes the option after `import 'ata-validator/pattern-fallback'`. `ata build --pattern-fallback reject` and `build({ patternFallback: 'reject' })` fail an input with such a pattern. A function cannot be written into a compiled module, so `ata build`, the bundle methods and `Validator.fromStandalone()` throw for one.
+Patterns the linear engine runs are not affected, and with no such pattern in the schema a validator compiles as it would without the option. The schema is scanned when the validator is built, every object in it, `default`, `const` and `enum` values included, since a `$ref` can point anywhere. The Node entry carries the option. A browser or Workers bundle, which gets the 2.0 entry, refuses it with `ata2: option patternFallback` until the application registers it once with `Validator.use(patternFallback)`, imported from `ata-validator/features/patternFallback`. `ata-validator/v1` in such a bundle takes the option after `import 'ata-validator/pattern-fallback'`. `ata build --pattern-fallback reject` and `build({ patternFallback: 'reject' })` fail an input with such a pattern. A function cannot be written into a compiled module, so `ata build`, the bundle methods and `Validator.fromStandalone()` throw for one.
 
 ### Build-time compile (`ata compile`)
 
@@ -814,17 +814,17 @@ their own: full 13.8 to 12.8 KB, without JSON entry points 10.9, verdict only 2.
 A validator built with `{ richErrors: false }` is compiled away as well: the module writes its
 errors in that plain shape (`compiledModuleFor(schema, { plainErrors: true })`) and
 `fromCompiledPlain()` from `ata-validator/compiled-plain` hands them out as they are, with no
-error pipeline in the bundle, 2.6 KB gzipped for the wrapper. Written with `order: true`, a
+error pipeline in the bundle, 2,753 B gzipped for the wrapper. Written with `order: true`, a
 module that cannot order its own errors imports the sort from `ata-validator/order` (1.1 KB
 gzipped, once in a page). Where the plugin sees a
 validator only ever called (`v.validate(x)`, `v.isValidObject(x)`), never handed to other code,
 it uses the bare wrappers of `ata-validator/compiled-bare` instead, which leave out Standard
 Schema and the extension hook nothing can reach there: 0.3 KB gzipped for both, and
-`ata-validator/compiled-bare-rich` for one that reads ata's own errors. The same form app
-bundles to 10.7 KB gzipped, or 3.1 KB with `richErrors: false` on the validator that reads errors.
+`ata-validator/compiled-bare-rich` for one that reads ata's own errors. On ata 1.61.1 the same form app
+bundled to 10.7 KB gzipped, or 3.1 KB with `richErrors: false` on the validator that reads errors.
 A validator handed only to a Standard Schema consumer the plugin knows (Hono's
 `sValidator`, `hono-openapi`, TanStack Form, oRPC, tRPC, Elysia) takes `ata-validator/compiled-standard`, which
-carries `~standard` alone on a module with plain errors: a Hono route on Cloudflare Workers goes
+carries `~standard` alone on a module with plain errors: on ata 1.61.3 a Hono route on Cloudflare Workers went
 from 21.0 to 12.2 KB gzipped, 4.4 KB over Hono by itself. The errors
 then carry `keyword`, `instancePath`, `schemaPath`, `params` and `message`, as that option has
 always given them, without `received`, `suggestion` or `docUrl`.

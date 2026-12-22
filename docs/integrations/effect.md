@@ -151,7 +151,7 @@ export function validateUser(input: unknown): Effect.Effect<User, ValidationErro
 }
 ```
 
-`isValid` is a type predicate, so Effect's success channel narrows to `User` automatically. The compiled module is around 1 KB per schema and has no runtime dependency on ata.
+`isValid` is a type predicate, so Effect's success channel narrows to `User` automatically. For the `id`, `name` and `email` schema above, `isValid` is 595 B in a bundle (esbuild, minified, gzip level 9), with no runtime dependency on ata.
 
 ## Notes
 

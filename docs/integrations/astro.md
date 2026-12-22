@@ -114,7 +114,7 @@ export const POST: APIRoute = async ({ request }) => {
 }
 ```
 
-No ata-validator in the runtime bundle. For Astro on Cloudflare Pages or Vercel Edge, this keeps the deployed artifact small (around 1 KB per schema gzipped).
+No ata-validator in the runtime bundle. For Astro on Cloudflare Pages or Vercel Edge, this keeps the deployed artifact small: `isValid` for the `id`, `name` and `email` schema above is 595 B in a bundle (esbuild, minified, gzip level 9).
 
 ## Buffer path for high-volume endpoints
 

@@ -7,10 +7,10 @@ check costs once it has run many times.
 
 | | bundle, 200 schemas, esbuild / Rspack | the entry alone, esbuild / Rspack | 200 validators built, one accepted document each | the same, and one rejected each | a hot check, 200 validators in turn | a hot check, one validator alone | heap |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `ata-validator` on Node | 188.3 / 179.8 kB | 182.1 / 173.5 kB | 33.6 ms | 140.4 ms | 181 ns | 19 ns | 60.2 MiB |
-| `ata-validator/v2` with `formats`, `uri`, `patterns`, `pattern`, `more` | 20.6 / 20.4 kB | 5.9 / 5.6 kB | 14.6 ms | 14.5 ms | 668 ns | 232 ns | 11.6 MiB |
-| `ata-validator/v2` with `formats`, `uri`, `patterns`, `pattern`, `more`, `codegen` | 203.8 / 194.9 kB | 5.9 / 5.6 kB | 21.9 ms | 22.8 ms | 230 ns | 29 ns | 49.5 MiB |
-| modules written by `ata build` (production) | 104.1 / 80.4 kB | none | 17.2 ms | 30.6 ms | 135 ns | 17 ns | 20.1 MiB |
+| `ata-validator` on Node | 193.5 / 184.8 kB | 187.5 / 178.4 kB | 33.6 ms | 140.4 ms | 181 ns | 19 ns | 60.2 MiB |
+| `ata-validator/v2` with `formats`, `uri`, `patterns`, `pattern`, `more` | 20.6 / 20.3 kB | 6.1 / 5.8 kB | 14.6 ms | 14.5 ms | 668 ns | 232 ns | 11.6 MiB |
+| `ata-validator/v2` with `formats`, `uri`, `patterns`, `pattern`, `more`, `codegen` | 209.1 / 199.6 kB | 6.1 / 5.8 kB | 21.9 ms | 22.8 ms | 230 ns | 29 ns | 49.5 MiB |
+| modules written by `ata build` (production) | 103.9 / 80.4 kB | none | 17.2 ms | 30.6 ms | 135 ns | 17 ns | 20.1 MiB |
 
 How these were measured, all from this repository
 (`benchmark/server-bundles/`):
@@ -50,9 +50,11 @@ How these were measured, all from this repository
   was handed over; the arm run twice read 230 and 234 ns in turn. In `warm`
   and `hot`, which never yield, no validator is handed over, and the same
   arm reads 702 ns in turn and 233 ns alone. Code splitting, measured with `bytes`: the generator is a chunk
-  of 180.3 kB with esbuild and 171.9 kB with Rspack, and the rest is 22.5 kB
+  of 185.6 kB with esbuild and 176.7 kB with Rspack, and the rest is 22.4 kB
   plus a 2.5 kB chunk with esbuild, 24.3 kB with Rspack.
-- Node 24.19.0, Apple M4 Pro, one timed process at a time.
+- Node 24.19.0, Apple M4 Pro, one timed process at a time. The bytes were
+  measured again on 2026-12-22, after changes to `multipleOf` and the format
+  checks; the times and the heap are from the run of 2026-12-20, before them.
   `node benchmark/server-bundles/measure.mjs report` prints the table from
   `benchmark/server-bundles/results.json`.
 
@@ -105,9 +107,9 @@ costs:
   generator. Once hot its heap is 49.5 MiB, against 11.6 without the piece and
   60.2 for the Node entry.
 - The generator is in the bundle, and it is most of it: in one file the
-  bundle is 203.8 kB. With code splitting the generator is a chunk of its
-  own, 180.3 kB with esbuild, which the first hot validator loads and a
-  process that never gets hot does not; the rest is two files of 22.5 and
+  bundle is 209.1 kB. With code splitting the generator is a chunk of its
+  own, 185.6 kB with esbuild, which the first hot validator loads and a
+  process that never gets hot does not; the rest is two files of 22.4 and
   2.5 kB.
 - Once hot, a warm accepted check is slower than the Node entry's: 1.378
   times in turn (230 against 167 ns) and 1.230 times alone (29 against 24 ns
@@ -116,7 +118,7 @@ costs:
 
 **Modules written at build time** have the fastest check and need no
 ata-validator at run time. Each schema becomes code, so the bundle grows with
-the number of schemas: about 391 bytes a schema here, on top of 26.0 kB for
+the number of schemas: about 390 bytes a schema here, on top of 26.0 kB for
 the error runtime the production modules share (esbuild). Choose them for a
 page with a few forms, where they are the smallest, and for a server's hottest
 validators. For hundreds of schemas whose errors are read, `ata-validator/v2`

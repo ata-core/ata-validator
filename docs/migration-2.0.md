@@ -38,9 +38,9 @@ unquoted mailbox ([CHANGELOG.md](../CHANGELOG.md) lists them).
 
 The Node entries keep the 1.x Validator with every option, method and export
 this page lists as gone from the other two. In a server bundle that is
-175.3 kB for `import { Validator } from 'ata-validator'` alone (esbuild,
+187.4 kB for `import { Validator } from 'ata-validator'` alone (esbuild,
 platform node, minified, gzip level 9), since the code generator is in it;
-`ata-validator/v2` is the 2.0 Validator there, 10.2 kB.
+`ata-validator/v2` is the 2.0 Validator there, 6.0 kB.
 [server-bundles.md](server-bundles.md) has what each costs at start and once
 hot, measured on 200 schemas. The subpath exports
 (`ata-validator/compat`, `/build`, `/aot`, `/compiled` and the others) are the
@@ -80,10 +80,10 @@ one line:
 import { Validator, validate } from 'ata-validator/v1'
 ```
 
-Measured as the table in the next section: 60,993 B first load in a browser
+Measured as the table in the next section: 61,435 B first load in a browser
 bundle (the entry and the chunks it imports statically, in a build with code
 splitting), and in a Workers bundle of `import { Validator } from
-'ata-validator/v1'` alone 68,597 B on esbuild's neutral platform and 68,775 B
+'ata-validator/v1'` alone 68,990 B on esbuild's neutral platform and 69,167 B
 built as wrangler builds it (esbuild's browser platform with the `browser`
 condition). The 1.x edge entry registers IDNA2008
 itself from 2.0, so both builds check `hostname` and `idn-hostname`; a
@@ -102,8 +102,8 @@ with esbuild 0.28.2, minified, gzip -9, for a page whose only import is
 
 | Bundle | 1.66.0 | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|---:|
-| browser, first load | 58,843 B | 10,107 B | 5,880 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 5,880 B |
+| browser, first load | 58,843 B | 10,107 B | 6,007 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 6,007 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
 `browser` field of `package.json` maps, so the bundle is the same bytes
@@ -119,9 +119,9 @@ and draft-07 spellings. Anything else a schema names is a piece the page
 registers (the table under Pieces below), and a schema that needs one that
 is not registered is refused by name. With `formats`, `uri`, `pattern`,
 `patterns`, `uniqueItems`, `defaults` and `draft7` registered the bundle is
-22,357 B, with `metaschemas` and `resources` as well 26,461 B, and with every
-piece of `ata-validator/features/groups`' `all` 28,704 B.
-`import 'ata-validator/idna'` adds 2,866 B beside `formats`. With every piece
+22,536 B, with `metaschemas` and `resources` as well 26,610 B, and with every
+piece of `ata-validator/features/groups`' `all` 28,862 B.
+`import 'ata-validator/idna'` adds 2,865 B beside `formats`. With every piece
 registered the entry answers every group of the official suite, in all six
 dialects, as the Node Validator does (`scripts/gate.js`, the `table core`
 paths). The cases that declare a
@@ -140,8 +140,8 @@ beside `Validator` carries no more bytes than one that does not (esbuild,
 minified, gzip level 9), and a module that imports `defineSchema` alone
 carries none of the engine (`tests/test_define_schema_bundle.js`). The
 `require` form adds the function itself to a bundle that requires the entry,
-11 bytes, and a module that requires only `defineSchema` carries the whole
-entry with it (10,570 bytes for Node), so import it there.
+14 bytes, and a module that requires only `defineSchema` carries the whole
+entry with it (6,494 bytes for Node), so import it there.
 `ata-validator/v2/verdict-core` exports `Validator` alone. There is no
 default export.
 
@@ -229,32 +229,32 @@ thrown by the first
 that validator, and by every call after it. It is never answered without the
 piece.
 
-| Needed by | Refusal starts with | Import | Bytes added to the 5,880 B bundle |
+| Needed by | Refusal starts with | Import | Bytes added to the 6,007 B bundle |
 |---|---|---|---:|
-| a `format` the engine asserts | `ata2: format email needs 'ata-validator/features/formats'` | `ata-validator/features/formats` | 2,915 |
-| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri needs 'ata-validator/features/uri'` | `ata-validator/features/uri` | 3,903 |
-| both | | `formats` and `uri` | 3,997 |
-| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,147, uri 1,539, date-time 476, date 210, time 390, uuid 197, hostname 365, ipv4 96, ipv6 454, url 160 |
-| `pattern` or `patternProperties` | `ata2: pattern needs 'ata-validator/features/pattern'` | `ata-validator/features/pattern` | 946 |
-| a pattern the platform RegExp does not run in linear time | `ata2: pattern ^(a+)+$ needs 'ata-validator/features/patterns'` | `ata-validator/features/patterns`; the schema needs `pattern` too | 3,266 |
-| `uniqueItems: true` | `ata2: uniqueItems needs 'ata-validator/features/uniqueItems'` | `ata-validator/features/uniqueItems` | 1,759 |
-| `const` or `enum` of an object or an array | `ata2: const of an object or an array needs 'ata-validator/features/deepEqual'` | `ata-validator/features/deepEqual` | 175 |
-| `contains`, `propertyNames`, `dependentRequired`, `dependentSchemas` and the rarer keywords | `ata2: dependentRequired needs 'ata-validator/features/more'` | `ata-validator/features/more` | 464 |
-| `unevaluatedProperties`, `unevaluatedItems` | `ata2: unevaluatedProperties needs 'ata-validator/features/unevaluated'` | `ata-validator/features/unevaluated` | 366 |
-| `$dynamicRef`, `$recursiveRef` | `ata2: $dynamicRef needs 'ata-validator/features/dynamic'` | `ata-validator/features/dynamic` | 1,600 |
-| a `$ref` to another document, given by `addSchema()` or the `schemas` option | `ata2: $ref other.json needs 'ata-validator/features/resources'` | `ata-validator/features/resources` | 1,218 |
-| a `$ref` to a json-schema.org meta-schema | `ata2: $ref http://json-schema.org/draft-07/schema# needs 'ata-validator/features/resources'`, then the same for `metaschemas` | `ata-validator/features/metaschemas`, which brings `resources` | 4,040 |
-| `useDefaults: true` | `ata2: option useDefaults needs 'ata-validator/features/defaults'` | `ata-validator/features/defaults` | 6,305 |
-| a keyword of an older spelling (`items` as a list, `nullable`, boolean exclusive bounds), a schema that declares draft-06 or draft-04, or default filling on one | `ata2: items as a list needs 'ata-validator/features/draft7'`, `ata2: this dialect needs 'ata-validator/features/draft7'` | `ata-validator/features/draft7` | 537 |
-| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,866 beside `formats` |
-| the `branchErrors` and `params` of an `anyOf` or `oneOf` error | none: the error is reported without them | `ata-validator/features/branches` | 427 |
-| errors in the order of the schema as written | none: the errors are reported in the engine's order | `ata-validator/features/order` | 686 |
-| a `$ref` that resolves to nothing, failed where it stands | `ata2: cannot resolve $ref X: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources', or 'ata-validator/features/lax' beside it` | `ata-validator/features/lax`, beside `resources` | 506 |
+| a `format` the engine asserts | `ata2: format email needs 'ata-validator/features/formats'` | `ata-validator/features/formats` | 2,647 |
+| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri needs 'ata-validator/features/uri'` | `ata-validator/features/uri` | 3,690 |
+| both | | `formats` and `uri` | 3,778 |
+| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,149, uri 1,595, date-time 477, date 209, time 500, uuid 194, hostname 362, ipv4 94, ipv6 455, url 159 |
+| `pattern` or `patternProperties` | `ata2: pattern needs 'ata-validator/features/pattern'` | `ata-validator/features/pattern` | 947 |
+| a pattern the platform RegExp does not run in linear time | `ata2: pattern ^(a+)+$ needs 'ata-validator/features/patterns'` | `ata-validator/features/patterns`; the schema needs `pattern` too | 3,258 |
+| `uniqueItems: true` | `ata2: uniqueItems needs 'ata-validator/features/uniqueItems'` | `ata-validator/features/uniqueItems` | 1,752 |
+| `const` or `enum` of an object or an array | `ata2: const of an object or an array needs 'ata-validator/features/deepEqual'` | `ata-validator/features/deepEqual` | 172 |
+| `contains`, `propertyNames`, `dependentRequired`, `dependentSchemas` and the rarer keywords | `ata2: dependentRequired needs 'ata-validator/features/more'` | `ata-validator/features/more` | 465 |
+| `unevaluatedProperties`, `unevaluatedItems` | `ata2: unevaluatedProperties needs 'ata-validator/features/unevaluated'` | `ata-validator/features/unevaluated` | 369 |
+| `$dynamicRef`, `$recursiveRef` | `ata2: $dynamicRef needs 'ata-validator/features/dynamic'` | `ata-validator/features/dynamic` | 1,603 |
+| a `$ref` to another document, given by `addSchema()` or the `schemas` option | `ata2: $ref other.json needs 'ata-validator/features/resources'` | `ata-validator/features/resources` | 1,222 |
+| a `$ref` to a json-schema.org meta-schema | `ata2: $ref http://json-schema.org/draft-07/schema# needs 'ata-validator/features/resources'`, then the same for `metaschemas` | `ata-validator/features/metaschemas`, which brings `resources` | 4,043 |
+| `useDefaults: true` | `ata2: option useDefaults needs 'ata-validator/features/defaults'` | `ata-validator/features/defaults` | 6,310 |
+| a keyword of an older spelling (`items` as a list, `nullable`, boolean exclusive bounds), a schema that declares draft-06 or draft-04, or default filling on one | `ata2: items as a list needs 'ata-validator/features/draft7'`, `ata2: this dialect needs 'ata-validator/features/draft7'` | `ata-validator/features/draft7` | 759 |
+| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,865 beside `formats` |
+| the `branchErrors` and `params` of an `anyOf` or `oneOf` error | none: the error is reported without them | `ata-validator/features/branches` | 431 |
+| errors in the order of the schema as written | none: the errors are reported in the engine's order | `ata-validator/features/order` | 685 |
+| a `$ref` that resolves to nothing, failed where it stands | `ata2: cannot resolve $ref X: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources', or 'ata-validator/features/lax' beside it` | `ata-validator/features/lax`, beside `resources` | 511 |
 
 Measured on the packed tarball with esbuild 0.28.2, minified, gzip -9, for a
 page that imports the Validator, registers the piece and keeps the class.
 All of `formats`, `uri`, `pattern`, `patterns`, `uniqueItems`, `defaults` and
-`draft7` together add 16,527 B.
+`draft7` together add 16,529 B.
 
 The engine reads the 2020-12, 2019-09 and draft-07 spellings with no piece.
 `draft7` is for a keyword only an older spelling has, for a schema that
@@ -315,8 +315,8 @@ const validator = await load(schema)
 
 `load` builds the validator, reads the name of each piece its refusals ask
 for, imports those pieces together and resolves to the validator, built.
-Where the bundler splits chunks, `load` adds 1,690 B to a page's first load
-(7,598 B against 5,908 B for the same page with `new Validator`, one object
+Where the bundler splits chunks, `load` adds 1,701 B to a page's first load
+(7,731 B against 6,030 B for the same page with `new Validator`, one object
 schema with a required string), and each piece is a request made when a
 schema needs it. In a bundle of one file every piece is in the file.
 On Node, where the Validator carries everything, `load` resolves to
@@ -327,15 +327,15 @@ On Node, where the Validator carries everything, `load` resolves to
 What an option needs is refused by name until the page registers it, in the
 same way.
 
-| Needed by | Refusal | Import | Bytes added to the 5,880 B bundle |
+| Needed by | Refusal | Import | Bytes added to the 6,007 B bundle |
 |---|---|---|---:|
-| the rich error fields; `richErrors: true` | `ata2: option richErrors needs 'ata-validator/features/richErrors'` | `ata-validator/features/richErrors` | 11,771 |
-| `verbose: true` | `ata2: option verbose needs 'ata-validator/features/verbose'` | `ata-validator/features/verbose` | 6,820 |
-| `coerceTypes` | `ata2: option coerceTypes needs 'ata-validator/features/coerceTypes'` | `ata-validator/features/coerceTypes` | 10,422 |
-| `removeAdditional` | `ata2: option removeAdditional needs 'ata-validator/features/removeAdditional'` | `ata-validator/features/removeAdditional` | 10,455 |
-| the `errorMessage` keyword in a schema | `ata2: errorMessage needs 'ata-validator/features/errorMessages'` | `ata-validator/features/errorMessages` | 6,995 |
-| `assertFormat: false` | `ata2: option assertFormat needs 'ata-validator/features/formatsOff'` | `ata-validator/features/formatsOff` | 4,358 |
-| `abortEarly: true` | `ata2: option abortEarly needs 'ata-validator/features/abortEarly'` | `ata-validator/features/abortEarly` | 145 |
+| the rich error fields; `richErrors: true` | `ata2: option richErrors needs 'ata-validator/features/richErrors'` | `ata-validator/features/richErrors` | 11,776 |
+| `verbose: true` | `ata2: option verbose needs 'ata-validator/features/verbose'` | `ata-validator/features/verbose` | 6,814 |
+| `coerceTypes` | `ata2: option coerceTypes needs 'ata-validator/features/coerceTypes'` | `ata-validator/features/coerceTypes` | 10,439 |
+| `removeAdditional` | `ata2: option removeAdditional needs 'ata-validator/features/removeAdditional'` | `ata-validator/features/removeAdditional` | 10,461 |
+| the `errorMessage` keyword in a schema | `ata2: errorMessage needs 'ata-validator/features/errorMessages'` | `ata-validator/features/errorMessages` | 6,993 |
+| `assertFormat: false` | `ata2: option assertFormat needs 'ata-validator/features/formatsOff'` | `ata-validator/features/formatsOff` | 4,371 |
+| `abortEarly: true` | `ata2: option abortEarly needs 'ata-validator/features/abortEarly'` | `ata-validator/features/abortEarly` | 147 |
 
 Each figure is that feature alone. They share the code that makes the
 schema's rewritten copy, so two of them together add less than their sum.
@@ -498,17 +498,17 @@ packed tarball with esbuild 0.28.2, minified, gzip -9:
 
 | Page | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|
-| `import { Validator } from 'ata-validator'`, nothing registered | 10,107 B | 5,880 B |
-| a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,125 B |
-| a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,071 B |
+| `import { Validator } from 'ata-validator'`, nothing registered | 10,107 B | 6,007 B |
+| a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,255 B |
+| a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,236 B |
 
-The first two shrink by 42 and 37%. The page with every piece is 799 B larger
+The first two shrink by 41 and 36%. The page with every piece is 916 B larger
 than on rc.1 and far below the 58,843 B of the 1.66.0 browser entry.
 
 `compile()` of `ata-validator/v2/web` takes the pieces it may use in
-`pieces`: 5,007 B with none handed, 9,043 B with the seven rc.1 had built in
+`pieces`: 5,143 B with none handed, 9,395 B with the seven rc.1 had built in
 (`pattern`, `deepEqual`, `more`, `unevaluated`, `dynamic`, `resources`,
-`draft7`), against 8,111 B for rc.1's `compile`, and 10,354 B with `lax`,
+`draft7`), against 8,111 B for rc.1's `compile`, and 10,706 B with `lax`,
 `branches` and `order` as well.
 
 What changes for code that ran on rc.1:

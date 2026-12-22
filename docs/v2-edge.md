@@ -4,7 +4,7 @@
 > `edge-light` conditions resolved to the small engine with every
 > schema-decided group wired in (26,838 B). That Validator is
 > `index.v2.full.mjs` in the package now, and "the browser entry" below means
-> it. The conditions resolve to the table core since (5,880 B, see
+> it. The conditions resolve to the table core since (6,007 B, see
 > docs/migration-2.0.md), which these tables have not been measured against.
 
 `ata-validator/v2/verdict-core` (`index.v2.edge.mjs`, `index.v2.edge.js` for
@@ -103,8 +103,10 @@ Retained heap for 3,200 distinct schemas, each checked three times
 check both hold 1.14 MiB.
 
 So the verdict-core entry is for a process that keeps thousands of
-validators or checks millions of passing values, and pays 17,306 B and about
-2 to 3.6 ms of a fresh process for it on these nine schemas.
+validators or checks millions of passing values. On the earlier
+2.0 build of these tables it paid 17,306 B and about 2 to 3.6 ms of a fresh
+process for it on these nine schemas. The entry is 45,531 B now, and
+the root import 6,007 B before any piece is registered.
 
 ## What a validator does on its first calls
 

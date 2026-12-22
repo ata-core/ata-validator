@@ -58,8 +58,9 @@ if (!isValid(body)) return new Response('invalid', { status: 400 })
 const user: User = body
 ```
 
-The generated module has zero runtime dependency on `ata-validator`. The
-emitted file is around 1 KB gzipped per schema.
+The generated module has zero runtime dependency on `ata-validator`. For
+the schema above the emitted file is 2,654 B gzipped, and a page that imports
+`isValid` alone carries 1,328 B (esbuild, minified, gzip level 9).
 
 ## What the type captures
 
@@ -195,7 +196,9 @@ Bun, Deno, edge runtimes, and browsers.
 
 ### What does the bundle size look like?
 
-Around 1 KB gzipped per schema in the typical case. Schemas with many
+For the schema of the quick example, 1,328 B gzipped where the page imports
+`isValid` alone and 2,062 B where it imports `validate` (esbuild, minified,
+gzip level 9). Schemas with many
 constraints, `pattern` keywords, or deep `$ref` graphs grow with the
 number of distinct rules. Run `ata compile` and `gzip -c | wc -c` to
 measure your own.

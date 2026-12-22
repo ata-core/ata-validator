@@ -96,8 +96,7 @@ host checking tool arguments against a remote server's schemas, can keep
 patterns the linear-time regex engine cannot run off the platform RegExp with
 the `patternFallback` option (see docs/API.md). The 2.0 entry a Worker gets
 leaves the option out of the bundle, and refuses it with
-`ata2: option patternFallback`, until the Worker registers it once; that adds
-4,013 B gzipped:
+`ata2: option patternFallback`, until the Worker registers it once:
 
 ```js
 import { Validator } from 'ata-validator'
@@ -119,7 +118,7 @@ npx ata build 'schemas/*.json' --out-dir src/schemas --format esm
 ```
 
 ```
-schemas/user.json -> src/schemas/user.compiled.mjs (4,524 bytes)
+schemas/user.json -> src/schemas/user.compiled.mjs (8,186 bytes)
 ```
 
 ```js
@@ -138,12 +137,13 @@ A compiled module exports `validate` and `isValid` as named exports. Its default
 export is an object holding both, not a function, so `import validate from` will
 not work.
 
-What that costs, same schema, same Worker, measured with `wrangler deploy --dry-run`:
+What that costs, same schema, same Worker, measured with
+`wrangler deploy --dry-run` (wrangler 4.69.0, which does not minify by default):
 
 | | upload | gzip |
 |---|---|---|
-| runtime API | 375.27 KiB | 66.94 KiB |
-| compiled ahead of time | 5.13 KiB | 1.31 KiB |
+| runtime API | 34.71 KiB | 10.99 KiB |
+| compiled ahead of time | 9.24 KiB | 2.37 KiB |
 
 Add `--abort-early` if you only need a valid/invalid answer; it drops the error
 detail and shrinks the module further.
@@ -159,7 +159,7 @@ builds for one of them it says so through an export condition (`workerd`,
 `edge-light`), and from 2.0 `ata-validator` then resolves to the same entry a
 browser bundle gets: a Validator with one engine that generates no code. A
 Workers bundle whose only import is `import { Validator } from 'ata-validator'`
-(minified, gzip level 9) is 5,880 B on 2.0.0-rc.2, the same bytes built with
+(minified, gzip level 9) is 6,007 B on 2.0.0-rc.2, the same bytes built with
 wrangler's defaults (esbuild with the platform unset) and with esbuild's
 neutral platform. On 1.66.0 the neutral build was 68,579 B.
 
@@ -170,26 +170,26 @@ need, each from `ata-validator/features/<name>` with `Validator.use()`:
 registered is refused on its first call, and the refusal names the import
 line to add. A `default` in a schema is an annotation there: it is filled in
 only under `useDefaults: true`, as on Node. With all of them but the meta-schemas the bundle is
-22,357 B. `load()` of `ata-validator/load` fetches pieces for a schema where
+22,536 B. `load()` of `ata-validator/load` fetches pieces for a schema where
 the bundler splits chunks; a Worker is one file, so there it puts every piece
 in the bundle, and registering what the schemas need is the smaller build.
 
 That bundle has no IDNA2008. A schema that asserts `idn-hostname` or
 `idn-email` is refused with `ata2: format idn-hostname, import
 'ata-validator/idna'` until the Worker imports `ata-validator/idna`
-(25,030 B with it), and without the import a `hostname` with an `xn--` label
+(25,160 B with it), and without the import a `hostname` with an `xn--` label
 is rejected. 1.x Workers checked these names with no setup; see
 [migration-2.0.md](migration-2.0.md).
 
 A Worker that keeps many validators for a long time can take the Validator
 with the verdict core as a second engine instead,
-`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,246 B,
+`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,531 B,
 several times faster on passing values once warm and about a sixth of the
 memory per schema, for a slower start. [v2-edge.md](v2-edge.md) has the
 measurements.
 
 The entry exports `Validator` and `defineSchema`. Its errors have five fields until the
-Worker registers `richErrors` (11,771 B more), and `verbose`,
+Worker registers `richErrors` (11,776 B more), and `verbose`,
 `coerceTypes`, `removeAdditional`, the `errorMessage` keyword and
 meta-schema references are features registered the same way; anything
 missing is refused by name. The list, and what to change in code written for
