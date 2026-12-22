@@ -27,6 +27,15 @@ platform's `URL` does not parse is refused, where 1.x did not know the name and
 let every string pass ([API.md](API.md#supported-formats)). `uri` has not
 changed. `formats: { url: () => true }` keeps the old answer.
 
+On every entry `multipleOf` is exact on the two numbers as decimals, where 1.x
+let a small rounding error pass. The result of `0.1 + 0.2`, which is
+`0.30000000000000004`, is no multiple of `0.1` any more, so round a computed
+value before it is validated.
+
+`uri-template`, `idn-email`, `iri` and `iri-reference` refuse characters their
+grammars leave out, such as `|` in a template's literal text or a comma in an
+unquoted mailbox ([CHANGELOG.md](../CHANGELOG.md) lists them).
+
 The Node entries keep the 1.x Validator with every option, method and export
 this page lists as gone from the other two. In a server bundle that is
 175.3 kB for `import { Validator } from 'ata-validator'` alone (esbuild,

@@ -83,14 +83,14 @@ const DIRECT = {
     at('idn-email', `"é\\${c}b"@c`, i >= 32 && i < 127);
     at('idn-email', `a@é${c}b`, alnum(c) || c === '.' || c === '-');
   }
-  // Long strings, up to the length the two expressions read: linear, and the
-  // expression's stack holds.
-  const long = (x, y = '') => x.repeat(Math.floor((999990 - y.length) / x.length)) + y;
+  // Long strings: linear, and within the length idn-email reads its
+  // expression's stack holds, on V8 and, where bun is found, JavaScriptCore.
+  const long = (x, y = '') => x.repeat(Math.floor((99990 - y.length) / x.length)) + y;
   for (const [format, d, want] of [
     ['idn-email', long('a-', 'a@b'), true], ['idn-email', long('a.', 'a@b'), true], ['idn-email', long('a.'), false], ['idn-email', long('a'), false],
     ['idn-email', 'b@' + long('a.', 'a'), true], ['idn-email', 'b@' + long('a-', 'a'), true], ['idn-email', 'b@' + long('a.', 'a!'), false], ['idn-email', '"' + long('\\"', '"@b'), true], ['idn-email', '"' + long('a'), false],
     ['uri-template', long('a'), true], ['uri-template', long('a', ' '), false], ['uri-template', long('%41'), true], ['uri-template', long('{a}'), true], ['uri-template', long('{a}', '<'), false], ['uri-template', `{${long('a.', 'a')}}`, true], ['uri-template', `{${long('a,', 'a')}`, false],
-    ['idn-email', 'a'.repeat(1e6) + '@b', false], ['uri-template', 'a'.repeat(1e6), false],
+    ['idn-email', 'a'.repeat(1e5) + '@b', false], ['uri-template', 'a%41{a}'.repeat(1e6), true],
   ]) {
     n++;
     const t = process.hrtime.bigint();

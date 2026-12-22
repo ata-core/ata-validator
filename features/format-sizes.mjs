@@ -3,8 +3,8 @@
 // plugin's core, which featuresFor() (features/index.mjs) reads to name the
 // per-name features or the formats and uri groups, whichever is smaller.
 export const FLOOR = 6008;
-export const OWN = {"formatEmail":168,"formatDate":106,"formatDateTime":-20,"formatTime":3,"formatDuration":106,"formatUuid":197,"formatIpv4":-22,"formatIpv6":-21,"formatHostname":-23,"formatRegex":64,"formatJsonPointer":-22,"formatRelativeJsonPointer":47,"formatUriTemplate":186,"formatIdnEmail":120,"formatIdnHostname":-18,"formatUri":-73,"formatUriReference":-11,"formatIri":-73,"formatIriReference":-10,"formatUrl":163};
+export const OWN = {"formatEmail":168,"formatDate":106,"formatDateTime":-20,"formatTime":3,"formatDuration":106,"formatUuid":197,"formatIpv4":-22,"formatIpv6":-21,"formatHostname":-23,"formatRegex":64,"formatJsonPointer":-22,"formatRelativeJsonPointer":47,"formatUriTemplate":307,"formatIdnEmail":120,"formatIdnHostname":-18,"formatUri":-73,"formatUriReference":-11,"formatIri":-73,"formatIriReference":-10,"formatUrl":163};
 export const PART = {"URI_FAST":154,"idna":234,"ipv4":119,"ipv6":480,"jsonPointer":132,"pair":105,"_uriWalk":1037,"dateTime":397,"hostname":160};
 export const PARTS = {"formatEmail":["hostname","idna","ipv4","ipv6"],"formatDate":["pair"],"formatDateTime":["dateTime","pair"],"formatTime":["dateTime","pair"],"formatDuration":[],"formatUuid":[],"formatIpv4":["ipv4"],"formatIpv6":["ipv6"],"formatHostname":["hostname","idna"],"formatRegex":[],"formatJsonPointer":["jsonPointer"],"formatRelativeJsonPointer":["jsonPointer"],"formatUriTemplate":[],"formatIdnEmail":["idna"],"formatIdnHostname":["idna"],"formatUri":["URI_FAST","_uriWalk","ipv6"],"formatUriReference":["_uriWalk","ipv6"],"formatIri":["URI_FAST","_uriWalk","ipv6"],"formatIriReference":["_uriWalk","ipv6"],"formatUrl":[]};
-export const GROUP = {"formats":2466,"uri":3613,"both":3602};
-export const SHARE = 1.5;
+export const GROUP = {"formats":2555,"uri":3699,"both":3685};
+export const SHARE = 2.8;
