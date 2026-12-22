@@ -147,7 +147,7 @@ const tableRefused = new Set()
     await expect('v1 user format', { $schema: V1, format: 'time' }, t, true, { formats: { time: () => true } })
     await expect('v1 user formats without time', { $schema: V1, format: 'time' }, t, false, { formats: { even: (s) => s.length % 2 === 0 } })
     // date-time keeps the leap second in v1.
-    await expect('v1 date-time', { $schema: V1, format: 'date-time' }, '1998-12-31T' + t, true)
+    await expect('v1 date-time', { $schema: V1, format: 'date-time' }, '1998-12-31T' + t, t !== '01:29:60+01:30')
   }
   for (const t of PLAIN) for (const [where, schema, doc, pass] of shapes(V1, t)) await expect(`v1 ${where}`, schema, doc, true, undefined, pass)
 
@@ -285,7 +285,7 @@ const tableRefused = new Set()
       direct(`v1 ${where}, a caller's time that is no function`, schema, doc, false, { v1: true, formats: { time: true } })
       direct(`v1 ${where}, a caller's other format`, schema, doc, false, { v1: true, formats: { even: () => true } })
     }
-    direct('v1 date-time', { format: 'date-time' }, '1998-12-31T' + t, true, { v1: true })
+    direct('v1 date-time', { format: 'date-time' }, '1998-12-31T' + t, t !== '01:29:60+01:30', { v1: true })
     direct('v1 under not', { not: { format: 'time' } }, t, true, { v1: true })
   }
   for (const [schema, docs] of dyn) for (const [doc, want] of docs) direct('$dynamicRef', schema, doc, want, { v1: schema.$schema === V1 })

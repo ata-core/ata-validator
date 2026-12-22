@@ -11,7 +11,7 @@ const LEN = +(process.env.FORMATS_SMALL_LEN || 4);
 (async () => {
   const big = await import('../lib/kernels/formats.mjs');
   const small = await import('../lib/kernels/formats-small.mjs');
-  const pairs = [['uri', big.fmt_uri, small.fmt_uri_s], ['uri-reference', big.fmt_uri_reference, small.fmt_uri_reference_s], ['email', big.fmt_email, small.fmt_email_s]];
+  const pairs = [['uri', big.fmt_uri, small.fmt_uri_s], ['uri-reference', big.fmt_uri_reference, small.fmt_uri_reference_s], ['email', big.fmt_email, small.fmt_email_s], ['email compact', big.fmt_email, small.fmt_email_b]];
   let checked = 0;
   const same = (s) => { for (const [name, a, b] of pairs) { const x = a(s); const y = b(s); checked++; if (x !== y) assert.fail(`${name}: ${JSON.stringify(s)} is ${x} in the scanner and ${y} here`); } };
 
@@ -89,7 +89,7 @@ const LEN = +(process.env.FORMATS_SMALL_LEN || 4);
   // every dotted string over a digit alphabet as an IPv4 literal and as two
   // IPv6 tails, lengths around the caps, and every BMP code unit in each
   // position class.
-  const sameE = (t) => { const x = big.fmt_email(t); const y = small.fmt_email_s(t); checked++; if (x !== y) assert.fail(`email: ${JSON.stringify(t)} is ${x} in the scanner and ${y} here`); };
+  const sameE = (t) => { const x = big.fmt_email(t); assert.strictEqual(small.fmt_email_b(t), x, JSON.stringify(t)); const y = small.fmt_email_s(t); checked++; if (x !== y) assert.fail(`email: ${JSON.stringify(t)} is ${x} in the scanner and ${y} here`); };
   {
     const TOK = ['0', 'ffff', 'AbCd', '12345', 'g', ':', '::', '1.2.3.4', '255.255.255.255', '256.1.1.1', '01.2.3.4', '1.2.3', '.'];
     const pre = ['IPv6:', 'ipv6:', '', 'IPv6', 'IPv4:'];

@@ -1,4 +1,6 @@
 export interface BuildOptions {
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   /** Glob patterns to expand into input schema files. */
   globs: string[];
   /** Module format for compiled outputs. Default: 'esm'. */
@@ -81,6 +83,8 @@ export function watch(opts: BuildOptions, onReport?: (r: BuildReport) => void): 
 // plugin) don't have to import the full runtime.
 
 export interface BundleStandaloneOptions {
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   format?: 'cjs' | 'esm';
   formats?: Record<string, (value: string) => boolean>;
   /**
@@ -98,6 +102,8 @@ export interface BundleStandaloneOptions {
 }
 
 export interface ToStandaloneModuleOptions {
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   /** `'reject'` refuses a schema with a pattern outside the linear-time engine; a function throws. */
   patternFallback?: 'platform' | 'reject';
   /**

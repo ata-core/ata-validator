@@ -1,7 +1,7 @@
 'use strict';
 
 // Makes the tarball that is published: what `npm pack` packs, with the
-// comments of every .js, .mjs and .cjs file deleted and nothing else changed.
+// nonessential comments and redundant whitespace removed from JavaScript.
 //
 //   node scripts/pack-release.js --out <dir>     writes <dir>/<name>-<version>.tgz
 //
@@ -185,6 +185,35 @@ function unpack(tarball, dir) {
   return path.join(dir, 'package');
 }
 
+// Compact only gaps between tokens. Template text, continued strings,
+// regexes and retained comments keep every byte. Keep one line break where
+// there was one for ASI, and nested braces off column zero for the extractor
+// in lib/aot-order.js.
+function compact(text, name) {
+  const { tokens, comments } = read(text, name);
+  let out = '', end = 0, afterComment = false;
+  for (const item of [...tokens, ...comments].sort((a, b) => a.start - b.start)) {
+    const gap = text.slice(end, item.start);
+    // A directive can refer to a neighboring line.
+    if (afterComment || item.keep) out += gap;
+    else if (gap) {
+      const left = text[end - 1], right = text[item.start];
+      if (LINE.test(gap)) {
+        const [, line, indent] = /(\r\n|[\r\n\u2028\u2029])([^\S\r\n\u2028\u2029]*)$/.exec(gap);
+        out += line + (right === '}' && indent ? ' ' : '');
+      } else if (!/[(){}[\],;:]/.test(left) && !/[(){}[\],;:]/.test(right) &&
+                 !(/[=<>!&|*?%+-]/.test(left) && /[\w$'"]/.test(right)) &&
+                 !(/[\w$'"]/.test(left) && /[=<>!&|*?%+-]/.test(right))) {
+        out += ' ';
+      }
+    }
+    out += text.slice(item.start, item.end);
+    end = item.end;
+    afterComment = item.keep === true;
+  }
+  return out + text.slice(end);
+}
+
 // Writes the tarball into <out>. `root` and `change` are for the test: another
 // tree, and a hand in the unpacked copy before it is packed again.
 function packRelease(out, { root = ROOT, change } = {}) {
@@ -203,7 +232,7 @@ function packRelease(out, { root = ROOT, change } = {}) {
     for (const f of filesOf(work)) {
       if (!CODE.test(f)) continue;
       const p = path.join(work, f);
-      try { fs.writeFileSync(p, withoutComments(fs.readFileSync(p, 'utf8'), f)); } catch (e) { throw new Error(`${f}: ${e.message}`); }
+      try { fs.writeFileSync(p, compact(withoutComments(fs.readFileSync(p, 'utf8'), f), f)); } catch (e) { throw new Error(`${f}: ${e.message}`); }
     }
     if (change) change(work);
     const packed = npmPack(work);

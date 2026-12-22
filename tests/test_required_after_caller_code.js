@@ -11,11 +11,6 @@
 // by the next getter. Beside each, the whole document under the same getters
 // is accepted.
 //
-// The modules of `ata-validator/ir` (module, page module, one export,
-// closures) still ask once per function, ahead of the reads: their wrong
-// answers are listed by name in fixtures/required-after-caller-code.ir-known.json
-// (docs/ir.md, Known limitations). A new one fails here, and so does one that
-// is gone, until the list is written again.
 const assert = require('assert')
 const { Validator } = require('..')
 const A = require('../lib/aot')
@@ -100,6 +95,9 @@ async function main () {
     'ir page module': (s) => pair(irOf({ richErrors: false, smallFormats: true })(s)),
     'ir one export, isValid': (s) => [bool(irOf({ only: 'isValid' })(s).isValid)],
     'ir one export, validate': (s) => [bool(irOf({ only: 'validate', richErrors: false })(s).validate)],
+    'compact verdict': (s) => [bool(irOf({ only: 'isValid', prefer: 'size' })(s).isValid)],
+    'compact validation': (s) => [bool(irOf({ only: 'validate', prefer: 'size', richErrors: false })(s).validate)],
+    'browser module': (s) => pair(irOf({ richErrors: false })(s)),
     'ir closures': (s) => pair(ir.compileClosures(s, {})),
     'nodes': (s) => { const r = nodeText.nodeModule(s, {}); return r.source === null ? [] : pair(new Function('N', 'K', r.source.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate,isValid}')(nodes, K)) },
     'web engine': both((s) => new Web(s)),
@@ -183,13 +181,7 @@ async function main () {
       }
     }
   }
-  const known = require('./fixtures/required-after-caller-code.ir-known.json')
-  const irWrong = wrong.filter((w) => w.startsWith('ir ')).sort()
-  if (process.env.LIST) console.log(JSON.stringify(irWrong, null, 1))
-  assert.deepStrictEqual(irWrong.filter((w) => !known.includes(w)).slice(0, 12), [], 'ir: wrong answers not in the known list')
-  assert.deepStrictEqual(known.filter((w) => !irWrong.includes(w)).slice(0, 12), [], 'ir: listed as known, now right: write the list again')
-  const rest = wrong.filter((w) => !w.startsWith('ir '))
-  assert.deepStrictEqual(rest.slice(0, 12), [], `${rest.length} of ${n} wrong`)
-  console.log(`ok required names after the caller's code: ${n} answers, ${irWrong.length} of them the listed ir limitation`)
+  assert.deepStrictEqual(wrong.slice(0, 12), [], `${wrong.length} of ${n} wrong`)
+  console.log(`ok required names after the caller's code: ${n} answers, zero differences`)
 }
 main().catch((e) => { console.error(e.message.slice(0, 4000)); process.exit(1) })

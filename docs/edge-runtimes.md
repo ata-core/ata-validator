@@ -170,7 +170,7 @@ need, each from `ata-validator/features/<name>` with `Validator.use()`:
 registered is refused on its first call, and the refusal names the import
 line to add. A `default` in a schema is an annotation there: it is filled in
 only under `useDefaults: true`, as on Node. With all of them but the meta-schemas the bundle is
-22,407 B. `load()` of `ata-validator/load` fetches pieces for a schema where
+22,357 B. `load()` of `ata-validator/load` fetches pieces for a schema where
 the bundler splits chunks; a Worker is one file, so there it puts every piece
 in the bundle, and registering what the schemas need is the smaller build.
 
@@ -183,7 +183,7 @@ is rejected. 1.x Workers checked these names with no setup; see
 
 A Worker that keeps many validators for a long time can take the Validator
 with the verdict core as a second engine instead,
-`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,279 B,
+`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,246 B,
 several times faster on passing values once warm and about a sixth of the
 memory per schema, for a slower start. [v2-edge.md](v2-edge.md) has the
 measurements.

@@ -216,7 +216,10 @@ function differential (kernelFor, { quiet = false, count = COUNT, table = false,
     [{ type: 'object', unevaluatedProperties: false }, 'keyword unevaluatedProperties'],
     [{ type: 'object', dependentSchemas: { a: { required: ['b'] } } }, 'keyword dependentSchemas'],
     [{ items: [{ type: 'string' }], $schema: 'http://json-schema.org/draft-07/schema#' }, 'keyword prefixItems'],
-    [{ type: 'string', pattern: '(a+)+$' }, 'a pattern that needs the linear engine'],
+    // A pattern that takes the linear engine is written as its table now
+    // (lib/ir/pattern-table.mjs); one the construction refuses (past the
+    // state limit) is refused here by the reason it had.
+    [{ type: 'string', pattern: '(a|b)*a(a|b){20}' }, 'a pattern that needs the linear engine'],
     [{ type: 'string', pattern: '\\p' }, 'Invalid regular expression'],
     [{ type: 'string', format: 'unknown-format' }, null],
     [false, 'the schema false'],

@@ -2,6 +2,8 @@ import { Validator, JSONSchema } from './index';
 
 /** Options accepted by the standalone emitters. See docs/aot.md. */
 export interface StandaloneOptions {
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   /** Module format for the emitted source. Default: 'esm'. */
   format?: 'esm' | 'cjs';
   /** Use stub error functions for the smallest output. Default: false. */

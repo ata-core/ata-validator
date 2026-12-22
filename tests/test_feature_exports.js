@@ -163,7 +163,9 @@ const twin = (name, a, b) => {
   // A per-name feature carries the shared parts its check reads, and no other.
   const parts = (files) => files.filter((f) => f.startsWith('lib/fmt/')).sort()
   assert.deepStrictEqual(parts(await carried('ata-validator/features/formatDate')), ['lib/fmt/pair.mjs'])
-  assert.deepStrictEqual(parts(await carried('ata-validator/features/formatTime')), [])
+  for (const name of ['formatTime', 'formatDateTime']) {
+    assert.deepStrictEqual(parts(await carried('ata-validator/features/' + name)), ['lib/fmt/dateTime.mjs', 'lib/fmt/pair.mjs'])
+  }
   assert.ok(!(await carried('ata-validator/features/formatUriReference')).includes('lib/fmt/URI_FAST.mjs'), 'formatUriReference leaves out URI_FAST')
   // featuresFor() builds as the first call does, so it carries the pieces.
   const files = await carried('ata-validator/features')

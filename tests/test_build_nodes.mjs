@@ -60,7 +60,7 @@ try {
   // An option the mode does not take is refused by name.
   const bad = spawnSync(process.execPath, [path.join(ROOT, 'bin/ata.js'), 'build', path.join(dir, 'schemas/*.json'), '--mode', 'nodes', '--one-pass'], { encoding: 'utf8', cwd: dir })
   assert.strictEqual(bad.status, 1)
-  assert.match(bad.stderr, /takes -o, --use-defaults and --fast only \(got --one-pass\)/)
+  assert.match(bad.stderr, /takes -o, --use-defaults, --fast and --pattern-tables only \(got --one-pass\)/)
   // --fast: the same answers, a closed object's verdict in one walk of its keys.
   const outF = path.join(dir, 'validators-fast.mjs')
   const rf = spawnSync(process.execPath, [path.join(ROOT, 'bin/ata.js'), 'build', path.join(dir, 'schemas/*.json'), '--mode', 'nodes', '--fast', '-o', outF], { encoding: 'utf8', cwd: dir })

@@ -17,8 +17,7 @@
 // it. The counts are pinned, so a run that refused everything, or answered
 // nothing, fails here. The 5 refusals in 2020-12 and in 2019-09 are the cases
 // that declare a meta-schema with `$vocabulary`, which the 2.0 entries refuse
-// (`ata2: vocabularies`); the Node entry answers them. The 8 wrong rejects
-// under v1 are RFC 9557 date-time cases the Node entry rejects too.
+// (`ata2: vocabularies`); the Node entry answers them.
 //
 //   node tests/test_v2_export_suite.mjs            both runs, asserted
 //   node tests/test_v2_export_suite.mjs --print    the counts, not asserted
@@ -119,23 +118,23 @@ if (process.argv.includes('--print')) { console.log(JSON.stringify({ registered:
 // required selection with formats as annotations and for the format-assertion
 // selection, the refusals, and the wrong rejects.
 const EXPECT = {
-  'draft2020-12': { required: [1314, 1319], format: [763, 763], refusals: { vocabularies: 5 }, wrongReject: 0 },
-  'draft2019-09': { required: [1287, 1292], format: [751, 751], refusals: { vocabularies: 5 }, wrongReject: 0 },
-  draft7: { required: [972, 972], format: [683, 683], refusals: {}, wrongReject: 0 },
-  draft6: { required: [878, 878], format: [340, 340], refusals: {}, wrongReject: 0 },
-  draft4: { required: [672, 672], format: [239, 239], refusals: {}, wrongReject: 0 },
-  v1: { required: [1290, 1290], format: [737, 745], refusals: {}, wrongReject: 8 },
+  'draft2020-12': { required: [1314, 1319], format: [766, 766], refusals: { vocabularies: 5 }, wrongReject: 0 },
+  'draft2019-09': { required: [1287, 1292], format: [754, 754], refusals: { vocabularies: 5 }, wrongReject: 0 },
+  draft7: { required: [972, 972], format: [686, 686], refusals: {}, wrongReject: 0 },
+  draft6: { required: [878, 878], format: [343, 343], refusals: {}, wrongReject: 0 },
+  draft4: { required: [672, 672], format: [242, 242], refusals: {}, wrongReject: 0 },
+  v1: { required: [1290, 1290], format: [739, 739], refusals: {}, wrongReject: 0 },
 }
 // Nothing registered, formats asserted throughout, and no schemas option (it
 // needs the resources piece): the refusals by name, each keyword that needs a
 // piece, and `this` for a schema in an older spelling, which needs draft7.
 const EXPECT_BARE = {
-  'draft2020-12': { format: 896, unevaluatedProperties: 117, '$ref': 97, contains: 81, uniqueItems: 65, unevaluatedItems: 52, patternProperties: 50, dependentSchemas: 28, propertyNames: 26, dependentRequired: 20, enum: 20, const: 19, pattern: 15, '$id': 11, '$dynamicRef': 6, '$dynamicAnchor': 3 },
-  'draft2019-09': { format: 884, unevaluatedProperties: 115, uniqueItems: 65, contains: 64, '$ref': 63, items: 61, patternProperties: 47, propertyNames: 30, dependentSchemas: 28, unevaluatedItems: 26, dependentRequired: 20, enum: 20, '$recursiveRef': 20, const: 19, '$recursiveAnchor': 12, pattern: 9, '$id': 8 },
-  draft7: { format: 802, uniqueItems: 65, '$ref': 54, dependencies: 40, patternProperties: 39, items: 29, contains: 26, propertyNames: 24, enum: 20, const: 19, '$id': 12, pattern: 9 },
-  draft6: { this: 1200 },
-  draft4: { this: 911 },
-  v1: { this: 2017 },
+  'draft2020-12': { format: 899, unevaluatedProperties: 117, '$ref': 97, contains: 81, uniqueItems: 65, unevaluatedItems: 52, patternProperties: 50, dependentSchemas: 28, propertyNames: 26, dependentRequired: 20, enum: 20, const: 19, pattern: 15, '$id': 11, '$dynamicRef': 6, '$dynamicAnchor': 3 },
+  'draft2019-09': { format: 887, unevaluatedProperties: 115, uniqueItems: 65, contains: 64, '$ref': 63, items: 61, patternProperties: 47, propertyNames: 30, dependentSchemas: 28, unevaluatedItems: 26, dependentRequired: 20, enum: 20, '$recursiveRef': 20, const: 19, '$recursiveAnchor': 12, pattern: 9, '$id': 8 },
+  draft7: { format: 805, uniqueItems: 65, '$ref': 54, dependencies: 40, patternProperties: 39, items: 29, contains: 26, propertyNames: 24, enum: 20, const: 19, '$id': 12, pattern: 9 },
+  draft6: { this: 1203 },
+  draft4: { this: 914 },
+  v1: { this: 2011 },
 }
 const lines = []
 for (const d of DIALECTS) {

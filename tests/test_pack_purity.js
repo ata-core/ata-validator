@@ -616,7 +616,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // those options, wrong accepts among them, not a speed trade.
 // Design 3, one program at a twin's first rejection: +432 B, cold 258-schema start with rejections 0.57-0.85.
 // 550,812 measured; the ceiling is raised by the same 432 bytes.
-assert.ok(size <= 551073, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// Compact whitespace between JavaScript tokens. With pattern tables and the
+// size-first module option the release pack measured 523931 bytes on Node 24.
+// The browser target, compact kernel text and token gaps measured 522059 bytes.
+assert.ok(size <= 524000, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

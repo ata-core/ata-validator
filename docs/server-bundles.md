@@ -179,21 +179,19 @@ A schema that declares a meta-schema with `$vocabulary` is refused.
 
 On the official suite, through Node's resolution of `ata-validator/v2`, with
 every piece registered and `import 'ata-validator/idna'`
-(`node tests/test_v2_export_suite.mjs`, suite at e2a68a1):
+(`node tests/test_v2_export_suite.mjs`, suite at e2a68a1 with format-date-time.json from 96b6c1f):
 
 | dialect | answered as the suite expects, formats as annotations | format-assertion cases | refused by name | answers that differ from the Node entry |
 |---|---:|---:|---:|---:|
-| Draft 2020-12 | 1,314 of 1,319 | 763 of 763 | 5 | 0 |
-| Draft 2019-09 | 1,287 of 1,292 | 751 of 751 | 5 | 0 |
-| draft-07 | 972 of 972 | 683 of 683 | 0 | 0 |
-| draft-06 | 878 of 878 | 340 of 340 | 0 | 0 |
-| draft-04 | 672 of 672 | 239 of 239 | 0 | 0 |
-| v1 | 1,290 of 1,290 | 737 of 745 | 0 | 0 |
+| Draft 2020-12 | 1,314 of 1,319 | 766 of 766 | 5 | 0 |
+| Draft 2019-09 | 1,287 of 1,292 | 754 of 754 | 5 | 0 |
+| draft-07 | 972 of 972 | 686 of 686 | 0 | 0 |
+| draft-06 | 878 of 878 | 343 of 343 | 0 | 0 |
+| draft-04 | 672 of 672 | 242 of 242 | 0 | 0 |
+| v1 | 1,290 of 1,290 | 739 of 739 | 0 | 0 |
 
 The 10 refusals are the cases that declare a meta-schema with `$vocabulary`
-(`ata2: vocabularies`); the Node entry answers them. The 8 v1 format cases not
-answered as the suite expects are RFC 9557 date-time strings, which the Node
-entry rejects as well. With nothing registered, every case is either refused
+(`ata2: vocabularies`); the Node entry answers them. With nothing registered, every case is either refused
 by name or answered as the Node entry answers it. The same test holds every
 answer and refusal equal to those of a separate copy of the 2.0 entry, bundled
 for a browser.

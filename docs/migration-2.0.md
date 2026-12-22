@@ -71,10 +71,10 @@ one line:
 import { Validator, validate } from 'ata-validator/v1'
 ```
 
-Measured as the table in the next section: 60,945 B first load in a browser
+Measured as the table in the next section: 60,993 B first load in a browser
 bundle (the entry and the chunks it imports statically, in a build with code
 splitting), and in a Workers bundle of `import { Validator } from
-'ata-validator/v1'` alone 68,616 B on esbuild's neutral platform and 68,777 B
+'ata-validator/v1'` alone 68,597 B on esbuild's neutral platform and 68,775 B
 built as wrangler builds it (esbuild's browser platform with the `browser`
 condition). The 1.x edge entry registers IDNA2008
 itself from 2.0, so both builds check `hostname` and `idn-hostname`; a
@@ -110,9 +110,9 @@ and draft-07 spellings. Anything else a schema names is a piece the page
 registers (the table under Pieces below), and a schema that needs one that
 is not registered is refused by name. With `formats`, `uri`, `pattern`,
 `patterns`, `uniqueItems`, `defaults` and `draft7` registered the bundle is
-22,407 B, with `metaschemas` and `resources` as well 26,507 B, and with every
-piece of `ata-validator/features/groups`' `all` 28,743 B.
-`import 'ata-validator/idna'` adds 2,863 B beside `formats`. With every piece
+22,357 B, with `metaschemas` and `resources` as well 26,461 B, and with every
+piece of `ata-validator/features/groups`' `all` 28,704 B.
+`import 'ata-validator/idna'` adds 2,866 B beside `formats`. With every piece
 registered the entry answers every group of the official suite, in all six
 dialects, as the Node Validator does (`scripts/gate.js`, the `table core`
 paths). The cases that declare a
@@ -237,7 +237,7 @@ piece.
 | a `$ref` to a json-schema.org meta-schema | `ata2: $ref http://json-schema.org/draft-07/schema# needs 'ata-validator/features/resources'`, then the same for `metaschemas` | `ata-validator/features/metaschemas`, which brings `resources` | 4,040 |
 | `useDefaults: true` | `ata2: option useDefaults needs 'ata-validator/features/defaults'` | `ata-validator/features/defaults` | 6,305 |
 | a keyword of an older spelling (`items` as a list, `nullable`, boolean exclusive bounds), a schema that declares draft-06 or draft-04, or default filling on one | `ata2: items as a list needs 'ata-validator/features/draft7'`, `ata2: this dialect needs 'ata-validator/features/draft7'` | `ata-validator/features/draft7` | 537 |
-| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,863 beside `formats` |
+| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,866 beside `formats` |
 | the `branchErrors` and `params` of an `anyOf` or `oneOf` error | none: the error is reported without them | `ata-validator/features/branches` | 427 |
 | errors in the order of the schema as written | none: the errors are reported in the engine's order | `ata-validator/features/order` | 686 |
 | a `$ref` that resolves to nothing, failed where it stands | `ata2: cannot resolve $ref X: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources', or 'ata-validator/features/lax' beside it` | `ata-validator/features/lax`, beside `resources` | 506 |
@@ -491,7 +491,7 @@ packed tarball with esbuild 0.28.2, minified, gzip -9:
 |---|---:|---:|
 | `import { Validator } from 'ata-validator'`, nothing registered | 10,107 B | 5,880 B |
 | a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,125 B |
-| a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,119 B |
+| a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,071 B |
 
 The first two shrink by 42 and 37%. The page with every piece is 799 B larger
 than on rc.1 and far below the 58,843 B of the 1.66.0 browser entry.

@@ -26,6 +26,7 @@ ${engine}
 let E = null
 const engine = () => E === null ? (E = __ataSafeRegex()) : E
 export const compileSafe = (src) => engine().compileSafe(src)
+export const patternIsSafe = (src) => engine().patternIsSafe(src)
 `;
 }
 

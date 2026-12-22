@@ -502,6 +502,8 @@ export interface PatternMatcher {
 export type PatternFallbackFunction = (source: string, flags: string) => PatternMatcher;
 
 export interface BundleStandaloneOptions extends Omit<ValidatorOptions, 'patternFallback'> {
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   /** `'reject'` refuses a schema with a pattern outside the linear-time engine; a function throws. */
   patternFallback?: 'platform' | 'reject';
   /** Module format for the emitted bundle. Default: 'cjs'. */

@@ -130,7 +130,14 @@ function files (dialect, { dir = '', which = 'required', only = null } = {}) {
     if (only && !only(name)) continue
     const file = dir ? `${dir}/${name}` : name
     const cases = []
-    for (const raw of readFile(path.join(at, name))) {
+    // Pin the complete date-time file from upstream #1288. The earlier
+    // suite expected RFC 9557 suffixes to pass. Stop using this second
+    // pin as soon as the submodule no longer contains that obsolete group.
+    let groups = readFile(path.join(at, name))
+    if (file === 'format-date-time.json' && groups.some(g => g.description === 'validation of date-time strings with RFC 9557 suffixes')) {
+      groups = readFile(path.join(__dirname, 'fixtures', 'suite-96b6c1f', file))
+    }
+    for (const raw of groups) {
       if (!compatible(raw.compatibility, release)) continue
       const c = prepare(raw, file, uri)
       if (keep(c, which)) cases.push(c)

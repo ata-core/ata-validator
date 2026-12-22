@@ -65,7 +65,7 @@ let seq = 0;
 const loadCjs = (src) => { const m = new Module('gate'); m.filename = path.join(ROOT, 'gate-module.cjs'); m.paths = Module._nodeModulePaths(ROOT); m._compile(src, m.filename); return m.exports; };
 // A module that imports a runtime file: both written to a directory of their own.
 function loadWithRuntime(src, runtimeName, runtimeSrc) {
-  const d = path.join(tmp, String(seq++)); fs.mkdirSync(d);
+  const d = path.join(tmp, String(seq++)); fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(d, runtimeName), runtimeSrc);
   const f = path.join(d, 'm.cjs'); fs.writeFileSync(f, src);
   const m = require(f);
@@ -107,6 +107,46 @@ function nodesPath(useDefaults, flagged, table, fast) {
   } };
 }
 const irRefused = (e) => e && typeof e.message === 'string' && e.message.startsWith('ir:');
+// The pattern table paths write every pattern that takes the linear engine as
+// a table (lib/ir/pattern-table.mjs, patternTables: 'always') wherever each
+// pattern of the module has one; where the construction refuses one, the
+// module keeps the engine, and that is its answer. How many modules carried
+// a table, by path, so that a run where none did is seen, and how many
+// carried a table and the engine together, which none may.
+// Also, of the modules written for a schema holding a pattern that takes the
+// linear engine (`patternLinear`), how many kept the engine
+// (`patternEngine`): with every such pattern taken, the modules with a table
+// are all of them.
+const patternTabled = {};
+const patternMixed = {};
+const patternLinear = {};
+const patternEngine = {};
+const linearPattern = (schema) => {
+  const seen = new Set();
+  const walk = (n) => {
+    if (n === null || typeof n !== 'object' || seen.has(n)) return false;
+    seen.add(n);
+    if (Array.isArray(n)) return n.some(walk);
+    if (typeof n.pattern === 'string' && safeEngine(n.pattern)) return true;
+    if (n.patternProperties && typeof n.patternProperties === 'object' && !Array.isArray(n.patternProperties) && Object.keys(n.patternProperties).some(safeEngine)) return true;
+    return Object.keys(n).some((k) => walk(n[k]));
+  };
+  return walk(schema);
+};
+const safeEngine = (p) => { try { return require('../lib/pattern-choice.js').useSafeEngine(p); } catch { return false; } };
+const tabled = (name, src, schema) => {
+  if (typeof src !== 'string') return src;
+  const table = /[\w$]*patternTable[\w$]*\(/.test(src);
+  const engine = /compileSafe|__ataSafeRe/.test(src);
+  if (schema !== undefined && linearPattern(schema)) {
+    patternLinear[name] = (patternLinear[name] || 0) + 1;
+    if (engine && !table) patternEngine[name] = (patternEngine[name] || 0) + 1;
+  }
+  if (!table) return src;
+  patternTabled[name] = (patternTabled[name] || 0) + 1;
+  if (engine) patternMixed[name] = (patternMixed[name] || 0) + 1;
+  return src;
+};
 
 // The 2.0 Validator's paths, from a bundle of one of its entries. `rich`: the
 // bundle registers the richErrors feature, so the errors carry the rich
@@ -354,6 +394,10 @@ const PATHS = {
   'plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => { const v = new Validator(s, { ...o, richErrors: false, engine: 'interpreter' }); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) }; } },
   'module': { fields: MODULE, abort: true, ref: { useDefaults: false }, build: (s, o) => { const src = aot.toStandaloneModule(new Validator(s, o), { format: 'cjs', order: true, onWarning() {} }); return src ? loadCjs(src) : null; } },
   'module, one pass': { fields: MODULE, abort: true, ref: { useDefaults: false }, ordered: false, build: (s, o) => { const src = aot.toStandaloneModule(new Validator(s, o), { format: 'cjs', onePass: true, onWarning() {} }); return src ? loadCjs(src) : null; } },
+  'module, pattern tables': { fields: MODULE, abort: true, ref: { useDefaults: false }, build: (s, o, name) => { const src = tabled(name, aot.toStandaloneModule(new Validator(s, o), { format: 'cjs', order: true, patternTables: 'always', onWarning() {} }), s); return src ? loadCjs(src) : null; } },
+  // The engine inside a module, as every module had it before tables: still
+  // what a refused pattern, a large page and patternTables: 'never' write.
+  'module, pattern engine': { fields: MODULE, abort: true, ref: { useDefaults: false }, build: (s, o, name) => { const src = tabled(name, aot.toStandaloneModule(new Validator(s, o), { format: 'cjs', order: true, patternTables: 'never', onWarning() {} }), s); return src ? loadCjs(src) : null; } },
   'module, plain errors': { fields: PLAIN, ref: { richErrors: false }, fills: true, build: (s, o) => {
     // The module that stands for `new Validator(schema)`: it takes no options.
     if (o !== undefined || !build.compiledEligible(s)) return null;
@@ -383,6 +427,8 @@ const PATHS = {
   } },
   'ir module': { fields: RICH, ref: { useDefaults: true }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { useDefaults: true, ...o, verdict: true })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
   'ir module, plain errors': { fields: PLAIN, ref: { richErrors: false, useDefaults: true }, fills: true, build: (s, o) => { try { return irModule(ir.specialize(s, { useDefaults: true, ...o, verdict: true, richErrors: false })); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir module, pattern tables': { fields: PLAIN, ref: { richErrors: false, useDefaults: true }, fills: true, build: (s, o, name) => { try { return irModule(tabled(name, ir.specialize(s, { useDefaults: true, ...o, verdict: true, richErrors: false, patternTables: 'always' }), s)); } catch (e) { if (irRefused(e)) return null; throw e; } } },
+  'ir module, pattern engine': { fields: PLAIN, ref: { richErrors: false, useDefaults: true }, fills: true, build: (s, o, name) => { try { return irModule(tabled(name, ir.specialize(s, { useDefaults: true, ...o, verdict: true, richErrors: false, patternTables: 'never' }), s)); } catch (e) { if (irRefused(e)) return null; throw e; } } },
   // The module a page's build writes (the plugin, `ata build`): no verdict
   // procedure, so isValid runs the error-gathering one with no list, and the
   // smaller format checks.
@@ -661,6 +707,7 @@ function summary({ stats, report }) {
   if (globalThis.__ata2) lines.push('  left out: ' + JSON.stringify(globalThis.__ata2));
   if (stats.refused) for (const [label, m] of stats.refused) lines.push(`  refused at build: ${label}: ${m}`);
   for (const [name, s] of Object.entries(stats.paths)) lines.push(`  ${name.padEnd(26)} ${String(s.taken).padStart(5)} schemas (${s.declined} declined) ${String(s.docs).padStart(7)} documents  ${s.diffs} differ${s.threw ? `, ${s.threw} threw` : ''}${s.abort ? `, ${s.abort} as ATA9000` : ''}${s.flipped ? `, ${s.flipped} refused by a format alone and accepted now` : ''}${s.known ? `, ${s.known} known` : ''}${s.unordered ? `, ${s.unordered} in another order where none is promised` : ''}`);
+  for (const [name, n] of Object.entries(patternLinear)) lines.push(`  ${name}: ${n} modules for a schema with a linear-engine pattern, ${patternTabled[name] || 0} carried a pattern table, ${patternEngine[name] || 0} the engine${patternMixed[name] ? `, ${patternMixed[name]} a table and the engine together` : ''}`);
   for (const [name, m] of Object.entries(nodesRefused)) { lines.push(`  ${name} declined:`); for (const [why, n] of Object.entries(m).sort((a, b) => b[1] - a[1])) lines.push(`    ${String(n).padStart(5)}  ${why}`); }
   for (const r of report) lines.push('  ' + r);
   // What differs, by path, kind and the kind of document, with the first of each.
@@ -715,7 +762,7 @@ function record({ stats, report }, opts) {
 // `loadIr` and `cleanup` are for a test that builds PATHS on schemas of its
 // own: the first loads what the ir paths need, the second removes the
 // temporary directory the module paths write to, as run() does.
-module.exports = { run, summary, PATHS, loadIr, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
+module.exports = { run, summary, PATHS, patternTabled, patternMixed, patternLinear, patternEngine, nodesRefused, loadIr, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
 
 if (require.main === module) {
   const argv = process.argv.slice(2);

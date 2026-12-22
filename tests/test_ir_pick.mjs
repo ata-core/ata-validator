@@ -70,5 +70,21 @@ assert.strictEqual(mixed.sources[forms.length].kind, 'module')
 assert.strictEqual(mixed.sources[forms.length + 1], null)
 assert.ok(mixed.sources.slice(0, forms.length).every((s) => s.kind === 'closures'))
 
+// Forms with a pattern that takes the linear engine: a written module holds
+// the pattern's table (lib/ir/pattern-table.mjs), smaller than the engine, while
+// the table and closure backends keep the engine or refuse. Whatever is chosen
+// is not the larger bundle.
+const EMAIL = "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+const withEmail = forms.slice(0, 7).map((f) => ({ ...f, properties: { ...f.properties, contact: { type: 'string', pattern: EMAIL } } }))
+for (const n of [1, 3, 7]) {
+  for (const opts of [plain, {}]) {
+    const set = withEmail.slice(0, n)
+    const pick = pickModules(set, opts, gz, { verdict: true })
+    const base = pickModules(set, opts, () => 0, { verdict: true })
+    const chosen = bundle(pick.sources); const written = bundle(base.sources)
+    assert.ok(chosen <= written, `${n} forms with a linear-engine pattern${opts.richErrors === false ? '' : ', rich errors'} as ${pick.backend}: ${chosen} bytes, written modules ${written}`)
+  }
+}
+
 fs.rmSync(dir, { recursive: true, force: true })
 console.log(`ok: pickModules keeps one form a written module, puts several behind one runtime (${moved} of 5 sets), and its choice was never the larger bundle`)

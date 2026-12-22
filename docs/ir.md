@@ -57,6 +57,65 @@ valid document's check took 0.56 of the time at the geometric mean, faster
 on 20 and slower on none (codeclimate 976 to 328 ns). It is not used with
 `schemas`, whose documents the pass would not follow.
 
+### Automatic browser builds
+
+Install esbuild as a development dependency alongside ata. The generated
+ES module has no imports. It targets modern browsers with ES2022 support.
+
+```sh
+npm install -D esbuild
+ata build login.json --target browser --only isValid -o login.mjs
+ata build order.json --target browser --only validate -o order.mjs
+```
+
+Each command takes one schema. Omit `--only` to export both methods.
+`isValid(data)` returns a boolean. `validate(data)` returns `valid` and
+`errors`, with `data` on success. Errors contain `instancePath` and
+`message`. For full error objects use the regular build.
+
+The command bundles and minifies the speed and size variants and, where
+the schema permits it, the nodes module. It prints the gzip byte count of
+each candidate and writes the smallest one. Ties keep the first variant.
+The comparison includes imported helpers and uses gzip level 9. It does
+not measure execution time or sharing with other pages. For a hot loop
+measure the regular `specialize` output too. An unsupported schema or an
+unresolved reference stops the build before it writes the file.
+
+### Choosing a smaller browser module
+
+Use `prefer: 'size'` when generating a module for a form. Bundle the
+result with the version of `ata-validator/kernels` that wrote it.
+
+```js
+import { specialize } from 'ata-validator/ir'
+
+const source = specialize(schema, {
+  prefer: 'size',
+  only: 'validate',
+  richErrors: false,
+  fields: ['instancePath', 'message']
+})
+```
+
+Use `only: 'isValid'` instead if the page only needs a boolean. If the
+compiler needs `schemaPath` to order errors, include it in `fields` or
+omit `fields` to keep the full error. The compiler refuses a projection
+that would change the order or the choice of errors.
+
+Verdict-only size builds use ES2022 `Object.hasOwn`. The size preference enables `smallFormats` unless explicitly disabled.
+Short string bounds can use an anchored Unicode expression that counts
+code points, including line breaks. A verdict-only module checks property
+ownership directly. These choices can cost time on repeated calls. Omit
+`prefer` to keep the usual code generation strategy.
+
+For patterns that use the linear engine, `patternTables: 'auto'` tries
+to compile the patterns into tables at build time. It estimates the
+minified cost of the module and its helpers. If a pattern cannot be
+represented, the writer keeps the engine. `'always'` requests tables
+where possible and `'never'` disables them. The equivalent CLI flag is
+`ata build --pattern-tables auto`. Measure the whole page when several
+modules share helpers. The estimate applies to one module at a time.
+
 ### A page that calls one method
 
 A page that only asks whether a document is valid, or only lists its
@@ -68,9 +127,9 @@ errors, can pass `only` and get a module of that one export:
   object's names).
   Where that is what brings it under the bytecode size V8 inlines at a call
   (460 bytes on Node 24 and 25), it is written to fit: the required names are tested by one
-  call over a list, and `Object.prototype` and the tests of a closed object's
+  call over a list, and the tests of a closed object's
   names are module constants. Bundled without minifying, a seven-property
-  object with a nested one is 301 bytes of bytecode and 349 with both closed,
+  object with a nested one is 244 bytes of bytecode and 296 with both closed,
   where it was 520 and 755 (`tests/test_ir_verdict_inline.mjs` holds the
   module as written, 313 and 365, under the limit). `verdict: true` keeps both exports
   and none of these forms, and `only: 'validate'` is written without them.
@@ -446,20 +505,7 @@ catch.
 
 ## Known limitations
 
-- A required name can pass on a value the document only inherits, when code of
-  the caller's runs while the document is read and puts that name on
-  `Object.prototype`: a getter on the document, on a nested object or on an
-  array item, or a `Proxy` trap. The modules this compiler writes (the module,
-  the page module, the one export and the closures) ask `Object.prototype`
-  about the required names once, before those reads, so the answer can be out
-  of date by the time a later name is read. Data from `JSON.parse`,
-  `structuredClone` or a plain object literal has no getters and no traps, so
-  it cannot run that code and cannot meet this. The `Validator` and the modules
-  of `ata build` ask about each name after it is read, so they refuse a
-  document when that code puts plain data on `Object.prototype`.
-  tests/test_required_after_caller_code.js lists every case the IR still gets
-  wrong, by name, and fails if one is added.
-- The `Validator` and the modules of `ata build` also accept a document that
+- The `Validator` and the modules of `ata build` accept a document that
   lacks a required name in these cases, all of them caller code: an accessor
   on `Object.prototype` that takes itself off, or gives the document its own
   copy, as it is read; a getter read earlier that puts such an accessor there,

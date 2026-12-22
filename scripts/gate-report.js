@@ -274,7 +274,7 @@ function render(r) {
   p('');
 
   p('## Official test suite', '');
-  p(`\`node tests/run_suite.js <dialect>\`, suite at ${code(short(cs.commit))}. Every case at the top level of \`validation/tests\` that applies to the dialect runs, the cases tagged format-assertion aside; a schema that does not compile counts as failed. \`format\` is an annotation, as the suite expects, and each case's external documents (\`externalSchemas\`) are registered for that case alone. The cases tagged format-assertion run after them with \`assertFormat: true\` and have columns of their own; the listed known failures count both runs. The optional tests are not in these figures.`, '');
+  p(`\`node tests/run_suite.js <dialect>\`, suite at ${code(short(cs.commit))} with the complete date-time file from upstream 96b6c1f. Every case at the top level of \`validation/tests\` that applies to the dialect runs, the cases tagged format-assertion aside; a schema that does not compile counts as failed. \`format\` is an annotation, as the suite expects, and each case's external documents (\`externalSchemas\`) are registered for that case alone. The cases tagged format-assertion run after them with \`assertFormat: true\` and have columns of their own; the listed known failures count both runs. The optional tests are not in these figures.`, '');
   p('| dialect | passed | cases | format assertion passed | format assertion cases | listed known failures | regressions | exit status |', '|---|---|---|---|---|---|---|---|');
   for (const d of r.dialects) p(`| ${d.dialect} | ${d.passed} | ${d.total} | ${d.formatPassed} | ${d.formatTotal} | ${d.knownFailures} | ${d.regressions} | ${d.exit} |`);
   p('');

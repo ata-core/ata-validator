@@ -26,6 +26,10 @@ export interface IROptions {
 
 /** Options `specialize` takes beyond IROptions. */
 export interface SpecializeOptions extends IROptions {
+  /** Prefer smaller format and string length checks. Verdict-only modules also omit the plain-object shortcut. May cost throughput. */
+  prefer?: 'size' | 'speed';
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   /** A function of the schema returning the body of a default fill as source, or null; `defaultsSource` from `ata-validator/build` is one. */
   fillSource?: (schema: JSONSchema) => string | null;
   /** Name the smaller check of a format where there is one (`email`, `uri`, `uri-reference`): the same answers from a regular expression, fewer bytes in a bundle, slower by tens of nanoseconds a check. Off by default. */
@@ -134,6 +138,8 @@ export const CLOSURE_COST: number;
 
 /** Options of the nodes form. */
 export interface NodeOptions {
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   /** Fill each `default` (a primitive) before the checks, as the Validator with `useDefaults: true`. */
   useDefaults?: boolean;
   assertFormat?: boolean;

@@ -316,10 +316,6 @@ function casesFor (shape) {
 // with defineProperty over a prototype that carries the names, is held: every
 // path reads the prototype with Object.getPrototypeOf, which sees through it.
 const KNOWN = new Set(['proxy answering reads for names it does not own', 'proxy answering a read for one name it does not own', 'polluted Array.prototype index, array hole'])
-// The ir closures ask Object.prototype with a read (`OP[k] !== undefined`,
-// lib/ir/run.mjs, plainProto) and are not held to the accessor that answers
-// by receiver: counted apart, under the entry's name.
-const knownFor = (e, k) => e === 'gate: ir closures' && k.includes('(getter by receiver)')
 // A default written where the prototype holds an accessor of that name with
 // no setter: the engines assign, which throws or is refused, where the rule
 // would write an own property. Counted apart; never a wrong accept.
@@ -509,7 +505,7 @@ async function main () {
   for (const T of [OP, AP]) for (const k of ['zz', 'p0', 'p1', 'opt', 'length', 'a', 'b', 'c', 'k0', 'k1', 'n', '1']) if (T !== AP || k !== 'length') { if (hasOwn(T, k) && !(T === AP && k === 'length')) { console.error(`FAIL object kinds: ${k} left on a prototype`); process.exit(1) } }
   const wrongAccepts = []; const others = []
   const known = []
-  for (const [e, t] of table) for (const [k, c] of t) { if (KNOWN.has(k) || knownFor(e, k)) { known.push([e, k, c]); continue } if (c.wa) wrongAccepts.push([e, k, c.wa]); if (c.wr || c.wf || c.threw) others.push([e, k, c]) }
+  for (const [e, t] of table) for (const [k, c] of t) { if (KNOWN.has(k)) { known.push([e, k, c]); continue } if (c.wa) wrongAccepts.push([e, k, c.wa]); if (c.wr || c.wf || c.threw) others.push([e, k, c]) }
   if (REPORT) {
     console.log(`entries ${Object.keys(E).length}, built ${built}, checks ${checks}`)
     const json = {}
@@ -523,11 +519,11 @@ async function main () {
   if (none.length) { console.error(`FAIL object kinds: no schema built on ${none.join(', ')}`); process.exit(1) }
   const bad = wrongAccepts.length + others.length
   if (bad) {
-    for (const [k, v] of [...first].filter(([k]) => !KNOWN.has(k.split(' | ')[1]) && !knownFor(k.split(' | ')[0], k.split(' | ')[1])).slice(0, 30)) console.error(`  ${k} | ${v}`)
+    for (const [k, v] of [...first].filter(([k]) => !KNOWN.has(k.split(' | ')[1])).slice(0, 30)) console.error(`  ${k} | ${v}`)
     console.error(`FAIL object kinds: ${wrongAccepts.reduce((a, x) => a + x[2], 0)} wrong accepts on ${wrongAccepts.length} entry and kind pairs, ${others.length} pairs with wrong rejects, fills or throws, in ${checks} answers`)
     process.exit(1)
   }
-  const kc = {}; for (const [e, k, c] of known) { const n = knownFor(e, k) ? `${k}, ${e}` : k; kc[n] = (kc[n] || 0) + c.wa + c.wr + c.wf + c.threw }
+  const kc = {}; for (const [, k, c] of known) { kc[k] = (kc[k] || 0) + c.wa + c.wr + c.wf + c.threw }
   for (const [k, c] of knownCount) kc[k] = c
   for (const [k, c] of Object.entries(kc)) console.log(`  not held, awaiting a ruling: ${k}: ${c} answers differ`)
   console.log(`ok object kinds: ${checks} answers across ${Object.keys(E).length} entries (${built} built paths) follow the rule${NO_EVAL ? ' (eval blocked)' : ''}${FROZEN ? ' (Object.prototype frozen)' : ''}`)

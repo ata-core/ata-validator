@@ -95,12 +95,22 @@ function timed (what, fn, expect) {
       timed(`compileClosures ${what} validate`, () => c.validate(doc).valid, valid);
       // The written module: emit.mjs's pattern constant, `re` and `known`.
       for (const verdict of [true, false]) {
-        const src = ir.specialize(schema, { richErrors, verdict });
+        // With patternTables: 'never', the engine; by default, the
+        // pattern's table (lib/ir/pattern-table.mjs) and no engine, since
+        // one table is smaller than the engine.
+        const src = ir.specialize(schema, { richErrors, verdict, patternTables: 'never' });
         assert.ok(src.includes('compileSafe('), `specialize ${what}: no linear engine in\n${src}`);
         assert.ok(!src.includes(`new RegExp(${JSON.stringify(NESTED)}`), `specialize ${what}: the pattern is a RegExp`);
+        const tables = ir.specialize(schema, { richErrors, verdict });
+        assert.ok(/patternTable\w*\(/.test(tables) && !tables.includes('compileSafe('), `specialize ${what}: no pattern table in\n${tables}`);
+        assert.ok(!tables.includes(`new RegExp(${JSON.stringify(NESTED)}`), `specialize ${what}: the pattern is a RegExp`);
         const m = await load(src);
         timed(`module ${what} isValid`, () => m.isValid(doc), valid);
         timed(`module ${what} validate`, () => m.validate(doc).valid, valid);
+        // The table module's answers; a table is linear by construction.
+        const mt = await load(tables);
+        assert.strictEqual(mt.isValid(doc), valid, `module with a table ${what} isValid`);
+        assert.strictEqual(mt.validate(doc).valid, valid, `module with a table ${what} validate`);
       }
       // A table module: the leaf's t[3] and the pattern lists' slots, filled
       // by the writer.
@@ -191,7 +201,9 @@ function timed (what, fn, expect) {
     const forms = [];
     for (const s of [L, Q, R]) {
       const c = ir.compileClosures(s);
-      const src = ir.specialize(s, { verdict: true });
+      // The engine's choice, with tables off (they are held by
+      // tests/test_pattern_table_modules.mjs).
+      const src = ir.specialize(s, { verdict: true, patternTables: 'never' });
       // A pattern written inline as character checks (compilePatternInline)
       // is linear and names no engine.
       assert.strictEqual(src.includes('compileSafe('), wantSafe, `specialize on ${JSON.stringify(p)} chose ${wantSafe ? 'the RegExp' : 'the linear engine'}`);

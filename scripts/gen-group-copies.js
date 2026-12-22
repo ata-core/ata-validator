@@ -319,7 +319,12 @@ function render () {
   const dup = HEAD('unique-items.js') + "const { _deq } = require('./deq');\n\n" + take('unique-items.js', ['_uqh', '_uqrank', '_uqcmp', '_uqruns', '_uqn', '_uqnp', '_uq']) + '\n\nvar _uqpI = 0;\n' +
     take('unique-items.js', ['_uqp', 'allDistinct', 'duplicatePair']) + '\n\nmodule.exports = { ' + UQ_REST.join(', ') + ' };\n';
   const copies = formatsCopies().out;
-  return { 'deq.js': deq, 'unique-dup.js': dup, 'formats-full.js': formatsFull(), ...copies, ...twins(copies) };
+  // The small engine and native ES modules must not import all formats
+  // to enforce the v1 leap second calendar.
+  const leap = take('published-leap.js', ['publishedLeap']);
+  return {
+    'published-leap.mjs': HEAD('published-leap.js') + 'export ' + leap + '\n',
+    'deq.js': deq, 'unique-dup.js': dup, 'formats-full.js': formatsFull(), ...copies, ...twins(copies) };
 }
 
 if (require.main === module) for (const [f, s] of Object.entries(render())) { fs.mkdirSync(path.dirname(path.join(LIB, f)), { recursive: true }); fs.writeFileSync(path.join(LIB, f), s); }

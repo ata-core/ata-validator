@@ -119,11 +119,18 @@ console.log('\nata aot build tests\n');
       let builds = 0;
       const w = await watch({ globs: [path.join(dir, '*.schema.json')], cacheFile: path.join(dir, '.ata-cache.json') }, () => { builds++; });
       try {
-        await new Promise((r) => setTimeout(r, 300));
+        // As in the CLI test, put the edit in a separate filesystem tick.
+        // Wait for delivery before observing whether cache writes loop.
+        await new Promise((r) => setTimeout(r, 1200));
         const before = builds;
-        const altered = JSON.parse(fs.readFileSync(path.join(dir, 'w.schema.json'), 'utf8'));
+        const input = path.join(dir, 'w.schema.json');
+        const altered = JSON.parse(fs.readFileSync(input, 'utf8'));
         altered.properties.id.minimum = 5;
-        fs.writeFileSync(path.join(dir, 'w.schema.json'), JSON.stringify(altered));
+        fs.writeFileSync(input, JSON.stringify(altered));
+        const later = new Date(Date.now() + 2000);
+        fs.utimesSync(input, later, later);
+        const deadline = Date.now() + 15000;
+        while (builds === before && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
         await new Promise((r) => setTimeout(r, 1500));
         const after = builds - before;
         assert(after >= 1 && after <= 2, `builds after one edit: ${after}`);

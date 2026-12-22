@@ -97,6 +97,8 @@ Build options:
   --cache-file <path>     Cache file for incremental builds (default: cache disabled)
   --max-size <bytes>      Fail build if any compiled module exceeds this gzipped size
   --strict                Treat any AOT-incompatible schema as a build error (default: skip + warn)
+  --target browser        Bundle one schema as ESM. Choose by gzip bytes (needs esbuild).
+  --only <method>         With --target browser: isValid or validate (default both).
   --target bun            Write every module for Bun's ahead-of-time compiler, and beside
                           each a .bun.ts with the schema as a TypeScript type and a typed
                           parse(text); the plain module answers every check
@@ -106,6 +108,10 @@ Build options:
                           and required names nothing can satisfy
   --pattern-fallback <m>  platform (default) | reject. reject fails an input whose
                           schema has a pattern outside the linear-time engine
+  --pattern-tables <m>    auto (default) | always | never. A pattern the linear-time
+                          engine runs is written as its automaton, a table and a
+                          small runner, in place of the engine; auto where that
+                          makes the module smaller, never keeps the engine
   --watch                 Re-emit on schema change (Ctrl-C to exit)
   --no-types              Skip .d.mts/.d.cts emission alongside compiled modules
   --source                Embed schema source map (default in development)
@@ -157,6 +163,8 @@ function parseArgs(argv) {
     if (a === '--strict') { out.opts.strict = true; continue; }
     if (a === '--strict-schema') { out.opts.strictSchema = true; continue; }
     if (a === '--pattern-fallback') { out.opts.patternFallback = argv[++i]; continue; }
+    if (a === '--pattern-tables') { out.opts.patternTables = argv[++i] ?? ''; continue; }
+    if (a === '--only') { out.opts.only = argv[++i] ?? ''; continue; }
     if (a === '--target') { out.opts.target = argv[++i]; continue; }
     if (a === '--generate') { out.opts.generate = Number(argv[++i]); continue; }
     if (a === '--samples') { (out.opts.samples = out.opts.samples || []).push(argv[++i]); continue; }
@@ -390,17 +398,46 @@ function cmdBuildNodes(args) {
   }
   for (const o of ['format', 'outDir', 'abortEarly', 'onePass', 'order', 'errors', 'target', 'check', 'cacheFile', 'watch', 'dual']) {
     if (args.opts[o] !== undefined && args.opts[o] !== false && !(o === 'format' && args.opts[o] === 'esm')) {
-      process.stderr.write(`error: --mode nodes writes one ES module and takes -o, --use-defaults and --fast only (got --${o.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())})\n`);
+      process.stderr.write(`error: --mode nodes writes one ES module and takes -o, --use-defaults, --fast and --pattern-tables only (got --${o.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())})\n`);
       process.exit(1);
     }
   }
-  require('../lib/nodes-build').buildNodes({ globs: args._, output: args.opts.output, useDefaults: args.opts.useDefaults === true, fast: args.opts.fast === true }).then((r) => {
+  const pt = args.opts.patternTables;
+  if (pt !== undefined && pt !== 'auto' && pt !== 'always' && pt !== 'never') {
+    process.stderr.write(`error: --pattern-tables must be auto, always or never (got ${JSON.stringify(pt)})\n`);
+    process.exit(1);
+  }
+  require('../lib/nodes-build').buildNodes({ globs: args._, output: args.opts.output, useDefaults: args.opts.useDefaults === true, fast: args.opts.fast === true, patternTables: pt }).then((r) => {
     process.stdout.write(`ata: ${r.schemas} schema${r.schemas === 1 ? '' : 's'} -> ${r.output} (${r.bytes.toLocaleString()} bytes, ${r.gzip.toLocaleString()} gzipped; ${r.nodes.length} in the nodes form)\n`);
     for (const x of r.refused) process.stderr.write(`ata: ${x.input}: on the Validator, not the nodes form: ${term(x.reason)}\n`);
   }, (e) => { process.stderr.write(`error: ${e.message}\n`); process.exit(1); });
 }
 
+async function cmdBrowser(args) {
+  const opts = args.opts;
+  for (const k of Object.keys(opts)) {
+    if (!['target', 'output', 'only', 'patternTables', 'patternFallback'].includes(k)) throw Error('unsupported browser option: ' + k);
+  }
+  if (args._.length !== 1) throw Error('--target browser needs one schema file');
+  const input = path.resolve(args._[0]);
+  const output = path.resolve(opts.output || inferOutput(input, 'esm'));
+  if (fs.existsSync(output)) {
+    const a = fs.statSync(input), b = fs.statSync(output);
+    if (a.dev === b.dev && a.ino === b.ino) throw Error('output must differ from input');
+  }
+  const { parseSchemaFile } = require('../lib/aot-build');
+  const { browserBuild } = await import('../lib/browser-build.mjs');
+  const r = await browserBuild(parseSchemaFile(input), opts);
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  fs.writeFileSync(output, r.code);
+  process.stdout.write(`ata: ${term(output)} (${r.name}, ${r.gzip} bytes gzip, ${r.sizes.join(' ')})\n`);
+}
+
 function cmdBuild(args) {
+  if (args.opts.target === 'browser') {
+    cmdBrowser(args).catch((e) => { process.stderr.write('error: ' + term(e.message) + '\n'); process.exitCode = 1; });
+    return;
+  }
   if (args.opts.mode === 'nodes') { cmdBuildNodes(args); return; }
   if (args.opts.target !== undefined && args.opts.target !== 'bun') {
     process.stderr.write(`error: --target must be bun (got ${JSON.stringify(args.opts.target)})\n`);
@@ -409,6 +446,11 @@ function cmdBuild(args) {
   if (args._.length === 0) {
     process.stderr.write('error: missing <glob>\n\n');
     usage();
+    process.exit(1);
+  }
+  const pt = args.opts.patternTables;
+  if (pt !== undefined && pt !== 'auto' && pt !== 'always' && pt !== 'never') {
+    process.stderr.write(`error: --pattern-tables must be auto, always or never (got ${JSON.stringify(pt)})\n`);
     process.exit(1);
   }
   const buildLib = require('../lib/aot-build');
@@ -435,6 +477,7 @@ function cmdBuild(args) {
     types: args.opts.types,
     cacheFile: args.opts.cacheFile,
     patternFallback: args.opts.patternFallback,
+    patternTables: args.opts.patternTables,
     // Forward the explicit user choice (true / false / undefined). The
     // aot-build module applies the NODE_ENV-aware default when undefined.
     source: args.opts.source,
@@ -646,6 +689,9 @@ function main() {
   let args;
   try {
     args = parseArgs(rest);
+    if (args.opts.only !== undefined && (cmd !== 'build' || args.opts.target !== 'browser')) {
+      throw Error('--only needs build --target browser');
+    }
   } catch (e) {
     process.stderr.write(`error: ${e.message}\n`);
     process.exit(1);

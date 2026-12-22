@@ -1,6 +1,6 @@
 'use strict';
 
-// scripts/pack-release.js deletes comments and nothing else, stops where
+// scripts/pack-release.js removes comments and redundant whitespace, stops where
 // anything else would change, and writes the same bytes each time. What the
 // package answers is tests/test_packed_package.js.
 
@@ -49,6 +49,10 @@ const FILES = {
   'package.json': JSON.stringify({ name: 'p', version: '1.0.0', main: 'index.js', files: ['index.js', 'index.d.ts', 'lib/'] }),
   'index.js': '// a\nmodule.exports = require("./lib/a"); // b\n',
   'index.d.ts': '// declarations keep their comments\nexport {}\n',
+  'lib/operators.js': 'function sum(a, b) { return a + +b; }\nconst re = /a b/;\n',
+  'lib/indent.js': 'function f() {\r\n  if (false) {\n  }\n  /*! keep\n    legal */\n  return `a\n    b`\n}\n',
+  'lib/directive.js': '// @ts-expect-error\n\n  f();\n',
+  'lib/gaps.js': 'function f() {\r\n \r\n  return   \n\n  1\n}\n\nconst x = f()\n',
   'lib/a.js': '/* a */\nexports.a = 1;\n',
 };
 const tree = (name, files) => {
@@ -62,8 +66,15 @@ const small = tree('small', FILES);
   const r = packRelease(out, { root: small });
   const dir = unpack(r.file, path.join(tmp, 'small-unpacked'));
   assert.deepStrictEqual(filesOf(dir), Object.keys(FILES).sort());
-  assert.strictEqual(fs.readFileSync(path.join(dir, 'index.js'), 'utf8'), 'module.exports = require("./lib/a");\n');
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'index.js'), 'utf8'), 'module.exports=require("./lib/a");\n');
   assert.strictEqual(fs.readFileSync(path.join(dir, 'index.d.ts'), 'utf8'), FILES['index.d.ts']);
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'lib/operators.js'), 'utf8'),
+    'function sum(a,b){return a+ +b;}\nconst re= /a b/;\n');
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'lib/indent.js'), 'utf8'),
+    'function f(){\r\nif(false){\n }\n  /*! keep\n    legal */\n  return `a\n    b`\n}\n')
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'lib/gaps.js'), 'utf8'),
+    'function f(){\r\nreturn\n1\n}\nconst x=f()\n');
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'lib/directive.js'), 'utf8'), FILES['lib/directive.js']);
   for (const [f, text] of Object.entries(FILES)) assert.strictEqual(fs.readFileSync(path.join(small, f), 'utf8'), text, `${f} in the tree is as it was`);
   assert.deepStrictEqual(filesOf(small), Object.keys(FILES).sort(), 'and nothing was left beside it');
 }
@@ -93,13 +104,29 @@ for (const [what, opts, message] of [
 // ---- the package: two runs, byte for byte, and a second opinion
 const one = packRelease(path.join(tmp, 'one')), two = packRelease(path.join(tmp, 'two'));
 assert.ok(fs.readFileSync(one.file).equals(fs.readFileSync(two.file)), 'two runs write the same bytes');
+// The order emitter reads functions from the packed source by column.
+// A nested closing brace at column zero can truncate a generated module.
+const dir = unpack(one.file, path.join(tmp, 'one-unpacked'));
+{
+  const { Validator } = require(path.join(dir, 'index.js'));
+  const { toStandaloneModule } = require(path.join(dir, 'aot.js'));
+  const validator = new Validator({
+    $defs: { item: { type: 'object', properties: { z: { type: 'number' }, a: { type: 'string' } } } },
+    properties: { child: { $ref: '#/$defs/item' } },
+  });
+  const file = path.join(tmp, 'ordered.cjs');
+  fs.writeFileSync(file, toStandaloneModule(validator, { format: 'cjs', order: true }));
+  const data = { child: { a: false, z: null } };
+  const paths = (v) => v.validate(data).errors.map((e) => e.instancePath);
+  assert.deepStrictEqual(paths(validator), ['/child/z', '/child/a']);
+  assert.deepStrictEqual(paths(require(file)), paths(validator));
+}
 // esbuild, which shares no parser with the script, prints the same minified
 // text for each file with and without its comments.
 let esbuild = null;
 try { esbuild = require('esbuild'); } catch { console.log('skip: esbuild is not installed; its comparison was not run'); }
 let compared = 0;
 if (esbuild) {
-  const dir = unpack(one.file, path.join(tmp, 'one-unpacked'));
   const min = (d, f) => esbuild.transformSync(fs.readFileSync(path.join(d, f), 'utf8'), { minify: true, loader: 'js' }).code;
   for (const f of filesOf(dir)) if (CODE.test(f)) { compared++; assert.strictEqual(min(dir, f), min(root, f), `${f}: esbuild prints another program`); }
   assert.ok(compared > 0);
