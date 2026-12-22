@@ -139,7 +139,9 @@ const root = path.resolve(__dirname, '..');
     // replaced the web engine as the entry. 5818 (5817 measured) with lax
     // named in the refusal of a reference that resolves to nothing.
     // 5881 (5880 measured): +63 for refusing bytes that are not UTF-8.
-    assert.ok(size2 < 5881, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 5881`);
+    // 6008 (6007 measured): the exact multipleOf rule in place of a quotient with a tolerance, which
+    // passed 8.75000000000001 for 0.25: a wrong accept, not a speed trade.
+    assert.ok(size2 < 6008, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 6008`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, the table core alone`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
@@ -169,7 +171,9 @@ const root = path.resolve(__dirname, '..');
       // 45223 (45222 measured): an error's params are a copy per schema node,
       // not the schema's own value (the error params fix).
       // 45282 (45279 measured): +59 for refusing bytes that are not UTF-8.
-      assert.ok(gz(a) < 45282, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45282`);
+      // 45532 (45531 measured): the exact multipleOf rule and the format
+      // grammars of uri-template, idn-email and iri.
+      assert.ok(gz(a) < 45532, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45532`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
@@ -361,7 +365,9 @@ const root = path.resolve(__dirname, '..');
     // 68617 (68616 measured, 68564 before): +52 for Validator.fromStandalone
     // handing out the stub under abortEarly and refusing richErrors: false
     // and verbose, which it ignored.
-    assert.ok(size < 68617, `the Workers bundle is ${size} bytes gzipped, over 68617`);
+    // 68993 (68992 measured): the exact multipleOf rule and the format
+    // grammars of uri-template, idn-email and iri, wrong accepts all.
+    assert.ok(size < 68993, `the Workers bundle is ${size} bytes gzipped, over 68993`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

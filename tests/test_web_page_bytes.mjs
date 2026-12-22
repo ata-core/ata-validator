@@ -37,4 +37,6 @@ import { uri } from './lib/features/uri.mjs'
 Validator.use(pattern, deepEqual, more, unevaluated, dynamic, draft7, uniqueItems, patterns, lax, branches, order, formats, uri)
 globalThis.V = Validator`
 // +63, +60 and +65 for refusing bytes that are not UTF-8.
-check('the 2.0 browser entry', "import { Validator } from './index.v2.browser.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 5880, 'login form': 7125, 'any schema': 20119 })
+// +127, +130 and +165: the exact multipleOf rule in place of a quotient with a tolerance, which
+// passed 8.75000000000001 for 0.25: a wrong accept, not a speed trade.
+check('the 2.0 browser entry', "import { Validator } from './index.v2.browser.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 6007, 'login form': 7255, 'any schema': 20236 })

@@ -389,7 +389,9 @@ const esbuild = require('esbuild')
 // the schema's own value (the error params fix), and format url asks the URL
 // constructor again after a false from URL.canParse.
 // 65407 (65407 measured): +65 for refusing bytes that are not UTF-8.
-const BUDGET = 65407
+// 65782 (65782 measured): the exact multipleOf rule and the format grammars of
+// uri-template, idn-email and iri, wrong accepts all.
+const BUDGET = 65782
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

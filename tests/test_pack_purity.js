@@ -619,7 +619,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // Compact whitespace between JavaScript tokens. With pattern tables and the
 // size-first module option the release pack measured 523931 bytes on Node 24.
 // The browser target, compact kernel text and token gaps measured 522059 bytes.
-assert.ok(size <= 524000, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 524999 bytes with the exact multipleOf rule in every engine, the format
+// grammars, the references by the empty name and the cheap checks first.
+assert.ok(size <= 525100, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
