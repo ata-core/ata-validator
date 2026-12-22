@@ -18,5 +18,5 @@
  *
  * @module
  */
-export * from "npm:ata-validator@1.66.2";
-export { default } from "npm:ata-validator@1.66.2";
+export * from "npm:ata-validator@1.66.3";
+export { default } from "npm:ata-validator@1.66.3";
