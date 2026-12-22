@@ -63,6 +63,9 @@ await same('a default beside the loop', { properties: { root: { $ref: '#/$defs/s
 // Recursive, but each default ends: filled whole at the first pass.
 await same('a default that closes itself', { properties: { a: { default: 1 }, child: { $ref: '#', default: { child: null } } } }, {}, { a: 1, child: { a: 1, child: null } })
 await same('a default with elements of the same schema', { properties: { root: { $ref: '#/$defs/s', default: { kids: [{}] } } }, $defs: { s: { properties: { n: { default: 1 }, kids: { items: { $ref: '#/$defs/s' } } } } } }, {}, { root: { n: 1, kids: [{ n: 1 }] } })
+// No default repeats, but the schema does: ir took a definition met on the way
+// round for one that leads to no default.
+await same('a default found late on a cycle', { $ref: '#/$defs/a', $defs: { a: { properties: { b: { $ref: '#/$defs/b' }, c: { properties: { d: { default: 1 } } } } }, b: { properties: { a: { $ref: '#/$defs/a' } } } } }, { b: { a: { c: {} } } }, { b: { a: { c: { d: 1 } } } })
 // Every definition's default leads to every other: one pass, no permutations.
 {
   const names = [...'abcdefghijkl'], $defs = {}

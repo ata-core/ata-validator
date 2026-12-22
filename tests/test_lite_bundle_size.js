@@ -391,7 +391,11 @@ const esbuild = require('esbuild')
 // 65407 (65407 measured): +65 for refusing bytes that are not UTF-8.
 // 65782 (65782 measured): the exact multipleOf rule and the format grammars of
 // uri-template, idn-email and iri, wrong accepts all.
-const BUDGET = 65782
+// 66050 (66050 measured): the defaults pass settles at the first call and
+// follows a `$ref` written as a URI or an anchor (lib/defaults.js). A document
+// checked again under a recursive default grew until memory ran out, and a
+// valid one behind such a reference was refused.
+const BUDGET = 66050
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

@@ -173,7 +173,9 @@ const root = path.resolve(__dirname, '..');
       // 45282 (45279 measured): +59 for refusing bytes that are not UTF-8.
       // 45532 (45531 measured): the exact multipleOf rule and the format
       // grammars of uri-template, idn-email and iri.
-      assert.ok(gz(a) < 45532, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45532`);
+      // 45750 (45749 measured): the defaults pass settles at the first call and
+      // follows a `$ref` written as a URI or an anchor (lib/defaults.js).
+      assert.ok(gz(a) < 45750, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45750`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
@@ -367,7 +369,9 @@ const root = path.resolve(__dirname, '..');
     // and verbose, which it ignored.
     // 68993 (68992 measured): the exact multipleOf rule and the format
     // grammars of uri-template, idn-email and iri, wrong accepts all.
-    assert.ok(size < 68993, `the Workers bundle is ${size} bytes gzipped, over 68993`);
+    // 69248 (69247 measured): the defaults pass settles at the first call and
+    // follows a `$ref` written as a URI or an anchor.
+    assert.ok(size < 69248, `the Workers bundle is ${size} bytes gzipped, over 69248`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

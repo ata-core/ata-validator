@@ -31,7 +31,7 @@ function safeKeyMatcher(src) {
 
 module.exports = {
   buildDefaultsApplier: (schema, keyPattern) => buildDefaultsApplier(schema, keyPattern || safeKeyMatcher),
-  setOwn, localRef, resourceRoots, refTarget, reachGraph, reachesDefault, safeKeyMatcher, MAX_DEPTH, EMBED,
+  isObj, entriesOf, setOwn, localRef, resourceRoots, refTarget, reachGraph, reachesDefault, safeKeyMatcher, MAX_DEPTH, EMBED,
 };
 `;
 
@@ -47,7 +47,7 @@ function safeKeyMatcher(src, safe, no) {
 
 module.exports = {
   buildDefaultsApplier: (schema, safe, no, match) => buildDefaultsApplier(schema, match || ((src) => safeKeyMatcher(src, safe, no))),
-  setOwn, localRef, resourceRoots, refTarget, reachGraph, reachesDefault, safeKeyMatcher, MAX_DEPTH, EMBED,
+  isObj, entriesOf, setOwn, localRef, resourceRoots, refTarget, reachGraph, reachesDefault, safeKeyMatcher, MAX_DEPTH, EMBED,
 };
 `;
 

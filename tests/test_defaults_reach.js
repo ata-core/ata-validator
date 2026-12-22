@@ -104,13 +104,14 @@ for (let i = 0; i < 300; i++) {
 }
 
 // A schema that refers back to the root, with an object default, as
-// Renovate's does: inside the value made from the default the root is not
-// applied again, so the pass ends (ajv throws a RangeError here).
+// Renovate's does: filled, it would need itself again without end, so it is
+// left out, and the defaults that end are filled at every level (ajv throws a
+// RangeError here).
 {
   const schema = { type: 'object', properties: { c: { type: 'string', default: 'X' }, o: { allOf: [{ $ref: '#' }], default: {} } } };
   for (const [path, fill] of Object.entries(fills(schema))) {
-    assert.deepStrictEqual(fill({}), { c: 'X', o: {} }, `back to the root, ${path}`);
-    assert.deepStrictEqual(fill({ o: {} }), { c: 'X', o: { c: 'X', o: {} } }, `back to the root, given data, ${path}`);
+    assert.deepStrictEqual(fill({}), { c: 'X' }, `back to the root, ${path}`);
+    assert.deepStrictEqual(fill({ o: {} }), { c: 'X', o: { c: 'X' } }, `back to the root, given data, ${path}`);
   }
 }
 
