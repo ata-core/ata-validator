@@ -263,9 +263,9 @@ function behindRef (s) {
     }
   }
 
-  // 21 in the suite at e2a68a1 over the six dialects (25 in the old layout,
+  // 22 in the suite at 5010d02 over the six dialects (25 in the old layout,
   // which also held draft-next and draft 3).
-  assert.ok(hosted >= 21, hosted + ' suite documents on test.json-schema.org')
+  assert.ok(hosted >= 22, hosted + ' suite documents on test.json-schema.org')
   assert.ok(metaGroups >= 11, metaGroups + ' suite groups reference a meta-schema')
   assert.ok(asked > 4000 && yes >= metaGroups, `${asked} schemas asked, ${yes} referencing a meta-schema`)
   console.log(`ok: ${YES.length} meta-schema URIs ask for the feature and ${NO.length} others do not; ${hosted} suite documents on test.json-schema.org (${hostedDocs} documents) taken without it on the core, browser and edge entries; ${metaGroups} suite groups that reference a meta-schema (${metaDocs} documents) refused without it and answered with it; ${asked} schemas, directly and behind a $ref, asked alike by the three entries, featuresFor() and the core's walk, ${yes} of them referencing a meta-schema, ${other} builds refused for another reason${withStore ? `; ${store} SchemaStore schemas among them` : '; SchemaStore not found, the suite only'}`)

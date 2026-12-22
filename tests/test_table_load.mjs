@@ -46,9 +46,9 @@ console.log(JSON.stringify({ docs, refused, wrong: wrong.slice(0, 10), n: wrong.
 assert.strictEqual(child.status, 0, child.stderr)
 const st = JSON.parse(child.stdout.trim().split('\n').pop())
 assert.strictEqual(st.n, 0, JSON.stringify(st.wrong))
-assert.strictEqual(st.refused, 4, 'the four schemas with a $vocabulary of their own')
-// The required cases of the six dialects at the suite's pin (e2a68a1), each schema's registered documents given.
-assert.strictEqual(st.docs, 6413, String(st.docs))
+assert.strictEqual(st.refused, 6, 'the six schemas with a $vocabulary of their own')
+// The required cases of the six dialects at the suite's pin (5010d02), each schema's registered documents given.
+assert.strictEqual(st.docs, 6830, String(st.docs))
 console.log(`ok: load answers ${st.docs} documents of the official suite as the Node root, ${st.refused} schemas refused by name`)
 
 // Each in a process of its own, where nothing is registered.

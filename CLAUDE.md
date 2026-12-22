@@ -49,10 +49,10 @@ quoting any figure; a stale pin once hid a real bug for five months.
 
 Every figure in the README, the docs and on the site is measured, not estimated. If a
 change moves one, remeasure and update all of them together. Current figures, all with
-zero regressions: Draft 2020-12 1319 of 1319, 2019-09 1292 of 1292, draft 7 972 of 972,
-draft-06 878 of 878, draft-04 672 of 672, the v1 dialect 1290
-of 1290, identical with code generation blocked. The buffer path
-agrees with `validate()` on all 3581 cases of the 2020-12, draft-07 and v1 suites; `lib/buffer-gate.js` routes the shapes
+zero regressions: Draft 2020-12 1402 of 1402, 2019-09 1372 of 1372, draft 7 1036 of 1036,
+draft-06 942 of 942, draft-04 723 of 723, the v1 dialect 1369
+of 1369, identical with code generation blocked. The buffer path
+agrees with `validate()` on all 3807 cases of the 2020-12, draft-07 and v1 suites; `lib/buffer-gate.js` routes the shapes
 the native walker gets wrong, and that count must stay at zero.
 
 Do not write a number you have not run. Do not round a measured figure into a claim.

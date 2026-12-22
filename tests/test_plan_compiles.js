@@ -47,7 +47,7 @@ for (const [name, schema] of schemas) {
   compiled++;
 }
 assert.strictEqual(failed.length, 0, `${failed.length} schemas fell back to the plain walk, first:\n${failed.slice(0, 5).join('\n')}`);
-// 1549 on the e2a68a1 suite pin; schemas whose remote references the
+// 1678 on the 5010d02 suite pin; schemas whose remote references the
 // interpreter cannot resolve here are skipped above.
 assert.ok(compiled > 1200, `too few schemas compiled: ${compiled}`);
 console.log(`ok: the closure-tree compiler covers ${compiled} suite schemas, none fall back to the plain walk (${skipped} hold a reference that resolves to nothing here, where failing it could be inverted)`);
