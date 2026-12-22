@@ -125,13 +125,14 @@ errors, can pass `only` and get a module of that one export:
   nothing but its value it is the export itself
   (`export{v10 as isValid}`), its temporaries declared once (with `var` where it walks a closed
   object's names).
-  Where that is what brings it under the bytecode size V8 inlines at a call
-  (460 bytes on Node 24 and 25), it is written to fit: the required names are tested by one
-  call over a list, and the tests of a closed object's
-  names are module constants. Bundled without minifying, a seven-property
-  object with a nested one is 244 bytes of bytecode and 296 with both closed,
-  where it was 520 and 755 (`tests/test_ir_verdict_inline.mjs` holds the
-  module as written, 313 and 365, under the limit). `verdict: true` keeps both exports
+  The object's prototype is read once, and `Object.prototype` is asked about
+  each name after that name's value is read. On an ordinary object that takes
+  the place of `hasOwnProperty`. For a seven-property object with a nested one
+  this verdict is 666 bytes of bytecode, over the 460 that V8 inlines at a
+  call on Node 24 and 25, and a check takes 5.9 ns on Node 24, where
+  `hasOwnProperty` for each name is shorter and takes 62.8
+  (`tests/test_ir_verdict_inline.mjs` holds the sizes). `prefer: 'size'`
+  writes the `hasOwnProperty` form. `verdict: true` keeps both exports
   and none of these forms, and `only: 'validate'` is written without them.
 - `only: 'validate'` writes `validate` alone. Where the module is one
   procedure with plain errors and paths known when it is written, that
@@ -505,7 +506,8 @@ catch.
 
 ## Known limitations
 
-- The `Validator` and the modules of `ata build` accept a document that
+- The `Validator`, the modules of `ata build` and the modules `specialize`
+  writes (without `prefer: 'size'`) accept a document that
   lacks a required name in these cases, all of them caller code: an accessor
   on `Object.prototype` that takes itself off, or gives the document its own
   copy, as it is read; a getter read earlier that puts such an accessor there,

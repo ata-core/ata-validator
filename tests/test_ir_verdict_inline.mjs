@@ -1,11 +1,14 @@
-// The verdict a module of one export writes (`only: 'isValid'`) for a small
-// object has to stay under the bytecode size V8 inlines at a call
-// (--max-inlined-bytecode-size, 460 on Node 24 and 25). A verdict over it is
-// called, not inlined, and a seven-property object with a nested one read 1.5x
-// the time of one under it. Measured with node --print-bytecode on Node
-// 24.19.0 and 25.2.1: 313 and 365 bytes for the first two objects below (301
-// and 349 bundled). Asserted on those majors only; another engine or version
-// may draw the line elsewhere.
+// The bytecode of the verdict a module of one export writes (`only: 'isValid'`)
+// for a small object. V8 inlines a function at a call up to
+// --max-inlined-bytecode-size, 460 on Node 24 and 25, and the two larger
+// objects below are over it: Object.prototype is asked for each name after the
+// name's value is read (tests/test_required_after_caller_code.js), where one
+// ask for all of them fits (313 and 365 bytes) and accepts a document whose
+// getter puts a required name on Object.prototype. hasOwnProperty per name fits
+// too and took 62.8 ns on the first object, against 5.9 for the form held here
+// and 3.8 for the one ask (Node 24.19.0). The login form stays under the limit.
+// The sizes are held so that they do not grow unseen. Asserted on those majors
+// only; another engine or version may draw the line elsewhere.
 import assert from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, mkdtempSync, realpathSync } from 'node:fs'
@@ -28,6 +31,7 @@ const SCHEMAS = {
   'the same, both closed': [P({ ...leaves, deeplyNested: P(inner, { additionalProperties: false }) }, { additionalProperties: false }), { number: 1, negNumber: -1, maxNumber: 2, string: 's', longString: 'l', boolean: true, deeplyNested: { foo: 'f', num: 1, bool: false } }],
   'a login form': [P({ email: { type: 'string', minLength: 1, format: 'email' }, password: { type: 'string', minLength: 8 } }), { email: 'a@b.co', password: 'correct horse' }],
 }
+const MOST = { 'seven properties and a nested object': 670, 'the same, both closed': 800 }
 const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ir-inline-')))
 for (const [name, [schema, doc]] of Object.entries(SCHEMAS)) {
   const src = specialize(schema, { richErrors: false, smallFormats: true, useDefaults: false, only: 'isValid', from: kernels })
@@ -39,7 +43,8 @@ for (const [name, [schema, doc]] of Object.entries(SCHEMAS)) {
   const out = execFileSync(process.execPath, ['--print-bytecode', `--print-bytecode-filter=${fn[1]}`, driver], { encoding: 'utf8', maxBuffer: 1 << 26 })
   const len = +(/Bytecode length: (\d+)/.exec(out) || [])[1]
   assert.ok(len > 0, `${name}: the verdict's bytecode was printed`)
-  assert.ok(len < limit, `${name}: the verdict is ${len} bytes of bytecode, over the ${limit} V8 inlines`)
+  const most = MOST[name] || limit
+  assert.ok(len <= most, `${name}: the verdict is ${len} bytes of bytecode, over ${most}`)
   console.log(`  ${name}: ${len} bytes`)
 }
-console.log(`ok: small object verdicts under the inlining limit (${limit}) on Node ${process.versions.node}`)
+console.log(`ok: small object verdicts at their sizes, a login form under the inlining limit (${limit}), on Node ${process.versions.node}`)
