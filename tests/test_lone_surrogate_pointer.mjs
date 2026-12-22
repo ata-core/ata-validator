@@ -37,7 +37,6 @@ const { orderOf, front } = await import(pathToFileURL(path.join(LIB, 'ir/front.m
 const { fromPlan } = await import(pathToFileURL(path.join(LIB, 'kernels/plan.mjs')).href)
 const { createVerdict } = require(path.join(LIB, 'core/verdict.js'))
 const full = require(path.join(LIB, 'engine-full.js'))
-const { createEngine } = require(path.join(LIB, 'core/engine.js'))
 const { indexSchemas, resolveRef } = require(path.join(LIB, 'engine-shared.js'))
 
 let passed = 0
@@ -127,7 +126,7 @@ await check('the generated code takes the dynamic scope it unrolls, where it too
   }
 })
 
-await check('the verdict core, the small engine and the one engine (lib/core/engine.js)', () => {
+await check('the verdict core and the small engine', () => {
   for (const [label, s, o, yes, no] of CASES) {
     const schemaMap = o.schemas ? new Map(o.schemas.map((x) => [x.$id, x])) : null
     const core = createVerdict(s, { schemaMap })
@@ -136,11 +135,6 @@ await check('the verdict core, the small engine and the one engine (lib/core/eng
     const small = full.createSmall(s, { schemaMap })
     assert.strictEqual(small.isValid(structuredClone(yes)), true, `${label}: the small engine`)
     assert.strictEqual(small.isValid(structuredClone(no)), false, `${label}: the small engine`)
-    const one = createEngine(s, { schemaMap })
-    for (const [d, want] of [[yes, true], [no, false]]) {
-      assert.strictEqual(one.isValid(structuredClone(d)), want, `${label}: the one engine isValid`)
-      assert.strictEqual(one.validate(structuredClone(d)).valid, want, `${label}: the one engine validate`)
-    }
   }
 })
 

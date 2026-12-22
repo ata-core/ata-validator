@@ -188,7 +188,7 @@ for (const f of ['index.v2.browser.mjs', 'index.v2.browser.js', 'index.v2.d.ts',
 // no piece, no CommonJS file and no Validator.
 assert.deepStrictEqual(pkg.exports['./v2/web'], { types: './lib/core/web.d.ts', import: './lib/core/table/web.mjs' });
 for (const f of ['lib/core/table/web.mjs', 'lib/core/table/engine.mjs', 'lib/core/web.d.ts']) assert.ok(packed.has(f), f + ' is in the tarball');
-for (const f of ['lib/core/web.mjs', 'lib/core/entry.mjs', 'lib/validator-small.js', 'lib/engine-small.js']) assert.ok(!packed.has(f), f + ' is not in the tarball');
+for (const f of ['lib/validator-small.js', 'lib/engine-small.js']) assert.ok(!packed.has(f), f + ' is not in the tarball');
 for (const platform of ['browser', 'node']) {
   const r = esbuild.buildSync({ stdin: { contents: "import { compile } from 'ata-validator/v2/web'\nglobalThis.C = compile\n", resolveDir: root, sourcefile: 'in.mjs' }, bundle: true, write: false, metafile: true, format: 'esm', logLevel: 'silent', platform });
   const inputs = Object.keys(r.metafile.inputs).filter((k) => k !== 'in.mjs').sort();

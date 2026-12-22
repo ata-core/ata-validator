@@ -1,5 +1,5 @@
 // ata-validator/v2/web on the table core (lib/core/table/web.mjs) against the
-// web engine of 2.0.0-rc.1 (lib/core/web.mjs), which it is to replace:
+// small engine (tests/_v2_oracle.mjs):
 // - handed what rc.1's callers hand (schemas, meta, formats, checks, safe,
 //   dup, em) and the pieces, it answers every document of the official suite
 //   and of SchemaStore (where a checkout is given) with the same verdict and
@@ -12,7 +12,7 @@
 //   node tests/test_table_web.mjs [--schemastore <dir>]
 import assert from 'node:assert'
 import { createRequire } from 'node:module'
-import { compile as today } from '../lib/core/web.mjs'
+import { compile as today } from './_v2_oracle.mjs'
 import { compile } from '../lib/core/table/web.mjs'
 import { Validator } from '../lib/core/table/entry.mjs'
 import { PIECE } from './_table_pieces.mjs'
@@ -30,13 +30,13 @@ const run = (label, cases, floor) => {
     const a = attempt(() => today(c.schema, { ...RC1, schemas: c.schemas })); const b = attempt(() => compile(c.schema, { ...RC1, schemas: c.schemas, pieces: PIECES }))
     if (a.e || b.e) {
       if (a.e && b.e && /^ata2:/.test(a.e.message) && /^ata2:/.test(b.e.message)) st.refused++
-      else wrong.push(`${c.label}: rc.1 ${a.e ? a.e.message : 'built'}, now ${b.e ? b.e.message : 'built'}`)
+      else wrong.push(`${c.label}: small ${a.e ? a.e.message : 'built'}, table ${b.e ? b.e.message : 'built'}`)
       continue
     }
     for (const d of c.docs) {
       const x = answer(a.v, d); const y = answer(b.v, d)
       st.docs++; if (x.startsWith('[false')) st.rejected++
-      if (x !== y) wrong.push(`${c.label} on ${show(d)}\n    rc.1 ${x.slice(0, 300)}\n    now  ${y.slice(0, 300)}`)
+      if (x !== y) wrong.push(`${c.label} on ${show(d)}\n    small ${x.slice(0, 300)}\n    table ${y.slice(0, 300)}`)
     }
   }
   for (const w of wrong.slice(0, 20)) console.log('  ' + w)
