@@ -30,6 +30,13 @@ const SCALE = +(process.env.FORMATS_REF_GEN || 1);
   const mugroup = (await import('../lib/features/uri.mjs')).uri.checks;
   const one = async (name, key) => [(await import(`../lib/features/${name}.mjs`))[name].checks[key], require(`../lib/features/${name}.js`)[name].checks[key]];
 
+  // The one change since: RFC 3987 keeps private-use characters to the query,
+  // and 37825cb took them anywhere. Read here by cutting the query out.
+  const PRIVATE = /[\ue000-\uf8ff\udb80-\udbff]/;
+  const noPrivate = (s) => { const h = s.indexOf('#'); const q = s.indexOf('?'); return !PRIVATE.test(q !== -1 && (h === -1 || q < h) ? s.slice(0, q) + (h === -1 ? '' : s.slice(h)) : s); };
+  const refIri = (s) => ref.iri(s) && noPrivate(s);
+  const refIriReference = (s) => ref.iriReference(s) && noPrivate(s);
+
   // name -> [reference, ...checks held to it]
   const SETS = {
     email: [ref.email, fjs.email, full.email, fgroup.email, mgroup.email, ...await one('formatEmail', 'email'), kern.fmt_email],
@@ -38,8 +45,8 @@ const SCALE = +(process.env.FORMATS_REF_GEN || 1);
     'uri small': [refSmall.fmt_uri_s, small.fmt_uri_s, ref.uri],
     'uri-reference': [ref.uriReference, fjs['uri-reference'], full['uri-reference'], ugroup['uri-reference'], mugroup['uri-reference'], ...await one('formatUriReference', 'uri-reference'), kern.fmt_uri_reference],
     'uri-reference small': [refSmall.fmt_uri_reference_s, small.fmt_uri_reference_s, ref.uriReference],
-    iri: [ref.iri, fjs.iri, full.iri, ugroup.iri, mugroup.iri, ...await one('formatIri', 'iri'), kern.fmt_iri],
-    'iri-reference': [ref.iriReference, fjs['iri-reference'], full['iri-reference'], ugroup['iri-reference'], mugroup['iri-reference'], ...await one('formatIriReference', 'iri-reference'), kern.fmt_iri_reference],
+    iri: [refIri, fjs.iri, full.iri, ugroup.iri, mugroup.iri, ...await one('formatIri', 'iri'), kern.fmt_iri],
+    'iri-reference': [refIriReference, fjs['iri-reference'], full['iri-reference'], ugroup['iri-reference'], mugroup['iri-reference'], ...await one('formatIriReference', 'iri-reference'), kern.fmt_iri_reference],
     ipv4: [ref.ipv4, fjs.ipv4, full.ipv4, fgroup.ipv4, mgroup.ipv4, ...await one('formatIpv4', 'ipv4'), kern.fmt_ipv4],
     ipv6: [ref.ipv6, fjs.ipv6, full.ipv6, fgroup.ipv6, mgroup.ipv6, ...await one('formatIpv6', 'ipv6'), kern.fmt_ipv6],
   };
