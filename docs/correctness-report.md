@@ -4,8 +4,8 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.2 at commit `88a5f60`, with uncommitted changes to `README.md`, `aot.d.ts`, `bin/ata.js`, `build.d.ts`, `docs/API.md`, `docs/edge-runtimes.md`, `docs/ir.md`, `docs/migration-2.0.md`, `docs/server-bundles.md`, `features/format-sizes.mjs`, `index.d.ts`, `lib/aot-build.js`, `lib/aot-impl.js`, `lib/browser-build.mjs`, `lib/codegen-engine.js`, `lib/core/table/pieces/draft7.mjs`, `lib/core/verdict.js`, `lib/core/web.mjs`, `lib/engine-small.js`, `lib/error-runtime.js`, `lib/features/formatDateTime.js`, `lib/features/formatDateTime.mjs`, `lib/features/formatTime.js`, `lib/features/formatTime.mjs`, `lib/features/formats.js`, `lib/fmt/dateTime.js`, `lib/fmt/dateTime.mjs`, `lib/formats-full.js`, `lib/formats.js`, `lib/ir/emit.mjs`, `lib/ir/front.mjs`, `lib/ir/index.d.ts`, `lib/ir/nodes-kernel.mjs`, `lib/ir/nodes.mjs`, `lib/ir/pattern-table.mjs`, `lib/ir/pick.mjs`, `lib/ir/run.mjs`, `lib/kernels/closures.mjs`, `lib/kernels/defaults.mjs`, `lib/kernels/fill.mjs`, `lib/kernels/formats-small.mjs`, `lib/kernels/index.mjs`, `lib/kernels/nodes.mjs`, `lib/kernels/pattern-table.mjs`, `lib/kernels/safe-re.mjs`, `lib/nodes-build.js`, `lib/pattern-table-runner.js`, `lib/pattern-table.js`, `lib/published-leap.js`, `lib/published-leap.mjs`, `lib/scan-compiler.js`, `lib/twins/formats.mjs`, `lib/validator-core.js`, `scripts/gate-report.js`, `scripts/gate.js`, `scripts/gen-group-copies.js`, `scripts/gen-kernels-cjs.js`, `scripts/gen-kernels-formats-small.js`, `scripts/gen-kernels-pattern.js`, `scripts/gen-nodes-kernel.js`, `scripts/gen-validator-full.js`, `scripts/pack-release.js`, `tests/_pattern_table_corpus.mjs`, `tests/_pattern_table_store.mjs`, `tests/fixtures/required-after-caller-code.ir-known.json`, `tests/fixtures/suite-96b6c1f/`, `tests/run.js`, `tests/run_suite.js`, `tests/suite-loader.js`, `tests/test_aot_build.js`, `tests/test_browser_build.mjs`, `tests/test_build_nodes.mjs`, `tests/test_feature_exports.js`, `tests/test_formats_small.js`, `tests/test_ir_nodes.mjs`, `tests/test_ir_pattern_engine.js`, `tests/test_ir_pick.mjs`, `tests/test_ir_small_formats.mjs`, `tests/test_object_kinds.js`, `tests/test_pack_purity.js`, `tests/test_pack_release.js`, `tests/test_pattern_table.mjs`, `tests/test_pattern_table_cli.mjs`, `tests/test_pattern_table_gate.js`, `tests/test_pattern_table_modules.mjs`, `tests/test_pattern_table_sync.mjs`, `tests/test_required_after_caller_code.js`, `tests/test_safe_regex_embed.js`, `tests/test_v1_time_leap.js`, `tests/test_v2_export_suite.mjs`, `tests/test_v2_v1_rules.js`. Node v24.19.0 on darwin-arm64.
-- Gate: 45 paths, each held to the Validator on the same documents. Official suite: 2154 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.2 at commit `3dd435c`. Node v24.19.0 on darwin-arm64.
+- Gate: 46 paths, each held to the Validator on the same documents. Official suite: 2154 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - Native engine: loaded from local build, version 2.0.0-rc.2.
@@ -73,6 +73,7 @@ The suite checkout is at the commit this tree pins.
 | ir module, pattern engine | plain | yes | 2143 | 11 | 32557 | 0 | 0 | 0 | 0 | 2 |
 | ir module, page build | plain | yes | 2143 | 11 | 32557 | 0 | 0 | 0 | 0 | 2 |
 | ir module, one export | plain | yes | 2143 | 11 | 32557 | 0 | 0 | 0 | 0 | 2 |
+| ir module, one export, size | plain | yes | 2143 | 11 | 32557 | 0 | 0 | 0 | 0 | 2 |
 | ir closures | rich | yes | 2145 | 9 | 32577 | 0 | 0 | 0 | 0 | 2 |
 | ir table | rich | yes | 1890 | 264 | 29493 | 0 | 0 | 0 | 0 | 0 |
 | ir table, plain errors | plain | yes | 1890 | 264 | 29493 | 0 | 0 | 0 | 0 | 0 |
@@ -125,6 +126,7 @@ The suite checkout is at the commit this tree pins.
 | ir module, pattern engine | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir module, page build | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir module, one export | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
+| ir module, one export, size | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir closures | rich | yes | 484 | 8 | 15989 | 0 | 0 | 0 | 0 | 0 |
 | ir table | rich | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
 | ir table, plain errors | plain | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
@@ -165,6 +167,7 @@ None. No path gave an answer that differs from the Validator's, and no path thre
   - ir module, pattern engine, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, page build, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, one export, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - ir module, one export, size, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir closures, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
 - Error order, for a suite group whose description ends in "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef". A `$ref` to an embedded resource that holds a `$dynamicRef`: the errors name paths in two resources and neither engine ranks them, so generated code and the interpreted walk list the same errors in a different order. The verdict and the set of errors agree. Open, not decided.
   - ir module, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
@@ -173,6 +176,7 @@ None. No path gave an answer that differs from the Validator's, and no path thre
   - ir module, pattern engine, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir module, page build, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir module, one export, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
+  - ir module, one export, size, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir closures, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
 
 ## Official test suite
@@ -251,7 +255,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `88a5f60`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `3dd435c`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -270,101 +274,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "88a5f60089dbea0e63e4d5540875d5e3e75d64ad",
+  "commit": "3dd435cc9cfa6b4f806e98c00182052b1009b9cc",
   "version": "2.0.0-rc.2",
-  "uncommitted": [
-   "README.md",
-   "aot.d.ts",
-   "bin/ata.js",
-   "build.d.ts",
-   "docs/API.md",
-   "docs/edge-runtimes.md",
-   "docs/ir.md",
-   "docs/migration-2.0.md",
-   "docs/server-bundles.md",
-   "features/format-sizes.mjs",
-   "index.d.ts",
-   "lib/aot-build.js",
-   "lib/aot-impl.js",
-   "lib/browser-build.mjs",
-   "lib/codegen-engine.js",
-   "lib/core/table/pieces/draft7.mjs",
-   "lib/core/verdict.js",
-   "lib/core/web.mjs",
-   "lib/engine-small.js",
-   "lib/error-runtime.js",
-   "lib/features/formatDateTime.js",
-   "lib/features/formatDateTime.mjs",
-   "lib/features/formatTime.js",
-   "lib/features/formatTime.mjs",
-   "lib/features/formats.js",
-   "lib/fmt/dateTime.js",
-   "lib/fmt/dateTime.mjs",
-   "lib/formats-full.js",
-   "lib/formats.js",
-   "lib/ir/emit.mjs",
-   "lib/ir/front.mjs",
-   "lib/ir/index.d.ts",
-   "lib/ir/nodes-kernel.mjs",
-   "lib/ir/nodes.mjs",
-   "lib/ir/pattern-table.mjs",
-   "lib/ir/pick.mjs",
-   "lib/ir/run.mjs",
-   "lib/kernels/closures.mjs",
-   "lib/kernels/defaults.mjs",
-   "lib/kernels/fill.mjs",
-   "lib/kernels/formats-small.mjs",
-   "lib/kernels/index.mjs",
-   "lib/kernels/nodes.mjs",
-   "lib/kernels/pattern-table.mjs",
-   "lib/kernels/safe-re.mjs",
-   "lib/nodes-build.js",
-   "lib/pattern-table-runner.js",
-   "lib/pattern-table.js",
-   "lib/published-leap.js",
-   "lib/published-leap.mjs",
-   "lib/scan-compiler.js",
-   "lib/twins/formats.mjs",
-   "lib/validator-core.js",
-   "scripts/gate-report.js",
-   "scripts/gate.js",
-   "scripts/gen-group-copies.js",
-   "scripts/gen-kernels-cjs.js",
-   "scripts/gen-kernels-formats-small.js",
-   "scripts/gen-kernels-pattern.js",
-   "scripts/gen-nodes-kernel.js",
-   "scripts/gen-validator-full.js",
-   "scripts/pack-release.js",
-   "tests/_pattern_table_corpus.mjs",
-   "tests/_pattern_table_store.mjs",
-   "tests/fixtures/required-after-caller-code.ir-known.json",
-   "tests/fixtures/suite-96b6c1f/",
-   "tests/run.js",
-   "tests/run_suite.js",
-   "tests/suite-loader.js",
-   "tests/test_aot_build.js",
-   "tests/test_browser_build.mjs",
-   "tests/test_build_nodes.mjs",
-   "tests/test_feature_exports.js",
-   "tests/test_formats_small.js",
-   "tests/test_ir_nodes.mjs",
-   "tests/test_ir_pattern_engine.js",
-   "tests/test_ir_pick.mjs",
-   "tests/test_ir_small_formats.mjs",
-   "tests/test_object_kinds.js",
-   "tests/test_pack_purity.js",
-   "tests/test_pack_release.js",
-   "tests/test_pattern_table.mjs",
-   "tests/test_pattern_table_cli.mjs",
-   "tests/test_pattern_table_gate.js",
-   "tests/test_pattern_table_modules.mjs",
-   "tests/test_pattern_table_sync.mjs",
-   "tests/test_required_after_caller_code.js",
-   "tests/test_safe_regex_embed.js",
-   "tests/test_v1_time_leap.js",
-   "tests/test_v2_export_suite.mjs",
-   "tests/test_v2_v1_rules.js"
-  ]
+  "uncommitted": []
  },
  "corpora": {
   "suite": {
@@ -973,6 +885,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "unordered": 0
     },
     {
+     "name": "ir module, one export, size",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2143,
+     "declined": 11,
+     "docs": 32557,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 2,
+     "unordered": 0
+    },
+    {
      "name": "ir closures",
      "fields": "rich",
      "ordered": true,
@@ -1274,6 +1202,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "ir module, one export, size",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "ir closures",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
@@ -1311,6 +1245,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "path": "ir module, one export",
+     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, one export, size",
      "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
      "tag": "array",
      "what": "errors"
@@ -1899,6 +1839,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "ir module, one export",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 483,
+     "declined": 9,
+     "docs": 15973,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, one export, size",
      "fields": "plain",
      "ordered": true,
      "abortAllowed": false,
