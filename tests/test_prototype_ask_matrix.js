@@ -4,8 +4,8 @@
 // One schema (four required integers) in three positions (flat, a nested
 // object, an array item), documents that lack an own `size` under every kind
 // of interference this file knows, and controls that own it. Each is answered
-// by the interpreter and by the three code generation entry points called
-// directly: a cold Validator answers from the interpreter, so a test that only
+// by the interpreter, by the modules of ata-validator/ir and by the three code
+// generation entry points called directly: a cold Validator answers from the interpreter, so a test that only
 // builds one and calls it once never runs generated code.
 //
 // Generated code reads a name and then asks Object.prototype whether it holds
@@ -27,11 +27,22 @@ const jc = require(path.join(ROOT, 'lib/js-compiler.js'))
 
 const OP = Object.prototype
 const toSchema = (s) => s === 'i' ? { type: 'integer' } : s.l ? { type: 'array', items: toSchema(s.l) } : { type: 'object', required: Object.keys(s.o), properties: Object.fromEntries(Object.entries(s.o).map(([k, x]) => [k, toSchema(x)])) }
+const { specialize } = require(path.join(ROOT, 'lib/ir/emit.mjs'))
+const kernels = require(path.join(ROOT, 'lib/kernels/index.mjs'))
+const irLoad = (src) => new Function('K', src.replace(/^import \{([^}]*)\} from .*$/m, 'const {$1}=K').replace(/^export\{(\w+) as isValid\}/m, 'return $1').replace(/^export function /m, 'return function '))(kernels)
+const irVerdict = (s, o) => irLoad(specialize(s, { only: 'isValid', richErrors: false, ...o }))
+const irErrors = (s, o) => { const f = irLoad(specialize(s, { only: 'validate', richErrors: false, ...o })); return (d) => f(d).valid }
 const bool = (r) => r === true || !!(r && r.valid)
 const engines = {
   interpreter: (s) => { const v = new Validator(toSchema(s), { engine: 'interpreter' }); return (d) => v.isValidObject(d) },
   codegen: (s) => jc.compileToJSCodegen(toSchema(s), null, null, {}),
   combined: (s) => { const f = jc.compileToJSCombined(toSchema(s), { valid: true, errors: [] }, null); return (d) => bool(f(d)) },
+  // The modules `specialize` writes (lib/ir/emit.mjs): the default form asks
+  // Object.prototype as above, `prefer: 'size'` asks the document.
+  ir: (s) => irVerdict(toSchema(s), {}),
+  irErrors: (s) => irErrors(toSchema(s), {}),
+  irSize: (s) => irVerdict(toSchema(s), { prefer: 'size' }),
+  irSizeErrors: (s) => irErrors(toSchema(s), { prefer: 'size' }),
   withErrors: (s) => { const f = jc.compileToJSCodegenWithErrors(toSchema(s), null); return (d) => bool(f(d, true)) },
 }
 
@@ -89,7 +100,7 @@ const accept = {
 const ALL = ['flat', 'nested', 'item']
 const known = (entries, cases) => entries.flatMap((e) => cases.flatMap(([c, at = ALL]) => at.map((p) => `${e} | ${p} | ${c}`)))
 const KNOWN = new Set([
-  ...known(['codegen', 'combined', 'withErrors'], [
+  ...known(['codegen', 'combined', 'withErrors', 'ir', 'irErrors'], [
     ['accessor on OP, takes itself off as it is read'],
     ['getter of b puts an accessor that takes itself off'],
     ['getter of b swaps the prototype for one with size'],
@@ -97,10 +108,12 @@ const KNOWN = new Set([
     ['proxy answers size, does not own it'],
     ['accessor on OP gives the document its own size as it is read'],
   ]),
+  ...known(['irSize'], [['class instance, getter of b deletes its own size, the class holds one']]),
+  ...known(['irSizeErrors'], [['accessor on OP gives the document its own size as it is read']]),
   ...known(['codegen'], [['class instance, getter of b deletes its own size, the class holds one']]),
   ...known(['combined'], [['class instance, getter of b deletes its own size, the class holds one', ['nested', 'item']]]),
 ])
-const CEILING = 59
+const CEILING = 101
 // The interpreter checks each name with an own-property test when it reaches
 // it. Two cases change the document's own names while it is read, and there
 // it answers from what the document owned at that moment, which depends on

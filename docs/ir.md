@@ -514,7 +514,9 @@ catch.
   or swaps the document's prototype for one that has the name; a getter of a
   class instance that deletes a later name the class's prototype also holds;
   and a `Proxy` that answers a name it does not own. None of them can come
-  from `JSON.parse` data. tests/test_prototype_ask_matrix.js lists them for
-  the three code generation entry points, and the API reference says what
+  from `JSON.parse` data. With `prefer: 'size'` two of
+  them remain: the accessor that gives the document its own copy (`validate`),
+  and the class instance (`isValid`). tests/test_prototype_ask_matrix.js lists
+  them for each code generation entry point and for these modules, and the API reference says what
   `engine: 'interpreter'` answers for each
   ([API.md](API.md#required-names-and-code-that-runs-during-a-check)).
