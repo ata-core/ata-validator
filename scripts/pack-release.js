@@ -167,6 +167,14 @@ function problems(before, after) {
   return found;
 }
 
+// Bun keeps the transpiled text of a file on disk from 4,096 bytes up and
+// transpiles a smaller one at every start. These three are read by every import
+// of the package and fall under that without their comments, which made
+// the import 0.15 to 0.2 ms slower, so line breaks at their end carry them there.
+const CACHED = 4096;
+const FILL = new Set(['lib/dialect.js', 'lib/keywords.js', 'lib/schema-scan.js']);
+const fill = (text, f) => FILL.has(f) ? text + '\n'.repeat(Math.max(0, CACHED - Buffer.byteLength(text))) : text;
+
 // Commands go through the shell (npm is npm.cmd on Windows) and carry no path:
 // each runs in the directory it works on.
 function npmPack(dir) {
@@ -232,7 +240,7 @@ function packRelease(out, { root = ROOT, change } = {}) {
     for (const f of filesOf(work)) {
       if (!CODE.test(f)) continue;
       const p = path.join(work, f);
-      try { fs.writeFileSync(p, compact(withoutComments(fs.readFileSync(p, 'utf8'), f), f)); } catch (e) { throw new Error(`${f}: ${e.message}`); }
+      try { fs.writeFileSync(p, fill(compact(withoutComments(fs.readFileSync(p, 'utf8'), f), f), f)); } catch (e) { throw new Error(`${f}: ${e.message}`); }
     }
     if (change) change(work);
     const packed = npmPack(work);

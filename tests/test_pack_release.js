@@ -132,6 +132,21 @@ if (esbuild) {
   assert.ok(compared > 0);
 }
 
+// ---- what an import reads: Bun keeps the transpiled text of a file from 4,096
+// bytes up, and a file of some size below that is transpiled at every start
+{
+  const dir = unpack(one.file, path.join(tmp, 'import'));
+  const read = "require('./index.js'); console.log(JSON.stringify(Object.keys(require.cache)))";
+  const r = spawnSync(process.execPath, ['-e', read], { cwd: dir, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.stderr);
+  const files = JSON.parse(r.stdout);
+  assert.ok(files.length > 3, 'the import reads the core and its helpers');
+  for (const f of files) {
+    const { size } = fs.statSync(f);
+    assert.ok(size < 1000 || size >= 4096, `${path.basename(f)} is ${size} bytes: list it in FILL (scripts/pack-release.js)`);
+  }
+}
+
 // ---- the ways out: a checkout is not published, and both workflows pack alike
 {
   const pkg = require('../package.json');

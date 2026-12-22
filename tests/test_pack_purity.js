@@ -629,7 +629,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 526727 bytes with the closure compiler gone from lib/js-compiler.js (529032
 // before), the verdict core's check for keywords for-in does not name and the
 // ir refusal of them (+277 together).
-assert.ok(size <= 526831, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 526920 bytes with three files filled up to the 4,096 from which Bun keeps a
+// file's transpiled text (+116), and the defaults pass's receiver on Bun (+80).
+assert.ok(size <= 527024, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
