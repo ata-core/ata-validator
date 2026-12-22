@@ -69,11 +69,9 @@ const LEDGER = [
   ['64360e1', 'n/a: the 1.x correctness report; this tree writes its own', []],
   // 1.66.3, whose fixes were made here first.
   ['524c538', 'present 55f53b3', ['tests/test_ref_beside_dynamic_ref.js']],
-  ['b9e9cec', 'present 0e792f8', ['tests/test_empty_name_ref.mjs', 'tests/test_empty_property_name.mjs']],
-  ['f53d01a', 'present 0e792f8', ['tests/test_empty_name_ref.mjs']],
-  ['9cb2957', 'present d402b39', ['tests/test_native_exports.js']],
-  ['65c5a67', 'n/a: the 1.66.3 version bump; this tree is 2.0.0-rc.2', []],
-  ['ce29c5d', 'n/a: the 1.x correctness report; this tree writes its own', []],
+  ['bb0e0b6', 'present 0e792f8', ['tests/test_empty_name_ref.mjs']],
+  ['4449639', 'present d402b39', ['tests/test_native_exports.js']],
+  ['a14b92e', 'n/a: the 1.66.3 version bump; this tree is 2.0.0-rc.2', []],
 ]
 
 // The test files are there and `npm test` runs them.

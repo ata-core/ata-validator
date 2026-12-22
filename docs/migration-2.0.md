@@ -32,6 +32,12 @@ let a small rounding error pass. The result of `0.1 + 0.2`, which is
 `0.30000000000000004`, is no multiple of `0.1` any more, so round a computed
 value before it is validated.
 
+On every entry the reference `#/` names the property `""`, as JSON Pointer says,
+where 1.x read it as the whole document. Write `#` for the document itself: a
+`$ref: "#/"` where the schema has no property `""` names nothing, so the Node
+entries refuse every value that reaches it, and the other two refuse the schema
+at the first call.
+
 `uri-template`, `idn-email`, `iri` and `iri-reference` refuse characters their
 grammars leave out, such as `|` in a template's literal text or a comma in an
 unquoted mailbox ([CHANGELOG.md](../CHANGELOG.md) lists them).
