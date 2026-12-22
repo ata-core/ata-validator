@@ -509,6 +509,8 @@ static bool multiple_of_ok(double d, double m) {
   return da % db == 0;
 }
 
+bool is_multiple_of(double value, double divisor) { return multiple_of_ok(value, divisor); }
+
 // One spelling per numeric value, so enum, const and uniqueItems compare the
 // way JavaScript's === does: 1 and 1.0 are the same, and so are 0 and -0.
 static std::string canonical_number(double d) {
