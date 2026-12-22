@@ -77,8 +77,8 @@ const SUBS = [
   ['  kept.set(s, [k, copy]);', '  kept.set(s, [inherit, copy]);'],
   ['  if (code === 1 && !shown && scan(s) === DEFINITIONS) return s;\n', ''],
   ["  const d = need('draft7');", "  const d = require('./draft7');"],
-  ["{ buildDefaultsApplier: (s, m) => need('defaults').buildDefaultsApplier(s, null, null, m) }", "require('./defaults')"],
-  ["need('defaults').buildDefaultsApplier(pre, G.safe)", "require('./defaults').buildDefaultsApplier(pre)"],
+  ["{ buildDefaultsApplier: (s, t, m) => need('defaults').buildDefaultsApplier(s, t, null, null, m) }", "require('./defaults')"],
+  ["need('defaults').buildDefaultsApplier(pre, require('./engine-shared-core').targetsOf(pre), G.safe)", "require('./defaults').buildDefaultsApplier(pre, require('./engine-shared').targetsOf(pre))"],
   [" && G.idna !== null) G.idna(n, o.formats);", ") { const need = require('./need-idna'); need.needIdna(n, o.formats); }"],
 ];
 
