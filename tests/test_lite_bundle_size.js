@@ -394,7 +394,8 @@ const esbuild = require('esbuild')
 // 65700 (65699 measured) with the defaults pass asking the interpreter what a `$ref`
 // names instead of carrying a reading of its own (targetsOf in
 // lib/interpreter-core.js), and leaving out a default that needs itself.
-const BUDGET = 65700
+// 65800 (65798 measured) with the defaults pass in one file for every entry.
+const BUDGET = 65800
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

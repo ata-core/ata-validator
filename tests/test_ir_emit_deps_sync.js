@@ -3,6 +3,9 @@
 // Regenerate with node scripts/gen-ir-emit-deps.js.
 const assert = require('assert');
 const fs = require('fs');
-const { render, file } = require('../scripts/gen-ir-emit-deps.js');
+const { render, file, renderNames, namesFile } = require('../scripts/gen-ir-emit-deps.js');
 assert.strictEqual(fs.readFileSync(file, 'utf8'), render(), 'lib/ir/emit-deps.mjs differs from its sources; run node scripts/gen-ir-emit-deps.js');
-console.log('ok: lib/ir/emit-deps.mjs matches lib/js-compiler.js and lib/suggestions.js');
+renderNames().then((src) => {
+  assert.strictEqual(fs.readFileSync(namesFile, 'utf8'), src, 'IR import names differ from ata-validator/kernels; run node scripts/gen-ir-emit-deps.js');
+  console.log('ok: IR emit dependencies and kernel names match their sources');
+});

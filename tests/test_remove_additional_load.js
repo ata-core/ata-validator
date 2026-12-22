@@ -18,7 +18,7 @@ const loaded = (schema, opts) => execFileSync(process.execPath, ['-e', `
   const { Validator } = require(${JSON.stringify(root)})
   const v = new Validator(${JSON.stringify(schema)}, ${JSON.stringify(opts)})
   v.validate({ id: '1', email: 'a@b.cd' })
-  console.log(Object.keys(require.cache).filter((k) => /remove-additional|[\\\\/]defaults\\.js$/.test(k)).map((k) => k.split(/[\\\\/]/).pop()).sort().join(','))
+  console.log(Object.keys(require.cache).filter((k) => /remove-additional|[\\\\/]defaults(?:-core)?\\.js$/.test(k)).map((k) => k.split(/[\\\\/]/).pop()).sort().join(','))
 `], { encoding: 'utf8' }).trim()
 
 const open = { type: 'object', required: ['id'], properties: { id: { type: 'integer' }, email: { type: 'string' } } }
@@ -27,6 +27,6 @@ const server = { coerceTypes: true, useDefaults: true, removeAdditional: true }
 
 assert.strictEqual(loaded(open, server), '', 'no closed object: neither module loads')
 assert.strictEqual(loaded(open, { ...server, engine: 'interpreter' }), '', 'nor on the interpreted engine')
-assert.strictEqual(loaded(closed, { ...server, engine: 'interpreter' }), 'defaults.js,remove-additional.js', 'a closed object loads the pass')
+assert.strictEqual(loaded(closed, { ...server, engine: 'interpreter' }), 'defaults-core.js,remove-additional.js', 'a closed object loads the pass')
 
 console.log('ok: the removal pass loads only for a schema with a closed object')

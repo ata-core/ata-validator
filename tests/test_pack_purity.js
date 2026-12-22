@@ -633,7 +633,11 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // file's transpiled text (+116), and the defaults pass's receiver on Bun (+80).
 // 527498 bytes with the uuid and email expressions V8 runs, the bounded length
 // scan, and one table of draft names and the hidden-keyword scan (+578).
-assert.ok(size <= 527600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 528165 bytes with the names a module may import from the kernels written to a
+// file (lib/ir/kernel-names.mjs), which takes 37.8 KB gzipped off a page that
+// bundles ata-validator/ir, the keywords kept through a rewrite, and the walk
+// for unresolved references in a file of its own (+667).
+assert.ok(size <= 528200, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

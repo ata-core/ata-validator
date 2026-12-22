@@ -29,7 +29,7 @@ const listIn = (file, re) => { const m = re.exec(read(file)); assert.ok(m, `${fi
 const KEYWORDS = new Set([
   ...[...require('../lib/metaschemas.js').METASCHEMAS.values()].flatMap((m) => Object.keys(m.properties || {})),
   ...listIn('lib/strict-check.js', /const ATA_KEYWORDS = \[([^\]]*)\]/),
-  ...listIn('lib/keywords.js', /const RESERVED = new Set\(\[([\s\S]*?)\]\)/),
+  ...listIn('lib/schema-scan.js', /const RESERVED = new Set\(\[([\s\S]*?)\]\)/),
 ])
 assert.ok(KEYWORDS.size > 60, `${KEYWORDS.size} keywords read`)
 

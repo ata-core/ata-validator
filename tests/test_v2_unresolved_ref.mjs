@@ -268,12 +268,24 @@ function loadMutant (file, from, to) {
   const file_ = path.join(LIB, file)
   const src = fs.readFileSync(file_, 'utf8')
   assert.ok(src.includes(from), `${file}: the mutated text is there: ${from}`)
+  // The walk is lib/inverted.js: altered, and handed to the engine that asks it.
+  if (file === 'inverted.js') return withWalk(src.split(from).join(to))
   const name = path.join(path.dirname(file_), 'mutant-' + path.basename(file))
   const m = new Module(name)
   m.filename = name
   m.paths = Module._nodeModulePaths(path.dirname(file_))
   m._compile(src.split(from).join(to), name)
   return m.exports
+}
+function withWalk (text) {
+  const run = (src, req) => {
+    const m = { exports: {} }
+    new Function('module', 'exports', 'require', src)(m, m.exports, req)
+    return m.exports
+  }
+  const own = Module.createRequire(path.join(LIB, 'engine-full.js'))
+  const walk = run(text, own)
+  return run(fs.readFileSync(path.join(LIB, 'engine-full.js'), 'utf8'), (id) => id === './inverted' ? walk : own(id))
 }
 const byLabel = (prefix) => CASES.filter((x) => x[4] === '$ref' && x[0].startsWith(prefix + ','))
 const NOT_IF = () => [...byLabel('not'), ...byLabel('if')]
@@ -284,12 +296,12 @@ check('mutant: the small engine building a schema it should refuse accepts', () 
 })
 
 check('mutant: the walk taking not for a positive keyword', () => {
-  const mutant = loadMutant('engine-full.js', 'const KIND = { not: -1, ', 'const KIND = { ')
+  const mutant = loadMutant('inverted.js', 'const KIND = { not: -1, ', 'const KIND = { ')
   for (const [label, s, d] of byLabel('not')) assert.strictEqual(mutant.createSmall(s, { schemaMap: null }).isValid(d), true, `${label}: the mutant accepts, so this case catches it`)
 })
 
 check('mutant: the walk taking a property named not for the keyword', () => {
-  const mutant = loadMutant('engine-full.js', 'const c = m ? 0 : KIND[k] | 0', 'const c = KIND[k] | 0')
+  const mutant = loadMutant('inverted.js', 'const c = m ? 0 : KIND[k] | 0', 'const c = KIND[k] | 0')
   for (const [label, s] of byLabel('a property named not')) assert.throws(() => mutant.createSmall(s, { schemaMap: null }), /ata2: /, `${label}: the mutant refuses it, so this case catches it`)
 })
 

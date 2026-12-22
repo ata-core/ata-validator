@@ -62,6 +62,30 @@ for (const [entry, V] of [['require', Core], ['import', CoreModule], ['Node', Co
     }
   }
 }
+// Rewriting an older spelling must preserve checks that Object.keys
+// cannot see. Exercise each spelling alone, under a property and by $ref.
+for (const V of [Core, CoreModule, CoreNode]) {
+  for (const make of Object.values(SHAPES)) {
+    for (const rewrite of [
+      { $schema: 'http://json-schema.org/draft-07/schema#', dependencies: { a: ['b'] } },
+      { minimum: 1, exclusiveMinimum: true },
+      { nullable: true, type: 'number' },
+      { $schema: 'https://json-schema.org/draft/2019-09/schema', $recursiveAnchor: true },
+    ]) {
+      const s = make('maximum', 3, { ...rewrite })
+      const v = new V(s)
+      assert.equal(v.isValidObject(5), false)
+      assert.equal(v.validate(5).valid, false)
+      assert.equal(v.isValidObject(2), true)
+      assert.equal(Object.prototype.propertyIsEnumerable.call(s, 'maximum'), false)
+      const nested = new V({ ...rewrite, type: 'object', properties: { p: s } })
+      assert.equal(nested.isValidObject({ p: 5 }), false)
+      const ref = new V({ $ref: 'https://e.test/s' }, { schemas: { 'https://e.test/s': s } })
+      assert.equal(ref.validate(5).valid, false)
+    }
+  }
+}
+
 // In a registered document, which only a reference reaches.
 for (const [shape, make] of Object.entries(SHAPES)) {
   const o = () => ({ schemas: [{ $id: 'http://e.test/r', properties: { p: make('minimum', 2, {}) } }] })

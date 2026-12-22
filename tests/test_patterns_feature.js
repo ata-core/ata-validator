@@ -216,19 +216,15 @@ const HAND = ['^(/|\\./|[A-Za-z]:\\\\)?[^/]+$', '^[^\\u0000]*$', '^(?:a|bc)?x*$'
   const table = (await import(pathToFileURL(path.join(ROOT, 'tests/_table_full.mjs')).href)).Validator
   for (const s of [{ pattern: deep }, pp, pn]) assert.strictEqual(answer(table, s, ['xz', 'z', 'xyyxz', { xz: 1 }, { z: 'x' }]), answer(FULL, s, ['xz', 'z', 'xyyxz', { xz: 1 }, { z: 'x' }]), 'the table core: ' + JSON.stringify(s))
 
-  // 5. Bundles: the engine only with patterns (and removeAdditional).
+  // 5. Bundles: the engine only with patterns.
   const carries = async (names) => {
     const src = `import { Validator } from ${JSON.stringify(path.join(ROOT, 'lib/validator-small.js'))}\n` + names.map((n, i) => `import { ${n} as f${i} } from ${JSON.stringify(path.join(ROOT, 'lib/features', n + '.js'))}\n`).join('') + (names.length ? `Validator.use(${names.map((_, i) => 'f' + i).join(', ')})\n` : '') + 'export { Validator }\n'
     const r = await esbuild.build({ stdin: { contents: src, resolveDir: ROOT }, bundle: true, write: false, format: 'esm', platform: 'browser', metafile: true, logLevel: 'silent' })
     return Object.keys(r.metafile.inputs).some((f) => f.endsWith('lib/safe-regex.js'))
   }
-  // removeAdditional and coerceTypes reach lib/defaults.js through
-  // lib/mutators.js and lib/remove-additional.js, which the full entries and
-  // 1.x share, and lib/defaults.js requires the engine: a page with either
-  // carries it as before.
   // patternFallback carries the proof that the RegExp runs a pattern in
   // linear time (lib/regex-linear.js), which reads the engine's parser.
-  const SHARED = ['patterns', 'removeAdditional', 'coerceTypes', 'codegen', 'patternFallback']
+  const SHARED = ['patterns', 'codegen', 'patternFallback']
   const others = Object.keys(F).filter((n) => isObj(F[n]) && !SHARED.includes(n))
   assert.strictEqual(await carries([]), false, 'the core alone leaves out lib/safe-regex.js')
   for (const n of others) assert.strictEqual(await carries([n]), false, 'the core with ' + n + ' leaves out lib/safe-regex.js')
