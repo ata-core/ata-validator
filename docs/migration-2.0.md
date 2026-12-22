@@ -250,7 +250,7 @@ piece.
 | `$dynamicRef`, `$recursiveRef` | `ata2: $dynamicRef needs 'ata-validator/features/dynamic'` | `ata-validator/features/dynamic` | 1,607 |
 | a `$ref` to another document, given by `addSchema()` or the `schemas` option | `ata2: $ref other.json needs 'ata-validator/features/resources'` | `ata-validator/features/resources` | 1,221 |
 | a `$ref` to a json-schema.org meta-schema | `ata2: $ref http://json-schema.org/draft-07/schema# needs 'ata-validator/features/resources'`, then the same for `metaschemas` | `ata-validator/features/metaschemas`, which brings `resources` | 4,045 |
-| `useDefaults: true` | `ata2: option useDefaults needs 'ata-validator/features/defaults'` | `ata-validator/features/defaults` | 6,518 |
+| `useDefaults: true` | `ata2: option useDefaults needs 'ata-validator/features/defaults'` | `ata-validator/features/defaults` | 6,361 |
 | a keyword of an older spelling (`items` as a list, `nullable`, boolean exclusive bounds), a schema that declares draft-06 or draft-04, or default filling on one | `ata2: items as a list needs 'ata-validator/features/draft7'`, `ata2: this dialect needs 'ata-validator/features/draft7'` | `ata-validator/features/draft7` | 760 |
 | `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,863 beside `formats` |
 | the `branchErrors` and `params` of an `anyOf` or `oneOf` error | none: the error is reported without them | `ata-validator/features/branches` | 433 |
@@ -337,11 +337,11 @@ same way.
 |---|---|---|---:|
 | the rich error fields; `richErrors: true` | `ata2: option richErrors needs 'ata-validator/features/richErrors'` | `ata-validator/features/richErrors` | 11,780 |
 | `verbose: true` | `ata2: option verbose needs 'ata-validator/features/verbose'` | `ata-validator/features/verbose` | 6,818 |
-| `coerceTypes` | `ata2: option coerceTypes needs 'ata-validator/features/coerceTypes'` | `ata-validator/features/coerceTypes` | 10,443 |
-| `removeAdditional` | `ata2: option removeAdditional needs 'ata-validator/features/removeAdditional'` | `ata-validator/features/removeAdditional` | 10,467 |
+| `coerceTypes` | `ata2: option coerceTypes needs 'ata-validator/features/coerceTypes'` | `ata-validator/features/coerceTypes` | 10,189 |
+| `removeAdditional` | `ata2: option removeAdditional needs 'ata-validator/features/removeAdditional'` | `ata-validator/features/removeAdditional` | 10,556 |
 | the `errorMessage` keyword in a schema | `ata2: errorMessage needs 'ata-validator/features/errorMessages'` | `ata-validator/features/errorMessages` | 6,997 |
 | `assertFormat: false` | `ata2: option assertFormat needs 'ata-validator/features/formatsOff'` | `ata-validator/features/formatsOff` | 4,374 |
-| `patternFallback`, any value | `ata2: option patternFallback` | `ata-validator/features/patternFallback` | 7,473 |
+| `patternFallback`, any value | `ata2: option patternFallback` | `ata-validator/features/patternFallback` | 7,490 |
 | `abortEarly: true` | `ata2: option abortEarly needs 'ata-validator/features/abortEarly'` | `ata-validator/features/abortEarly` | 149 |
 
 Each figure is that feature alone. They share the code that makes the

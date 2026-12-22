@@ -172,15 +172,15 @@ const HAND = ['^(/|\\./|[A-Za-z]:\\\\)?[^/]+$', '^[^\\u0000]*$', '^(?:a|bc)?x*$'
   assert.strictEqual(answer(coreWith(['defaults', 'patterns']), pp, [{ xz: {} }, { yyz: {}, a: 3 }, { q: {} }], UD), answer(FULL, pp, [{ xz: {} }, { yyz: {}, a: 3 }, { q: {} }], UD), 'defaults: filled as the full entry')
   // The pass itself refuses, not only the question before it.
   const D = require('../lib/features/defaults.js').defaults
-  assert.throws(() => D.buildDefaultsApplier(pp, null), REFUSED, 'defaults pass: refused with no engine')
-  const fill = D.buildDefaultsApplier(pp, F.patterns); const d1 = { xz: {}, q: {} }; fill(d1)
+  assert.throws(() => D.buildDefaultsApplier(pp, null, null), REFUSED, 'defaults pass: refused with no engine')
+  const fill = D.buildDefaultsApplier(pp, null, F.patterns); const d1 = { xz: {}, q: {} }; fill(d1)
   const d2 = { xz: {}, q: {} }; require('../lib/defaults.js').buildDefaultsApplier(pp)(d2)
   assert.deepStrictEqual(d1, d2, 'defaults pass: the same fill as lib/defaults.js')
   // Linear and property-escape keys need no engine, and fill as lib/defaults.js does.
   for (const k of ['^x[0-9]+$', '\\p{Lu}', '^(a|b)?$']) {
     const s = { patternProperties: { [k]: { properties: { b: { default: 2 } } } } }
     const a = { x1: {}, A: {}, a: {}, '': {} }; const b = structuredClone(a)
-    D.buildDefaultsApplier(s, null)(a); require('../lib/defaults.js').buildDefaultsApplier(s)(b)
+    D.buildDefaultsApplier(s, null, null)(a); require('../lib/defaults.js').buildDefaultsApplier(s)(b)
     assert.deepStrictEqual(a, b, 'defaults pass without the engine on ' + k)
   }
   const ra = { type: 'object', patternProperties: { [deep]: {} }, additionalProperties: false }

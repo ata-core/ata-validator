@@ -179,7 +179,7 @@ for (let i = 0; i < 300; i++) {
   // The runtime's two passes, as the validator builds them; the generated
   // one declines a schema this size and leaves it to the closure pass, which
   // a compiled module embeds as its text.
-  const passes = { closure: require('../lib/defaults').buildDefaultsApplier(schema) };
+  const passes = { closure: require('../lib/defaults').buildDefaultsApplier(schema, require('../lib/engine-shared').targetsOf(schema)) };
   const gen = require('../lib/codegen-engine').buildPreprocess(schema, { useDefaults: true });
   if (gen) passes.generated = gen;
   for (const [path, pass] of Object.entries(passes)) {

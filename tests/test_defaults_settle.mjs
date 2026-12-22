@@ -87,6 +87,34 @@ await same('a default found late on a cycle', { $ref: '#/$defs/a', $defs: { a: {
   }
 }
 
+// A loop closed by two schemas that reach the same value from different
+// enclosing ones is not recognized. It adds two levels at a call; filled to the
+// end, one call wrote until memory ran out.
+{
+  const s = { properties: { p: { properties: { q: { default: {} }, r: { default: {} } }, dependentSchemas: { p: { $ref: '#/$defs/b' } }, default: { p: null } } }, $defs: { b: { patternProperties: { '^[pq]$': { properties: { r: { $ref: '#' } }, allOf: [{ $ref: '#' }, { $ref: '#/$defs/b' }] } } } } }
+  const want = {}
+  new Validator(s, O).validate(want)
+  assert.ok(JSON.stringify(want).length < 200, 'one call stays small: ' + JSON.stringify(want).length)
+  for (const [path, make] of Object.entries(PATHS)) { const d = {}; (await make(s))(d); assert.deepStrictEqual(d, want, 'the unrecognized loop, ' + path); checked++ }
+}
+
+// What a `$ref` names, by the engine's resolver (a Validator) and by the one
+// that modules carry: the same object, for every way to write one.
+{
+  const { targetsOf: engine } = require('../lib/engine-shared.js')
+  const { targetsOf: carried } = await import('../lib/kernels/local-refs.mjs')
+  const e = { $id: 'http://x.test/e', $ref: '#/group/item', group: { item: { properties: { q: { $ref: '#/group/two' } } }, two: { default: 1 } } }
+  const s = { $id: 'http://x.test/r', $defs: { e, a: { $anchor: 'here' }, 'x/y~z%': { default: 2 }, n: { default: 3 } }, group: { two: {} } }
+  const a = engine(s), b = carried(s)
+  const names = [['#', s], ['', s], ['#here', s.$defs.a], ['#/$defs/n', s.$defs.n], ['#/definitions/n', s.$defs.n], ['#/$defs/x~1y~0z%25', s.$defs['x/y~z%']], ['e', e], ['http://x.test/e', e], ['http://x.test/e#/group/two', e.group.two], ['r#here', s.$defs.a], ['#nope', null], ['#/nope', null], ['#/$defs/n/default', null], ['#/toString', null], ['#/%', null], ['http://[', null], ['other', null]]
+  for (const [$ref, want] of names) {
+    assert.strictEqual(a({ $ref }), want, 'the engine on ' + $ref)
+    assert.strictEqual(b({ $ref }), want, 'a module on ' + $ref)
+  }
+  // Inside the embedded resource, through a name no keyword reads.
+  for (const t of [a, b]) { assert.strictEqual(t(e), e.group.item); assert.strictEqual(t(e.group.item.properties.q), e.group.two) }
+}
+
 // Seeded recursive schemas and documents: settled after one pass, and every
 // path the same.
 {

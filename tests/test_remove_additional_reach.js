@@ -103,7 +103,8 @@ for (const [name, schema, input, want] of cases) {
   assert.strictEqual(src, null, 'the generated pass declines')
   assert.ok(Date.now() - t < 2000, 'and decides quickly')
   const d = { id: 1, extra: 1 }
-  require('../lib/remove-additional.js').buildRemover({ $defs: defs, $ref: '#/$defs/n39' }, (x) => new RegExp(x, 'u'))(d)
+  const schema = { $defs: defs, $ref: '#/$defs/n39' }
+  require('../lib/remove-additional.js').buildRemover(schema, require('../lib/engine-shared.js').targetsOf(schema), (x) => new RegExp(x, 'u'))(d)
   assert.deepStrictEqual(d, { id: 1 }, 'the closure pass applies each shared schema once per value')
 }
 
