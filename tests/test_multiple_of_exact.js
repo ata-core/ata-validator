@@ -20,7 +20,8 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const gate = require('../scripts/gate.js');
 const { Validator } = require('..');
-const { mok, multipleOfCheck, multipleOfSource } = require('../lib/multiple-of');
+const { mok, split, multipleOfCheck } = require('../lib/multiple-of');
+const { multipleOfSource } = require('../lib/multiple-of-source');
 const compiler = require('../lib/js-compiler');
 const { compileVerdict } = require('../lib/plan-source');
 const { buildTier0Plan, checkPrimitive } = require('../lib/tier0');
@@ -138,7 +139,7 @@ native = require('../lib/native-load.js')();
     const m = rnd() % 4 === 0 ? 1 + rnd() % (1 + rnd() % 1e6) : Number(`${1 + rnd() % 10 ** (1 + rnd() % 7)}e${-(rnd() % 26)}`);
     const checks = [
       ['multipleOfCheck', multipleOfCheck(m)],
-      ['generated text', new Function('_mok', `return (v)=>${multipleOfSource('v', m, '_mok')}`)(_mok)],
+      ['generated text', new Function('_mok', `return (v)=>${multipleOfSource('v', m, '_mok', split(m))}`)(_mok)],
       ['nodes kernel', ((f) => (d) => f(d, null))(V([7, m]))],
       ['table core', ((f) => (d) => !!f(d))(tableCheck(m, null, 'multipleOf', { n: {} }))],
       ['mok', (d) => mok(d, m)],

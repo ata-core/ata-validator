@@ -1,6 +1,7 @@
 'use strict';
-// Writes lib/kernels/unique.mjs, multiple-of.mjs, collapse.mjs, pattern-table.mjs and
-// defaults.mjs: lib/unique-items.js, lib/multiple-of.js, lib/branch-collapse.js,
+// Writes lib/kernels/unique.mjs, multiple-of.mjs, multiple-of-source.mjs,
+// collapse.mjs, pattern-table.mjs and defaults.mjs: lib/unique-items.js,
+// lib/multiple-of.js, lib/multiple-of-source.js, lib/branch-collapse.js,
 // lib/pattern-table-runner.js and lib/defaults.js as ES modules, from their
 // text. The files import nothing. A module written by ata-validator/ir imports its helpers from
 // ata-validator/kernels; a CommonJS file reachable from there stays in a
@@ -17,7 +18,8 @@ const path = require('path');
 // gives the matcher.
 const COPIES = [
   { file: 'unique.mjs', from: 'unique-items.js', exports: ['_deq', 'duplicatePair'] },
-  { file: 'multiple-of.mjs', from: 'multiple-of.js', exports: ['mok', 'multipleOfCheck', 'multipleOfSource'] },
+  { file: 'multiple-of.mjs', from: 'multiple-of.js', exports: ['mok', 'split', 'multipleOfCheck'] },
+  { file: 'multiple-of-source.mjs', from: 'multiple-of-source.js', exports: ['multipleOfSource'] },
   { file: 'collapse.mjs', from: 'branch-collapse.js', exports: ['__ataCollapse'] },
   { file: 'pattern-table.mjs', from: 'pattern-table-runner.js', exports: ['patternTable'] },
   { file: 'defaults.mjs', from: 'defaults.js', exports: ['buildDefaultsApplier', 'keyPattern'], cut: '// patternProperties keys tested in linear time:' },
