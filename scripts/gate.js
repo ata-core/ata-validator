@@ -227,11 +227,13 @@ function coreWith(names) {
 // registered.
 const asDoc = (s) => { const id = typeof s.$id === 'string' && s.$id !== '' && s.$id[0] !== '#' ? s.$id : 'https://example.com/gate-root.json'; return [id, id === s.$id ? s : { ...s, $id: id }]; };
 const wrapped = (s, opts) => { const [id, doc] = asDoc(s); return [typeof s.$schema === 'string' ? { $schema: s.$schema, $ref: id } : { $ref: id }, { ...opts, schemas: [doc] }]; };
+// The caller's documents beside the ones a path registers itself.
+const withDocs = (o, given) => (given && given.schemas ? { ...o, schemas: [...(o.schemas || []), ...given.schemas] } : o);
 // A boolean schema cannot be a registered document with an $id, so it is given directly.
 const isDoc = (s) => s !== null && typeof s === 'object' && !Array.isArray(s);
 function corePath(opts, wrap) {
   // `--assert-format-off` (OFF, below) joins the options of every core path.
-  const make = (s) => { const O = OFF ? { ...OFF, ...opts } : opts; return wrap && isDoc(s) ? wrapped(s, O) : [s, O]; };
+  const make = (s, given) => { const O = OFF ? { ...OFF, ...opts } : opts; const [r, o] = wrap && isDoc(s) ? wrapped(s, O) : [s, O]; return [r, withDocs(o, given)]; };
   return {
     fields: PLAIN, ref: { ...opts, richErrors: false }, fills: true,
     // Registered behind a $ref, the reference is the 2.0 Validator with every
@@ -239,10 +241,10 @@ function corePath(opts, wrap) {
     // Validator reads a relative reference inside a registered document
     // differently (SchemaStore's foundryvtt and cinnamon schemas), which is
     // not a question of features.
-    refMake: wrap ? (s) => { const [r, o] = make(s); try { const v = new (coreWith(FULL))(r, o); v.isValidObject(null); return v; } catch (e) { if (/^ata2:/.test(String(e && e.message))) return null; throw e; } } : null,
+    refMake: wrap ? (s, given) => { const [r, o] = make(s, given); try { const v = new (coreWith(FULL))(r, o); v.isValidObject(null); return v; } catch (e) { if (/^ata2:/.test(String(e && e.message))) return null; throw e; } } : null,
     async: true,
-    build: async (s) => {
-      const [r, o] = make(s);
+    build: async (s, given) => {
+      const [r, o] = make(s, given);
       // featuresFor() names what the verdict needs; branches and order, which
       // it never names, give the errors the Validator's anyOf/oneOf details
       // and order, which is what these paths compare.
@@ -268,18 +270,18 @@ const WEB = PLAIN.concat(['code', 'path']);
 let web = null;
 function webPath(wrap, formats) {
   const refused = (e) => { if (/^ata2:/.test(String(e && e.message))) return null; throw e; };
-  const make = (s) => (wrap && isDoc(s) ? wrapped(s, {}) : [s, {}]);
+  const make = (s, docs) => { const [r, o] = wrap && isDoc(s) ? wrapped(s, {}) : [s, {}]; return [r, withDocs(o, docs)]; };
   const given = formats ? { formats } : {};
   const V2 = () => { const V = require(path.join(ROOT, 'index.v2.full.js')).Validator; V.use(require(path.join(ROOT, 'lib/features/metaschemas.js')).metaschemas); return V; };
   return {
     fields: WEB, keys: true, fills: true, async: true,
-    refMake: (s) => { const [r, o] = make(s); try { const v = new (V2())(r, { ...o, ...given, richErrors: false, useDefaults: false }); v.isValidObject(null); return v; } catch (e) { return refused(e); } },
-    build: async (s) => {
+    refMake: (s, docs) => { const [r, o] = make(s, docs); try { const v = new (V2())(r, { ...o, ...given, richErrors: false, useDefaults: false }); v.isValidObject(null); return v; } catch (e) { return refused(e); } },
+    build: async (s, docs) => {
       if (web === null) {
         const meta = new Map(); require(path.join(ROOT, 'lib/features/metaschemas.js')).metaschemas.add(meta);
         web = { table: (await import(at('lib/core/table/web.mjs'))).compile, pieces: await tablePieces(WEB_PIECES), opts: { meta, checks: { ...require(path.join(ROOT, 'lib/features/formats.js')).formats.checks, ...require(path.join(ROOT, 'lib/features/uri.js')).uri.checks }, safe: require(path.join(ROOT, 'lib/safe-regex.js')).compileSafe, dup: require(path.join(ROOT, 'lib/unique-dup.js')).duplicatePair } };
       }
-      const [r, o] = make(s);
+      const [r, o] = make(s, docs);
       try { const e = web.table(r, { ...web.opts, ...given, schemas: o.schemas, pieces: web.pieces }); e.isValid(null); e.validate(null); return e; } catch (e) { return refused(e); }
     },
   };
@@ -329,17 +331,17 @@ const tableWith = async (names) => {
   return tables.get(key);
 };
 function tablePath(opts, wrap) {
-  const make = (s) => { const O = OFF ? { ...OFF, ...opts } : opts; return wrap && isDoc(s) ? wrapped(s, O) : [s, O]; };
+  const make = (s, given) => { const O = OFF ? { ...OFF, ...opts } : opts; const [r, o] = wrap && isDoc(s) ? wrapped(s, O) : [s, O]; return [r, withDocs(o, given)]; };
   const base = corePath(opts, wrap);
   return {
     fields: PLAIN, ref: { ...opts, richErrors: false }, fills: true, async: true, refMake: base.refMake,
-    build: async (s) => {
+    build: async (s, given) => {
       if (tableV === null) {
         const { Validator } = await import(at('lib/core/table/entry.mjs'));
         Validator.use(...(await tablePieces(TABLE_PIECES)));
         tableV = Validator;
       }
-      const [r, o] = make(s);
+      const [r, o] = make(s, given);
       let v;
       // The richErrors piece is registered, so errors are rich unless asked otherwise.
       try { v = new tableV(r, { ...o, richErrors: false }); v.isValidObject(null); v.validate(null); } catch (e) { if (/^ata2:/.test(String(e && e.message))) return null; throw e; }

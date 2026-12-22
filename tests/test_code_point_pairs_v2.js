@@ -108,9 +108,6 @@ async function main () {
       run(`lib/${f} isValid`, (s) => { const e = createSmall(s, {}); return (d) => e.isValid(d) })
       run(`lib/${f} validate`, (s) => { const e = createSmall(s, {}); return (d) => e.validate(d).valid })
     }
-    const { createEngine } = require(path.join(ROOT, 'lib/core/engine.js'))
-    run('lib/core/engine.js isValid', (s) => { const e = createEngine(s, {}); return (d) => e.isValid(d) })
-    run('lib/core/engine.js validate', (s) => { const e = createEngine(s, {}); return (d) => e.validate(d).valid })
     const { createVerdict } = require(path.join(ROOT, 'lib/core/verdict.js'))
     run('lib/core/verdict.js', (s) => { const f = createVerdict(s, {}); assert.ok(typeof f === 'function', 'the verdict core takes ' + JSON.stringify(s)); return f })
     const ic = require(path.join(ROOT, 'lib/interpreter.js'))

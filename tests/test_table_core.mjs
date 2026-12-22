@@ -1,5 +1,5 @@
-// The keyword-table core (lib/core/table) against the 2.0 browser entry of
-// 2.0.0-rc.1 (lib/core/entry.mjs), every piece registered on both: the same
+// The keyword-table core (lib/core/table), every piece registered, against the
+// 2.0 Validator on the small engine (tests/_v2_oracle.mjs): the same
 // schemas refused, and for every document the same verdict from
 // isValidObject and validate and the same errors, every field, in order. On
 // the official suite, six dialects, and on SchemaStore where a checkout is
@@ -8,13 +8,11 @@
 //   node tests/test_table_core.mjs [--schemastore <dir>]
 import assert from 'node:assert'
 import { createRequire } from 'node:module'
-import { Validator as Today } from '../lib/core/entry.mjs'
+import { Validator as Today } from './_v2_oracle.mjs'
 import { Validator } from '../lib/core/table/entry.mjs'
 import { PIECE } from './_table_pieces.mjs'
 import { attempt, answer, show, extraDocs, suiteCases, schemaStoreCases, schemaStoreDir } from './_web_corpus.mjs'
 const require = createRequire(import.meta.url)
-const { formats } = require('../lib/features/formats.js'); const { uri } = require('../lib/features/uri.js')
-Today.use(formats, uri, require('../lib/features/patterns.js').patterns, require('../lib/features/uniqueItems.js').uniqueItems, require('../lib/features/metaschemas.js').metaschemas)
 Validator.use(...Object.values(PIECE))
 const make = (V, c) => { const v = new V(c.schema, { schemas: c.schemas }); v.isValidObject(null); return { validate: (d) => v.validate(d), isValid: (d) => v.isValidObject(d) } }
 // A property named errorMessage, or the word in a description: today's entry

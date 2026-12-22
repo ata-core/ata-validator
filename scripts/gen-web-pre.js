@@ -1,6 +1,6 @@
 'use strict';
 // Writes lib/core/pre.js: the schema as the passes over the document and the
-// option features of the web entry (lib/core/entry.mjs) read it. The 2.0
+// option features of the web entry (lib/core/table/entry.mjs) read it. The 2.0
 // Validator rewrites the older dialects, `nullable`, boolean exclusive bounds
 // and a fragment-only `$id` into a copy of the schema (lib/draft7.js) and
 // runs its passes on the copy. The web engine reads those spellings node by

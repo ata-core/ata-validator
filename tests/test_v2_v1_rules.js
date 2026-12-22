@@ -16,7 +16,7 @@
 // the feature a schema needs refuses it; it never answers without the check.
 // A validator that tiers up (the codegen feature) answers through the 1.x
 // Validator, which is asked too. The engines: lib/engine-small.js,
-// lib/engine-full.js, lib/core/engine.js and lib/core/verdict.js.
+// lib/engine-full.js and lib/core/verdict.js.
 
 const assert = require('node:assert')
 const path = require('node:path')
@@ -271,7 +271,6 @@ const tableRefused = new Set()
   const ENGINES = [
     ['lib/engine-small.js', (s, o) => { const e = coreAll.engine.createSmall(s, o); return [(d) => e.isValid(d), (d) => e.validate(d).valid] }],
     ['lib/engine-full.js', (s, o) => { const e = full.createSmall(s, o); return [(d) => e.isValid(d), (d) => e.validate(d).valid] }],
-    ['lib/core/engine.js', (s, o) => { const e = require('../lib/core/engine').createEngine(s, o); return [(d) => e.isValid(d), (d) => e.validate(d).valid] }],
     ['lib/core/verdict.js', (s, o) => { const v = require('../lib/core/verdict').createVerdict(s, o); assert.ok(typeof v === 'function', 'the verdict core takes the schema'); return [v] }],
   ]
   const direct = (label, schema, doc, want, o) => {

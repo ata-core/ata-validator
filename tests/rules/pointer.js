@@ -6,8 +6,8 @@
 // `a%2Fb` into one name where it is two.
 //
 // `reference` is RFC 6901 written out, and calls nothing of the package. The
-// interpreted engine reads some array indexes and inherited names the RFC does
-// not (APART in tests/test_rules_matrix.js); the paths are held to it.
+// interpreted engine reads some array indexes the RFC does not (APART in
+// tests/test_rules_matrix.js); the paths are held to it.
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k)
 const NOTHING = Symbol('nothing')
@@ -44,27 +44,34 @@ const TARGETS = {
   prefixItems: () => ({ to: '/$defs/h/prefixItems/', array: true, schema: { $defs: { h: { prefixItems: list } } } }),
   'items, draft-07': () => ({ to: '/definitions/h/items/', array: true, schema: { $schema: 'http://json-schema.org/draft-07/schema#', definitions: { h: { items: list } } } }),
 }
-const PARTS = ['a%2Fb', 'a~1b', 'a~0b', 'a%7E1b', '%25', 'a%20b', '', '0', '1', '00', '01', '1e0', '-0', ' 1', '2', 'missing', '__proto__', 'constructor', 'length']
+const PARTS = ['a%2Fb', 'a~1b', 'a~0b', 'a%7E1b', '%25', 'a%20b', '', '0', '1', '00', '01', '1e0', '-0', ' 1', '2', 'missing', '__proto__', 'constructor', 'toString', 'length']
+const INHERITED = ['__proto__', 'constructor', 'toString']
 const ID = 'http://x.test/r'
+const dialectOf = (s) => (s.$schema ? { $schema: s.$schema } : {})
 const FORMS = {
   'local, no $id': [(s, f) => ({ ...s, properties: { p: { $ref: '#' + f } } })],
   'local, $id': [(s, f) => ({ $id: ID, ...s, properties: { p: { $ref: '#' + f } } })],
   'absolute': [(s, f) => ({ $id: ID, ...s, properties: { p: { $ref: ID + '#' + f } } })],
   'by document name': [(s, f) => ({ $id: ID, ...s, properties: { p: { $ref: 'r#' + f } } })],
   'into an embedded resource': [(s, f) => { const { $schema, ...rest } = s; const k = $schema ? 'definitions' : '$defs'; return { ...($schema ? { $schema } : {}), $id: ID, [k]: { m: { $id: 'http://x.test/m', ...rest } }, properties: { p: { $ref: 'm#' + f } } } }, (root) => (root.$defs || root.definitions).m],
+  // The documents a caller registers: the `schemas` option on every path, and
+  // addSchema() on the paths of that name (tests/rules/harness.js).
+  'into a registered document': [(s, f) => ({ ...dialectOf(s), $id: ID, properties: { p: { $ref: 'http://x.test/m#' + f } } }), (root, row) => row.registered[0], (s) => [{ $id: 'http://x.test/m', ...s }]],
+  'into a document registered by a plain name': [(s, f) => ({ ...dialectOf(s), properties: { p: { $ref: 'shared#' + f } } }), (root, row) => row.registered[0], (s) => [{ $id: 'shared', ...s }]],
 }
 
 const schemas = []
-const LANDINGS = [...NAMES, 'a, then b', 'item 0', 'item 1', '__proto__', 'constructor']
+const LANDINGS = [...NAMES, 'a, then b', 'item 0', 'item 1', ...INHERITED]
 const add = (label, fragment, schema, resource, more) => schemas.push({ label, fragment, schema, resource: resource || ((r) => r), landings: LANDINGS, ...more })
-for (const [form, [wrap, resource]] of Object.entries(FORMS)) {
+for (const [form, [wrap, resource, register]] of Object.entries(FORMS)) {
+  const put = (label, fragment, schema, more) => add(label, fragment, wrap(schema, fragment), resource, register ? { ...more, registered: register(schema) } : more)
   for (const [target, make] of Object.entries(TARGETS)) {
     for (const part of PARTS) {
-      const inherited = part === '__proto__' || part === 'constructor'
+      const inherited = INHERITED.includes(part)
       const variants = inherited && !make(names()).array ? [[' (own)', names(part)], [' (missing)', names()]] : [['', names()]]
       for (const [note, m] of variants) {
         const t = make(m)
-        add(`${form}, ${target}, ${JSON.stringify(part)}${note}`, t.to + part, wrap(t.schema, t.to + part), resource)
+        put(`${form}, ${target}, ${JSON.stringify(part)}${note}`, t.to + part, t.schema)
       }
     }
   }
@@ -72,9 +79,9 @@ for (const [form, [wrap, resource]] of Object.entries(FORMS)) {
   // an encoded name is the anchor it spells, and a fragment that does not
   // decode names nothing.
   const defs = { $defs: { foo: { $anchor: 'foo', ...is('foo') } } }
-  for (const f of ['%2F$defs%2Ffoo', '/%24defs/foo', '/$defs/%zz', '%zz']) add(`${form}, ${JSON.stringify(f)}`, f, wrap(defs, f), resource)
-  add(`${form}, an anchor`, 'foo', wrap(defs, 'foo'), resource, { anchor: true })
-  add(`${form}, an anchor with an encoded letter`, '%66oo', wrap(defs, '%66oo'), resource, { anchor: true })
+  for (const f of ['%2F$defs%2Ffoo', '/%24defs/foo', '/$defs/%zz', '%zz']) put(`${form}, ${JSON.stringify(f)}`, f, defs)
+  put(`${form}, an anchor`, 'foo', defs, { anchor: true })
+  put(`${form}, an anchor with an encoded letter`, '%66oo', defs, { anchor: true })
 }
 
 module.exports = {
@@ -84,7 +91,7 @@ module.exports = {
   reference: (row, document) => {
     if (document.p === undefined) return true
     if (row.anchor) return document.p === 'at foo'
-    const t = follow(row.resource(row.schema), row.fragment)
+    const t = follow(row.resource(row.schema, row), row.fragment)
     if (t === NOTHING || t === null || typeof t !== 'object') return false
     return t.const === undefined ? true : t.const === document.p
   },

@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { Validator } from '../lib/core/table/entry.mjs'
-import { Validator as Today } from '../lib/core/entry.mjs'
+import { Validator as Today } from './_v2_oracle.mjs'
 import { PIECE, OPTIONS } from './_table_pieces.mjs'
 const require = createRequire(import.meta.url)
 const load1 = (n) => Object.values(require(`../lib/features/${n}.js`))[0]
@@ -39,13 +39,13 @@ const refusedAtCalls = (schema, piece) => {
     // the message keyword, where no document has reached and behind a reference
     [{ errorMessage: 'no' }, 'errorMessages'], [{ properties: { a: { items: { errorMessage: 'no' } } } }, 'errorMessages'], [{ properties: { a: { $ref: '#/$defs/a' } }, $defs: { a: { errorMessage: 'no' } } }, 'errorMessages'],
   ]) refusedAtCalls(schema, piece)
-  // Text that is no JSON is no document: it is answered as invalid, as by the entry of 2.0.0-rc.1, and the engine is not asked.
+  // Text that is no JSON is no document: it is answered as invalid, as on the small engine, and the engine is not asked.
   for (const V of [Today, Validator]) { const v = new V({ format: 'email' }); assert.deepStrictEqual([v.isValidJSON('{'), v.validateJSON('{').valid, v.validateJSON('{').errors[0].keyword], [false, false, '__parse__']) }
   for (const [o, piece] of [[{ coerceTypes: true }, 'coerceTypes'], [{ removeAdditional: true }, 'removeAdditional'], [{ verbose: true }, 'verbose'], [{ richErrors: true }, 'richErrors'], [{ useDefaults: true }, 'defaults'], [{ assertFormat: false }, 'formatsOff'], [{ schemas: { 'http://x.test/a': {} } }, 'resources'], [{ baseURI: 'http://x.test/b' }, 'resources'], [{ abortEarly: true }, 'abortEarly']]) refused(() => new Validator({}, o), piece, JSON.stringify(o))
   assert.throws(() => new Validator({}, { nope: 1 }), /^Error: ata2: option nope$/)
-  // One the caller's object does not list, inherited or not enumerable, is refused by the first call, and so is it by the entry of 2.0.0-rc.1.
+  // One the caller's object does not list, inherited or not enumerable, is refused by the first call.
   for (const how of [(o) => Object.create(o), (o) => Object.defineProperties({}, Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }])))]) for (const o of [{ coerceTypes: true }, { removeAdditional: true }, { useDefaults: true }, { assertFormat: false }]) {
-    for (const call of Object.values(METHODS)) { for (const d of [{}, 1, {}]) assert.throws(() => call(new Validator({}, how(o)), d), /^Error: ata2: option \w+ needs 'ata-validator\/features\/\w+'$/, JSON.stringify(o)); assert.throws(() => call(new Today({}, how(o)), {}), /^Error: ata2: /) }
+    for (const call of Object.values(METHODS)) { for (const d of [{}, 1, {}]) assert.throws(() => call(new Validator({}, how(o)), d), /^Error: ata2: option \w+ needs 'ata-validator\/features\/\w+'$/, JSON.stringify(o)) }
   }
   // Set after the constructor, an option is refused by the first call.
   for (const [k, text] of [['removeAdditional', /features\/removeAdditional'$/], ['coerceTypes', /features\/coerceTypes'$/], ['schemas', /features\/resources'$/]]) for (const [name, call] of Object.entries(METHODS)) { const o = {}; const v = new Validator({}, o); o[k] = true; for (const d of [{}, 1]) assert.throws(() => call(v, d), text, name) }
@@ -74,7 +74,7 @@ const refusedAtCalls = (schema, piece) => {
 }
 
 // ---- a schema changed after the constructor: read at the first call, as it is
-// then, and not after it. The same answers as the entry of 2.0.0-rc.1.
+// then, and not after it. The same answers as the small engine.
 {
   const make = () => ({ properties: { a: { type: 'string' }, b: { properties: { c: { type: 'string' } } } } })
   const DOCS = [{ a: 1 }, { a: 'x' }, {}, { b: { c: 1 } }, { b: { c: 'x' } }, 1]
@@ -95,7 +95,7 @@ const refusedAtCalls = (schema, piece) => {
     assert.deepStrictEqual(after(Validator), after(Today), `${what} after the first call, ${name}`)
     assert.deepStrictEqual(after(Validator), never(Validator), `${what} after the first call, ${name}`)
   }
-  // `pattern` is built into the entry of 2.0.0-rc.1 and a piece here: where that
+  // `pattern` is built into that class and a piece here: where that
   // entry reads it, this one refuses, and where it does not, neither does this.
   for (const [name, call] of Object.entries(METHODS)) for (const at of [(s) => s.properties.a, (s) => s.properties.b.properties.c]) {
     const s = make(); const t = make(); const v = new Validator(s); const w = new Today(t); at(s).pattern = at(t).pattern = '^y'
@@ -104,20 +104,19 @@ const refusedAtCalls = (schema, piece) => {
     const s2 = make(); const t2 = make(); const v2 = new Validator(s2); const w2 = new Today(t2); call(v2, {}); call(w2, {}); at(s2).pattern = at(t2).pattern = '^y'
     for (const d of [{ a: 'x' }, { b: { c: 'x' } }]) assert.deepStrictEqual([valid(call(v2, d)), valid(call(w2, d))], [true, true], `pattern added after the first call, ${name}`)
   }
-  console.log('ok: a schema changed before the first call is read as it is then, and one changed after it is not read again, as by the entry of 2.0.0-rc.1')
+  console.log('ok: a schema changed before the first call is read as it is then, and one changed after it is not read again, as on the small engine')
 }
 
 // ---- a piece registered late: after the constructor, and after a call that
 // was refused. The next call answers, on both.
 {
-  const { uniqueItems } = require('../lib/features/uniqueItems.js'); const { uri } = require('../lib/features/uri.js')
-  for (const [V, late] of [[Today, [uniqueItems, uri]], [Validator, [PIECE.uniqueItems, PIECE.uri]]]) {
+  for (const [V, late] of [[Validator, [PIECE.uniqueItems, PIECE.uri]]]) {
     const S = [[{ properties: { a: { uniqueItems: true } } }, { a: [1, 1] }, { a: [1] }], [{ properties: { a: { format: 'uri' } } }, { a: 'no' }, { a: 'http://x.test/' }]]
     const waiting = S.flatMap(([s, bad, good]) => Object.values(METHODS).flatMap((call) => [0, 1].map((asked) => { const v = new V(s); const std = v['~standard']; if (asked) for (let i = 0; i < 2; i++) assert.throws(() => call(v, {}), /^Error: ata2: /); return { v, std, call, bad, good } })))
     V.use(...late)
     for (const { v, std, call, bad, good } of waiting) assert.deepStrictEqual([valid(call(v, {})), valid(call(v, bad)), valid(call(v, good)), valid(std.validate(bad)), valid(std.validate(good))], [true, false, true, false, true])
   }
-  console.log('ok: a piece registered after the constructor, or after a refused call, serves the next call, as on the entry of 2.0.0-rc.1')
+  console.log('ok: a piece registered after the constructor, or after a refused call, serves the next call, as on the small engine')
 }
 
 // ---- the resources registered: a reference waits for addSchema, and only that
@@ -149,12 +148,13 @@ Validator.use(PIECE.lax)
     const w = new V(S); w.addSchema({ $id: 'http://x.test/a', type: 'number' }); assert.strictEqual(w.isValidObject({ a: 1 }), true)
     assert.throws(() => new V({ not: S }).isValidObject({}), /^Error: ata2: cannot resolve/, 'where the failure could accept')
   }
-  console.log('ok: with lax registered it fails in place, as the entry of 2.0.0-rc.1 does')
+  console.log('ok: with lax registered it fails in place, as on the small engine')
 }
 
-// ---- every option, alone and together, on this class and on the entry of 2.0.0-rc.1
+// ---- every option, alone and together, on this class and on the small engine
 {
-  const names = ['defaults', 'coerceTypes', 'removeAdditional', 'richErrors', 'verbose', 'errorMessages', 'formatsOff', 'draft7', 'patterns', 'metaschemas', 'formats', 'uniqueItems', 'uri']
+  // The others are built into that class.
+  const names = ['coerceTypes', 'removeAdditional', 'richErrors', 'verbose', 'errorMessages', 'formatsOff']
   Today.use(...names.map(load1))
   Validator.use(...Object.values(PIECE), ...Object.values(OPTIONS), (await import('../lib/core/table/pieces/formatsOff.mjs')).formatsOff)
   const S = { type: 'object', properties: { n: { type: 'integer', default: 3 }, s: { type: 'string', format: 'email' }, m: { type: 'string', minLength: 2, errorMessage: 'two or more' } }, patternProperties: { '^x': { type: 'number' } }, additionalProperties: false, required: ['n'] }
@@ -172,6 +172,8 @@ Validator.use(PIECE.lax)
   const ADDED = { $id: 'http://x.test/rel', items: { type: 'integer' } }
   const docs = () => [{}, { n: '4' }, { n: 'x' }, { n: null }, { n: 3 }, { n: 1, s: 'q' }, { n: 4, s: 'a@b.co', m: 'ab' }, { m: 'a' }, { xa: '1', y: 2 }, { xx: '1', x: 'q' }, { y: 1 }, 5, '5', { n: 1.5, m: 1, s: 1 }, { n: 4, l: ['1', 2] }, { n: 4, l: [1] }, { n: 4, d: { k: '1', z: 1, e: 'q' } }, { n: 4, d: {} }]
   const ONE = { useDefaults: true, coerceTypes: true, removeAdditional: true, richErrors: true, verbose: true, assertFormat: false, abortEarly: true, baseURI: 'http://x.test/b' }
+  // The two write the members of a rewritten schema in another order.
+  const text = (x) => JSON.stringify(x, (k, v) => k === 'parentSchema' && v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort()) : v)
   const keys = Object.keys(ONE); let n = 0; const seen = new Set()
   for (const [label, schema] of Object.entries(SCHEMAS)) for (let bits = 0; bits < 1 << keys.length; bits++) {
     const o = Object.fromEntries(keys.filter((_, i) => bits >> i & 1).map((k) => [k, ONE[k]]))
@@ -181,14 +183,14 @@ Validator.use(PIECE.lax)
     for (let i = 0; i < x.length; i++) {
       const say = `${label}, ${JSON.stringify(o)} on ${JSON.stringify(docs()[i])}`
       const p = a.validate(x[i]); const q = b.validate(y[i]); n++
-      const P = JSON.stringify([p.valid, p.errors, x[i]]); seen.add(P)
-      assert.strictEqual(JSON.stringify([q.valid, q.errors, y[i]]), P, say)
+      const P = text([p.valid, p.errors, x[i]]); seen.add(P)
+      assert.strictEqual(text([q.valid, q.errors, y[i]]), P, say)
       const z = docs()[i]; const w = docs()[i]
       assert.strictEqual(b.isValidObject(z), a.isValidObject(w), say); assert.deepStrictEqual(z, w, say)
     }
   }
   assert.ok(seen.size > 300, `${seen.size} different answers`)
-  console.log(`ok: every set of ${keys.length} options answers ${n} documents as on the entry of 2.0.0-rc.1, ${seen.size} different answers, in six spellings and with documents`)
+  console.log(`ok: every set of ${keys.length} options answers ${n} documents as on the small engine, ${seen.size} different answers, in six spellings and with documents`)
 }
 
 // ---- a shipped feature that changes the document, without the step the

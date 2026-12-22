@@ -4,7 +4,8 @@
 // knows and on the paths beside them, and gives back what differs.
 //
 // A rule is { name, schemas, documents, reference }: `schemas` is a list of
-// rows with a `label` and a `schema`, `documents(row)` a list of [name, make],
+// rows with a `label`, a `schema` and, where it needs them, the documents
+// `registered` beside it, `documents(row)` a list of [name, make],
 // and `reference(row, document, fill)` the verdict by the rule itself, written
 // without the package (`fill`: whether defaults are filled). The paths are
 // held to the interpreted engine, and the interpreted engine to the reference.
@@ -32,14 +33,18 @@ async function load (twin) {
   const gate = twin ? null : require(path.join(ROOT, 'scripts/gate.js'))
   const { Validator } = require(ROOT)
   const V = (s, more) => new Validator(s, more)
-  const interpreted = (options) => (s) => { const v = V(s, { ...options, engine: 'interpreter' }); return (d) => v.validate(d).valid }
+  const interpreted = (options) => (s, given) => { const v = V(s, { ...options, ...given, engine: 'interpreter' }); return (d) => v.validate(d).valid }
   const text = (f) => ({ json: true, build: f })
   const paths = {
-    'first call': { build: (s) => ({ isValid: (d) => V(s).isValidObject(d), validate: (d) => V(s).validate(d).valid }) },
-    'default options': { build: (s) => { const v = V(s); return { isValid: (d) => v.isValidObject(d), validate: (d) => v.validate(d).valid } } },
-    'first call, JSON text': text((s) => ({ isValid: (d) => V(s).isValidJSON(J(d)), validate: (d) => V(s).validateJSON(J(d)).valid })),
-    'isValid(Buffer)': text((s) => { const v = V(s); return { isValid: (d) => v.isValid(Buffer.from(J(d))), validate: (d) => v.isValid(Buffer.from(J(d) + ' '.repeat(9000))) } }),
-    'isValid(string) and validateAndParse': text((s) => { const v = V(s); return { isValid: (d) => v.isValid(J(d)), validate: (d) => v.validateAndParse(Buffer.from(J(d))).valid } }),
+    'first call': { build: (s, given) => ({ isValid: (d) => V(s, given).isValidObject(d), validate: (d) => V(s, given).validate(d).valid }) },
+    'default options': { build: (s, given) => { const v = V(s, given); return { isValid: (d) => v.isValidObject(d), validate: (d) => v.validate(d).valid } } },
+    'first call, JSON text': text((s, given) => ({ isValid: (d) => V(s, given).isValidJSON(J(d)), validate: (d) => V(s, given).validateJSON(J(d)).valid })),
+    'isValid(Buffer)': text((s, given) => { const v = V(s, given); return { isValid: (d) => v.isValid(Buffer.from(J(d))), validate: (d) => v.isValid(Buffer.from(J(d) + ' '.repeat(9000))) } }),
+    'isValid(string) and validateAndParse': text((s, given) => { const v = V(s, given); return { isValid: (d) => v.isValid(J(d)), validate: (d) => v.validateAndParse(Buffer.from(J(d))).valid } }),
+    // The documents by addSchema() in place of the option; the calls after the
+    // first eighty are answered by generated code.
+    'addSchema': { build: (s, given) => { if (!given) return null; const v = V(s); for (const d of given.schemas) v.addSchema(d); return { isValid: (d) => v.isValidObject(d), validate: (d) => v.validate(d).valid } } },
+    'addSchema, warm': { build: (s, given) => { if (!given) return null; const v = V(s); for (const d of given.schemas) v.addSchema(d); for (let i = 0; i < 80; i++) v.isValidObject(i % 2 ? {} : []); return { isValid: (d) => v.isValidObject(d), validate: (d) => v.validate(d).valid } } },
   }
   if (gate !== null) {
     await gate.loadIr()
@@ -48,10 +53,10 @@ async function load (twin) {
       // the same options; one that registers the schema behind a $ref to the
       // reference the gate gives it.
       const options = interpreted(P.ref || {})
-      const oracle = P.refMake ? (s) => { const v = P.refMake(s); return v === null ? options(s) : (d) => v.validate(d).valid } : options
+      const oracle = P.refMake ? (s, given) => { const v = P.refMake(s, given); return v === null ? options(s, given) : (d) => v.validate(d).valid } : options
       paths[name] = {
         json: P.json === true, fills: P.fills === true && !P.refMake, options: P.ref || {}, oracle,
-        build: async (s) => { const p = await P.build(s, undefined, name); return p === null ? null : { isValid: (d) => p.isValid(d), validate: (d) => p.validate(d).valid } },
+        build: async (s, given) => { const p = await P.build(s, given, name); return p === null ? null : { isValid: (d) => p.isValid(d), validate: (d) => p.validate(d).valid } },
       }
     }
   }
@@ -64,6 +69,7 @@ async function run (rule, { paths, interpreted }) {
   const stats = {}; const diffs = []; const apart = new Map()
   let documents = 0; let comparisons = 0
   for (const row of rule.schemas) {
+    const given = row.registered && { schemas: row.registered }
     const docs = rule.documents(row); documents += docs.length
     const answers = new Map()
     // The interpreted engine's answers for a set of options. It throws, at
@@ -71,7 +77,7 @@ async function run (rule, { paths, interpreted }) {
     // does not decode: a path may then throw, refuse the document or refuse the schema, and not accept.
     const answersOf = (make, key) => {
       if (!answers.has(key)) {
-        let f; try { f = make(row.schema) } catch (e) { f = () => { throw e } }
+        let f; try { f = make(row.schema, given) } catch (e) { f = () => { throw e } }
         answers.set(key, docs.map(([, doc]) => { const d = doc(); let valid; try { valid = f(d) } catch { valid = THROWS } return { valid, after: d } }))
       }
       return answers.get(key)
@@ -84,7 +90,7 @@ async function run (rule, { paths, interpreted }) {
       const st = stats[name] || (stats[name] = { taken: 0, declined: 0, documents: 0, refused: 0 })
       const want = P.oracle ? answersOf(P.oracle, name) : answersOf(interpreted({}), 'default')
       let p; let threw = null
-      try { p = await P.build(row.schema) } catch (e) { threw = String(e && e.message) }
+      try { p = await P.build(row.schema, given) } catch (e) { threw = String(e && e.message) }
       const throws = want.some((w) => w.valid === THROWS)
       // The gate gives null for a refusal of ata-validator/ir (`ir: ...`): what
       // is thrown there is an error a caller cannot tell from a fault.

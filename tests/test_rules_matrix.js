@@ -30,10 +30,7 @@ const APART = {
   literal: [],
   pointer: [
     // An array index goes through Number(). Decided: 2.0 keeps 1.66.2's answer.
-    { what: 'an array index written another way, kept', rows: 90, is: (row) => /, (?:allOf|prefixItems|items, draft-07), "(?:|00|01|1e0|-0| 1)"$/.test(row) },
-    // `#/$defs/constructor` with no such definition finds the member every
-    // object inherits, and the reference then accepts every value.
-    { what: 'a missing name every object inherits, accepted, NOT DECIDED', rows: 30, is: (row) => /, "(?:__proto__|constructor)" \(missing\)$/.test(row) },
+    { what: 'an array index written another way, kept', rows: 126, is: (row) => /, (?:allOf|prefixItems|items, draft-07), "(?:|00|01|1e0|-0| 1)"$/.test(row) },
   ],
 }
 
@@ -52,8 +49,10 @@ const APART = {
     }
     if (!TWIN) for (const [p, s] of Object.entries(r.stats)) console.log(`  ${p.padEnd(40)} ${String(s.taken).padStart(4)} schemas (${s.declined} declined), ${s.documents} documents, ${s.refused} refused`)
     // The closure module takes primitive values and no reference, and the
-    // Validator beside it takes the rest: it answers little here.
-    for (const [p, s] of Object.entries(r.stats)) assert.ok(s.taken > 0 || (p === 'ir closure module' && name === 'pointer'), `${name}: ${p} answered nothing`)
+    // Validator beside it takes the rest: it answers little here. The rows of
+    // `literal` register no document, so addSchema() has none to add.
+    const silent = { pointer: ['ir closure module'], literal: ['addSchema', 'addSchema, warm'] }
+    for (const [p, s] of Object.entries(r.stats)) assert.ok(s.taken > 0 || silent[name].includes(p), `${name}: ${p} answered nothing`)
   }
   env.cleanup()
 

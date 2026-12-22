@@ -1,7 +1,7 @@
 // Whether the refusals of the keyword-table core (lib/core/table) are exact.
 // For every schema, pieces are registered as the refusals name them until it
-// builds; then every document has the verdict the engine that ships gives with
-// every piece (lib/core/web.mjs), and with any one piece of the set withheld
+// builds; then every document has the verdict the small engine gives
+// (tests/_v2_oracle.mjs), and with any one piece of the set withheld
 // the schema is refused again. Once from the core alone, and once with `lax`
 // registered before any other piece: it turns a reference that cannot be
 // resolved into a failure in place, so it is the piece most able to hide that
@@ -11,7 +11,7 @@
 //   node tests/test_table_pieces.mjs [--schemastore <dir>]
 import assert from 'node:assert'
 import { createRequire } from 'node:module'
-import { compile as today } from '../lib/core/web.mjs'
+import { compile as today } from './_v2_oracle.mjs'
 import { compile } from '../lib/core/table/engine.mjs'
 import { K } from '../lib/core/table/table.mjs'
 import { PIECE, CARRIES, registry, named } from './_table_pieces.mjs'

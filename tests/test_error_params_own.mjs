@@ -162,10 +162,6 @@ for (const [name, V] of [['verdict core', (await import('../index.v2.edge.mjs'))
   V.use(richErrors)
   all(`2.0 ${name}, rich errors`, V, [{}, { verbose: true }])
 }
-{
-  const { createEngine } = require('../lib/core/engine.js')
-  for (const [k, [s, bad]] of Object.entries(CASES)) check(`lib/core/engine.js, ${k}`, ([x]) => { const v = createEngine(x, {}); return (d) => v.validate(d) }, [s], bad)
-}
 // A large schema's first calls, which the interpreted engine answers where
 // code can be generated too.
 {

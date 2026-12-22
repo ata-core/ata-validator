@@ -6,8 +6,8 @@
 //
 // A case is a schema with a document that tells the keyword apart. The core
 // with the pieces of the case registered must refuse it by the piece named, or
-// give every document the verdict the engine that ships gives
-// (lib/core/web.mjs). The same cases are then run on cores with one refusal
+// give every document the verdict the small engine gives
+// (tests/_v2_oracle.mjs). The same cases are then run on cores with one refusal
 // taken out, each table entry and each refusal written in a handler, and every
 // one of those must be reported.
 import assert from 'node:assert'
@@ -16,7 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { compile as today } from '../lib/core/web.mjs'
+import { compile as today } from './_v2_oracle.mjs'
 import { compile } from '../lib/core/table/engine.mjs'
 import { K } from '../lib/core/table/table.mjs'
 import { registry, named, PIECE } from './_table_pieces.mjs'

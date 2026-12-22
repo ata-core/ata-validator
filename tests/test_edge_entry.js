@@ -131,9 +131,9 @@ const root = path.resolve(__dirname, '..');
     // every schema-decided group wired in (index.v2.full.mjs), which the web
     // engine replaced as the entry. The 1.x edge entry below is 68856.
     // 10106 measured with the 1.x fixes since 1.66.0 brought over
-    // (dependentRequired and dependentSchemas in lib/core/web.mjs).
+    // (dependentRequired and dependentSchemas in the web engine then).
     // 10105 (10104 measured on the 2.0.0-rc.1 tree): the numeric keywords
-    // applied to every number, finite or not, in lib/core/web.mjs.
+    // applied to every number, finite or not, in the web engine then.
     // 10108 (10107 measured) with the name of the url format.
     // 5797 (5796 measured) on the table core (lib/core/table/), which
     // replaced the web engine as the entry. 5818 (5817 measured) with lax
