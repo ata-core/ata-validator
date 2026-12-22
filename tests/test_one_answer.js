@@ -36,7 +36,7 @@ if (process.argv[2] !== 'cell') {
         const at = r.stdout.indexOf('ANSWERS ')
         process.stdout.write(at < 0 ? r.stdout : r.stdout.slice(0, at))
         if (at >= 0) cells.push(JSON.parse(r.stdout.slice(at + 8)))
-        if (r.status !== 0) { bad++; process.stdout.write(r.stderr) }
+        if (r.status !== 0) { bad++; process.stdout.write(`${built} built before, ${blocked ? 'blocked' : 'eval'}, ${twin ? 'twin' : 'no twin'}: exit ${r.status}, signal ${r.signal}, ${r.error || 'no spawn error'}\n${r.stderr}`) }
       }
     }
   }
