@@ -429,6 +429,8 @@ const FILES = [
   "tests/test_url_format.js",
   "tests/test_url_warm.js",
   "tests/test_uuid_table.js",
+  "tests/test_length_scan.js",
+  "tests/test_email_expression.js",
   "tests/test_format_char_masks.js",
   "tests/test_stream.js",
   "tests/test_strict_utf8.js",

@@ -631,7 +631,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // ir refusal of them (+277 together).
 // 526920 bytes with three files filled up to the 4,096 from which Bun keeps a
 // file's transpiled text (+116), and the defaults pass's receiver on Bun (+80).
-assert.ok(size <= 527024, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 527498 bytes with the uuid and email expressions V8 runs, the bounded length
+// scan, and one table of draft names and the hidden-keyword scan (+578).
+assert.ok(size <= 527600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
