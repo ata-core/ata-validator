@@ -33,6 +33,7 @@ const FILES = [
   "tests/test_buffer_path_parity.js",
   "tests/test_number_text_parity.js",
   "tests/test_multiple_of_exact.js",
+  "tests/test_native_exports.js",
   "tests/test_format_literal_rules.js",
   "tests/test_ref_beside_dynamic_ref.js",
   "tests/test_empty_property_name.mjs",

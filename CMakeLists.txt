@@ -124,6 +124,15 @@ if(CMAKE_JS_VERSION AND UNIX AND NOT APPLE)
   target_compile_options(${PROJECT_NAME} PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)
   target_link_options(${PROJECT_NAME} PRIVATE -Wl,--exclude-libs,ALL)
 endif()
+# macOS joins the weak symbols two addons export under one name: with an older
+# ata.node loaded first in the process, this one ran the older CompiledSchema.
+# Only what Node looks up is exported.
+if(CMAKE_JS_VERSION AND APPLE)
+  target_compile_options(${PROJECT_NAME} PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)
+  target_link_options(${PROJECT_NAME} PRIVATE
+    -Wl,-exported_symbol,_napi_register_module_v1
+    -Wl,-exported_symbol,_node_api_module_get_api_version_v1)
+endif()
 
 if(MSVC AND CMAKE_JS_NODELIB_DEF AND CMAKE_JS_NODELIB_TARGET)
   # Generate node.lib
