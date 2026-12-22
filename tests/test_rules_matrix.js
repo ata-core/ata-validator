@@ -24,15 +24,18 @@ const RULES = ['literal', 'pointer'].filter((n) => !['literal', 'pointer'].some(
 const PENDING = []
 const inIr = (name) => /^(?:ir |nodes)/.test(name)
 
-// Where the interpreted engine reads a pointer RFC 6901 does not give a
-// target. 1.66.2 reads them so, 2.0 keeps its answers, and every path gives
-// the same ones: an array index goes through Number() (`00`, `01`, `1e0`,
-// `-0`, ` 1` and the empty string), and a name every object inherits is found
-// where the document has no member of that name, which accepts every value.
-const RULED = {
-  pointer: (row) => /, (?:allOf|prefixItems|items, draft-07), "(?:|00|01|1e0|-0| 1)"$/.test(row) || /, "(?:__proto__|constructor)" \(missing\)$/.test(row),
+// Where the interpreted engine finds a target RFC 6901 does not give. 1.66.2
+// answers the same, and so does every path here.
+const APART = {
+  literal: [],
+  pointer: [
+    // An array index goes through Number(). Decided: 2.0 keeps 1.66.2's answer.
+    { what: 'an array index written another way, kept', rows: 90, is: (row) => /, (?:allOf|prefixItems|items, draft-07), "(?:|00|01|1e0|-0| 1)"$/.test(row) },
+    // `#/$defs/constructor` with no such definition finds the member every
+    // object inherits, and the reference then accepts every value.
+    { what: 'a missing name every object inherits, accepted, NOT DECIDED', rows: 30, is: (row) => /, "(?:__proto__|constructor)" \(missing\)$/.test(row) },
+  ],
 }
-const RULED_ROWS = { literal: 0, pointer: 120 }
 
 ;(async () => {
   const env = await load(TWIN)
@@ -40,9 +43,13 @@ const RULED_ROWS = { literal: 0, pointer: 120 }
   for (const name of RULES) {
     const r = await run(require('./rules/' + name), env)
     for (const d of r.diffs) (inIr(d.path) ? failures : pending).push({ ...d, rule: name })
-    for (const [row, l] of r.apart) if (!RULED[name] || !RULED[name](row)) failures.push({ rule: name, path: 'interpreted engine', row, document: '', says: l[0] })
-    assert.strictEqual(r.apart.size, RULED_ROWS[name], `${name}: rows where the interpreted engine keeps an answer of its own`)
-    console.log(`${name}${TWIN ? ' (small twin on)' : ''}: ${r.schemas} schemas, ${r.documents} documents, ${r.paths} paths, ${r.comparisons} comparisons, ${r.diffs.length} differ; ${r.apart.size} schemas kept as the Validator answers them`)
+    for (const [row, l] of r.apart) if (!APART[name].some((a) => a.is(row))) failures.push({ rule: name, path: 'interpreted engine', row, document: '', says: l[0] })
+    console.log(`${name}${TWIN ? ' (small twin on)' : ''}: ${r.schemas} schemas, ${r.documents} documents, ${r.paths} paths, ${r.comparisons} comparisons, ${r.diffs.length} differ`)
+    for (const a of APART[name]) {
+      const n = [...r.apart.keys()].filter(a.is).length
+      console.log(`  apart from RFC 6901: ${n} schemas, ${a.what}`)
+      assert.strictEqual(n, a.rows, `${name}: ${a.what}`)
+    }
     if (!TWIN) for (const [p, s] of Object.entries(r.stats)) console.log(`  ${p.padEnd(40)} ${String(s.taken).padStart(4)} schemas (${s.declined} declined), ${s.documents} documents, ${s.refused} refused`)
     // The closure module takes primitive values and no reference, and the
     // Validator beside it takes the rest: it answers little here.

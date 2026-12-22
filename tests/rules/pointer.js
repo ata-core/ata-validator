@@ -7,7 +7,7 @@
 //
 // `reference` is RFC 6901 written out, and calls nothing of the package. The
 // interpreted engine reads some array indexes and inherited names the RFC does
-// not (RULED in tests/test_rules_matrix.js); the paths are held to it.
+// not (APART in tests/test_rules_matrix.js); the paths are held to it.
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k)
 const NOTHING = Symbol('nothing')

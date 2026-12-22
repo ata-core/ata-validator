@@ -86,7 +86,9 @@ async function run (rule, { paths, interpreted }) {
       let p; let threw = null
       try { p = await P.build(row.schema) } catch (e) { threw = String(e && e.message) }
       const throws = want.some((w) => w.valid === THROWS)
-      if (threw !== null && throws) { st.declined++; continue }
+      // The gate gives null for a refusal of ata-validator/ir (`ir: ...`): what
+      // is thrown there is an error a caller cannot tell from a fault.
+      if (threw !== null && throws && !/^(?:ir |nodes)/.test(name)) { st.declined++; continue }
       if (threw !== null) { diffs.push({ path: name, row: row.label, document: '', says: 'building threw: ' + threw.slice(0, 120) }); continue }
       if (p === null) { st.declined++; continue }
       st.taken++
