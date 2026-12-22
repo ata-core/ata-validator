@@ -34,9 +34,11 @@ every constraint behind a `$ref` was silently dropped. That has now happened thr
 times in `$ref` handling. If you touch one entry point, check the other two, and never
 let "emitted no lines" mean "valid".
 
-**Their signatures differ.** `compileToJS(schema, defs, schemaMap)` but
-`compileToJSCodegen(schema, schemaMap, userFormats)`. Passing the wrong argument order
-makes a path look like it declines when it does not.
+**Their signatures differ.** `compileToJSCodegen(schema, schemaMap, userFormats)` and
+`compileToJSCodegenWithErrors` take the same order, but
+`compileToJSCombined(schema, VALID_RESULT, schemaMap, userFormats)` has the valid result
+second. Passing the wrong argument order makes a path look like it declines when it does
+not.
 
 **Silent acceptance is the worst failure mode here.** A validator that wrongly rejects
 gets a bug report. One that wrongly accepts does not. Prefer declining to compile and
