@@ -637,7 +637,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // file (lib/ir/kernel-names.mjs), which takes 37.8 KB gzipped off a page that
 // bundles ata-validator/ir, the keywords kept through a rewrite, and the walk
 // for unresolved references in a file of its own (+667).
-assert.ok(size <= 528200, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 528221 bytes with modules that take a pattern valid only without the u flag
+// (+56).
+assert.ok(size <= 528256, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
