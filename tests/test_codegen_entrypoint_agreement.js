@@ -3,7 +3,7 @@
 // Every code generation entry point must either decline a schema or be right
 // about it. Nothing in between.
 //
-// The compiler has four entry points and each builds its own context and runs
+// The compiler has three entry points and each builds its own context and runs
 // its own safety bails. Three times now a bail present in one has been missing
 // from another, and the failure mode is always the same: the generator emits no
 // code for something it cannot represent, the empty program is returned as
@@ -22,7 +22,6 @@
 // a schema must agree about every instance of it.
 
 const {
-  compileToJS,
   compileToJSCodegen,
   compileToJSCombined,
   compileToJSCodegenWithErrors,
@@ -36,14 +35,6 @@ const VALID_RESULT = { valid: true, errors: [] }
 // Each entry point returns a different shape. Normalise to a boolean verdict,
 // or null when the call declined or could not answer on its own.
 const ENTRY_POINTS = [
-  {
-    name: 'compileToJS',
-    build: (schema, map) => compileToJS(schema, null, map),
-    verdict: (fn, data) => {
-      const r = fn(data)
-      return typeof r === 'boolean' ? r : null
-    },
-  },
   {
     name: 'compileToJSCodegen',
     build: (schema, map) => compileToJSCodegen(schema, map),

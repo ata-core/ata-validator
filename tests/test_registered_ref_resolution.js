@@ -124,7 +124,6 @@ function cases() {
 
 // What each entry point answers for one document, or null when it declined.
 const ENTRY = {
-  compileToJS: (s, m) => { const f = jc.compileToJS(s, null, m); return f && ((d) => f(d)) },
   compileToJSCodegen: (s, m) => { const f = jc.compileToJSCodegen(s, m); return f && ((d) => f(d)) },
   compileToJSCodegenWithErrors: (s, m) => { const f = jc.compileToJSCodegenWithErrors(s, m); return f && ((d) => f(d, true).valid) },
   compileToJSCombined: (s, m) => { const f = jc.compileToJSCombined(s, VALID_RESULT, m); return f && ((d) => f(d).valid) },

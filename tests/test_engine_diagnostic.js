@@ -34,7 +34,7 @@ check('shapes the generator declines report the engine that answers', () => {
   // A property named __proto__: the generated property access would read the
   // prototype, so the gate sends it elsewhere.
   const v = new Validator(JSON.parse('{"type":"object","properties":{"__proto__":{"type":"number"}},"required":["__proto__"]}'))
-  assert.ok(['interpreter', 'closure', 'native'].includes(v.engine()))
+  assert.ok(['interpreter', 'native'].includes(v.engine()))
   assert.strictEqual(v.validate(JSON.parse('{"__proto__":1}')).valid, true)
   assert.strictEqual(v.validate(JSON.parse('{"__proto__":"x"}')).valid, false)
 })
@@ -47,8 +47,8 @@ check('a $ref with a validating keyword beside it is generated and applies both'
   assert.strictEqual(v.validate({ a: 7.5 }).valid, false)
 })
 
-check('the type is one of four names', () => {
-  const names = new Set(['codegen', 'closure', 'native', 'interpreter'])
+check('the type is one of three names', () => {
+  const names = new Set(['codegen', 'native', 'interpreter'])
   assert.ok(names.has(new Validator(true).engine()))
   assert.ok(names.has(new Validator({ $dynamicAnchor: 'n', type: 'object', properties: { c: { $dynamicRef: '#n' } } }).engine()))
 })

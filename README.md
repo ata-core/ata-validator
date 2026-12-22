@@ -536,7 +536,7 @@ v.isValidJSON('{"name": "Mert", "email": "mert@example.com"}'); // true
 // Buffer input (zero-copy, raw NAPI)
 v.isValid(Buffer.from('{"name": "Mert", "email": "mert@example.com"}'));
 
-// Which engine answers this schema: 'codegen', 'closure', 'native' or 'interpreter'
+// Which engine answers this schema: 'codegen' or 'interpreter'
 v.engine(); // 'codegen'
 
 // Parallel batch, multi-core, NDJSON

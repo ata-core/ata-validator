@@ -173,7 +173,9 @@ const root = path.resolve(__dirname, '..');
       // 45282 (45279 measured): +59 for refusing bytes that are not UTF-8.
       // 45532 (45531 measured): the exact multipleOf rule and the format
       // grammars of uri-template, idn-email and iri.
-      assert.ok(gz(a) < 45532, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45532`);
+      // 45575 (45574 measured, 45519 before): a schema with a keyword for-in
+      // does not name goes to the small engine. It was a wrong accept.
+      assert.ok(gz(a) < 45575, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45575`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.

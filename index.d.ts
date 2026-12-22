@@ -560,8 +560,8 @@ export interface Validator<T = unknown> {
   isValidObject(data: unknown): data is T;
   /**
    * Which engine answers `validate()` for this schema: 'codegen' (generated
-   * JS), 'closure' (the closure compiler) or 'interpreter'; 'native' is
-   * reserved. The verdict is the same on every engine; the cost is not.
+   * JS) or 'interpreter'. 'native' is reserved, and 'closure' is a fallback of
+   * 1.x; neither is returned. The verdict is the same on every engine; the cost is not.
    * A diagnostic; the `engine` option is the setting.
    */
   engine(): 'codegen' | 'closure' | 'native' | 'interpreter';

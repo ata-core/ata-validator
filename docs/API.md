@@ -220,10 +220,10 @@ it is carried over into the copy as it is rather than copied key by key.
 ### v.engine()
 
 Which engine answers `validate()` for this schema: `'codegen'` (generated JS,
-the common case), `'closure'` (the closure compiler, the boolean fallback when
-the generator declines), `'interpreter'` (schemas the generator cannot
-represent, and every schema where `new Function` is blocked) or `'native'`
-(reserved; object validation no longer routes to the C++ engine). The verdict is
+the common case) or `'interpreter'` (schemas the generator cannot represent,
+and every schema where `new Function` is blocked). The type also lists
+`'native'`, which is reserved, and `'closure'`, a fallback that 1.x had and 2.0
+does not; neither is returned. The verdict is
 the same on every engine; the cost is not. A diagnostic for startup logs and
 benchmarks; the `engine` constructor option is the setting
 (`new Validator(schema, { engine: 'interpreter' })` answers `'interpreter'`).

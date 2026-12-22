@@ -10,7 +10,7 @@
 // and divides with BigInt. Held to it: every path scripts/gate.js knows (the
 // interpreted engine, generated code, the closure tree, modules of every
 // kind, the ir writers, the nodes kernels, the table cores), tier 0, the three
-// code generation entry points, the closure compiler, the verdict core, the native buffer readers, and the texts of the exact rule
+// code generation entry points, the verdict core, the native buffer readers, and the texts of the exact rule
 // (the generated helper, the nodes kernel). ATA_MOF_PAIRS raises the number
 // of random pairs of the last part, which runs the checks alone.
 
@@ -82,7 +82,6 @@ const DIRECT = {
   'codegen': (s) => need(compiler.compileToJSCodegen(s), 'compileToJSCodegen'),
   'codegen with errors': (s) => { const f = need(compiler.compileToJSCodegenWithErrors(s), 'compileToJSCodegenWithErrors'); return (d) => f(d).valid; },
   'combined': (s) => { const f = need(compiler.compileToJSCombined(s, VALID), 'compileToJSCombined'); return (d) => f(d).valid; },
-  'closure compiler': (s, shape) => { const f = compiler.compileToJS(s); if (!f) { assert.ok(shape === 'ref', `compileToJS declines ${shape}`); return null; } return f; },
   'tier 0': (s, shape) => { if (shape !== 'number' && shape !== 'integer' && shape !== 'bounded') return null; const p = buildTier0Plan(s); return (d) => checkPrimitive(p.constraints[0], d); },
   'first call': (s) => (d) => new Validator(s).isValidObject(d),
   'verdict core': (s) => { const v = new V2(s); return (d) => v.isValidObject(d); },

@@ -114,7 +114,8 @@ flowchart TD
   - `compileToJSCodegen` — boolean fast path (`js-compiler.js`)
   - `compileToJSCombined` — the one-pass function, returns the `{ valid, data, errors }` result shape (`js-compiler-errors.js`)
   - `compileToJSCodegenWithErrors` — error-collecting path (`js-compiler-errors.js`)
-  - `compileToJS` — closure-array fallback when codegen cannot represent a shape
+  - A schema the verdict generator declines is answered by the interpreted
+    engine
   - The two error generators live in their own module, read on the first call
     that compiles a validator's errors, so a process that only answers verdicts
     never parses them. They reach the verdict generator's helpers through
@@ -406,7 +407,7 @@ addon is unavailable, ata runs the JS path.
 
 | Module | Responsibility |
 | --- | --- |
-| `lib/js-compiler.js` | Core schema to JavaScript codegen: the verdict generator, the closure compiler, the shared helpers. |
+| `lib/js-compiler.js` | Core schema to JavaScript codegen: the verdict generator, the shared helpers. |
 | `lib/js-compiler-errors.js` | The error-collecting generator and the one-pass generator, read on the first error compile. |
 | `lib/aot-build.js` | AOT build orchestration: globbing, parsing, caching, reporting. |
 | `lib/draft7.js` | Draft-07 normalization and OpenAPI `nullable` handling. |

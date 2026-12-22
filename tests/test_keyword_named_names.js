@@ -257,9 +257,9 @@ function mutants () {
   const dropAll = loadMutant('js-compiler.js', "if (k === '$id' && node !== root && typeof node[k] === 'string') continue", "if (k === '$id' && node !== root) continue")
   for (const [s, o, d] of ID_CASES) {
     const [n, map] = prepared(s, o)
-    // The verdict generator, and the closure compiler where it declines, as the Validator asks them.
-    const real = realCompiler.compileToJSCodegen(n, map) || realCompiler.compileToJS(n, null, map)
-    const mutant = dropAll.compileToJSCodegen(n, map) || dropAll.compileToJS(n, null, map)
+    // The verdict generator, as the Validator asks it.
+    const real = realCompiler.compileToJSCodegen(n, map)
+    const mutant = dropAll.compileToJSCodegen(n, map)
     assert.strictEqual(typeof real, 'function', `${J(s)}: compiled`)
     assert.strictEqual(real(d), false, `${J(s)}: generated code refuses ${J(d)}`)
     assert.strictEqual(typeof mutant, 'function')
@@ -274,13 +274,16 @@ function mutants () {
   }
 
   const anyKey = loadMutant('js-compiler.js', "if (typeof s.$dynamicRef === 'string') {", 'if (s.$dynamicRef) {')
-  for (const [s, o] of [[{ $schema: D7, $ref: 'https://json-schema.org/draft/2020-12/meta/core' }, undefined], [{ $ref: E + 'reg' }, { schemas: [{ $id: E + 'reg', propertyDependencies: { $dynamicRef: { v: { required: ['zz'] } } } }] }]]) {
+  // `reads`: whether a generator gets as far as the line. The second schema
+  // reached it through the closure compiler of 1.x alone: the generators
+  // decline a registered document with propertyDependencies before it.
+  for (const [s, o, reads] of [[{ $schema: D7, $ref: 'https://json-schema.org/draft/2020-12/meta/core' }, undefined, true], [{ $ref: E + 'reg' }, { schemas: [{ $id: E + 'reg', propertyDependencies: { $dynamicRef: { v: { required: ['zz'] } } } }] }, false]]) {
     const [n, map] = prepared(s, o)
-    // Each entry point as the Validator calls it; their signatures differ.
-    const entries = (c) => [() => c.compileToJSCodegen(n, map), () => c.compileToJS(n, null, map), () => c.compileToJSCombined(n, { valid: true, errors: [] }, map), () => c.compileToJSCodegenWithErrors(n, map)]
+    // Each entry point as the Validator calls it.
+    const entries = (c) => [() => c.compileToJSCodegen(n, map), () => c.compileToJSCombined(n, { valid: true, errors: [] }, map), () => c.compileToJSCodegenWithErrors(n, map)]
     for (const f of entries(realCompiler)) assert.doesNotThrow(f, `${J(s)}: the generator answers or declines`)
     const threw = entries(anyKey).filter((f) => { try { f(); return false } catch (e) { return e instanceof TypeError } }).length
-    assert.ok(threw > 0, `${J(s)}: the mutant throws a TypeError, so this case catches it`)
+    assert.strictEqual(threw > 0, reads, `${J(s)}: the mutant throws a TypeError where a generator reads the line, so this case catches it`)
   }
 
   const skipsNames = loadMutant('buffer-gate.js', 'back = SUBSCHEMA_MAPS.includes(key) ? Object.values(v).some(visit) : visit(v);', 'back = visit(v);')

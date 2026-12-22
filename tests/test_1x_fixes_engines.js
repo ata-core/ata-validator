@@ -49,7 +49,7 @@ const DEPENDENT = [
   [{ type: 'object', properties: { a: {} }, dependentSchemas: { a: { properties: { b: {} } } }, unevaluatedProperties: false }, { a: undefined, b: 1 }, false],
   [{ type: 'object', properties: { a: {} }, dependentSchemas: { a: { properties: { b: {} } } }, unevaluatedProperties: false }, { a: 1, b: 1 }, true],
   // properties and dependentRequired apply to objects: an array is not
-  // looked into by name (the closure fallback did, compileToJS).
+  // looked into by name (the closure compiler of 1.x did).
   [{ dependentRequired: { length: ['b'] } }, [1], true],
   [{ properties: { 0: { type: 'integer' } } }, ['x'], true],
   [{ properties: { length: { type: 'string' } } }, [1, 2], true],
@@ -144,8 +144,7 @@ async function main () {
     'v2 table core, every piece': vpath(Vt),
     // The generator entry points called directly, each answering on its own:
     // validate() takes its verdict from the verdict function, so the error
-    // generator's own verdict and the closure fallback (compileToJS) were
-    // never compared. Dependent cases only; they report no uniqueItems pair.
+    // generator's own verdict was never compared. Dependent cases only; they report no uniqueItems pair.
     ...directPaths(),
     'v1 compat': { fills: false, build: (s) => { const a = new Compat({ strict: false, validateSchema: false }); const f = a.compile(s); return { validate: (d) => ({ valid: f(d), errors: f.errors || [] }), isValid: (d) => f(d) } } },
   }
@@ -154,7 +153,6 @@ async function main () {
     const jc = require(path.join(ROOT, 'lib/js-compiler.js'))
     const VALID = { valid: true, errors: [] }
     const out = {}
-    out['compileToJS (closure fallback)'] = { direct: true, build: (s) => { const f = jc.compileToJS(s, null, null); return typeof f === 'function' ? { isValid: (d) => f(d), validate: (d) => ({ valid: f(d), errors: [] }) } : null } }
     for (const eng of ['v8', 'jsc', 'jsc-aot']) {
       const under = (g) => { const prev = jc.setTargetEngine(eng); try { return g() } finally { jc.setTargetEngine(prev) } }
       out[`compileToJSCodegenWithErrors, its own verdict, ${eng}`] = { direct: true, build: (s) => { const f = under(() => jc.compileToJSCodegenWithErrors(s, null, null, { runtimeShape: true })); return typeof f === 'function' ? { isValid: (d) => f(d, true).valid, validate: (d) => f(d, true) } : null } }
