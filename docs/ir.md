@@ -506,6 +506,15 @@ catch.
 
 ## Known limitations
 
+- `only: 'isValid'` without `prefer: 'size'` runs the checks of an object's
+  scalar properties that are one comparison before those that call a regular
+  expression, a format or a loop. The answers are the same. A refused document
+  can have more of its properties read than before the refusal in schema order,
+  so a getter that throws on one of them throws where the call would have
+  returned `false`. Properties are still read in the schema's order.
+  tests/test_ir_verdict_order.mjs holds the order. An email of up to 64
+  characters is decided by one regular expression, which JavaScriptCore runs
+  slowly on an address it refuses.
 - The `Validator`, the modules of `ata build` and the modules `specialize`
   writes (without `prefer: 'size'`) accept a document that
   lacks a required name in these cases, all of them caller code: an accessor
