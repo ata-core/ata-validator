@@ -25,6 +25,7 @@ const FILES = [
   "tests/test_v1_dialect.js",
   "tests/test_buffer_path_parity.js",
   "tests/test_number_text_parity.js",
+  "tests/test_native_exports.js",
   "tests/test_ref_beside_dynamic_ref.js",
   "tests/test_buffer_ref_names.mjs",
   "tests/test_text_path_errors.js",

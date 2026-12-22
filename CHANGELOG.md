@@ -8,6 +8,7 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 - A `$ref` beside a `$dynamicRef` in one schema was dropped by generated code. Dynamic scopes are unrolled before code is generated, and the copy had one place for the two references, so with `$ref` to a `type: "integer"` and `$dynamicRef` to a `minimum`, the string `"a"` passed `validate()` and the modules of `ata build`. Such a schema is no longer unrolled: generated code answers it without that step or leaves it to the interpreted engine, which answered right. tests/test_ref_beside_dynamic_ref.js.
 - `isValid()` and the other buffer calls, with the native addon installed, answer a schema whose `$ref` points at a name of the author's own (`#/components/schemas/Order`) through `validate()`. The native walker follows only the places it keeps a schema in, so it refused every document that reached such a reference, and accepted every one where the reference stood under `not`. tests/test_buffer_ref_names.mjs.
+- On macOS the native addon exports only what Node looks up. With the addon of another ata version loaded first in the same process, its `CompiledSchema` class ran that version's code: with 0.8.0 loaded first, 464 of 2,643 cases of the official suite were answered differently by at least one of its methods. The `Validator` does not read that class, and none of its buffer answers changed in that run. Linux builds already hid their symbols. tests/test_native_exports.js.
 
 ## 1.66.2 - 2026-12-10
 
