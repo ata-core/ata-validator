@@ -626,7 +626,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // (lib/core/regex-linear.mjs, 3.2 KB gzipped alone), which keeps a second
 // pattern parser out of every page that registers the piece, and the README's
 // notes; lib/defaults-match.js is gone.
-assert.ok(size <= 529040, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 526727 bytes with the closure compiler gone from lib/js-compiler.js (529032
+// before), the verdict core's check for keywords for-in does not name and the
+// ir refusal of them (+277 together).
+assert.ok(size <= 526831, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
