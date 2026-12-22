@@ -2,6 +2,12 @@
 
 All notable changes to ata-validator are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/), and this project adheres to semantic versioning.
 
+## Unreleased
+
+### Fixed
+
+- A `$ref` beside a `$dynamicRef` in one schema was dropped by generated code. Dynamic scopes are unrolled before code is generated, and the copy had one place for the two references, so with `$ref` to a `type: "integer"` and `$dynamicRef` to a `minimum`, the string `"a"` passed `validate()` and the modules of `ata build`. Such a schema is no longer unrolled: generated code answers it without that step or leaves it to the interpreted engine, which answered right. tests/test_ref_beside_dynamic_ref.js.
+
 ## 1.66.2 - 2026-12-10
 
 2.0.0-rc.0 has the same defects; a second 2.0 release candidate follows with these fixes.
