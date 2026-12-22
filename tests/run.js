@@ -534,6 +534,7 @@ const FILES = [
   "tests/test_keyword_named_names.js",
   "tests/test_rules_matrix.js",
   "tests/test_rule_copies.js",
+  "tests/test_ref_inherited_names.mjs",
   "tests/test_ir_pattern_refusal.mjs",
   "tests/test_gate_report.js",
   "tests/test_shape_classifier.js",
