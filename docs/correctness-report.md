@@ -4,7 +4,7 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.2 at commit `d402b39`. Node v24.19.0 on darwin-arm64.
+- Tree: ata-validator 2.0.0-rc.2 at commit `67acc4b`. Node v24.19.0 on darwin-arm64.
 - Gate: 46 paths, each held to the Validator on the same documents. Official suite: 2312 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `5010d02`: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
 - With `eval` and `new Function` blocked: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
@@ -255,7 +255,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `d402b39`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `67acc4b`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -274,7 +274,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "d402b3928e0e17acd3a8b20984563494b8ed6437",
+  "commit": "67acc4be7b4582d538b29f153d5c4f4aa16b0c94",
   "version": "2.0.0-rc.2",
   "uncommitted": []
  },
