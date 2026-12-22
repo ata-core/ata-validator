@@ -4,8 +4,8 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.2 at commit `4c05614`. Node v24.19.0 on darwin-arm64.
-- Gate: 45 paths, each held to the Validator on the same documents. Official suite: 2312 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.2 at commit `d402b39`. Node v24.19.0 on darwin-arm64.
+- Gate: 46 paths, each held to the Validator on the same documents. Official suite: 2312 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `5010d02`: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
 - With `eval` and `new Function` blocked: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
 - Native engine: loaded from local build, version 2.0.0-rc.2.
@@ -73,6 +73,7 @@ The suite checkout is at the commit this tree pins.
 | ir module, pattern engine | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
 | ir module, page build | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
 | ir module, one export | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
+| ir module, one export, size | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
 | ir closures | rich | yes | 2303 | 9 | 34671 | 0 | 0 | 0 | 0 | 2 |
 | ir table | rich | yes | 2026 | 286 | 31343 | 0 | 0 | 0 | 0 | 0 |
 | ir table, plain errors | plain | yes | 2026 | 286 | 31343 | 0 | 0 | 0 | 0 | 0 |
@@ -125,6 +126,7 @@ The suite checkout is at the commit this tree pins.
 | ir module, pattern engine | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir module, page build | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir module, one export | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
+| ir module, one export, size | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir closures | rich | yes | 484 | 8 | 15989 | 0 | 0 | 0 | 0 | 0 |
 | ir table | rich | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
 | ir table, plain errors | plain | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
@@ -165,6 +167,7 @@ None. No path gave an answer that differs from the Validator's, and no path thre
   - ir module, pattern engine, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, page build, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, one export, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - ir module, one export, size, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir closures, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
 - Error order, for a suite group whose description ends in "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef". A `$ref` to an embedded resource that holds a `$dynamicRef`: the errors name paths in two resources and neither engine ranks them, so generated code and the interpreted walk list the same errors in a different order. The verdict and the set of errors agree. Open, not decided.
   - ir module, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
@@ -173,6 +176,7 @@ None. No path gave an answer that differs from the Validator's, and no path thre
   - ir module, pattern engine, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir module, page build, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir module, one export, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
+  - ir module, one export, size, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir closures, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
 
 ## Official test suite
@@ -251,7 +255,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `4c05614`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `d402b39`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -270,7 +274,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "4c056144ba542c25f2f222239b15bf783c8c9309",
+  "commit": "d402b3928e0e17acd3a8b20984563494b8ed6437",
   "version": "2.0.0-rc.2",
   "uncommitted": []
  },
@@ -302,6 +306,10 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "noNative": false,
     "source": "local build",
     "found": [
+     {
+      "source": "@ata-validator/native-darwin-arm64",
+      "version": "1.65.0"
+     },
      {
       "source": "local build",
       "version": "2.0.0-rc.2"
@@ -877,6 +885,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "unordered": 0
     },
     {
+     "name": "ir module, one export, size",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2301,
+     "declined": 11,
+     "docs": 34651,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 2,
+     "unordered": 0
+    },
+    {
      "name": "ir closures",
      "fields": "rich",
      "ordered": true,
@@ -1178,6 +1202,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "ir module, one export, size",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "ir closures",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
@@ -1220,6 +1250,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "ir module, one export, size",
+     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "ir closures",
      "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
      "tag": "array",
@@ -1239,6 +1275,10 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "noNative": false,
     "source": "local build",
     "found": [
+     {
+      "source": "@ata-validator/native-darwin-arm64",
+      "version": "1.65.0"
+     },
      {
       "source": "local build",
       "version": "2.0.0-rc.2"
@@ -1799,6 +1839,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "ir module, one export",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 483,
+     "declined": 9,
+     "docs": 15973,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, one export, size",
      "fields": "plain",
      "ordered": true,
      "abortAllowed": false,
