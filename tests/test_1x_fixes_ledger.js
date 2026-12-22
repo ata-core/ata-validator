@@ -73,6 +73,7 @@ const LEDGER = [
   ['4449639', 'present d402b39', ['tests/test_native_exports.js']],
   ['a14b92e', 'n/a: the 1.66.3 version bump; this tree is 2.0.0-rc.2', []],
   ['6dd8c13', 'n/a: the 1.x correctness report; this tree writes its own', []],
+  ['c08434c', 'n/a: the lockfile of 1.66.3; this tree pins its own version', []],
 ]
 
 // The test files are there and `npm test` runs them.
