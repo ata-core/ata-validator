@@ -118,23 +118,23 @@ if (process.argv.includes('--print')) { console.log(JSON.stringify({ registered:
 // required selection with formats as annotations and for the format-assertion
 // selection, the refusals, and the wrong rejects.
 const EXPECT = {
-  'draft2020-12': { required: [1314, 1319], format: [766, 766], refusals: { vocabularies: 5 }, wrongReject: 0 },
-  'draft2019-09': { required: [1287, 1292], format: [754, 754], refusals: { vocabularies: 5 }, wrongReject: 0 },
-  draft7: { required: [972, 972], format: [686, 686], refusals: {}, wrongReject: 0 },
-  draft6: { required: [878, 878], format: [343, 343], refusals: {}, wrongReject: 0 },
-  draft4: { required: [672, 672], format: [242, 242], refusals: {}, wrongReject: 0 },
-  v1: { required: [1290, 1290], format: [739, 739], refusals: {}, wrongReject: 0 },
+  'draft2020-12': { required: [1395, 1402], format: [815, 815], refusals: { vocabularies: 7 }, wrongReject: 0 },
+  'draft2019-09': { required: [1365, 1372], format: [803, 803], refusals: { vocabularies: 7 }, wrongReject: 0 },
+  draft7: { required: [1036, 1036], format: [735, 735], refusals: {}, wrongReject: 0 },
+  draft6: { required: [942, 942], format: [358, 358], refusals: {}, wrongReject: 0 },
+  draft4: { required: [723, 723], format: [247, 247], refusals: {}, wrongReject: 0 },
+  v1: { required: [1369, 1369], format: [787, 787], refusals: {}, wrongReject: 0 },
 }
 // Nothing registered, formats asserted throughout, and no schemas option (it
 // needs the resources piece): the refusals by name, each keyword that needs a
 // piece, and `this` for a schema in an older spelling, which needs draft7.
 const EXPECT_BARE = {
-  'draft2020-12': { format: 899, unevaluatedProperties: 117, '$ref': 97, contains: 81, uniqueItems: 65, unevaluatedItems: 52, patternProperties: 50, dependentSchemas: 28, propertyNames: 26, dependentRequired: 20, enum: 20, const: 19, pattern: 15, '$id': 11, '$dynamicRef': 6, '$dynamicAnchor': 3 },
-  'draft2019-09': { format: 887, unevaluatedProperties: 115, uniqueItems: 65, contains: 64, '$ref': 63, items: 61, patternProperties: 47, propertyNames: 30, dependentSchemas: 28, unevaluatedItems: 26, dependentRequired: 20, enum: 20, '$recursiveRef': 20, const: 19, '$recursiveAnchor': 12, pattern: 9, '$id': 8 },
-  draft7: { format: 805, uniqueItems: 65, '$ref': 54, dependencies: 40, patternProperties: 39, items: 29, contains: 26, propertyNames: 24, enum: 20, const: 19, '$id': 12, pattern: 9 },
-  draft6: { this: 1203 },
-  draft4: { this: 914 },
-  v1: { this: 2011 },
+  'draft2020-12': { format: 948, unevaluatedProperties: 122, '$ref': 113, contains: 91, uniqueItems: 75, unevaluatedItems: 59, patternProperties: 53, dependentSchemas: 30, dependentRequired: 30, propertyNames: 27, enum: 20, const: 19, pattern: 12, '$id': 11, '$dynamicRef': 8, '$dynamicAnchor': 3 },
+  'draft2019-09': { format: 936, unevaluatedProperties: 120, '$ref': 77, uniqueItems: 75, items: 68, contains: 67, patternProperties: 50, propertyNames: 31, unevaluatedItems: 31, dependentSchemas: 30, dependentRequired: 30, enum: 20, '$recursiveRef': 20, const: 19, '$recursiveAnchor': 12, pattern: 9, '$id': 8 },
+  draft7: { format: 854, uniqueItems: 75, '$ref': 68, dependencies: 50, patternProperties: 42, items: 34, contains: 29, propertyNames: 25, enum: 20, const: 19, '$id': 12, pattern: 9 },
+  draft6: { this: 1282 },
+  draft4: { this: 970 },
+  v1: { this: 2138 },
 }
 const lines = []
 for (const d of DIALECTS) {
@@ -152,10 +152,10 @@ for (const d of DIALECTS) {
   assert.deepStrictEqual(b.refusals, EXPECT_BARE[d], `${d}: refused by name, nothing registered`)
   assert.strictEqual(b.threw, 0, `${d}: a throw that is not a refusal, nothing registered`)
   assert.strictEqual(b.wrongAccept, 0, `${d}: wrong accepts, nothing registered`)
-  // The two cases whose meta-schema has no validation vocabulary: without
+  // The four cases whose meta-schema has no validation vocabulary: without
   // the schemas option that document is not there, and the Node entry given
   // the same options rejects them too.
-  assert.strictEqual(b.wrongReject, d === 'draft2020-12' || d === 'draft2019-09' ? 1 : 0, `${d}: wrong rejects, nothing registered`)
+  assert.strictEqual(b.wrongReject, d === 'draft2020-12' || d === 'draft2019-09' ? 2 : 0, `${d}: wrong rejects, nothing registered`)
   assert.strictEqual(b.differRoot, 0, `${d}: nothing registered, an answer that differs from the Node entry`)
   assert.strictEqual(b.differBrowser, 0, `${d}: nothing registered, the browser bundle differs`)
   const answered = b.required[1] + b.format[1] - b.refused

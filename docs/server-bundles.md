@@ -179,18 +179,18 @@ A schema that declares a meta-schema with `$vocabulary` is refused.
 
 On the official suite, through Node's resolution of `ata-validator/v2`, with
 every piece registered and `import 'ata-validator/idna'`
-(`node tests/test_v2_export_suite.mjs`, suite at e2a68a1 with format-date-time.json from 96b6c1f):
+(`node tests/test_v2_export_suite.mjs`, suite at 5010d02):
 
 | dialect | answered as the suite expects, formats as annotations | format-assertion cases | refused by name | answers that differ from the Node entry |
 |---|---:|---:|---:|---:|
-| Draft 2020-12 | 1,314 of 1,319 | 766 of 766 | 5 | 0 |
-| Draft 2019-09 | 1,287 of 1,292 | 754 of 754 | 5 | 0 |
-| draft-07 | 972 of 972 | 686 of 686 | 0 | 0 |
-| draft-06 | 878 of 878 | 343 of 343 | 0 | 0 |
-| draft-04 | 672 of 672 | 242 of 242 | 0 | 0 |
-| v1 | 1,290 of 1,290 | 739 of 739 | 0 | 0 |
+| Draft 2020-12 | 1,395 of 1,402 | 815 of 815 | 7 | 0 |
+| Draft 2019-09 | 1,365 of 1,372 | 803 of 803 | 7 | 0 |
+| draft-07 | 1,036 of 1,036 | 735 of 735 | 0 | 0 |
+| draft-06 | 942 of 942 | 358 of 358 | 0 | 0 |
+| draft-04 | 723 of 723 | 247 of 247 | 0 | 0 |
+| v1 | 1,369 of 1,369 | 787 of 787 | 0 | 0 |
 
-The 10 refusals are the cases that declare a meta-schema with `$vocabulary`
+The 14 refusals are the cases that declare a meta-schema with `$vocabulary`
 (`ata2: vocabularies`); the Node entry answers them. With nothing registered, every case is either refused
 by name or answered as the Node entry answers it. The same test holds every
 answer and refusal equal to those of a separate copy of the 2.0 entry, bundled

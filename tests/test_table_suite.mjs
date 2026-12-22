@@ -44,8 +44,8 @@ assert.strictEqual(wrong.length, 0, `${wrong.length} differences`)
 // The four schemas the core refuses: a meta-schema of the case's own with a
 // $vocabulary, which the core does not read.
 assert.deepStrictEqual([...refused].map(([k, m]) => k.replace(/:.*/, '') + ' ' + m), [
-  'draft2019-09 vocabulary.json ata2: vocabularies', 'draft2019-09 vocabulary.json ata2: vocabularies',
-  'draft2020-12 vocabulary.json ata2: vocabularies', 'draft2020-12 vocabulary.json ata2: vocabularies',
+  'draft2019-09 vocabulary.json ata2: vocabularies', 'draft2019-09 vocabulary.json ata2: vocabularies', 'draft2019-09 vocabulary.json ata2: vocabularies',
+  'draft2020-12 vocabulary.json ata2: vocabularies', 'draft2020-12 vocabulary.json ata2: vocabularies', 'draft2020-12 vocabulary.json ata2: vocabularies',
 ])
 // A format named like a method of Object is a format the core does not
 // know, as the Node root has it, asserted or not.

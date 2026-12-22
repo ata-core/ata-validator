@@ -60,12 +60,12 @@ const DIALECTS = ['draft2020-12', 'draft7', 'draft6', 'draft4', 'draft2019-09', 
 // interpreted path is not meaningfully worse, so a drop in either engine fails
 // rather than being absorbed silently.
 const FLOOR = {
-  'draft2020-12': { total: 1319, minPass: 1319 },
-  draft7: { total: 972, minPass: 972 },
-  draft6: { total: 878, minPass: 878 },
-  draft4: { total: 672, minPass: 672 },
-  'draft2019-09': { total: 1292, minPass: 1292 },
-  v1: { total: 1290, minPass: 1290 },
+  'draft2020-12': { total: 1402, minPass: 1402 },
+  draft7: { total: 1036, minPass: 1036 },
+  draft6: { total: 942, minPass: 942 },
+  draft4: { total: 723, minPass: 723 },
+  'draft2019-09': { total: 1372, minPass: 1372 },
+  v1: { total: 1369, minPass: 1369 },
 }
 
 console.log('\nata with eval and new Function blocked\n')
