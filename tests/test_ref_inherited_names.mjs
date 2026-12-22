@@ -62,7 +62,7 @@ const CALLS = {
 const generated = (shape) => {
   const [s, o] = Array.isArray(shape) ? shape : [shape]
   const map = o ? new Map(o.schemas.map((x) => [x.$id, x])) : null
-  return [jsc.compileToJSCodegen(s, map), jsc.compileToJSCombined(s, { valid: true, errors: [] }, map), jsc.compileToJSCodegenWithErrors(s, map), jsc.compileToJS(s, null, map)].map((f) => f !== null)
+  return [jsc.compileToJSCodegen(s, map), jsc.compileToJSCombined(s, { valid: true, errors: [] }, map), jsc.compileToJSCodegenWithErrors(s, map)].map((f) => f !== null)
 }
 const DOCS = [{ p: 1 }, { p: 'x', q: {} }, {}, 7]
 for (const [shape, make] of Object.entries(SHAPES)) {
@@ -76,7 +76,7 @@ for (const [shape, make] of Object.entries(SHAPES)) {
       }
     }
     // No generator writes a program for it: one with nothing in it accepts.
-    same(generated(make(name)), [false, false, false, false], `generators, ${shape}, ${name}`)
+    same(generated(make(name)), [false, false, false], `generators, ${shape}, ${name}`)
   }
 }
 // The same shapes with a name that is there: the generators do write these,

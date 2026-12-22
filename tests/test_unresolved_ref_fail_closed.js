@@ -31,7 +31,7 @@ const { Validator } = require(ROOT)
 const Compat = (() => { const c = require(path.join(ROOT, 'compat.js')); return c.default || c })()
 const aot = require(path.join(LIB, 'aot-impl'))
 const build = require(path.join(ROOT, 'build'))
-const { compileToJS, compileToJSCodegen, compileToJSCombined, compileToJSCodegenWithErrors } = require(path.join(LIB, 'js-compiler'))
+const { compileToJSCodegen, compileToJSCombined, compileToJSCodegenWithErrors } = require(path.join(LIB, 'js-compiler'))
 const { compileScanner } = require(path.join(LIB, 'scan-compiler'))
 const { bufferNeedsSlowPath } = require(path.join(LIB, 'buffer-gate'))
 const core = require(path.join(LIB, 'interpreter'))
@@ -274,7 +274,6 @@ check('reached cases: every generator and module form declines, as at 0eff4af', 
     assert.strictEqual(compileToJSCodegen(n, null), null, `${label}: compileToJSCodegen`)
     assert.strictEqual(compileToJSCombined(n, Object.freeze({ valid: true, errors: [] }), null), null, `${label}: compileToJSCombined`)
     assert.strictEqual(compileToJSCodegenWithErrors(n, null), null, `${label}: compileToJSCodegenWithErrors`)
-    assert.strictEqual(compileToJS(n, null, null), null, `${label}: compileToJS`)
     assert.strictEqual(aot.toStandalone(new Validator(s)), null, `${label}: toStandalone`)
     assert.strictEqual(aot.toStandaloneModule(new Validator(s), { format: 'cjs', onWarning () {} }), null, `${label}: toStandaloneModule`)
     assert.strictEqual(aot.toStandaloneModule(new Validator(s), { format: 'cjs', onePass: true, onWarning () {} }), null, `${label}: one pass`)
@@ -390,7 +389,7 @@ check('mutant: the schema pass (native routing, ata-validator/ir) taking a refer
   }
 })
 
-// Runs `fn` with a mutated closure compiler installed, then puts the real one back.
+// Runs `fn` with a mutated plan compiler installed, then puts the real one back.
 function withPlanMutant (from, to, fn) {
   const mutant = loadMutant('plan-compiler.js', from, to)
   try {

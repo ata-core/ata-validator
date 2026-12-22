@@ -139,7 +139,7 @@ add('edge entry', methods(require(path.join(ROOT, 'index.edge.js')).Validator))
 }
 
 if (!NO_EVAL) {
-  // The three code generators and the closure compiler, each called as the
+  // The three code generators, each called as the
   // Validator calls it: on the schema and the registry it prepared. None takes
   // the option, so the option is honoured for them only if it is honoured
   // there. A generator that declines is counted, not passed.
@@ -149,7 +149,6 @@ if (!NO_EVAL) {
   PATHS['compileToJSCodegen'] = (shape) => { const [s, m] = prepared(shape); const fn = jsc.compileToJSCodegen(s, m, null); return fn ? { valid: (d) => fn(d) === true } : null }
   PATHS['compileToJSCombined'] = (shape) => { const [s, m] = prepared(shape); const fn = jsc.compileToJSCombined(s, VALID, m, null); return fn ? { valid: (d) => fn(d).valid === true, errors: (d) => fn(d).errors } : null }
   PATHS['compileToJSCodegenWithErrors'] = (shape) => { const [s, m] = prepared(shape); const fn = jsc.compileToJSCodegenWithErrors(s, m, null); return fn ? { valid: (d) => fn(d, true).valid === true, errors: (d) => fn(d, true).errors } : null }
-  PATHS['compileToJS'] = (shape) => { const [s, m] = prepared(shape); const fn = jsc.compileToJS(s, null, m); return fn ? { valid: (d) => fn(d) === true } : null }
 
   // The modules a build writes, and the wrappers that load them.
   const aot = require(path.join(ROOT, 'lib/aot-impl'))

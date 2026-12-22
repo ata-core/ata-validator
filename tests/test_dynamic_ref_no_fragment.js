@@ -3,16 +3,16 @@
 // A `$dynamicRef` with no fragment ("items") is, up to 2020-12, a relative
 // reference to another document. Where that document is not registered,
 // nothing resolves and a value that reaches the reference fails, on every
-// entry point. compileToJS (lib/js-compiler.js) read the bare name as the
+// entry point. The closure compiler, gone since 2.0, read the bare name as the
 // anchor "#items" of the same document, so with a `$dynamicAnchor` of that
 // name declared, isValidObject() as a validator's first call checked the
 // value against the anchor's schema and accepted what validate() rejected.
-// It declines such a schema now. v1, where the bare name is the anchor, is
+// The generators decline such a schema. v1, where the bare name is the anchor, is
 // held by tests/test_v1_dynamic_ref.js.
 
 const assert = require('node:assert')
 const { Validator } = require('..')
-const { compileToJS } = require('../lib/js-compiler')
+const { compileToJSCodegen } = require('../lib/js-compiler')
 
 let checks = 0
 const ENTRIES = [
@@ -54,6 +54,6 @@ for (const $schema of ['https://json-schema.org/draft/2020-12/schema', undefined
     }
   }
 }
-assert.strictEqual(compileToJS({ items: { $dynamicRef: 'items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }), null, 'compileToJS declines the bare name')
-assert.strictEqual(typeof compileToJS({ items: { $dynamicRef: '#items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }), 'function', 'and still takes the fragment')
+assert.strictEqual(compileToJSCodegen({ items: { $dynamicRef: 'items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }), null, 'compileToJSCodegen declines the bare name')
+assert.strictEqual(typeof compileToJSCodegen({ items: { $dynamicRef: '#items' }, $defs: { foo: { $dynamicAnchor: 'items', type: 'string' } } }), 'function', 'and still takes the fragment')
 console.log(`ok: a $dynamicRef with no fragment is not read as an anchor name, ${checks} checks`)

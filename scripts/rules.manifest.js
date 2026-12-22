@@ -46,7 +46,7 @@ module.exports = [
       { file: 'lib/validator-full.js', lines: 1, why: 'written from lib/validator-small.js by scripts/gen-validator-full.js' },
       { file: 'lib/core/pre.js', lines: 1, why: 'written from lib/validator-full.js by scripts/gen-web-pre.js' },
       { file: 'lib/compat-errors.js', lines: 2, why: 'places an error in the schema after the verdict; also walks data' },
-      { file: 'lib/js-compiler.js', lines: 9, why: 'reads definitions through defOf, behind refResolves, without loading the interpreted engine for a schema whose references are plain; its walks from the root follow own members only and otherwise write no code' },
+      { file: 'lib/js-compiler.js', lines: 8, why: 'reads definitions through defOf, behind refResolves, without loading the interpreted engine for a schema whose references are plain; its walks from the root follow own members only and otherwise write no code' },
       { file: 'lib/js-compiler-errors.js', lines: 1, why: 'behind defOf of lib/js-compiler.js' },
       { file: 'lib/ts-gen.js', lines: 1, why: 'names a type for a definition; loads no engine' },
       { file: 'lib/describe-schema.js', lines: 1, why: 'describes a definition; loads no engine' },
