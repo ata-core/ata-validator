@@ -56,7 +56,8 @@ if (MODE === 'gate') process.env.ATA_NO_SMALL_TWIN = '1'
 
 // ---- the rule --------------------------------------------------------------
 
-const mult = (x, m) => Number.isFinite(x) && (Number.isInteger(x / m) || Math.abs(x / m - Math.round(x / m)) < 1e-9)
+// The divisors here are integers, so the remainder is exact.
+const mult = (x, m) => Number.isFinite(x) && x % m === 0
 const KW = {
   minimum: { n: 3, ok: (x) => x >= 3, pass: 4, fail: 2 },
   exclusiveMinimum: { n: 3, ok: (x) => x > 3, pass: 4, fail: 3 },

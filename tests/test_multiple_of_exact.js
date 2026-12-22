@@ -128,10 +128,11 @@ native = require('../lib/native-load.js')();
   }
 
   // The checks alone, on random pairs: the built check, the text it is
-  // written as in generated code with the generated helper, and the nodes
-  // kernel's own copy.
+  // written as in generated code with the generated helper, and the shorter
+  // copies of the nodes kernel and the table core.
   const _mok = new Function(compiler._internal.MOK_HELPER + ';return _mok')();
   const { V } = await import('../lib/kernels/nodes.mjs');
+  const { multipleOf: tableCheck } = await import('../lib/core/table/kw.mjs');
   const target = Number(process.env.ATA_MOF_PAIRS || 300000);
   for (let done = 0; done < target;) {
     const m = rnd() % 4 === 0 ? 1 + rnd() % (1 + rnd() % 1e6) : Number(`${1 + rnd() % 10 ** (1 + rnd() % 7)}e${-(rnd() % 26)}`);
@@ -139,6 +140,7 @@ native = require('../lib/native-load.js')();
       ['multipleOfCheck', multipleOfCheck(m)],
       ['generated text', new Function('_mok', `return (v)=>${multipleOfSource('v', m, '_mok')}`)(_mok)],
       ['nodes kernel', ((f) => (d) => f(d, null))(V([7, m]))],
+      ['table core', ((f) => (d) => !!f(d))(tableCheck(m, null, 'multipleOf', { n: {} }))],
       ['mok', (d) => mok(d, m)],
       ['generated helper', (d) => _mok(d, m)],
     ];
