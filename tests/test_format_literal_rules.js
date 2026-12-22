@@ -83,8 +83,20 @@ const DIRECT = {
     at('idn-email', `"é\\${c}b"@c`, i >= 32 && i < 127);
     at('idn-email', `a@é${c}b`, alnum(c) || c === '.' || c === '-');
   }
-  // Linear on long strings that fail at the end.
-  for (const d of ['a-'.repeat(50000), 'a.'.repeat(50000), 'a'.repeat(100000)]) for (const s of [d + '@b', 'b@' + d + '!', '"' + d]) { const t = process.hrtime.bigint(); formatChecks['idn-email'](s); assert.ok(process.hrtime.bigint() - t < 500000000n, 'idn-email reads a long string in linear time'); }
+  // Long strings, up to the length the two expressions read: linear, and the
+  // expression's stack holds.
+  const long = (x, y = '') => x.repeat(Math.floor((999990 - y.length) / x.length)) + y;
+  for (const [format, d, want] of [
+    ['idn-email', long('a-', 'a@b'), true], ['idn-email', long('a.', 'a@b'), true], ['idn-email', long('a.'), false], ['idn-email', long('a'), false],
+    ['idn-email', 'b@' + long('a.', 'a'), true], ['idn-email', 'b@' + long('a-', 'a'), true], ['idn-email', 'b@' + long('a.', 'a!'), false], ['idn-email', '"' + long('\\"', '"@b'), true], ['idn-email', '"' + long('a'), false],
+    ['uri-template', long('a'), true], ['uri-template', long('a', ' '), false], ['uri-template', long('%41'), true], ['uri-template', long('{a}'), true], ['uri-template', long('{a}', '<'), false], ['uri-template', `{${long('a.', 'a')}}`, true], ['uri-template', `{${long('a,', 'a')}`, false],
+    ['idn-email', 'a'.repeat(1e6) + '@b', false], ['uri-template', 'a'.repeat(1e6), false],
+  ]) {
+    n++;
+    const t = process.hrtime.bigint();
+    assert.strictEqual(formatChecks[format](d), want, `${format} on ${d.slice(0, 8)} repeated`);
+    assert.ok(process.hrtime.bigint() - t < 2000000000n, `${format} reads ${d.slice(0, 8)} repeated in linear time`);
+  }
   gate.cleanup();
   console.log(`ok: uri-template, idn-email, iri and iri-reference refuse what their grammars leave out, ${n} answers over ${used.size} paths`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });
