@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 1.66.2 at commit `1cb9f59`. Node v25.2.1 on darwin-arm64.
+- Tree: ata-validator 1.66.3 at commit `a14b92e`. Node v24.19.0 on darwin-arm64.
 - Gate: 17 paths, each held to the Validator on the same documents. Official suite: 2140 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
-- Native engine: loaded from local build, version 1.66.2.
+- Native engine: loaded from local build, version 1.66.3.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -161,7 +161,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 ## Not covered
 
 - The gate holds paths to the Validator, not to the specification. A defect the Validator shares with every path does not show in it. The official suite figures are the check against the specification, and they cover what the suite's cases cover.
-- Every run here is Node v25.2.1 on darwin-arm64. Deno, Bun, browsers and Cloudflare Workers were not run, and neither were other operating systems.
+- Every run here is Node v24.19.0 on darwin-arm64. Deno, Bun, browsers and Cloudflare Workers were not run, and neither were other operating systems.
 - The package entries for browsers and Workers (`index.browser.mjs`, `index.edge.js`), `ata-validator/lite`, `ata-validator/compat` and `ata-validator/stream` are not gate paths. How `ata-validator/compat` differs from the default validator is not part of this report.
 - The `ata` command line binary is not run. The modules the gate checks are built through library calls (`toStandaloneModule`, `toCompactModule`, `toSchemaModule`, `compiledModuleFor`), not through the binary.
 - The buffer APIs have no gate path. The native engine with code generation blocked is not run anywhere here: the run with code generation blocked turns the native engine off.
@@ -176,7 +176,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `1cb9f59`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `a14b92e`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -195,8 +195,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "1cb9f59fc84a034789354b5cb961cbac2d886d9d",
-  "version": "1.66.2",
+  "commit": "a14b92e5a2c51e0176c4be4f6d0879d2bd020635",
+  "version": "1.66.3",
   "uncommitted": []
  },
  "corpora": {
@@ -218,8 +218,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
  "gate": {
   "suite": {
    "format": "ata-gate/1",
-   "ata": "1.66.2",
-   "node": "v25.2.1",
+   "ata": "1.66.3",
+   "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
    "native": {
@@ -228,12 +228,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "source": "local build",
     "found": [
      {
-      "source": "@ata-validator/native-darwin-arm64",
-      "version": "1.64.0"
-     },
-     {
       "source": "local build",
-      "version": "1.66.2"
+      "version": "1.66.3"
      }
     ]
    },
@@ -597,8 +593,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
   },
   "schemastore": {
    "format": "ata-gate/1",
-   "ata": "1.66.2",
-   "node": "v25.2.1",
+   "ata": "1.66.3",
+   "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
    "native": {
@@ -607,12 +603,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "source": "local build",
     "found": [
      {
-      "source": "@ata-validator/native-darwin-arm64",
-      "version": "1.64.0"
-     },
-     {
       "source": "local build",
-      "version": "1.66.2"
+      "version": "1.66.3"
      }
     ]
    },
