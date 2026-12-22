@@ -414,6 +414,9 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // holding one declined where they are written as JSON; a validator that called
 // addSchema() kept out of the instance cache (issue #122). Measured 704.7 KB
 // (721,635 bytes), from 719,374.
-assert.ok(manifest.size < 705 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 706 KB after 1.66.2: lib/buffer-gate.js names the places the native walker
+// follows a pointer into, so that a reference to any other goes to validate().
+// Measured 705.1 KB (722,003 bytes), from 721,716 before these fixes.
+assert.ok(manifest.size < 706 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
