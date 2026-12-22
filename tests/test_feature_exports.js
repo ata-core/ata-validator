@@ -28,7 +28,8 @@ let made = 0
 const fresh = async () => (await import(pathToFileURL(path.join(ROOT, 'lib/core/table/entry.mjs')).href + '?fresh=' + made++)).Validator
 // A format is refused by the name of its group, which featuresFor() turns
 // into the per-name feature.
-const refusal = (name) => (e) => e instanceof Error && e.message.startsWith('ata2: ') && (e.message.endsWith(` needs 'ata-validator/features/${name}'`) || /^format[A-Z]/.test(name) && /^ata2: format \S+ needs 'ata-validator\/features\/(formats|uri)'$/.test(e.message))
+// patternFallback is refused as an option the constructor does not know.
+const refusal = (name) => (e) => e instanceof Error && e.message.startsWith('ata2: ') && (name === 'patternFallback' && e.message === 'ata2: option patternFallback' || e.message.endsWith(` needs 'ata-validator/features/${name}'`) || /^format[A-Z]/.test(name) && /^ata2: format \S+ needs 'ata-validator\/features\/(formats|uri)'$/.test(e.message))
 
 // For each export name: the file under lib/features/, a schema and options
 // that need it, and a document to check.
@@ -67,8 +68,6 @@ const CASES = {
 const NEW = ['pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'resources', 'lax', 'branches', 'order', 'abortEarly']
 const requireFile = (n) => NEW.includes(n) ? path.join(ROOT, 'lib/core/table/pieces/require.js') : path.join(ROOT, 'lib/features', n + '.js')
 const pieceFile = (n) => /^format[A-Z]/.test(n) && !/^formatIdn/.test(n) || n === 'uri' ? 'lib/features/' + n + '.mjs' : 'lib/core/table/pieces/' + n + '.mjs'
-// patternFallback is the verdict core's alone: the table core refuses it by name.
-const VERDICT_ONLY = ['patternFallback']
 
 // A format piece imported is the ES module twin of the CommonJS file
 // (scripts/gen-group-copies.js) with the piece's marks (e, shared): the same
@@ -113,10 +112,6 @@ const twin = (name, a, b) => {
     assert.strictEqual(m[name], (await import(pathToFileURL(path.join(ROOT, pieceFile(name))).href))[name], name + ': the import form is ' + pieceFile(name))
     if (/^format[A-Z]/.test(name) && !/^formatIdn/.test(name)) twin(name, m[name], req)
     const V = await fresh()
-    if (VERDICT_ONLY.includes(name)) {
-      assert.throws(() => V.use(m[name]), { message: `ata2: feature ${name} is not one this Validator takes` }, name + ': refused by name on the table core')
-      continue
-    }
     if (name === 'standardSchema') {
       assert.ok(!index.featuresFor({ type: 'string' }).includes('standardSchema'))
       V.use(m.standardSchema)
@@ -143,6 +138,16 @@ const twin = (name, a, b) => {
     V.use(m[name])
     const r = new V(schema, opts).validate(structuredClone(doc))
     assert.strictEqual(typeof r.valid, 'boolean', name + ': answered once registered')
+  }
+
+  // patternFallback on the table core: the function of the case answered, and
+  // 'reject' refuses the schema.
+  {
+    const V = await fresh()
+    for (const n of ['pattern', 'patterns', 'patternFallback']) V.use((await import('ata-validator/features/' + n))[n])
+    const [, schema, opts] = CASES.patternFallback
+    assert.deepStrictEqual(['magic', 'aa'].map((d) => new V(schema, opts).validate(d).valid), [true, false])
+    assert.throws(() => new V(schema, { patternFallback: 'reject' }).validate('aa'), /at #\/pattern is outside the linear-time engine/)
   }
 
   // What a bundle of each export carries, from the package's exports as a page's bundler reads them.
@@ -172,5 +177,5 @@ const twin = (name, a, b) => {
   for (const f of ['lib/validator-small.js', 'lib/engine-small.js', 'lib/validator-full.js']) assert.ok(!files.includes(f), 'ata-validator/features leaves out ' + f)
   // The declarations.
   execFileSync(process.execPath, [TSC_JS, '--noEmit', '--strict', '--module', 'nodenext', '--moduleResolution', 'nodenext', path.join(__dirname, 'feature_exports_types.ts')], { cwd: ROOT, stdio: 'inherit' })
-  console.log(`ok: ${Object.keys(CASES).length} feature exports resolve and register on the table core, or are refused by name there; the declarations type-check`)
+  console.log(`ok: ${Object.keys(CASES).length} feature exports resolve and register on the table core; the declarations type-check`)
 })().catch((e) => { console.error(e); process.exit(1) })

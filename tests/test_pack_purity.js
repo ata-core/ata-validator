@@ -621,7 +621,12 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // The browser target, compact kernel text and token gaps measured 522059 bytes.
 // 524999 bytes with the exact multipleOf rule in every engine, the format
 // grammars, the references by the empty name and the cheap checks first.
-assert.ok(size <= 525100, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 528936 bytes with the patternFallback option on the browser and worker entry
+// (524983 before): the proof of lib/regex-linear.js as an ES module
+// (lib/core/regex-linear.mjs, 3.2 KB gzipped alone), which keeps a second
+// pattern parser out of every page that registers the piece, and the README's
+// notes; lib/defaults-match.js is gone.
+assert.ok(size <= 529040, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

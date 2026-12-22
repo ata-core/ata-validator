@@ -997,7 +997,7 @@ non-joiner that does not follow a virama is allowed between letters of a
 joining script without reading their exact joining types.
 
 Node, Bun and Deno check these names with no setup. A browser bundle and,
-from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,865 B
+from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,863 B
 gzipped beside the `formats` piece, and a page or Worker that validates internationalised names adds
 them with one import:
 
@@ -1018,13 +1018,28 @@ carries IDNA2008 and checks with no setup.
 
 The `patternFallback` option is left out of browser and Workers bundles too. Node
 has it with no setup. The 2.0 entry that such a bundle gets refuses the option
-with `ata2: option patternFallback` until the application registers it once:
+with `ata2: option patternFallback` until the application registers its piece
+once, beside the two a schema with patterns needs there:
 
 ```javascript
 import { Validator } from 'ata-validator';
+import { pattern } from 'ata-validator/features/pattern';
+import { patterns } from 'ata-validator/features/patterns';
 import { patternFallback } from 'ata-validator/features/patternFallback';
-Validator.use(patternFallback);
+Validator.use(pattern, patterns, patternFallback);
 ```
+
+Or `load(schema, { patternFallback })` of `ata-validator/load` registers them
+for a schema that arrives at run time. On that entry the option means what the
+options table says, with two differences. The schema and its documents are
+scanned at the validator's first use and not in the constructor, so
+`'reject'` throws from the first `validate()`, `isValidObject()`,
+`validateJSON()`, `isValidJSON()` or `addSchema()`, and at every call after
+it, and a function is asked then. And without the `patterns` piece a pattern
+only the linear engine can judge is refused with `ata2: pattern <source> needs
+'ata-validator/features/patterns'`: it is not handed to the function, and it
+does not reach the RegExp.
+[migration-2.0.md](migration-2.0.md#features) has the sizes.
 
 `ata-validator/v1` in such a bundle takes the option after
 `import 'ata-validator/pattern-fallback'`.

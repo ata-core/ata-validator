@@ -13,9 +13,11 @@
 //
 // Registration belongs to a module, and the browser and edge entries share
 // one (lib/validator-full.js), so each entry is checked in a process of its
-// own: the small core (lib/validator-small.js) with its features registered,
-// the browser entry and the edge entry, whose verdict core keeps compiled
-// patterns in a table the whole process shares. A fourth process per entry
+// own: the browser and worker entry (index.v2.browser.mjs, the keyword-table
+// core) with every piece registered, the small core (lib/validator-small.js)
+// with its features registered, the full entry of 2.0.0-rc.1 and the edge
+// entry, whose verdict core keeps compiled patterns in a table the whole
+// process shares. A second process per entry
 // sets the option without registering the feature, where the constructor
 // refuses it as any unknown option. ata-validator/ir is
 // checked in this one. The children run with this process's flags, so under
@@ -29,11 +31,20 @@ const { pathToFileURL } = require('node:url')
 
 const ROOT = path.join(__dirname, '..')
 const KIND = process.env.ATA_PF2_KIND || ''
-// The plugin's core until 2.0.0-rc.2 was the small core (lib/validator-small.js);
-// the table core that replaced it refuses patternFallback by name
-// (tests/test_feature_exports.js).
-const ENTRY = { core: 'lib/validator-small.js', browser: 'index.v2.full.mjs', edge: 'index.v2.edge.mjs' }
+// The small core (lib/validator-small.js) was the plugin's core until
+// 2.0.0-rc.2. `web` is the browser and worker entry; ata-validator/v2/plugin-core
+// is the same class, which the check below holds.
+const ENTRY = { web: 'index.v2.browser.mjs', core: 'lib/validator-small.js', browser: 'index.v2.full.mjs', edge: 'index.v2.edge.mjs' }
 const load = (f) => import(pathToFileURL(path.join(ROOT, f)).href)
+// The pieces of the browser and worker entry, each by its name.
+const PIECES = path.join('lib', 'core', 'table', 'pieces')
+async function piecesOf () {
+  const all = {}
+  for (const f of fs.readdirSync(path.join(ROOT, PIECES))) if (f.endsWith('.mjs') && f !== 'groups.mjs') Object.assign(all, await load(path.join(PIECES, f)))
+  all.uri = (await load('lib/features/uri.mjs')).uri
+  const { featuresFor } = await load('lib/core/table/features.mjs')
+  return { ...all, featuresFor, metaschemas: Object.assign({ map: (await load('index.v2.features.mjs')).metaschemas.map }, all.metaschemas) }
+}
 
 let passed = 0
 const failures = []
@@ -80,7 +91,9 @@ const S_PROPERTY_NAMES = { type: 'object', propertyNames: { pattern: NEG_LOOKAHE
 
 async function entryChecks (kind) {
   const { Validator } = await load(ENTRY[kind])
-  const F = await load('index.v2.features.mjs')
+  const web = kind === 'web'
+  const F = web ? await piecesOf() : await load('index.v2.features.mjs')
+  if (web) assert.strictEqual((await load('index.v2.core.mjs')).Validator, Validator, 'the plugin core is the same class')
   // Every feature the entry takes: the full entries carry the schema-decided
   // groups built in and refuse to register them, by name.
   for (const f of Object.values(F)) {
@@ -92,7 +105,7 @@ async function entryChecks (kind) {
   // --- the option value ---
 
   check('unknown values are refused at the first use', () => {
-    for (const bad of ['Reject', 'off', '', 1, 0, true, false, null, {}, []]) {
+    for (const bad of ['Reject', 'off', '', 1, 0, true, false, null, {}, [], ['platform'], ['reject']]) {
       const v = new Validator({ type: 'string' }, { patternFallback: bad })
       for (const call of [() => v.validate('x'), () => v.isValidObject('x'), () => v.addSchema({ $id: 'https://example.com/x' })]) assert.throws(call, TypeError, JSON.stringify(bad))
     }
@@ -446,7 +459,7 @@ async function entryChecks (kind) {
     const v = new Validator(S_PATTERN, { patternFallback: magic() })
     v.isValidObject({ a: 'magic' })
     assert.strictEqual(v._pf.matchers.size, 1)
-    assert.ok(Object.hasOwn(v, '_count'))
+    if (!web) assert.ok(Object.hasOwn(v, '_count'))
     assert.strictEqual(typeof v._engine.isValid, 'function')
     // On the edge entry the engine would otherwise be the verdict core's.
     if (kind === 'edge') assert.strictEqual(new Validator(S_PATTERN)._build().constructor.name, 'Engine')
@@ -464,18 +477,21 @@ async function entryChecks (kind) {
   await checkAsync('a validator that holds a matcher never moves to generated code', async () => {
     // Asked before its first use, and after it.
     const fresh = new Validator(S_PATTERN, { patternFallback: magic() })
+    // The table core replaces a validator's engine when it moves, and keeps no `_full`.
+    const stays = (v, engine) => web ? assert.strictEqual(v._engine, engine) : assert.strictEqual(v._full, null)
     assert.strictEqual(await fresh._tierUp(), false)
-    assert.strictEqual(fresh._full, null)
+    stays(fresh, fresh._engine)
     assert.strictEqual(fresh.validate({ a: 'aa' }).valid, false)
     const v = new Validator(S_PATTERN, { patternFallback: magic() })
     v.isValidObject({})
+    const engine = v._engine
     assert.strictEqual(await v._tierUp(), false)
-    assert.strictEqual(v._full, null)
+    stays(v, engine)
     // A hot validator: far past the count that would tier it up.
     for (let i = 0; i < 2500; i++) { v.isValidObject({ a: 'aa' }); v.validate({ a: 'magic' }) }
     await new Promise((resolve) => setTimeout(resolve, 20))
-    assert.strictEqual(v._full, null)
-    assert.ok(v._calls <= 1, 'calls are not counted once the validator is built')
+    stays(v, engine)
+    if (!web) assert.ok(v._calls <= 1, 'calls are not counted once the validator is built')
     assert.strictEqual(v.validate({ a: 'magic' }).valid, true)
     assert.strictEqual(v.isValidObject({ a: 'aa' }), false)
     // One that holds none tiers up as any other, and answers the same after.
@@ -570,14 +586,166 @@ async function entryChecks (kind) {
     assert.ok(F.featuresFor(S_PATTERN, { patternFallback: 'reject' }).includes('patternFallback'))
     assert.ok(F.featuresFor({ type: 'string' }, { patternFallback: magic() }).includes('patternFallback'))
     assert.ok(F.featuresFor(S_PATTERN, { patternFallback: null }).includes('patternFallback'))
-    for (const o of [undefined, {}, { patternFallback: 'platform' }, { patternFallback: undefined }]) assert.ok(!F.featuresFor(S_PATTERN, o).includes('patternFallback'), JSON.stringify(o))
+    // The table core's constructor refuses the option by any value without the
+    // piece, 'platform' too, so its featuresFor() names it for that value.
+    assert.strictEqual(F.featuresFor(S_PATTERN, { patternFallback: 'platform' }).includes('patternFallback'), web)
+    for (const o of [undefined, {}, { patternFallback: undefined }]) assert.ok(!F.featuresFor(S_PATTERN, o).includes('patternFallback'), JSON.stringify(o))
     // The other features the schema needs are named as without the option.
     assert.deepStrictEqual(F.featuresFor(S_PATTERN, { patternFallback: 'reject' }).filter((n) => n !== 'patternFallback'), F.featuresFor(S_PATTERN))
     assert.throws(() => F.featuresFor(S_PATTERN, { patternFallback: 'reject', nope: 1 }), { message: 'ata2: option nope' })
   })
 
+  if (web) await webChecks(Validator, F)
+
   done(kind)
   console.log(`ok (${kind}): ${passed} checks`)
+}
+
+// ---- what the browser and worker entry has of its own ----
+
+async function webChecks (Validator, F) {
+  check("a pattern that is not a string never reaches the RegExp under the option", () => {
+    // The engine hands what it is given to the RegExp, which reads an array as
+    // its text; the proof answers for strings alone.
+    for (const mode of ['reject', magic()]) for (const s of [{ pattern: [PROPERTY] }, { pattern: /^(a+)+$/ }]) {
+      const v = new Validator(s, { patternFallback: mode })
+      for (let i = 0; i < 2; i++) assert.throws(() => v.isValidObject('aa'), (e) => e.message.includes('outside the linear-time engine'))
+    }
+  })
+  check('no pattern outside the engine is run on the platform RegExp, on any path and with every pass', () => {
+    const ext = { $id: 'https://example.com/e.json', patternProperties: { [NEG_LOOKAHEAD]: { properties: { d: { default: 1 } } } } }
+    const added = { $id: 'https://example.com/f.json', pattern: NON_BOUNDARY }
+    const schema = {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      definitions: { x: { properties: { n: { type: 'number', default: 5 }, w: { pattern: NAMED_BACKREF } }, patternProperties: { [PROPERTY]: { type: 'object', properties: { d: { default: 7 } } } }, additionalProperties: false } },
+      properties: { a: { pattern: BACKREF }, c: { type: 'number' }, x: { $ref: '#/definitions/x' }, e: { $ref: 'https://example.com/e.json' }, f: { $ref: 'https://example.com/f.json' }, l: { items: [{ pattern: BUDGET }] }, q: { propertyNames: { pattern: LOOKAHEAD } } },
+      patternProperties: { [LOOKAHEAD]: { default: 1 } },
+      additionalProperties: false,
+    }
+    const doc = () => ({ a: 'aa', c: '3', x: { w: 'aa', abc: {}, magic: {} }, e: { good: {} }, f: 'ab', l: ['ab'], q: { xy: 1 }, xy: 1, gone: 1 })
+    const ran = []
+    const { exec, test } = RegExp.prototype
+    const outside = (re) => { if (FALLBACKS.includes(re.source)) ran.push(re.source) }
+    const both = (opts) => {
+      ran.length = 0
+      const v = new Validator(schema, { schemas: [ext], removeAdditional: true, coerceTypes: true, useDefaults: true, ...opts })
+      v.addSchema(added)
+      // eslint-disable-next-line no-extend-native
+      RegExp.prototype.exec = function (s) { outside(this); return exec.call(this, s) }
+      // eslint-disable-next-line no-extend-native
+      RegExp.prototype.test = function (s) { outside(this); return test.call(this, s) }
+      try {
+        const out = doc()
+        for (const f of [(d) => v.validate(d).errors.length, (d) => v.isValidObject(d), (d) => v.validateJSON(JSON.stringify(d)).errors.length, (d) => v.isValidJSON(JSON.stringify(d)), (d) => v['~standard'].validate(d)]) f(doc())
+        v.validate(out)
+        return [out, [...new Set(ran)].sort()]
+      } finally { RegExp.prototype.exec = exec; RegExp.prototype.test = test }
+    }
+    // Without the option each one is run, so the spy sees every path.
+    assert.deepStrictEqual(both({})[1], [...FALLBACKS].sort())
+    const [out, seen] = both({ patternFallback: magic() })
+    assert.deepStrictEqual(seen, [])
+    // removeAdditional kept what the function matched, defaults filled under it, the string was coerced.
+    assert.deepStrictEqual([out.c, out.x], [3, { w: 'aa', magic: { d: 7 }, n: 5 }])
+    assert.ok(!('xy' in out) && !('gone' in out))
+    assert.throws(() => both({ patternFallback: 'reject' }), (e) => e.message.includes(OUTSIDE))
+    assert.deepStrictEqual(ran, [])
+  })
+  check('a validator built while another is being built keeps its own matcher', () => {
+    const only = (word) => () => ({ test: (s) => s === word })
+    let inner = null
+    const schema = { type: 'string', get pattern () { inner = new Validator({ pattern: BACKREF }, { patternFallback: only('inner') }); inner.isValidObject('x'); new Validator({ pattern: BACKREF }).isValidObject('x'); return BACKREF } }
+    const v = new Validator(schema, { patternFallback: only('outer') })
+    assert.deepStrictEqual(['outer', 'inner', 'aa'].map((s) => v.isValidObject(s)), [true, false, false])
+    assert.deepStrictEqual(['outer', 'inner', 'aa'].map((s) => inner.isValidObject(s)), [false, true, false])
+  })
+  check("featuresFor() neither asks the caller's function nor refuses under 'reject', and names what the scan needs", () => {
+    const never = () => { throw new Error('asked') }
+    assert.deepStrictEqual(F.featuresFor(S_PATTERN, { patternFallback: never }), ['patternFallback', 'pattern', 'patterns'])
+    assert.deepStrictEqual(F.featuresFor({ pattern: PROPERTY }, { patternFallback: 'reject' }), ['patternFallback', 'pattern'])
+    // A pattern no reference reaches is read by the scan alone.
+    const s = { default: { pattern: BACKREF } }
+    assert.deepStrictEqual(F.featuresFor(s, {}), [])
+    assert.deepStrictEqual(F.featuresFor(s, { patternFallback: 'reject' }), ['patternFallback', 'pattern', 'patterns'])
+    // A document of addSchema(), and one of the option beside it.
+    const doc = (n, pattern) => ({ $id: `https://example.com/${n}.json`, pattern })
+    assert.deepStrictEqual(F.featuresFor({ $ref: 'https://example.com/p.json' }, { patternFallback: 'reject' }, [doc('p', BACKREF)]), ['patternFallback', 'resources', 'pattern', 'patterns'])
+    assert.deepStrictEqual(F.featuresFor({ $ref: 'https://example.com/p.json' }, { patternFallback: never, schemas: [doc('q', LOOKAHEAD)], removeAdditional: true }, [doc('p', PROPERTY)]).sort(), ['pattern', 'patternFallback', 'patterns', 'removeAdditional', 'resources'])
+  })
+}
+
+// The option with the pattern and the patterns piece missing, then registered.
+async function pieceChecks () {
+  const { Validator } = await load(ENTRY.web)
+  const P = await piecesOf()
+  Validator.use(P.patternFallback)
+  const log = []
+  const LINEAR_ONLY = '^(a+)+$'
+  const calls = [(v) => v.validate('aa').valid, (v) => v.isValidObject('aa'), (v) => v.isValidJSON('"aa"')]
+  const waiting = []
+  const refused = (schema, piece, mode) => {
+    const v = new Validator(schema, { patternFallback: mode })
+    for (let i = 0; i < 2; i++) for (const call of calls) assert.throws(() => call(v), (e) => e.message.startsWith('ata2: ') && e.message.endsWith(` needs 'ata-validator/features/${piece}'`), piece)
+    waiting.push(v)
+    return v
+  }
+  check('a schema with a pattern is refused by the pattern piece while it is missing', () => {
+    for (const mode of ['reject', magic(log)]) for (const p of [LINEAR_ONLY, '^a+$', BACKREF, PROPERTY]) refused({ pattern: p }, 'pattern', mode)
+    for (const mode of ['reject', magic(log)]) assert.strictEqual(new Validator({ type: 'string' }, { patternFallback: mode }).isValidObject('x'), true)
+  })
+  check('without the patterns piece a pattern only it can judge is refused by its name, never handed to the function', () => {
+    Validator.use(P.pattern)
+    for (const mode of ['reject', magic(log)]) {
+      for (const p of [LINEAR_ONLY, BACKREF, LOOKAHEAD]) refused({ pattern: p }, 'patterns', mode)
+      // One no reference reaches is asked for too.
+      refused({ default: { pattern: BACKREF } }, 'patterns', mode)
+      assert.strictEqual(new Validator({ pattern: '^a+$' }, { patternFallback: mode }).isValidObject('aa'), true)
+    }
+    assert.deepStrictEqual(log, [])
+    // A property escape is the platform's with or without the piece.
+    assert.strictEqual(new Validator({ pattern: '^\\p{L}+$' }, { patternFallback: 'reject' }).isValidObject('é'), true)
+    assert.throws(() => new Validator({ pattern: PROPERTY }, { patternFallback: 'reject' }).isValidObject('é'), (e) => e.message.includes(OUTSIDE))
+    assert.strictEqual(new Validator({ pattern: PROPERTY }, { patternFallback: magic() }).isValidObject('magic'), true)
+  })
+  check('registered late, the pieces serve the next call, which scans again', () => {
+    Validator.use(P.patterns)
+    for (const v of waiting) {
+      const mode = v._options.patternFallback; const p = v._rawSchema.pattern
+      if (p === LINEAR_ONLY || p === '^a+$') assert.strictEqual(v.isValidObject('aa'), true, p)
+      else if (mode === 'reject') assert.throws(() => v.isValidObject('aa'), (e) => e.message.includes(OUTSIDE), p)
+      else assert.deepStrictEqual([v.isValidObject('magic'), v.isValidObject('aa')], p === undefined ? [true, true] : [true, false], p)
+    }
+  })
+  check('a document added before the piece was registered is scanned at the first call', () => {
+    Validator.use(P.resources)
+    const opts = Object.create({ patternFallback: 'reject' })
+    const v = new Validator({ $ref: 'https://example.com/p.json' }, opts)
+    v._added = [{ $id: 'https://example.com/p.json', pattern: BACKREF }]
+    assert.throws(() => v.validate('aa'), (e) => e.message.includes('https://example.com/p.json#/pattern') && e.message.includes(OUTSIDE))
+  })
+  done('web, pieces')
+  console.log(`ok (web, pieces registered late): ${passed} checks`)
+}
+
+// ata-validator/v2/load, and ata-validator/load in a bundle.
+async function loadChecks () {
+  const { load: get } = await load('lib/core/load.mjs')
+  await checkAsync('load() registers the piece for the option and the pieces the scan asks for', async () => {
+    const schema = { type: 'object', properties: { a: { pattern: BACKREF }, b: { pattern: '^(a+)+$' } }, patternProperties: { [LOOKAHEAD]: { type: 'number' } } }
+    const { registered } = await load('lib/core/table/entry.mjs')
+    assert.strictEqual((await get({ type: 'string' })).isValidObject('x'), true)
+    assert.deepStrictEqual(Object.keys(registered), [], 'nothing is fetched without the option')
+    await assert.rejects(get(schema, { patternFallback: 'reject' }), (e) => e.message.includes(JSON.stringify(BACKREF)) && e.message.includes(' at #/properties/a/pattern ') && e.message.includes(OUTSIDE))
+    assert.deepStrictEqual(Object.keys(registered), ['patternFallback', 'pattern', 'patterns'])
+    const v = await get(schema, { patternFallback: magic(), useDefaults: true, removeAdditional: true })
+    assert.deepStrictEqual([{ a: 'magic', b: 'aa' }, { a: 'aa' }, { b: 'ab' }, { magic: 'x' }, { xy: 'x' }].map((d) => v.validate(d).valid), [true, false, false, false, true])
+    assert.strictEqual((await get({ pattern: '^(a+)+$' }, { patternFallback: 'reject' })).isValidObject('aa'), true)
+    await assert.rejects(get({ $ref: 'https://example.com/p.json' }, { patternFallback: 'reject', schemas: [{ $id: 'https://example.com/p.json', pattern: PROPERTY }] }), (e) => e.message.includes('https://example.com/p.json#/pattern'))
+    for (const bad of [null, '', 0, 'off']) await assert.rejects(get({}, { patternFallback: bad }), TypeError)
+    assert.strictEqual((await get({ pattern: BACKREF }, { patternFallback: 'platform' })).isValidObject('aa'), true)
+  })
+  done('web, load')
+  console.log(`ok (web, load): ${passed} checks`)
 }
 
 // ---- one entry, the feature not registered ----
@@ -588,6 +756,19 @@ async function refusalChecks (kind) {
     // Everything a schema below needs but the feature itself.
     const G = (await load('lib/features/groups.js')).default
     Validator.use(...G.all)
+  }
+  const web = kind === 'web'
+  const P = web ? await piecesOf() : null
+  if (web) {
+    Validator.use(P.pattern, P.patterns)
+    check('an option the object does not enumerate, or was given after the constructor, is refused at the first call', () => {
+      const late = {}
+      const v = new Validator(S_PATTERN, late)
+      late.patternFallback = 'reject'
+      for (const w of [v, new Validator(S_PATTERN, Object.create({ patternFallback: 'reject' })), new Validator(S_PATTERN, Object.defineProperty({}, 'patternFallback', { value: 'reject' }))]) {
+        for (let i = 0; i < 2; i++) for (const call of [() => w.validate({}), () => w.isValidObject({}), () => w.isValidJSON('{}')]) assert.throws(call, { message: UNKNOWN })
+      }
+    })
   }
   check('the constructor refuses the option as any unknown one, whatever its value', () => {
     for (const mode of ['reject', magic(), 'platform', 'nope', '', null, 0, false, 1, true, {}]) {
@@ -603,7 +784,8 @@ async function refusalChecks (kind) {
       assert.strictEqual(v.isValidObject({ a: 'magic' }), false)
     }
   })
-  const { patternFallback } = (await load('lib/features/patternFallback.js')).default
+  const { patternFallback } = web ? P : (await load('lib/features/patternFallback.js')).default
+  if (web) check('the require() form is refused by name', () => { assert.throws(() => Validator.use(require(path.join(ROOT, 'lib/features/patternFallback.js')).patternFallback), { message: 'ata2: feature patternFallback is the require() form, import it' }) })
   check('once registered, the option is honoured', () => {
     Validator.use(patternFallback)
     const v = new Validator(S_PATTERN, { patternFallback: magic() })
@@ -611,9 +793,10 @@ async function refusalChecks (kind) {
     assert.strictEqual(v.isValidObject({ a: 'aa' }), false)
     assert.throws(() => new Validator(S_PATTERN, { patternFallback: 'reject' }).validate({}), (e) => e.message.includes(OUTSIDE))
     // Registered again, it is installed once.
-    const built = Validator.prototype._build
+    const { _build, addSchema } = Validator.prototype
     Validator.use(patternFallback)
-    assert.strictEqual(Validator.prototype._build, built)
+    assert.strictEqual(Validator.prototype._build, _build)
+    assert.strictEqual(Validator.prototype.addSchema, addSchema)
     const log = []
     new Validator(S_PATTERN, { patternFallback: magic(log) }).validate({})
     assert.strictEqual(log.length, 1)
@@ -622,8 +805,8 @@ async function refusalChecks (kind) {
     assert.strictEqual(p.isValidObject({ a: 'magic' }), false)
   })
   check('removeAdditional beside a matcher is refused by name without its feature', () => {
-    const v = new Validator(S_PATTERN_PROPS, { removeAdditional: true, patternFallback: magic() })
-    assert.throws(() => v.validate({}), { message: 'ata2: removeAdditional, Validator.use(removeAdditional)' })
+    const message = web ? "ata2: option removeAdditional needs 'ata-validator/features/removeAdditional'" : 'ata2: removeAdditional, Validator.use(removeAdditional)'
+    assert.throws(() => new Validator(S_PATTERN_PROPS, { removeAdditional: true, patternFallback: magic() }).validate({}), { message })
     // Not asked for, nothing is refused and nothing removed.
     const doc = { xy: 1, magic: 2 }
     assert.strictEqual(new Validator(S_PATTERN_PROPS, { patternFallback: magic() }).validate(doc).valid, true)
@@ -722,19 +905,46 @@ async function irChecks () {
     }
     assert.ok(survivors >= 30 && out >= FALLBACKS.length, survivors + ' ' + out)
   })
+  await checkAsync('the table core gives a pattern the engine the other entries give it (official suite patterns)', async () => {
+    const { make } = require(path.join(ROOT, 'lib', 'pattern-fallback-scan.js'))
+    const shared = require(path.join(ROOT, 'lib', 'engine-shared.js'))
+    const { nativeIsLinear } = require(path.join(ROOT, 'lib', 'regex-linear'))
+    const copy = await load('lib/core/regex-linear.mjs')
+    const { pattern } = await load(path.join(PIECES, 'pattern.mjs'))
+    const { patterns } = await load(path.join(PIECES, 'patterns.mjs'))
+    const pats = new Set(FALLBACKS)
+    const files = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? files(path.join(d, e.name)) : e.name.endsWith('.json') ? [path.join(d, e.name)] : [])
+    const walk = (n) => { if (n !== null && typeof n === 'object') for (const [k, v] of Object.entries(n)) { if (k === 'pattern' && typeof v === 'string') pats.add(v); if (k === 'patternProperties' && v && typeof v === 'object') for (const p of Object.keys(v)) pats.add(p); walk(v) } }
+    for (const f of files(require('./suite-loader').ROOT)) walk(JSON.parse(fs.readFileSync(f, 'utf8')))
+    const refused = (compile, p) => { try { make('reject', compile).scan({ pattern: p }); return false } catch (e) { if (!e.message.includes(OUTSIDE)) throw e; return true } }
+    let n = 0
+    for (const p of pats) {
+      assert.strictEqual(copy.nativeIsLinear(p), nativeIsLinear(p), 'the proof: ' + p)
+      assert.strictEqual(refused((s) => pattern.e.regex({ safe: patterns.e.safe }, s), p), refused((s) => shared.compilePattern(s), p), p)
+      n++
+    }
+    assert.ok(n >= 30 + FALLBACKS.length, String(n))
+  })
   await checkAsync('a bundle carries the feature only where a page imports it', async () => {
     let esbuild = null
     try { esbuild = require('esbuild') } catch {}
     if (esbuild === null) return
-    for (const entry of Object.values(ENTRY)) {
+    for (const [kind, entry] of Object.entries(ENTRY)) {
+      const web = kind === 'web'
       for (const add of [true, false]) {
-        const src = `import { Validator } from ${JSON.stringify(path.join(ROOT, entry))}\n` + (add ? `import { patternFallback } from ${JSON.stringify(path.join(ROOT, 'lib/features/patternFallback.js'))}\nValidator.use(patternFallback)\n` : '') + 'export { Validator }\n'
+        const src = `import { Validator } from ${JSON.stringify(path.join(ROOT, entry))}\n` + (add ? `import { patternFallback } from ${JSON.stringify(path.join(ROOT, web ? path.join(PIECES, 'patternFallback.mjs') : 'lib/features/patternFallback.js'))}\nValidator.use(patternFallback)\n` : '') + 'export { Validator }\n'
         const r = await esbuild.build({ stdin: { contents: src, resolveDir: ROOT }, bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', metafile: true, logLevel: 'silent' })
         const text = r.outputFiles.map((f) => f.text).join('\n')
         const inputs = Object.keys(r.metafile.inputs)
         assert.strictEqual(text.includes(OUTSIDE), add, entry + (add ? ' with' : ' without') + ' the feature')
-        assert.strictEqual(inputs.some((f) => f.endsWith('lib/pattern-fallback-scan.js')), add, entry + ': lib/pattern-fallback-scan.js')
-        assert.strictEqual(inputs.some((f) => f.endsWith('lib/defaults-match.js')), add, entry + ': lib/defaults-match.js')
+        assert.strictEqual(inputs.some((f) => f.endsWith('lib/pattern-fallback-walk.js')), add, entry + ': lib/pattern-fallback-walk.js')
+        // The piece reads the ES module copies, which the patterns piece shares.
+        if (web) {
+          assert.strictEqual(inputs.some((f) => f.endsWith('lib/core/regex-linear.mjs')), add, entry + ': lib/core/regex-linear.mjs')
+          for (const f of ['lib/safe-regex.js', 'lib/regex-linear.js', 'lib/defaults.js', 'lib/defaults-core.js']) assert.ok(!inputs.some((i) => i.endsWith(f)), entry + ' leaves out ' + f)
+          if (!add) assert.strictEqual(text.split('patternFallback').length - 1, 1, entry + ' and the name of the option')
+          continue
+        }
         if (entry !== ENTRY.edge) assert.strictEqual(inputs.some((f) => f.endsWith('lib/regex-linear.js')), add, entry + ': lib/regex-linear.js')
         // Without the feature a bundle holds the name once, as the slot
         // Validator.use() registers it in.
@@ -747,14 +957,14 @@ async function irChecks () {
 ;(async () => {
   if (KIND !== '') {
     const [kind, mode] = KIND.split(':')
-    await (mode === 'refuse' ? refusalChecks(kind) : entryChecks(kind))
+    await (mode === 'refuse' ? refusalChecks(kind) : mode === 'pieces' ? pieceChecks() : mode === 'load' ? loadChecks() : entryChecks(kind))
     return
   }
   await irChecks()
   done('ir')
   const lines = []
   for (const kind of Object.keys(ENTRY)) {
-    for (const mode of ['', ':refuse']) {
+    for (const mode of kind === 'web' ? ['', ':refuse', ':pieces', ':load'] : ['', ':refuse']) {
       const r = spawnSync(process.execPath, [...process.execArgv, __filename], { env: { ...process.env, ATA_PF2_KIND: kind + mode }, encoding: 'utf8' })
       if (r.status !== 0) failures.push(kind + mode + ':\n' + r.stdout + r.stderr)
       else lines.push(r.stdout.trim())

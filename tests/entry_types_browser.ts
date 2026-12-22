@@ -11,7 +11,11 @@ import { metaschemas } from 'ata-validator/features/metaschemas'
 
 const features: Feature[] = [richErrors, metaschemas]
 const C: typeof Validator = Validator.use(...features)
-const opts: ValidatorOptions = { verbose: true, richErrors: false, formats: { x: (s) => s === 'x' }, schemas: [{ $id: 'urn:a' }], abortEarly: true, assertFormat: false, useDefaults: false, baseURI: 'urn:b', coerceTypes: true, removeAdditional: true }
+const opts: ValidatorOptions = { verbose: true, richErrors: false, formats: { x: (s) => s === 'x' }, schemas: [{ $id: 'urn:a' }], abortEarly: true, assertFormat: false, useDefaults: false, baseURI: 'urn:b', coerceTypes: true, removeAdditional: true, patternFallback: 'reject' }
+const matcher: ValidatorOptions = { patternFallback: (source, flags) => new RegExp(source, flags) }
+// @ts-expect-error: not a patternFallback value
+const badMode: ValidatorOptions = { patternFallback: 'off' }
+void matcher; void badMode
 const v = new C(defineSchema({ type: 'object', properties: { n: { type: 'number' } }, required: ['n'] }), opts)
 const r = v.validate({ n: 1 })
 if (r.valid) { const n: number = r.data.n; void n } else { const m: string = r.errors[0].message; void m }

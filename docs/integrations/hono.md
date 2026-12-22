@@ -72,7 +72,7 @@ This avoids building a JS object tree for invalid requests.
 
 ## Cloudflare Workers bundle note
 
-On Workers, the runtime dependency on `ata-validator` adds 6,007 B to the bundle (2.0.0-rc.2, esbuild, minified, gzip level 9) before the pieces a schema needs, such as `formats` ([sizes](../migration-2.0.md#pieces)). For size-sensitive deploys, pre-compile the schema with [ata-vite](https://github.com/ata-core/ata-vite) or the `ata compile` CLI:
+On Workers, the runtime dependency on `ata-validator` adds 6,003 B to the bundle (2.0.0-rc.2, esbuild, minified, gzip level 9) before the pieces a schema needs, such as `formats` ([sizes](../migration-2.0.md#pieces)). For size-sensitive deploys, pre-compile the schema with [ata-vite](https://github.com/ata-core/ata-vite) or the `ata compile` CLI:
 
 ```bash
 npx ata compile schemas/user.json -o src/user.validator.mjs

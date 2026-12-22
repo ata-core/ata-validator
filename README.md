@@ -107,17 +107,17 @@ From 2.0, a browser bundle and a Workers or Vercel Edge bundle get a smaller Val
 does. The `browser`, `workerd` and `edge-light` export conditions all resolve to the 2.0 browser
 entry, which exports `Validator` and `defineSchema` and generates no code. For a page or a Worker whose only
 import is `import { Validator } from 'ata-validator'` (esbuild, minified, gzip level 9) the
-bundle is 6,007 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
+bundle is 6,003 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
 with esbuild's neutral platform. On 1.66.0 the browser first load was 58,843 B and a Workers
 bundle 68,579 B. That bundle is the engine alone. What only some schemas need is a piece the page registers, `Validator.use(formats)` with `import { formats } from 'ata-validator/features/formats'`
 and likewise `uri`, `pattern`, `patterns`, `uniqueItems`, `defaults`, `draft7` and `metaschemas`, or that
 `load(schema)` of `ata-validator/load` fetches for a schema that arrives at run time. With all of
-those but the meta-schemas registered the bundle is 22,536 B. A schema that needs a piece that is
+those but the meta-schemas registered the bundle is 22,544 B. A schema that needs a piece that is
 not registered is refused on its first call with the import line to add, never answered without
 it: a `format`, `uniqueItems`, a pattern the platform RegExp does not run in linear time. A
 `default` is an annotation on those entries: it is filled in only under `useDefaults: true`, which
 needs the `defaults` piece, and Node fills only under the same option. The bundle carries no IDNA2008 either: a schema that asserts `idn-hostname`
-or `idn-email` is refused by name until the bundle has `import 'ata-validator/idna'` (2,865 B beside `formats`).
+or `idn-email` is refused by name until the bundle has `import 'ata-validator/idna'` (2,863 B beside `formats`).
 
 On those entries an error has five fields (`keyword`, `instancePath`, `schemaPath`, `params`,
 `message`) until the page registers the rich ones, and a few options are features to register
@@ -126,7 +126,7 @@ the same way:
 ```js
 import { Validator } from 'ata-validator'
 import { richErrors } from 'ata-validator/features/richErrors'
-Validator.use(richErrors)   // 11,776 B more; a no-op on the Node entry
+Validator.use(richErrors)   // 11,780 B more; a no-op on the Node entry
 ```
 
 Something a validator needs that is not registered is refused by name, with an error that
@@ -711,7 +711,7 @@ const RE2 = require('re2');
 const v = new Validator(toolSchema, { patternFallback: (source, flags) => new RE2(source, flags) });
 ```
 
-Patterns the linear engine runs are not affected, and with no such pattern in the schema a validator compiles as it would without the option. The schema is scanned when the validator is built, every object in it, `default`, `const` and `enum` values included, since a `$ref` can point anywhere. The Node entry carries the option. A browser or Workers bundle, which gets the 2.0 entry, refuses it with `ata2: option patternFallback` until the application registers it once with `Validator.use(patternFallback)`, imported from `ata-validator/features/patternFallback`. `ata-validator/v1` in such a bundle takes the option after `import 'ata-validator/pattern-fallback'`. `ata build --pattern-fallback reject` and `build({ patternFallback: 'reject' })` fail an input with such a pattern. A function cannot be written into a compiled module, so `ata build`, the bundle methods and `Validator.fromStandalone()` throw for one.
+Patterns the linear engine runs are not affected, and with no such pattern in the schema a validator compiles as it would without the option. The schema is scanned when the validator is built, every object in it, `default`, `const` and `enum` values included, since a `$ref` can point anywhere. The Node entry carries the option. A browser or Workers bundle, which gets the 2.0 entry, refuses it with `ata2: option patternFallback` until the application registers its piece once, `Validator.use(pattern, patterns, patternFallback)`, each imported from `ata-validator/features/<name>`; `pattern` and `patterns` are the pieces a schema with patterns needs there anyway, and `patternFallback` adds 4,224 B to them. There a schema is scanned, refused under `'reject'` or put to the function at the validator's first use, not in the constructor. `ata-validator/v1` in such a bundle takes the option after `import 'ata-validator/pattern-fallback'`. `ata build --pattern-fallback reject` and `build({ patternFallback: 'reject' })` fail an input with such a pattern. A function cannot be written into a compiled module, so `ata build`, the bundle methods and `Validator.fromStandalone()` throw for one.
 
 ### Build-time compile (`ata compile`)
 

@@ -38,7 +38,7 @@ const FDOCS = ['2020-01-01', 'a@b.co', 'http://x.test/a', 'x', '1', '::1', '/a',
 const PROBES = {
   pattern: [[{ pattern: '^a' }, undefined, ['a', 'b', 1]], [{ patternProperties: { '^a': { type: 'number' } } }, undefined, [{ a: 1 }, { a: 'x' }]]],
   patterns: [[{ pattern: '^(a+)+$' }, undefined, ['aaa', 'aab']]],
-  patternFallback: [[{ pattern: '^(a+)+$' }, undefined, ['aaa', 'aab']]],
+  patternFallback: [[{ pattern: '^(a+)+$' }, undefined, ['aaa', 'aab']], [{ pattern: '^(a+)+$' }, { patternFallback: 'reject' }, ['aaa', 'aab']], [{ pattern: '^a+$' }, { patternFallback: 'reject' }, ['aaa', 'aab']], [{ type: 'string' }, { patternFallback: 'reject' }, ['a', 1]]],
   deepEqual: [[{ const: { a: [1] } }, undefined, [{ a: [1] }, { a: [2] }]], [{ enum: [{ a: 1 }, 2] }, undefined, [{ a: 1 }, 2, 3]]],
   more: [[{ contains: { type: 'number' }, minContains: 2 }, undefined, [[1, 2], [1]]], [{ propertyNames: { maxLength: 1 }, dependentRequired: { a: ['b'] } }, undefined, [{ a: 1, b: 1 }, { a: 1 }, { ab: 1 }]]],
   unevaluated: [[{ properties: { a: {} }, unevaluatedProperties: false }, undefined, [{ a: 1 }, { b: 1 }]], [{ prefixItems: [{}], unevaluatedItems: false }, undefined, [[1], [1, 2]]]],

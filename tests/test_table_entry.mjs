@@ -54,7 +54,10 @@ const refusedAtCalls = (schema, piece) => {
     const src = fs.readFileSync(new URL('../lib/core/table/entry.mjs', import.meta.url), 'utf8')
     const options = [.../const OPT = \{ __proto__: null, ([^}]+)\}/.exec(src)[1].matchAll(/(\w+):/g)].map((m) => m[1])
     const VALUE = { assertFormat: false, schemas: { 'http://x.test/a': {} }, formats: { even: (s) => s.length % 2 === 0 }, baseURI: 'http://x.test/b' }
-    assert.strictEqual(options.length, 10)
+    assert.strictEqual(options.length, 11)
+    // patternFallback is refused as an unknown option, whatever its value (tests/test_pattern_fallback_v2.js).
+    assert.throws(() => new Validator({}, { patternFallback: 'reject' }), { message: 'ata2: option patternFallback' })
+    options.splice(options.indexOf('patternFallback'), 1)
     const OWN = ['formats']
     for (const o of options) {
       const make = () => new Validator({ format: 'even' }, { [o]: VALUE[o] ?? true })

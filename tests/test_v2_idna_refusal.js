@@ -87,10 +87,8 @@ const VERDICT = "import { Validator } from 'ata-validator/v2/verdict-core'\nimpo
 const TIERED = "import { Validator } from 'ata-validator'\nimport { formats } from 'ata-validator/features/formats'\nimport { codegen } from 'ata-validator/features/codegen'\nimport { all } from 'ata-validator/features/groups'\nimport { lax } from 'ata-validator/features/lax'\nValidator.use(...all, lax, formats, codegen)\n"
 // (lax: a reference that names nothing fails in place, as the Node root has it, where the table core refuses it.)
 // Every feature a page can register on the entry but codegen, which loads
-// the code generator and is not for a worker, and patternFallback, which the
-// web entry refuses when it is registered (it is written for the small
-// engine of index.v2.full.mjs).
-const EVERY = ['richErrors', 'verbose', 'coerceTypes', 'removeAdditional', 'errorMessages', 'metaschemas', 'formatsOff', 'formats', 'uri', 'patterns', 'uniqueItems', 'defaults', 'draft7']
+// the code generator and is not for a worker.
+const EVERY = ['richErrors', 'verbose', 'coerceTypes', 'removeAdditional', 'errorMessages', 'metaschemas', 'formatsOff', 'formats', 'uri', 'patterns', 'uniqueItems', 'defaults', 'draft7', 'patternFallback']
 const FEATURED = "import { Validator } from 'ata-validator'\n" + EVERY.map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + `Validator.use(${EVERY.join(', ')})\n`
 const TAIL = 'globalThis.__ata = { Validator }\n'
 

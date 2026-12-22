@@ -9,6 +9,7 @@
 
 import type { FormatChecker, Infer, JSONSchema, StandardSchemaV1Props, ValidationError, ValidationResult } from './index.js';
 import type { Feature } from './features/index.js';
+import type { PatternFallback } from './features/patternFallback.js';
 
 export type { FormatChecker, Infer, JSONSchema, StandardSchemaV1Props, ValidationError, ValidationResult };
 export type { Feature, FeatureName } from './features/index.js';
@@ -60,6 +61,15 @@ export interface ValidatorOptions {
    * `false` gives the plain fields either way.
    */
   richErrors?: boolean;
+  /**
+   * What a pattern ata cannot show to run in linear time gets, for schemas that
+   * come from others: `'reject'` refuses the schema at the validator's first
+   * use and in `addSchema()`, a function answers for the pattern. Needs
+   * `Validator.use(patternFallback)`, from
+   * `ata-validator/features/patternFallback`, and without it is refused with
+   * `ata2: option patternFallback`.
+   */
+  patternFallback?: PatternFallback;
 }
 
 /** Instance surface of the 2.0 Validator. */

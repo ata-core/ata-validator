@@ -96,15 +96,27 @@ host checking tool arguments against a remote server's schemas, can keep
 patterns the linear-time regex engine cannot run off the platform RegExp with
 the `patternFallback` option (see docs/API.md). The 2.0 entry a Worker gets
 leaves the option out of the bundle, and refuses it with
-`ata2: option patternFallback`, until the Worker registers it once:
+`ata2: option patternFallback`, until the Worker registers its piece once,
+with the two that run patterns:
 
 ```js
 import { Validator } from 'ata-validator'
+import { pattern } from 'ata-validator/features/pattern'
+import { patterns } from 'ata-validator/features/patterns'
 import { patternFallback } from 'ata-validator/features/patternFallback'
-Validator.use(patternFallback)
+Validator.use(pattern, patterns, patternFallback)
 
 const v = new Validator(remoteSchema, { patternFallback: 'reject' })
 ```
+
+The schema is scanned at the validator's first call or `addSchema()`, which
+throws for a pattern that could backtrack, naming it and its place; the
+constructor does not. The three pieces add 8,387 B to the bundle, 4,224 B of
+it for `patternFallback`. Without `patterns`, a pattern that is not plainly
+linear is refused by that piece's name, and is never run on the RegExp. A
+remote schema can need other pieces as well: `load(remoteSchema, {
+patternFallback: 'reject' })` of `ata-validator/load` registers those a schema
+names.
 
 ## Compile schemas ahead of time
 
@@ -159,7 +171,7 @@ builds for one of them it says so through an export condition (`workerd`,
 `edge-light`), and from 2.0 `ata-validator` then resolves to the same entry a
 browser bundle gets: a Validator with one engine that generates no code. A
 Workers bundle whose only import is `import { Validator } from 'ata-validator'`
-(minified, gzip level 9) is 6,007 B on 2.0.0-rc.2, the same bytes built with
+(minified, gzip level 9) is 6,003 B on 2.0.0-rc.2, the same bytes built with
 wrangler's defaults (esbuild with the platform unset) and with esbuild's
 neutral platform. On 1.66.0 the neutral build was 68,579 B.
 
@@ -170,26 +182,26 @@ need, each from `ata-validator/features/<name>` with `Validator.use()`:
 registered is refused on its first call, and the refusal names the import
 line to add. A `default` in a schema is an annotation there: it is filled in
 only under `useDefaults: true`, as on Node. With all of them but the meta-schemas the bundle is
-22,536 B. `load()` of `ata-validator/load` fetches pieces for a schema where
+22,544 B. `load()` of `ata-validator/load` fetches pieces for a schema where
 the bundler splits chunks; a Worker is one file, so there it puts every piece
 in the bundle, and registering what the schemas need is the smaller build.
 
 That bundle has no IDNA2008. A schema that asserts `idn-hostname` or
 `idn-email` is refused with `ata2: format idn-hostname, import
 'ata-validator/idna'` until the Worker imports `ata-validator/idna`
-(25,160 B with it), and without the import a `hostname` with an `xn--` label
+(25,167 B with it), and without the import a `hostname` with an `xn--` label
 is rejected. 1.x Workers checked these names with no setup; see
 [migration-2.0.md](migration-2.0.md).
 
 A Worker that keeps many validators for a long time can take the Validator
 with the verdict core as a second engine instead,
-`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,531 B,
+`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,529 B,
 several times faster on passing values once warm and about a sixth of the
 memory per schema, for a slower start. [v2-edge.md](v2-edge.md) has the
 measurements.
 
 The entry exports `Validator` and `defineSchema`. Its errors have five fields until the
-Worker registers `richErrors` (11,776 B more), and `verbose`,
+Worker registers `richErrors` (11,780 B more), and `verbose`,
 `coerceTypes`, `removeAdditional`, the `errorMessage` keyword and
 meta-schema references are features registered the same way; anything
 missing is refused by name. The list, and what to change in code written for
