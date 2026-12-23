@@ -651,7 +651,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 440385 to 435983 bytes with the same files, the room as before.
 // 433505 since a file is also tried at every place in the list: 437642 to
 // 431761 bytes with the same files (431805 now), the room as before.
-assert.ok(size <= 433505, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 441700 with the writer of one-program modules (lib/module-program.js,
+// lib/module-email.js): 432725 to about 440000 bytes. It is read by ata build
+// only, and takes 21% off the validate() pages it writes for SchemaStore.
+assert.ok(size <= 441700, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

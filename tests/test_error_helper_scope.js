@@ -34,7 +34,11 @@ const cases = {
   'recursive root': { type: 'object', required: ['a'], properties: { a: { type: 'string' }, big: closed, again: { $ref: '#' } } },
 }
 
-for (const [name, schema] of Object.entries(cases)) {
+// Of the error function of a module that has one: a schema validate() can be
+// written for as one walk (lib/module-program.js) has no such helper, so each
+// case holds a keyword that walk does not take.
+for (const [name, plain] of Object.entries(cases)) {
+  const schema = { ...plain, dependentSchemas: {} }
   const src = compiledModuleFor(schema, { format: 'cjs' })
   assert.ok(src, `${name}: a module is written`)
   // Every helper function is self-contained: each flag it reads, it declares.

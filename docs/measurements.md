@@ -60,23 +60,23 @@ errors, 5.2M with `richErrors: false`.
 
 | Measure | Schema | `ata build` | runtime validator |
 |---|---|---|---|
-| Size, gzipped | simple | 1,011 B | 41,377 B |
-| Size, gzipped | complex | 2,418 B | 41,422 B |
-| Size, gzipped | nested | 4,071 B | 41,519 B |
-| Size, gzipped | ten schemas | 8,887 B | 41,848 B |
-| Cold start | simple | 21.2 ms | 36.8 ms |
-| Valid document | simple | 2.6 ns | 13.6 ns |
-| Valid document | complex | 42.1 ns | 79.6 ns |
-| Valid document | nested | 55.4 ns | 253.9 ns |
-| Rejected document | simple | 21.8 ns | 18.3 ns |
-| Rejected document | complex | 133.2 ns | 89.4 ns |
-| Rejected document | nested | 165.2 ns | 278.8 ns |
-| Write or compile | simple | 249 µs | 1,214 µs |
+| Size, gzipped | simple | 724 B | 41,377 B |
+| Size, gzipped | complex | 1,759 B | 41,422 B |
+| Size, gzipped | nested | 2,624 B | 41,519 B |
+| Size, gzipped | ten schemas | 4,549 B | 41,848 B |
+| Cold start | simple | 19.7 ms | 34.6 ms |
+| Valid document | simple | 2.5 ns | 12.6 ns |
+| Valid document | complex | 37.6 ns | 80.0 ns |
+| Valid document | nested | 44.5 ns | 252.9 ns |
+| Rejected document | simple | 10.7 ns | 18.9 ns |
+| Rejected document | complex | 44.8 ns | 88.9 ns |
+| Rejected document | nested | 58.3 ns | 274.0 ns |
+| Write or compile | simple | 295 µs | 1,196 µs |
 
 The runtime column is the default validator most frameworks ship, compiling the schema when the
 application starts, with every error reported. Both sides go through esbuild (bundled, minified),
 and that file is weighed, started and timed. One run on Apple M4 Pro, Node 25.2.1, 2026-12-23,
-on the tree after ata-validator 2.0.0-rc.3. An empty Node process took 20.9 to 22.2 ms in the same
+on the tree after ata-validator 2.0.0-rc.3. An empty Node process took 19.8 to 20.0 ms in the same
 run, so a compiled module adds no cold start this measures.
 
 The ten schemas are the simple and the nested one in turn, each with two fields of its own. Their
@@ -84,8 +84,11 @@ size depends on gzip finding one module in the next, which it does within 32 KB:
 the same kind of page was 20 KB. Where a small and a large module together pass 32 KB minified,
 the page still loses that.
 
-A module is smaller and starts sooner because the compiler stays at build time. A document that
-is rejected costs more than the runtime validator on the simple and the complex schema.
+A module is smaller and starts sooner because the compiler stays at build time. Its `validate()`
+decides and reports in one walk, so a rejected document is not read twice. A schema with a
+keyword that walk does not write (`unevaluatedProperties`, a reference that leads back to itself)
+or with more than 24,000 characters of it keeps a verdict function and an error function, and
+pays for both on a rejection.
 
 A rejection costs more than a verdict: ata builds an error carrying a code, the
 offending value, a documentation link and a suggestion. On a five-field object schema a
