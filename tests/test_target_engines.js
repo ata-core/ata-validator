@@ -119,7 +119,15 @@ for (const order of orders) {
     setTargetEngine(e)
     let src
     try { src = toStandaloneModule(new Validator(schema), { format: 'cjs' }) } finally { setTargetEngine(prev) }
-    assert.strictEqual((src.match(/const _PN=/g) || []).length, 1, `${order.join(',')} ${e}: _PN declared once`)
+    // _hop is read by every form; _PN by some, and a helper nothing reads is
+    // not written.
+    // One closed scope for each of the two functions: at most one of each there.
+    const scopes = src.split('\nconst _w = ')
+    assert.strictEqual(scopes.length, 2, `${order.join(',')} ${e}: two scopes`)
+    for (const scope of scopes) {
+      const times = (re) => (scope.match(re) || []).length
+      for (const n of ['_hop', '_PN']) assert.strictEqual(times(new RegExp(`const ${n}=`, 'g')), times(new RegExp(`(?<![\\w$])${n}(?![\\w$=])`, 'g')) > 0 ? 1 : 0, `${order.join(',')} ${e}: ${n} declared once where it is read`)
+    }
     assert.ok(e === 'v8' ? src.includes('for(var _k in d)') : e === 'jsc' ? src.includes('Object.getOwnPropertyNames(') : src.includes('_ks') && !src.includes('Object.getOwnPropertyNames('), `${order.join(',')} ${e}: the ${e} form`)
     const m = load(src)
     assert.strictEqual(m.isValid({ a: 's', b: 1 }), true)
