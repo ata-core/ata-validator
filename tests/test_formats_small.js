@@ -113,6 +113,65 @@ const LEN = +(process.env.FORMATS_SMALL_LEN || 4);
     for (const t of ['', '@', 'a@', '@b', 'a@b', 'a@b@c', '"a@b"@c', 'a@b\n', 'a\n@b', 'a@b.', 'a@.b', 'a.@b', '.a@b', 'a..b@c', '"a"b@c', '"a\\"@c', '"a""b"@c', 'a@[', 'a@[]', 'a@[IPv6:]', 'a@[IPv6:::]', 'a@[IPv6::::]', 'a@[::1]', 'a@[IPv6:1::2::3]', 'a@b]', 'a@[1.2.3.4]x', 'a@x[1.2.3.4]', 'a b@c', '"a b"@c', '"\t"@c', 'a@[IPv6:1:2:3:4:5:6:7:8]', 'a@[IPv6:1:2:3:4:5:6:7::]', 'a@[IPv6:::2:3:4:5:6:7:8]', 'a@[IPv6:1:2:3:4:5:6:7:8:9]', 'a@[IPv6:1:2:3:4:5::1.2.3.4]', 'a@[IPv6:1:2:3:4:5:6::1.2.3.4]', 'a@[IPv6:1.2.3.4]', 'a@[IPv6:1.2.3.4::]', 'a@[IPv6:::1.2.3.4:1]', 'a@[IPv6:1:2:3:4:5:6:7:1.2.3.4]']) sameE(t);
   }
 
+  // The one expression of the compact check, literals above all: it writes the
+  // dotted quad once and shares it, so a count or a range off by one would
+  // accept silently. Five wrong expressions run beside it, and each has to be
+  // caught by these strings. FORMATS_SMALL_GEN above the default takes the walk
+  // to seven characters and the generated strings to that number.
+  {
+    const GEN = +(process.env.FORMATS_SMALL_GEN || 200000);
+    const source = small.fmt_email_b_full.source;
+    const wrong = new Map(Object.entries({
+      'a group too many': ['){6}[a-f\\d])', '){7}[a-f\\d])'],
+      'no boundary in the quad': ['\\.?\\b){4}', '\\.?){4}'],
+      'an octet of 256': ['25[0-5]', '25[0-6]'],
+      '"::" optional': ['+|:):', '*|:):'],
+      'a label of 64': ['{0,61}', '{0,62}'],
+    }).map(([name, [from, to]]) => {
+      const src = source.replace(from, () => to);
+      assert.notStrictEqual(src, source, name);
+      return [name, new RegExp(src, 'i')];
+    }));
+    let strings = 0; let accepted = 0;
+    const sameL = (t) => {
+      const x = big.fmt_email(t); strings++; checked++; if (x) accepted++;
+      if (small.fmt_email_b(t) !== x) assert.fail(`email compact: ${JSON.stringify(t)} is ${x} in the scanner`);
+      for (const [name, re] of wrong) if (re.test(t) !== x) wrong.delete(name);
+    };
+    // Every body of a few characters, bare and tagged.
+    const LA = ['0', '1', '2', '5', '9', 'a', 'F', 'g', ':', '.'];
+    const walkL = (t, k) => { sameL('a@[' + t + ']'); sameL('a@[IPv6:' + t + ']'); if (k) for (const c of LA) walkL(t + c, k - 1); };
+    walkL('', GEN > 200000 ? 7 : 6);
+    // Every octet, with leading zeros, in each of the four places of each literal that takes a quad.
+    for (let a = 0; a < 300; a++) for (const lz of ['', '0', '00']) for (let at = 0; at < 4; at++) {
+      const q = ['1', '1', '1', '1']; q[at] = lz + a;
+      for (const head of ['', 'IPv6:::', 'IPv6:1::', 'IPv6:1:2:3:4:5:6:', 'IPv6:1:2:3:4:5::', 'IPv6:1:2:3:4:5:6::']) sameL('a@[' + head + q.join('.') + ']');
+    }
+    // Groups on each side of a middle, a tail, stray characters after.
+    const G9 = ['1', 'abcd', '0', 'FFFF', '12345', 'g', '', '25', '255'];
+    const run = (k, i) => Array.from({ length: k }, (_, j) => G9[(i + j * 3) % (j === k - 1 && i % 5 === 0 ? G9.length : 4)]).join(':');
+    for (let l = 0; l <= 10; l++) for (let r = 0; r <= 10; r++) for (const mid of ['::', ':', ':::', '']) for (const tail of ['', ':1.2.3.4', '1.2.3.4', ':1.2.3.256', ':1.2.3.4:1', ':01.2.3.4', ':1.2.3', ':1.2.3.4.', ':1.2.3.4.5', ':1..2.3', ':a.2.3.4', ':1.2.3.a']) for (let i = 0; i < 6; i++) for (const post of ['', ':', '.', ']', '%25x']) for (const tag of ['IPv6:', 'ipv6::', '']) sameL('a@[' + tag + run(l, i) + mid + run(r, i + 3) + tail + post + ']');
+    for (let l = 58; l <= 68; l++) for (const t of ['x'.repeat(l), 'b.' + 'x'.repeat(l), 'b.' + 'x'.repeat(l) + '.c', 'x'.repeat(l - 1) + '-']) sameL('a@' + t);
+    // Token soup in brackets, and addresses with a literal changed one character at a time.
+    let sl = +(process.env.FORMATS_SMALL_SEED || 1); const rl = (n) => { sl = (Math.imul(sl, 1664525) + 1013904223) >>> 0; return (sl >>> 8) % n; };
+    const of = (a) => a[rl(a.length)];
+    const TOK = ['0', 'ffff', 'AbCd', '12345', 'g', ':', '::', '1.2.3.4', '255.255.255.255', '256.1.1.1', '01.2.3.4', '1.2.3', '.', '25', '249', '199', '99', '260', ']', '[', 'IPv6:', '%', ' '];
+    const TAG = ['IPv6:', 'ipv6:', '', 'IPv6', 'IPv4:', 'IPv6:IPv6:'];
+    const CH = [...LA, '-', '@', '[', ']', 'v', '6', '\n', '\u212a', '\u017f'];
+    const hx = () => of(['0', '1', 'a', 'F', 'ff', 'abcd', '0db8', '12345']);
+    const quad = () => Array.from({ length: 4 }, () => of(['0', '1', '9', '25', '255', '256', '01', '199', '249', '250'])).join('.');
+    const groups = (n) => Array.from({ length: n }, hx);
+    const lit6 = () => { const n = rl(8); const m = rl(8); return of([() => groups(8).join(':'), () => groups(n).join(':') + '::' + groups(m).join(':'), () => groups(6).join(':') + ':' + quad(), () => groups(n).join(':') + '::' + groups(m).map((g) => g + ':').join('') + quad()])(); };
+    for (let i = 0; i < GEN; i++) {
+      let b = ''; for (let k = rl(12); k >= 0; k--) b += of(TOK);
+      sameL('a@[' + of(TAG) + b + ']');
+      const s = of(['a', '"a@b"', 'first.last+tag']) + '@[' + (rl(5) ? 'IPv6:' + lit6() : quad()) + ']'; const j = rl(s.length + 1); const c = of(CH);
+      sameL(s); sameL(s.slice(0, j) + c + s.slice(j)); sameL(s.slice(0, j) + s.slice(j + 1)); sameL(s.slice(0, j) + c + s.slice(j + 1));
+    }
+    assert.deepStrictEqual([...wrong.keys()], [], 'wrong expressions these strings do not tell apart');
+    console.log(`ok: the compact address expression agrees with the scanner on ${strings} strings, ${accepted} accepted; five wrong ones were caught`);
+  }
+
   // The suite's format assertion tests, in every dialect this package reads.
   if (suite.HAVE_SUITE) {
     for (const d of Object.keys(suite.DIALECTS)) {

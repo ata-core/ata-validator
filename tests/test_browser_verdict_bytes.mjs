@@ -15,8 +15,8 @@ const { join } = require('node:path')
 
 const s = (o) => ({ type: 'string', ...o })
 const FORMS = {
-  login: [{ type: 'object', properties: { email: s({ minLength: 1, format: 'email' }), password: s({ minLength: 8 }) }, required: ['email', 'password'] }, [1013, 434, 385]],
-  signup: [{ type: 'object', properties: { name: s({ minLength: 2, maxLength: 60 }), email: s({ format: 'email' }), password: s({ minLength: 8, maxLength: 72 }), age: { type: 'integer', minimum: 13, maximum: 120 }, terms: { const: true }, newsletter: { type: 'boolean' } }, required: ['name', 'email', 'password', 'age', 'terms'] }, [1230, 531, 473]],
+  login: [{ type: 'object', properties: { email: s({ minLength: 1, format: 'email' }), password: s({ minLength: 8 }) }, required: ['email', 'password'] }, [805, 427, 375]],
+  signup: [{ type: 'object', properties: { name: s({ minLength: 2, maxLength: 60 }), email: s({ format: 'email' }), password: s({ minLength: 8, maxLength: 72 }), age: { type: 'integer', minimum: 13, maximum: 120 }, terms: { const: true }, newsletter: { type: 'boolean' } }, required: ['name', 'email', 'password', 'age', 'terms'] }, [1022, 523, 457]],
   order: [{ type: 'object', properties: {
     email: s({ format: 'email' }),
     items: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { sku: s({ pattern: '^[A-Z]{3}-[0-9]{4}$' }), qty: { type: 'integer', minimum: 1, maximum: 99 }, note: s({ maxLength: 200 }) }, required: ['sku', 'qty'] } },
@@ -25,9 +25,9 @@ const FORMS = {
     coupon: s({ pattern: '^[A-Z0-9]{6,12}$' }),
     gift: { type: 'boolean' },
     terms: { const: true }
-  }, required: ['email', 'items', 'shipping', 'method', 'terms'] }, [2004, 813, 728]],
-  contact: [{ type: 'object', properties: { subject: s({ minLength: 3, maxLength: 120 }), body: s({ minLength: 10, maxLength: 2000 }), replyTo: s({ format: 'email' }), urgent: { type: 'boolean' } }, required: ['subject', 'body', 'replyTo'] }, [1314, 573, 523]],
-  invite: [{ type: 'object', properties: { teamId: { type: 'integer', minimum: 1 }, role: { enum: ['owner', 'member', 'guest'] }, address: s({ format: 'email', maxLength: 120 }), message: s({ maxLength: 280 }) }, required: ['address', 'role', 'teamId'] }, [1320, 597, 535]]
+  }, required: ['email', 'items', 'shipping', 'method', 'terms'] }, [1796, 806, 719]],
+  contact: [{ type: 'object', properties: { subject: s({ minLength: 3, maxLength: 120 }), body: s({ minLength: 10, maxLength: 2000 }), replyTo: s({ format: 'email' }), urgent: { type: 'boolean' } }, required: ['subject', 'body', 'replyTo'] }, [1106, 565, 514]],
+  invite: [{ type: 'object', properties: { teamId: { type: 'integer', minimum: 1 }, role: { enum: ['owner', 'member', 'guest'] }, address: s({ format: 'email', maxLength: 120 }), message: s({ maxLength: 280 }) }, required: ['address', 'role', 'teamId'] }, [1112, 589, 527]]
 }
 const dir = mkdtempSync(join(tmpdir(), 'ata-verdict-bytes-'))
 const over = []; const out = []
