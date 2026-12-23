@@ -173,8 +173,8 @@ writes these and the other sizes and times below):
 |---|---:|---:|
 | `validate`, email format | 1,013 B | 995 B |
 | `validate`, no format | 685 B | 670 B |
-| `isValid` (without `only`: `verdict: true`), email format | 693 B | 704 B |
-| `isValid` (without `only`: `verdict: true`), no format | 403 B | 318 B |
+| `isValid` (without `only`: `verdict: true`), email format | 665 B | 704 B |
+| `isValid` (without `only`: `verdict: true`), no format | 374 B | 318 B |
 
 With the email format the `isValid` page is larger with `only` than without.
 The module bundled on its own is at most 3 B smaller than the page in the
