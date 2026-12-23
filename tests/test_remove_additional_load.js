@@ -27,7 +27,7 @@ const server = { coerceTypes: true, useDefaults: true, removeAdditional: true }
 
 assert.strictEqual(loaded(open, server), '', 'no closed object: neither module loads')
 // The interpreted engine's coercion pass reads references with defaults-core.
-assert.strictEqual(loaded(open, { ...server, engine: 'interpreter' }), 'defaults-core.js', 'nor on the interpreted engine')
+assert.strictEqual(loaded(open, { ...server, engine: 'interpreter' }), 'defaults-core.js', 'the removal pass does not load on the interpreted engine either')
 assert.strictEqual(loaded(closed, { ...server, engine: 'interpreter' }), 'defaults-core.js,remove-additional.js', 'a closed object loads the pass')
 
 console.log('ok: the removal pass loads only for a schema with a closed object')

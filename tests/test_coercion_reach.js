@@ -139,6 +139,19 @@ function paths(ir, FullValidator, web) {
     const d = { a: 'ab', b: 'a', c: 'no' };
     x.validate(d); assert.deepStrictEqual(d, { a: 'ab' });
   }
+  // One object in two places, and one registered document behind two names.
+  {
+    const open = { type: 'object', additionalProperties: { type: 'integer' } }, text = { type: 'object', additionalProperties: { type: 'string' } };
+    const other = { $id: 'https://e.test/i', ...open }, ref = { $ref: 'https://e.test/i' };
+    for (const [s, o] of [[{ p: open, q: open, r: text }, F], [{ p: ref, q: ref, r: text }, { ...F, schemas: [other] }]]) {
+      const x = new Validator(obj(s), o), m = load(build.toStandaloneModule(x, { format: 'cjs' }));
+      for (const check of [x, m]) {
+        const d = { p: { a: 1, b: 'x' }, q: { a: 1, b: 'x' }, r: { a: 1, b: 'x' } };
+        assert.strictEqual(check.validate(d).valid, true);
+        assert.deepStrictEqual(d, { p: { a: 1 }, q: { a: 1 }, r: { b: 'x' } });
+      }
+    }
+  }
   // The suite as the judge: a key goes exactly where a Validator of its own
   // rejects the value.
   let judged = 0;
@@ -185,22 +198,24 @@ function paths(ir, FullValidator, web) {
   const docOf = (n) => n <= 0 || rnd(2) === 0 ? pick(['1', '', 'x', 'a', 'b', 'true', 'false', '0', 0, 1, 2.5, true, false, null]) : rnd(3) === 0 ? Array.from({ length: rnd(3) }, () => docOf(n - 1)) : Object.fromEntries(['a', 'b', 'c'].filter(() => rnd(3) > 0).map((k) => [k, docOf(n - 1)]));
   let converted = 0, kept = 0;
   for (let i = 0; i < 1500; i++) {
-    const schema = { properties: { a: schemaOf(2), b: schemaOf(1) }, $defs: { r: { type: 'object', properties: { a: schemaOf(1), b: { $ref: '#/$defs/r' } } }, s: schemaOf(1) } };
-    for (const opts of [C, A]) {
+    // One object under two names, sometimes: a written module holds its text twice.
+    const one = schemaOf(2);
+    const schema = { properties: { a: one, b: rnd(3) ? schemaOf(1) : one }, ...(rnd(2) && { additionalProperties: schemaOf(1) }), $defs: { r: { type: 'object', properties: { a: schemaOf(1), b: { $ref: '#/$defs/r' } } }, s: schemaOf(1) } };
+    for (const opts of [C, A, F, { ...F, ...C }, R, { removeAdditional: true }]) {
       const made = {};
       for (const [name, make] of Object.entries(P)) {
         try { made[name] = make(structuredClone(schema), { ...opts }); } catch (e) { if (!/^ir: |cannot be compiled|could not be compiled|no validator could be generated|no hybrid|declin/.test(e.message)) throw e; }
       }
       const plain = new Validator(schema);
       for (let j = 0; j < 4; j++) {
-        const doc = { a: docOf(3), b: docOf(2) };
+        const doc = { a: docOf(3), b: docOf(2), ...(rnd(2) && { c: docOf(1) }) };
         const was = plain.validate(structuredClone(doc)).valid;
         const want = made.generated(structuredClone(doc));
         for (const [name, f] of Object.entries(made)) { assert.deepStrictEqual(f(structuredClone(doc)), want, `${name}: ${JSON.stringify(schema)} ${JSON.stringify(opts)} ${JSON.stringify(doc)}`); cases++; }
-        if (was) { kept++; assert.deepStrictEqual(want, [true, JSON.stringify(doc)], `accepted without coerceTypes: ${JSON.stringify(schema)} ${JSON.stringify(doc)}`); } else if (want[0]) converted++;
+        if (was && opts !== R) { kept++; assert.deepStrictEqual(want, [true, JSON.stringify(doc)], `accepted without ${JSON.stringify(opts)}: ${JSON.stringify(schema)} ${JSON.stringify(doc)}`); } else if (want[0] && !was) converted++;
       }
     }
   }
   assert.ok(converted > 100 && kept > 100, `${converted} converted, ${kept} kept`);
-  console.log(`ok: coerceTypes and removeAdditional reach the same places on every path (${cases} cases, ${converted} random documents accepted once converted, ${kept} accepted ones untouched)`);
+  console.log(`ok: coerceTypes and removeAdditional reach the same places on every path (${cases} cases, ${converted} random documents accepted once changed, ${kept} accepted ones untouched)`);
 })().catch((e) => { console.error(e); process.exit(1); });

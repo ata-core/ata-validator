@@ -88,7 +88,14 @@ for (const call of ['coerced, filled and trimmed', 'small engine, coerced', 'tab
   const [s, o] = SHAPES.registered('a')
   same(CALLS[call](s, o, { p: 1 }), [[true, []], { p: '1' }], `${call}: a name that is there`)
 }
-assert.deepStrictEqual([...answered].sort(), Object.keys(CALLS).sort(), 'every call answered, and did not only throw')
+// The bundles refuse a schema no program is written for, by its index; given a
+// name that is there, they write it.
+const BUNDLES = ['bundleCompact', 'bundleStandalone']
+assert.deepStrictEqual([...answered].sort(), Object.keys(CALLS).filter((c) => !BUNDLES.includes(c)).sort(), 'every other call answered, and did not only throw')
+for (const call of BUNDLES) {
+  assert.throws(() => CALLS[call](SHAPES.$defs('constructor')), /no validator could be generated for the schema at index 0/)
+  assert.strictEqual(typeof CALLS[call](SHAPES.$defs('a')), 'string')
+}
 assert.strictEqual(new Validator(SHAPES.$defs('constructor')).validate({ p: 1 }).valid, false)
 assert.strictEqual(new Validator(SHAPES.$defs('constructor')).validate({}).valid, true)
 

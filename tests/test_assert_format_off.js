@@ -159,7 +159,10 @@ if (!NO_EVAL) {
   // options. bundle() and loadBundle(): the modules fromStandalone() wraps.
   PATHS['bundleStandalone'] = (shape) => {
     if (shape.add) return null
-    const fns = loadCjs(Validator.bundleStandalone([clone(shape.schema)], { format: 'cjs', ...optionsOf(shape) }))
+    // A schema the emitter does not take is refused by index.
+    let text
+    try { text = Validator.bundleStandalone([clone(shape.schema)], { format: 'cjs', ...optionsOf(shape) }) } catch (e) { if (/no validator could be generated for the schema at index 0/.test(e.message)) return null; throw e }
+    const fns = loadCjs(text)
     const f = fns[0]
     return typeof f === 'function' ? { valid: (d) => f(d).valid === true, errors: (d) => f(d).errors } : null
   }

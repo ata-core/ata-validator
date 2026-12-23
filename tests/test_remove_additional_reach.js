@@ -47,20 +47,12 @@ const paths = {
   'bundleStandalone': (s) => { const m = { exports: {} }; new Function('module', 'require', bundleStandalone([s], { removeAdditional: true }))(m, require); return (d) => m.exports[0](d) },
 }
 
-// A module carries the generated pass, which follows properties, array
-// elements, references and allOf without recursion and without patterns. For
-// the rest bundleStandalone refuses, rather than write a module that keeps
-// the keys.
-const MODULE_REFUSES = new Set(['recursive', 'patternProperties only', 'under a pattern', 'additionalProperties map', 'dependentSchemas'])
+// A module carries the generated pass, or the closure pass's own text for what
+// that one declines: recursion, and keys matched by patterns.
 
 let checked = 0
 for (const [name, schema, input, want] of cases) {
   for (const [p, make] of Object.entries(paths)) {
-    if (p === 'bundleStandalone' && MODULE_REFUSES.has(name)) {
-      assert.throws(() => make(schema, input), /removeAdditional cannot be compiled into a standalone module/, `${name}: bundleStandalone refuses`)
-      checked++
-      continue
-    }
     const run = make(schema, input)
     const d = structuredClone(input)
     const r = run(d)
