@@ -72,9 +72,25 @@ assert.throws(() => new (run(alone).V)({ format: 'email' }).validate('x'), /ata2
 // Budgets are the sizes measured when they were set.
 const gz = (b) => gzipSync(b, { level: 9 }).length
 const sizes = { whole: gz(bundle(PAGE, { format: 'esm', target: 'esnext' })), alone: gz(bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator", { format: 'esm', target: 'esnext' })) }
-assert.ok(sizes.whole <= 44325, `the root import is ${sizes.whole} bytes gzipped, over 44325`)
-assert.ok(sizes.alone <= 6003, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6003`)
+assert.ok(sizes.whole <= 43581, `the root import is ${sizes.whole} bytes gzipped, over 43581`)
+assert.ok(sizes.alone <= 6002, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6002`)
 console.log('ok: bytes gzipped:', sizes)
+
+// lib/branch-collapse.js is the Node Validators' code. The table core builds
+// that error itself (pieces/branches.mjs), so the root registers the piece by
+// name and holds none of it. A page that takes `all` or the piece keeps it.
+{
+  const text = 'const __ataCollapse='
+  const has = (code) => Buffer.from(bundle(code)).includes(text)
+  assert.ok(has("import { branchCollapse } from 'ata-validator/features/branchCollapse'\nglobalThis.f = branchCollapse"), 'the piece carries lib/branch-collapse.js')
+  assert.ok(!has(PAGE), 'the root import does not carry lib/branch-collapse.js')
+  // One list of verdict pieces: what `all` names is what the root registers.
+  const { all } = await import('../lib/core/table/pieces/groups.mjs')
+  const { registered } = await import('../lib/core/table/entry.mjs')
+  await import('../lib/core/table/whole.mjs')
+  for (const f of all) assert.ok(registered[f.name], `the root import registers ${f.name}`)
+  console.log(`ok: the root import registers all ${all.length} verdict pieces, branchCollapse by name`)
+}
 
 // Rspack's minifier puts the table's own literal in place of a spread of it,
 // and `{ __proto__: null, ...K }` became a literal with two `__proto__`, which
