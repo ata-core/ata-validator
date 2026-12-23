@@ -65,7 +65,35 @@ function reorder(tar) {
   }
   const order = [];
   for (let i = 0; i < n; i++) if (chain[i][0] === i) order.push(...chain[i]);
-  return Buffer.concat([...order.map((i) => files[i].bytes), tail]);
+  return Buffer.concat([...settle(order.map((i) => files[i].bytes)), tail]);
+}
+
+// The chains weigh a file against one neighbor. Here a file moves a few places
+// where that makes the text around it smaller, with what stands before it as
+// the history and what follows it counted. The distances were found by trying;
+// the smallest whole order any round gave is kept.
+function settle(list) {
+  const whole = (l) => zlib.gzipSync(Buffer.concat(l), { level: 9 }).length;
+  let best = list.slice(), low = whole(best);
+  for (const width of [1, 3, 7, 13, 2, 5, 19, 1]) {
+    for (let i = 0; i + width < list.length; i++) {
+      let from = i, to = i + width + 1;
+      for (let n = 0; from > 0 && n < 32768;) n += list[--from].length;
+      for (let n = 0; to < list.length && n < 16384;) n += list[to++].length;
+      const dictionary = Buffer.concat(list.slice(from, i)).subarray(-32768);
+      const after = Buffer.concat(list.slice(i + width + 1, to)).subarray(0, 16384);
+      const sub = list.slice(i, i + width + 1), inner = sub.slice(1, -1), first = sub[0], last = sub[width];
+      const ways = [sub, [...inner, last, first]];
+      if (width > 1) ways.push([last, first, ...inner], [last, ...inner, first]);
+      const cost = (l) => zlib.deflateRawSync(Buffer.concat([...l, after]), dictionary.length ? { level: 7, dictionary } : { level: 7 }).length;
+      let pick = sub, least = cost(sub);
+      for (const w of ways.slice(1)) { const c = cost(w); if (c < least) { least = c; pick = w; } }
+      list.splice(i, width + 1, ...pick);
+    }
+    const n = whole(list);
+    if (n < low) { low = n; best = list.slice(); }
+  }
+  return best;
 }
 
 module.exports = { reorder, members };
