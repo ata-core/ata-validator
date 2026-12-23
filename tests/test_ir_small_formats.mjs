@@ -149,3 +149,36 @@ for (const n of [1, 2, 8, 60, 255, 256, 257, 1024]) {
   const ordered = await load(specialize(email, { only: 'validate', richErrors: false, prefer: 'size' }))
   assert.deepEqual(ordered.validate('').errors.map(e => e.keyword), ['format','minLength'])
 }
+
+// A compact verdict writes a read into the test that follows it, and the email
+// check into its one call. Each property is still read once, in the same
+// order, whatever the read returns or throws, and a name or value of the
+// schema that spells the module's own text is left as it is.
+{
+  const email = { type: 'string', format: 'email' }
+  const schema = { type: 'object', required: ['terms', 'leaf', 'box', 'list'], properties: {
+    terms: { const: true }, leaf: email, role: { enum: ['leaf', 'x75'] },
+    box: { type: 'object', required: ['n'], properties: { n: { type: 'integer', minimum: 1 } } },
+    list: { type: 'array', minItems: 1, items: { type: 'object', properties: { on: { type: 'boolean' } } } }
+  } }
+  const want = new Validator(schema)
+  const one = specialize(schema, { only: 'isValid', prefer: 'size' })
+  assert.ok(one.includes('fmt_email_b_full.test(') && !one.includes('import {fmt_email_b}'))
+  const { isValid } = await load(one)
+  const ok = { terms: true, leaf: 'a@b.c', role: 'x75', box: { n: 1 }, list: [{ on: true }, {}] }
+  const reads = (doc, stop) => {
+    const log = []
+    const d = Object.defineProperties({}, Object.fromEntries(Object.keys(doc).map((k) => [k, { enumerable: true, get () { log.push(k); if (k === stop) throw new RangeError(k); return doc[k] } }])))
+    try { log.push(isValid(d)) } catch (e) { log.push(e.message) }
+    return log
+  }
+  assert.deepEqual(reads(ok), ['terms', 'leaf', 'role', 'box', 'list', true])
+  assert.deepEqual(reads({ ...ok, terms: 1 }), ['terms', false])
+  assert.deepEqual(reads(ok, 'box'), ['terms', 'leaf', 'role', 'box', 'box'])
+  for (const d of [ok, { ...ok, role: 'leaf' }, { ...ok, role: 'x' }, { ...ok, role: undefined }, { ...ok, leaf: 'a@' }, { ...ok, box: [] }, { ...ok, box: null }, { ...ok, box: { n: 1.5 } }, { ...ok, list: {} }, { ...ok, list: [null] }, { ...ok, list: [[]] }, Object.create(ok), [], null, 0]) assert.equal(isValid(d), want.validate(d).valid, JSON.stringify(d))
+  const two = specialize({ type: 'object', properties: { a: email, b: email } }, { only: 'isValid', prefer: 'size' })
+  assert.ok(two.includes('import {fmt_email_b}'), 'two calls share one function')
+  const named = await load(specialize({ type: 'object', properties: { a: email, b: { enum: ['fmt_email_b(leaf)'] } } }, { only: 'isValid', prefer: 'size' }))
+  assert.equal(named.isValid({ a: 'a@b.c', b: 'fmt_email_b(leaf)' }), true)
+  assert.equal(named.isValid({ a: 'a@', b: 'fmt_email_b(leaf)' }), false)
+}

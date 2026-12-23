@@ -53,6 +53,7 @@ const FILES = [
   "tests/test_web_pre_sync.js",
   "tests/test_web_engine_mutation.mjs",
   "tests/test_web_page_bytes.mjs",
+  "tests/test_browser_verdict_bytes.mjs",
   "tests/test_web_object_walk_bytecode.mjs",
   "tests/test_table_core_sync.js",
   "tests/test_table_core.mjs",

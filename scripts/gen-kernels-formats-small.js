@@ -99,10 +99,12 @@ export const fmt_uri_reference_s = (s) => REF.test(s)
 // email: a local part of at most 64 characters, a dot-atom or a quoted
 // string, "@", and a domain of at most 253, a hostname or an IPv4 or "IPv6:"
 // literal.
-const ADDRESS = ${lit(ADDRESS)}
+export const fmt_email_b_full = ${lit(ADDRESS)}
 // In a short alphanumeric address each label and the local part fit.
-const SHORT = /^[a-z\\d]+@[a-z\\d]+\\.[a-z\\d]+$/i
-export const fmt_email_b = (s) => s.length <= 64 && SHORT.test(s) || ADDRESS.test(s)
+// The two are exported for a compact module that asks at one place, which
+// writes fmt_email_b's body there (lib/ir/emit.mjs).
+export const fmt_email_b_short = /^[a-z\\d]+@[a-z\\d]+\\.[a-z\\d]+$/i
+export const fmt_email_b = (s) => s.length <= 64 && fmt_email_b_short.test(s) || fmt_email_b_full.test(s)
 const LOCAL = ${lit(LOCAL)}
 const DOMAIN = ${lit(DOMAIN)}
 export const fmt_email_s = (s) => { const a = s.lastIndexOf('@'); return a > 0 && a <= 64 && s.length - a <= 254 && LOCAL.test(s.slice(0, a)) && DOMAIN.test(s.slice(a + 1)) }
