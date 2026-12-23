@@ -189,7 +189,7 @@ function paths(ir, FullValidator, web) {
     for (const opts of [C, A]) {
       const made = {};
       for (const [name, make] of Object.entries(P)) {
-        try { made[name] = make(structuredClone(schema), { ...opts }); } catch (e) { if (!/^ir: |cannot be compiled|could not be compiled|no hybrid|declin/.test(e.message)) throw e; }
+        try { made[name] = make(structuredClone(schema), { ...opts }); } catch (e) { if (!/^ir: |cannot be compiled|could not be compiled|no validator could be generated|no hybrid|declin/.test(e.message)) throw e; }
       }
       const plain = new Validator(schema);
       for (let j = 0; j < 4; j++) {

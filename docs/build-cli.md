@@ -74,7 +74,7 @@ minified and gzipped, measured with `bun build --minify --target=browser` (Bun 1
 
 | What the app imports | Size | Notes |
 |---|---|---|
-| `Validator` from `ata-validator` | 41.2 KB | The compiler ships with it, because a runtime schema can use any keyword |
+| `Validator` from `ata-validator` | 43.0 KB | The compiler ships with it, because a runtime schema can use any keyword |
 | `isValid` from the compiled module | **1.0 KB** | Nothing else is reachable, so the error collector is dropped |
 | `validate` from the compiled module | **1.4 KB** | One walk that decides and collects detailed errors |
 

@@ -362,7 +362,9 @@ function cmdCompile(args) {
     for (const w of compileWarnings) process.stderr.write(`ata: warning: ${input}: ${term(w)}\n`);
   }
   if (!src) {
-    reportCompileError(input, 'schema is too complex for standalone compilation');
+    reportCompileError(input, aot._generationBlocked()
+      ? 'this process blocks code generation from strings, and compiling a schema needs it; run the build without that restriction, the module it writes runs under it'
+      : 'schema is too complex for standalone compilation');
     process.exit(1);
   }
 
@@ -474,6 +476,11 @@ function cmdBuild(args) {
   const pt = args.opts.patternTables;
   if (pt !== undefined && pt !== 'auto' && pt !== 'always' && pt !== 'never') {
     process.stderr.write(`error: --pattern-tables must be auto, always or never (got ${JSON.stringify(pt)})\n`);
+    process.exit(1);
+  }
+  // Every schema would be skipped, and the build would pass with nothing written.
+  if (!args.opts.check && require('../lib/aot')._generationBlocked()) {
+    process.stderr.write('error: this process blocks code generation from strings, and ata build needs it; run the build without that restriction, the modules it writes run under it\n');
     process.exit(1);
   }
   const buildLib = require('../lib/aot-build');

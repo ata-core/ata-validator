@@ -109,8 +109,8 @@ with esbuild 0.28.2, minified, gzip -9, for a page whose only import is
 
 | Bundle | 1.66.0 | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|---:|
-| browser, first load | 58,843 B | 10,107 B | 41,288 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 41,288 B |
+| browser, first load | 58,843 B | 10,107 B | 43,161 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 43,161 B |
 | the same page on `ata-validator/v2` | | 10,107 B | 6,002 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
@@ -354,8 +354,8 @@ registers it, in the same way.
 |---|---|---|---:|
 | the rich error fields; `richErrors: true` | `ata2: option richErrors needs 'ata-validator/features/richErrors'` | `ata-validator/features/richErrors` | 12,125 |
 | `verbose: true` | `ata2: option verbose needs 'ata-validator/features/verbose'` | `ata-validator/features/verbose` | 7,187 |
-| `coerceTypes` | `ata2: option coerceTypes needs 'ata-validator/features/coerceTypes'` | `ata-validator/features/coerceTypes` | 5,159 |
-| `removeAdditional` | `ata2: option removeAdditional needs 'ata-validator/features/removeAdditional'` | `ata-validator/features/removeAdditional` | 7,149 |
+| `coerceTypes` | `ata2: option coerceTypes needs 'ata-validator/features/coerceTypes'` | `ata-validator/features/coerceTypes` | 7,913 |
+| `removeAdditional` | `ata2: option removeAdditional needs 'ata-validator/features/removeAdditional'` | `ata-validator/features/removeAdditional` | 7,977 |
 | the `errorMessage` keyword in a schema | `ata2: errorMessage needs 'ata-validator/features/errorMessages'` | `ata-validator/features/errorMessages` | 7,374 |
 | `assertFormat: false` | `ata2: option assertFormat needs 'ata-validator/features/formatsOff'` | `ata-validator/features/formatsOff` | 4,773 |
 | `patternFallback`, any value | `ata2: option patternFallback` | `ata-validator/features/patternFallback` | 7,468 |
@@ -559,7 +559,7 @@ packed tarball with esbuild 0.28.2, minified, gzip -9:
 
 | Page | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|
-| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 41,288 B |
+| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 43,161 B |
 | `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,002 B |
 | a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,251 B |
 | a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,226 B |
