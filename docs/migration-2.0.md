@@ -109,8 +109,8 @@ with esbuild 0.28.2, minified, gzip -9, for a page whose only import is
 
 | Bundle | 1.66.0 | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|---:|
-| browser, first load | 58,843 B | 10,107 B | 43,581 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 43,581 B |
+| browser, first load | 58,843 B | 10,107 B | 41,288 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 41,288 B |
 | the same page on `ata-validator/v2` | | 10,107 B | 6,002 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
@@ -559,7 +559,7 @@ packed tarball with esbuild 0.28.2, minified, gzip -9:
 
 | Page | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|
-| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 43,581 B |
+| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 41,288 B |
 | `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,002 B |
 | a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,251 B |
 | a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,226 B |

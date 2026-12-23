@@ -106,7 +106,7 @@ So the verdict-core entry is for a process that keeps thousands of
 validators or checks millions of passing values. On the earlier
 2.0 build of these tables it paid 17,306 B and about 2 to 3.6 ms of a fresh
 process for it on these nine schemas. The entry is 45,529 B now, and
-the root import 43,581 B.
+the root import 41,288 B.
 
 ## What a validator does on its first calls
 

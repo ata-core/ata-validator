@@ -72,7 +72,8 @@ assert.throws(() => new (run(alone).V)({ format: 'email' }).validate('x'), /ata2
 // Budgets are the sizes measured when they were set.
 const gz = (b) => gzipSync(b, { level: 9 }).length
 const sizes = { whole: gz(bundle(PAGE, { format: 'esm', target: 'esnext' })), alone: gz(bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator", { format: 'esm', target: 'esnext' })) }
-assert.ok(sizes.whole <= 43581, `the root import is ${sizes.whole} bytes gzipped, over 43581`)
+assert.ok(!/keyLength|schemaSource/.test(Buffer.from(bundle(PAGE)).toString()), "the root entry carries source frame code")
+assert.ok(sizes.whole <= 41288, `the root import is ${sizes.whole} bytes gzipped, over 41288`)
 assert.ok(sizes.alone <= 6002, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6002`)
 console.log('ok: bytes gzipped:', sizes)
 
