@@ -54,6 +54,7 @@ const FILES = [
   "tests/test_web_engine_mutation.mjs",
   "tests/test_web_page_bytes.mjs",
   "tests/test_whole_entry.mjs",
+  "tests/test_v2_schema_field.mjs",
   "tests/test_gate_browser_entry.js",
   "tests/test_browser_verdict_bytes.mjs",
   "tests/test_email_compact_bytes.js",

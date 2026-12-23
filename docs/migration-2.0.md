@@ -108,8 +108,8 @@ with esbuild 0.28.2, minified, gzip -9, for a page whose only import is
 
 | Bundle | 1.66.0 | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|---:|
-| browser, first load | 58,843 B | 10,107 B | 44,325 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 44,325 B |
+| browser, first load | 58,843 B | 10,107 B | 44,314 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 44,314 B |
 | the same page on `ata-validator/v2` | | 10,107 B | 6,002 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
@@ -456,7 +456,7 @@ entries still do.
 | Option | 1.x | 2.0 browser and worker entries | What to do |
 |---|---|---|---|
 | `engine` | `'interpreter'` kept a schema off generated code; other values than `'auto'` threw | refused: `ata2: option engine` | Delete it. These entries generate no code unless the page registers `codegen`. |
-| `keywords` | custom keywords, on the interpreted engine | refused: `ata2: option keywords` | No custom keywords on these entries. Import the Validator from `ata-validator/v1`, or express the check as a `formats` function where it reads one string. |
+| `keywords` | custom keywords, on the interpreted engine | refused: `ata2: option keywords` | No custom keywords on these entries. `instanceof` and `typeof` of `@ata-project/keywords` work here from its version 0.3.4. Import the Validator from `ata-validator/v1`, or express the check as a `formats` function where it reads one string. |
 | `strictSchema` | `true` threw on authoring mistakes, `'log'` warned | refused: `ata2: option strictSchema`, for `false` as well | Delete it, and run the check where the schema is written: a test or a build step on the Node entry. |
 | `logger` | received `strictSchema: 'log'` warnings | refused: `ata2: option logger` | Delete it with `strictSchema`. |
 | `source` | errors carried a `schemaSource` frame | refused: `ata2: option source` | Delete it. The frame is on the Node entry and on `ata-validator/v1`. |
@@ -558,7 +558,7 @@ packed tarball with esbuild 0.28.2, minified, gzip -9:
 
 | Page | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|
-| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 44,325 B |
+| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 44,314 B |
 | `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,002 B |
 | a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,253 B |
 | a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,233 B |

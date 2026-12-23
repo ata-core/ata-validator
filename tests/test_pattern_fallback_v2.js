@@ -710,7 +710,7 @@ async function pieceChecks () {
   check('registered late, the pieces serve the next call, which scans again', () => {
     Validator.use(P.patterns)
     for (const v of waiting) {
-      const mode = v._options.patternFallback; const p = v._rawSchema.pattern
+      const mode = v._options.patternFallback; const p = (v._rawSchema ?? v._schemaObj).pattern
       if (p === LINEAR_ONLY || p === '^a+$') assert.strictEqual(v.isValidObject('aa'), true, p)
       else if (mode === 'reject') assert.throws(() => v.isValidObject('aa'), (e) => e.message.includes(OUTSIDE), p)
       else assert.deepStrictEqual([v.isValidObject('magic'), v.isValidObject('aa')], p === undefined ? [true, true] : [true, false], p)
