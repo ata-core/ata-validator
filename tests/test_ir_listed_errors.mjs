@@ -2,7 +2,8 @@
 // it is handed null (isValid(), a branch of anyOf or oneOf), answers false at
 // the first failure. In a module with a verdict of its own (`verdict: true`)
 // the root and whatever only the root reaches are always handed a list, and
-// their text does not ask. Every other procedure has to.
+// their text does not ask. Every other procedure has to. The verdict there
+// takes the list and the paths only where it reads one of them.
 import assert from 'node:assert'
 import { createRequire } from 'node:module'
 import { specialize } from '../lib/ir/index.mjs'
@@ -46,6 +47,9 @@ for (const [name, [schema, still, docs]] of Object.entries(CASES)) for (const ri
   const one = specialize(schema, { richErrors, useDefaults: false })
   assert.ok(asks(one), name)
   same(await load(one), schema, docs, richErrors, `${name}, no verdict of its own`)
+  // A verdict that reads nothing but its value is a function of the value
+  // alone, and plain errors at paths known here are gathered from (d,e).
+  if (still === false && schema.properties.b?.type) { assert.match(src, /^export function isValid\(d\)\{return (\w+)\(d\)\}$/m, name); assert.match(src, /^export function validate\(d\)\{if\(\w+\(d\)\)/m, name); assert.strictEqual(/const e=\[\];\w+\(d,e\);/.test(src), !richErrors, name) }
   // Without the question a branch that fails calls push on null: in either
   // module for oneOf, in the one without a verdict for the others (beside a
   // verdict, `not` and `if` ask a procedure that gathers nothing, and the
