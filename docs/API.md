@@ -85,6 +85,8 @@ Generated code (the default engine, and the modules `ata build` writes) reads a 
 
 Data from `JSON.parse`, `structuredClone` or a plain object literal has no getters and no traps, so it cannot meet any of them. tests/test_prototype_ask_matrix.js lists each case by code generation entry point and position, and fails if one is added.
 
+For such a `Proxy` the default engine's answer can also change with the number of calls. A validator's first calls may run on an engine that asks the document itself, and refuse it, and generated code takes over after them and accepts it. tests/test_one_answer.js counts the rows where that happens. Where a document can be a `Proxy` whose `get` trap makes values up, build the validator with `engine: 'interpreter'`, or check a copy, `{ ...doc }`, which holds the names the document owns at its first level.
+
 `engine: 'interpreter'` tests each required name with an own-property test on the document when it reaches the name, and refuses all of these cases but two, where the document's own names change while it is read (the copy the accessor gives, the name the getter deletes): there it answers from what the document owned when it tested the name, so the answer depends on the order of the reads.
 
 Where Object.prototype is frozen or cannot be extended (`Object.preventExtensions(Object.prototype)`) before the validators are built, the functions compiled in the process leave the question out for the names Object.prototype lacks, since nothing can add them. Modules written by `ata build` and `ata-validator/ir` always ask, because they may load where Object.prototype is open.
