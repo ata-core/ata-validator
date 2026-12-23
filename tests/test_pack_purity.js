@@ -639,7 +639,11 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // for unresolved references in a file of its own (+667).
 // 528221 bytes with modules that take a pattern valid only without the u flag
 // (+56).
-assert.ok(size <= 528256, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 464896 since the tarball is written again in an order that compresses better
+// and by a denser gzip (scripts/tar-order.js, scripts/dense-gzip.js): 528271 to
+// 463152 bytes with the same files. The room is for another zlib, whose sizes
+// decide the order.
+assert.ok(size <= 464896, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

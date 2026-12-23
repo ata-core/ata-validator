@@ -15,6 +15,10 @@
 // links, type directives and a #! line. A comment that had a line to itself
 // takes the line with it.
 //
+// The tarball npm wrote is then written again: its files in an order that
+// compresses better (scripts/tar-order.js), by a slower and denser gzip
+// (scripts/dense-gzip.js). What is unpacked from it is the same.
+//
 // The file that was written is then unpacked and held against the first pack.
 // Any of these stops the run, and no tarball is left in <dir>:
 //   - a code file that does not parse;
@@ -30,6 +34,9 @@ const { execSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const zlib = require('zlib');
+const { reorder } = require('./tar-order.js');
+const { denseGzip } = require('./dense-gzip.js');
 
 const ROOT = path.join(__dirname, '..');
 const CODE = /\.(?:js|mjs|cjs)$/;
@@ -184,6 +191,16 @@ function npmPack(dir) {
   return { file: path.join(dir, m.filename), size: m.size, unpacked: m.unpackedSize, files: m.files.length };
 }
 
+// Writes a tarball's files again in fewer bytes. The new file has to unpack,
+// by zlib, to the text that was packed into it.
+function smaller(file) {
+  const tar = reorder(zlib.gunzipSync(fs.readFileSync(file)));
+  const packed = denseGzip(tar);
+  if (!zlib.gunzipSync(packed).equals(tar)) throw new Error('the denser gzip does not unpack to what was packed');
+  fs.writeFileSync(file, packed);
+  return packed.length;
+}
+
 // Unpacks a tarball into <dir> and returns the package's directory.
 function unpack(tarball, dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -222,9 +239,10 @@ function compact(text, name) {
   return out + text.slice(end);
 }
 
-// Writes the tarball into <out>. `root` and `change` are for the test: another
-// tree, and a hand in the unpacked copy before it is packed again.
-function packRelease(out, { root = ROOT, change } = {}) {
+// Writes the tarball into <out>. The rest is for the tests: `root` and `change`
+// another tree, and a hand in the unpacked copy before it is packed again;
+// `dense: false` leaves npm's order and gzip, which takes seconds less.
+function packRelease(out, { root = ROOT, change, dense = true } = {}) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const target = path.join(path.resolve(out), `${pkg.name.replace('@', '').replace('/', '-')}-${pkg.version}.tgz`);
   fs.rmSync(target, { force: true });
@@ -244,6 +262,7 @@ function packRelease(out, { root = ROOT, change } = {}) {
     }
     if (change) change(work);
     const packed = npmPack(work);
+    if (dense) packed.size = smaller(packed.file);
     const found = problems(before, unpack(packed.file, path.join(tmp, 'after')));
     if (found.length) throw new Error(`the tarball is not the packed tree without its comments\n  ${found.join('\n  ')}`);
     fs.mkdirSync(path.dirname(target), { recursive: true });

@@ -116,7 +116,7 @@ console.log(`ok: ${NAMES.length} feature names by import and require() on three 
 const { packRelease, unpack } = require('../scripts/pack-release')
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'ata-matrix-')))
 try {
-  const tarball = process.argv.find((a) => a.endsWith('.tgz')) || packRelease(tmp).file
+  const tarball = process.argv.find((a) => a.endsWith('.tgz')) || packRelease(tmp, { dense: false }).file
   mkdirSync(join(tmp, 'node_modules'))
   renameSync(unpack(tarball, join(tmp, 'unpacked')), join(tmp, 'node_modules', 'ata-validator'))
   copyFileSync(at('./_feature_cell.mjs'), join(tmp, 'cell.mjs'))

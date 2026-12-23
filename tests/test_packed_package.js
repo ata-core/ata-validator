@@ -208,7 +208,7 @@ function compare() {
   const { packRelease, unpack } = require('../scripts/pack-release');
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ata-packed-')));
   process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
-  const tarball = process.argv[2] ? path.resolve(process.argv[2]) : packRelease(tmp).file;
+  const tarball = process.argv[2] ? path.resolve(process.argv[2]) : packRelease(tmp, { dense: false }).file;
   fs.mkdirSync(path.join(tmp, 'node_modules'));
   fs.renameSync(unpack(tarball, path.join(tmp, 'unpacked')), path.join(tmp, 'node_modules', 'ata-validator'));
   fs.copyFileSync(__filename, path.join(tmp, 'worker.js'));

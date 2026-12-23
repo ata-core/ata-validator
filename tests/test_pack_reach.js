@@ -22,7 +22,7 @@ const BY_NAME = new Set(['lib/schema-runtime-entry.js']);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-pack-reach-'));
 try {
-  const tarball = process.argv[2] || packRelease(tmp).file;
+  const tarball = process.argv[2] || packRelease(tmp, { dense: false }).file;
   const root = unpack(tarball, path.join(tmp, 'unpacked'));
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const browser = pkg.browser && typeof pkg.browser === 'object' ? pkg.browser : {};
