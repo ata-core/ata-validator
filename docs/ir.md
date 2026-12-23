@@ -154,6 +154,13 @@ errors, can pass `only` and get a module of that one export:
   keeps the full count.
 - `fields`, with plain errors, keeps only the listed fields of each error
   (`['message']` for a page that shows the messages and reads nothing else).
+  `'missingProperty'` can be listed too: a `required` error then has the
+  name of the missing property as a field of its own, and a caller that read
+  `params` only for that name can leave `params` out.
+- `schemaPaths`, with `schemaPath` in `fields`, is a list of paths. Each
+  error then has the number of its path in the list, and -1 where it is not
+  listed, so a page with a table by path writes no path twice. A schema whose
+  errors are ordered by path, or reached through a `$ref`, is refused.
 
 Without `only` and `fields` the module exports both `isValid` and
 `validate`, as earlier versions wrote it. On a login form (two required
@@ -166,8 +173,8 @@ writes these and the other sizes and times below):
 |---|---:|---:|
 | `validate`, email format | 1,013 B | 995 B |
 | `validate`, no format | 685 B | 670 B |
-| `isValid` (without `only`: `verdict: true`), email format | 693 B | 704 B |
-| `isValid` (without `only`: `verdict: true`), no format | 403 B | 318 B |
+| `isValid` (without `only`: `verdict: true`), email format | 665 B | 704 B |
+| `isValid` (without `only`: `verdict: true`), no format | 374 B | 318 B |
 
 With the email format the `isValid` page is larger with `only` than without.
 The module bundled on its own is at most 3 B smaller than the page in the
