@@ -104,7 +104,7 @@ async function run (rule, { paths, interpreted }) {
         try { a = p.validate(d); b = p.isValid(doc()) } catch (e) { if (want[i].valid !== THROWS) diffs.push({ path: name, row: row.label, document: dn, says: 'threw: ' + String(e && e.message).slice(0, 120) }); return }
         if (want[i].valid === THROWS) { if (a || b) diffs.push({ path: name, row: row.label, document: dn, says: 'accepts where the interpreted engine throws' }); return }
         if (want[i].valid === false) st.refused++
-        if (a !== want[i].valid || b !== want[i].valid) diffs.push({ path: name, row: row.label, document: dn, says: `the interpreted engine says ${want[i].valid}, validate ${a}, the boolean check ${b}` })
+        if (a !== want[i].valid || b !== want[i].valid) diffs.push({ path: name, row: row.label, document: dn, accepts: want[i].valid === false && (a === true || b === true), says: `the interpreted engine says ${want[i].valid}, validate ${a}, the boolean check ${b}` })
         else if (P.fills && !same(d, want[i].after)) diffs.push({ path: name, row: row.label, document: dn, says: `the document afterwards: ${J(d)}, the interpreted engine leaves ${J(want[i].after)}` })
       })
     }
