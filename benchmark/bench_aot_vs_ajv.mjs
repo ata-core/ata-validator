@@ -1,96 +1,72 @@
 /**
  * bench_aot_vs_ajv.mjs
  *
- * Measures four dimensions across three schemas for ata-AOT vs AJV-runtime.
+ * Three ways to put a validator in an application:
  *
- * Methodology:
+ *   ata         the module `ata build --no-source` writes, its validate()
+ *   standalone  ajv's own ahead-of-time output (standaloneCode)
+ *   runtime     ajv compiling the schema when the application starts
  *
- * BUNDLE SIZE (gzipped bytes)
- *   ata-AOT : gzipSync(toStandaloneModule(schema)) — the exact bytes that ship
- *             to production; zero runtime dependency on ata-validator.
- *   AJV     : measured in a child process (fresh Node, no pre-loaded modules)
- *             by tracing every CJS file evaluated during:
- *               `new Ajv() + addFormats() + .compile(schema)`
- *             then gzipping their concatenated source. This captures the full
- *             AJV runtime subgraph that ships to production. A tree-shaken
- *             esbuild bundle would be marginally smaller, but this is the
- *             faithful measure for a standard require('ajv') setup.
+ * Both ajv arms run with allErrors, since ata's validate() reports every error. Every arm
+ * goes through the same esbuild step (bundle, minify, ESM), and that file is what is weighed,
+ * started and timed.
  *
- * COLD START (milliseconds, median of 5 spawns)
- *   ata-AOT : spawn `node child.mjs` — imports compiled .mjs, calls validate().
- *   AJV     : spawn `node child.cjs` — new Ajv().compile(schema)(doc).
- *   Wall-clock time from spawnSync start to process exit; median of 5 runs.
+ *   Size        gzip -9 of the bundle.
+ *   Cold start  wall time of a Node process that imports the bundle and checks one document;
+ *               median of 15, arms interleaved. "empty" is a process that runs an empty file.
+ *   Speed       ns per call over 64 documents, the result read on every call, and on rejected
+ *               documents the first error's message too. Each figure is the median of 5
+ *               processes, arms interleaved, and each process reports the median of 11 runs.
+ *   Write       time to write one module, or for runtime to compile one schema; median of 300.
+ *               ata's row uses toStandaloneModule(), without the CLI's file work.
  *
- * THROUGHPUT (ops/sec)
- *   Both sides: warmup 100 k iterations, then time 1 M iterations with
- *   process.hrtime.bigint() for sub-microsecond precision. Reported as ops/sec.
- *   (Spec called for 10 M; using 1 M keeps total run time under 60 s while still
- *    producing stable numbers — the ratio is what matters.)
- *
- * COMPILE TIME (microseconds, median of 200 runs)
- *   ata-AOT : time `aot.toStandaloneModule(new Validator(schema))` per schema.
- *   AJV     : time `new Ajv() + addFormats() + .compile(schema)` per schema.
+ * Usage: node benchmark/bench_aot_vs_ajv.mjs   (about half a minute; keep the machine idle)
  */
+import { createRequire } from 'node:module'
+import { gzipSync } from 'node:zlib'
+import { spawnSync, execFileSync } from 'node:child_process'
+import { writeFileSync, readFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { tmpdir, cpus } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { createRequire } from 'module';
-import { gzipSync } from 'zlib';
-import { spawnSync } from 'child_process';
-import { writeFileSync, readFileSync } from 'fs';
-import { tmpdir } from 'os';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
+const SELF = fileURLToPath(import.meta.url)
+const ROOT = join(dirname(SELF), '..')
+const req = createRequire(SELF)
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT      = join(__dirname, '..');
-const BENCH_DIR = __dirname;
-
-const req         = createRequire(join(BENCH_DIR, 'x.js'));
-const { Validator } = req(join(ROOT, 'index.js'));
-const aot           = req(join(ROOT, 'lib', 'aot.js'));
-
-// ---------------------------------------------------------------------------
-// Schemas
-// ---------------------------------------------------------------------------
-
-const S1 = {
+const simple = {
   $id: 'https://example.com/simple',
   type: 'object',
-  properties: {
-    id:   { type: 'integer', minimum: 1 },
-    name: { type: 'string',  minLength: 1 },
-  },
+  properties: { id: { type: 'integer', minimum: 1 }, name: { type: 'string', minLength: 1 } },
   required: ['id', 'name'],
-};
-
-const S2 = {
+}
+const complex = {
   $id: 'https://example.com/complex',
   type: 'object',
   properties: {
-    id:    { type: 'integer', minimum: 1 },
-    name:  { type: 'string',  minLength: 1, maxLength: 100 },
-    email: { type: 'string',  format: 'email' },
-    tags:  { type: 'array',   items: { type: 'string' }, minItems: 1 },
+    id: { type: 'integer', minimum: 1 },
+    name: { type: 'string', minLength: 1, maxLength: 100 },
+    email: { type: 'string', format: 'email' },
+    tags: { type: 'array', items: { type: 'string' }, minItems: 1 },
   },
   required: ['id', 'name', 'email'],
   patternProperties: { '^x-': { type: 'string' } },
   additionalProperties: false,
-};
-
-// S3: deeper nested schema representing a real-world API payload (~10 properties)
-const S3 = {
+}
+const nested = {
   $id: 'https://example.com/nested',
   type: 'object',
   properties: {
-    id:        { type: 'integer', minimum: 1 },
-    createdAt: { type: 'string',  format: 'date-time' },
-    status:    { type: 'string',  enum: ['active', 'inactive', 'pending'] },
+    id: { type: 'integer', minimum: 1 },
+    createdAt: { type: 'string', format: 'date-time' },
+    status: { type: 'string', enum: ['active', 'inactive', 'pending'] },
     user: {
       type: 'object',
       properties: {
-        firstName: { type: 'string',  minLength: 1 },
-        lastName:  { type: 'string',  minLength: 1 },
-        email:     { type: 'string',  format: 'email' },
-        age:       { type: 'integer', minimum: 0, maximum: 150 },
+        firstName: { type: 'string', minLength: 1 },
+        lastName: { type: 'string', minLength: 1 },
+        email: { type: 'string', format: 'email' },
+        age: { type: 'integer', minimum: 0, maximum: 150 },
       },
       required: ['firstName', 'lastName', 'email'],
     },
@@ -99,9 +75,9 @@ const S3 = {
       items: {
         type: 'object',
         properties: {
-          sku:      { type: 'string',  minLength: 1 },
+          sku: { type: 'string', minLength: 1 },
           quantity: { type: 'integer', minimum: 1 },
-          price:    { type: 'number',  minimum: 0 },
+          price: { type: 'number', minimum: 0 },
         },
         required: ['sku', 'quantity', 'price'],
       },
@@ -109,379 +85,208 @@ const S3 = {
     },
   },
   required: ['id', 'status', 'user', 'items'],
-};
-
-const SCHEMAS = [
-  { label: 'S1 (simple)',  schema: S1 },
-  { label: 'S2 (complex)', schema: S2 },
-  { label: 'S3 (nested)',  schema: S3 },
-];
-
-// Valid documents matching each schema
-const DOC_S1 = { id: 1, name: 'Alice' };
-const DOC_S2 = { id: 1, name: 'Alice', email: 'alice@example.com', tags: ['admin'] };
-const DOC_S3 = {
-  id: 42,
-  createdAt: '2026-01-01T00:00:00Z',
-  status: 'active',
-  user: { firstName: 'Alice', lastName: 'Smith', email: 'alice@example.com', age: 30 },
-  items: [{ sku: 'SKU-001', quantity: 2, price: 9.99 }],
-};
-
-const DOCS = [DOC_S1, DOC_S2, DOC_S3];
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function median(arr) {
-  const s = [...arr].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 === 0 ? (s[mid - 1] + s[mid]) / 2 : s[mid];
 }
 
-function fmtBytes(n) {
-  return n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`;
+// For each schema: the i-th valid document, and the change that breaks exactly one rule.
+const CASES = {
+  simple: {
+    schema: simple,
+    good: (i) => ({ id: i + 1, name: 'Alice' + i }),
+    spoil: (d) => { d.id = 0 },
+  },
+  complex: {
+    schema: complex,
+    good: (i) => ({ id: i + 1, name: 'Alice' + i, email: `alice${i}@example.com`, tags: ['admin'] }),
+    spoil: (d) => { d.tags = [] },
+  },
+  nested: {
+    schema: nested,
+    good: (i) => ({
+      id: i + 1,
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'active',
+      user: { firstName: 'Alice', lastName: 'Smith' + i, email: `alice${i}@example.com`, age: 30 },
+      items: [{ sku: 'SKU-' + i, quantity: 2, price: 9.99 }],
+    }),
+    spoil: (d) => { d.items[0].quantity = 0 },
+  },
 }
+const NAMES = Object.keys(CASES)
+const ARMS = ['ata', 'standalone', 'runtime']
+const DOCS = 64
 
-function fmtOps(n) {
-  if (n >= 1e9) return `${(n / 1e9).toFixed(2)} Gops/s`;
-  if (n >= 1e6) return `${(n / 1e6).toFixed(2)} Mops/s`;
-  if (n >= 1e3) return `${(n / 1e3).toFixed(2)} Kops/s`;
-  return `${n.toFixed(0)} ops/s`;
-}
+const median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]
+const ns = () => Number(process.hrtime.bigint())
 
-function ratioBundleOrTime(ata, ajv) {
-  // lower is better; report ata relative to ajv
-  if (ajv <= 0) return 'N/A';
-  const r = ajv / ata;
-  if (r >= 1) return `${r.toFixed(1)}x smaller`;
-  return `${(ata / ajv).toFixed(1)}x larger`;
-}
+// ---------------------------------------------------------------- one timing process
+async function timeOne(file, arm, name, kind) {
+  const { check } = await import(pathToFileURL(file))
+  const { good, spoil } = CASES[name]
+  const docs = JSON.parse(JSON.stringify(Array.from({ length: DOCS }, (_, i) => good(i))))
+  if (kind === 'rejected') docs.forEach(spoil)
 
-function ratioThroughput(ata, ajv) {
-  if (ajv <= 0) return 'N/A';
-  const r = ata / ajv;
-  if (r >= 1) return `${r.toFixed(1)}x faster`;
-  return `${(ajv / ata).toFixed(1)}x slower`;
-}
+  const accepts = arm === 'ata' ? (d) => check(d).valid : (d) => check(d)
+  const message = arm === 'ata'
+    ? (d) => { const r = check(d); return r.valid ? 0 : r.errors[0].message.length }
+    : (d) => (check(d) ? 0 : check.errors[0].message.length)
+  const right = kind === 'accepted' ? (d) => accepts(d) === true : (d) => message(d) > 0
 
-// ---------------------------------------------------------------------------
-// 1. Bundle size
-// ---------------------------------------------------------------------------
-
-function measureBundleSize(schemas) {
-  // Measure AJV runtime size in a fresh child process to avoid cache contamination.
-  // The child prints JSON: { rawBytes, gzBytes, moduleCount }
-  const ajvMeasureScript = join(tmpdir(), 'ajv_bundle_measure.cjs');
-  writeFileSync(ajvMeasureScript, `
-'use strict';
-const { createRequire } = require('module');
-const zlib = require('zlib');
-const fs = require('fs');
-const req = createRequire(${JSON.stringify(join(BENCH_DIR, 'x.js'))});
-const before = new Set(Object.keys(require.cache));
-const Ajv = req('ajv');
-const addFormats = req('ajv-formats');
-const ajv = new Ajv();
-addFormats(ajv);
-// compile a trivial schema to ensure all code-gen paths are loaded
-ajv.compile({ type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] });
-const after = Object.keys(require.cache);
-const newMods = after.filter(k => !before.has(k));
-const chunks = [];
-for (const k of newMods) {
-  try { chunks.push(fs.readFileSync(k)); } catch {}
-}
-const combined = Buffer.concat(chunks);
-const gz = zlib.gzipSync(combined);
-process.stdout.write(JSON.stringify({ rawBytes: combined.length, gzBytes: gz.length, moduleCount: chunks.length }));
-`);
-
-  const childResult = spawnSync(process.execPath, [ajvMeasureScript], { timeout: 15000, encoding: 'utf8' });
-  if (childResult.status !== 0) {
-    process.stderr.write(`AJV bundle measure child failed: ${childResult.stderr}\n`);
-    return schemas.map(s => ({ label: s.label, aotGz: 0, ajvGz: 0 }));
+  const run = (n) => {
+    let count = 0
+    const t = ns()
+    for (let i = 0; i < n; i++) if (right(docs[i & (DOCS - 1)])) count++
+    const took = ns() - t
+    if (count !== n) throw new Error(`${arm} answered ${name}/${kind} wrong`)
+    return took
   }
-  const ajvStats = JSON.parse(childResult.stdout);
+  let n = 1024
+  while (run(n) < 5e6) n *= 2
+  for (let i = 0; i < 10; i++) run(n)
+  process.stdout.write(String(median(Array.from({ length: 11 }, () => run(n) / n))))
+}
 
-  const results = [];
-  for (const { label, schema } of schemas) {
-    const v   = new Validator(schema);
-    const src = aot.toStandaloneModule(v, { format: 'esm' });
-    const aotGz = gzipSync(Buffer.from(src, 'utf8')).length;
+// ---------------------------------------------------------------- the comparison
+async function main() {
+  const esbuild = req('esbuild')
+  const Ajv = req('ajv').default
+  const addFormats = req('ajv-formats').default
+  const standaloneCode = req('ajv/dist/standalone').default
+  const { Validator } = req(join(ROOT, 'index.js'))
+  const { toStandaloneModule } = req(join(ROOT, 'lib', 'aot.js'))
+  const log = (s) => process.stderr.write(s + '\n')
+  const dir = mkdtempSync(join(tmpdir(), 'ata-aot-bench-'))
 
-    // AJV "total bundle" = runtime + schema-as-data (schema JSON is small but included for completeness)
-    const schemaGz = gzipSync(Buffer.from(JSON.stringify(schema), 'utf8')).length;
-    // Use the runtime size measured in child; schema JSON is additive but tiny vs runtime
-    results.push({
-      label,
-      aotGz,
-      ajvGz: ajvStats.gzBytes,
-      ajvRaw: ajvStats.rawBytes,
-      ajvModules: ajvStats.moduleCount,
-    });
+  const newAjv = () => { const a = new Ajv({ allErrors: true, code: { source: true, esm: true } }); addFormats(a); return a }
+  const writeStandalone = (schema) => { const a = newAjv(); return standaloneCode(a, a.compile(schema)) }
+
+  // `entry` is resolved from the repository, so ajv's runtime helpers are found.
+  const bundle = async (entry) => {
+    const r = await esbuild.build({
+      stdin: { contents: entry, resolveDir: ROOT }, bundle: true, minify: true, format: 'esm', write: false,
+    })
+    return r.outputFiles[0].contents
   }
 
-  return results;
-}
+  try {
+    // Ten schemas for the "one page, many forms" row: the simple and the nested one in turn,
+    // each with two fields of its own.
+    const ten = {}
+    for (let i = 0; i < 10; i++) {
+      const s = structuredClone(i % 2 ? nested : simple)
+      s.$id += i
+      s.properties['extra' + i] = { type: 'string', minLength: i + 1, maxLength: 50 + i }
+      s.properties['count' + i] = { type: 'integer', minimum: i }
+      ten['ten' + i] = s
+    }
+    const sets = { ...Object.fromEntries(NAMES.map((n) => [n, { [n]: CASES[n].schema }])), ten }
 
-// ---------------------------------------------------------------------------
-// 2. Cold start (median of 5 spawns)
-// ---------------------------------------------------------------------------
+    log('bundles')
+    const sizes = {}
+    const fileOf = (arm, name) => join(dir, `${name}-${arm}.mjs`)
+    for (const [set, schemas] of Object.entries(sets)) {
+      const work = join(ROOT, 'node_modules', '.cache', `ata-aot-bench-${process.pid}`, set)
+      const names = Object.keys(schemas)
+      mkdirSync(work, { recursive: true })
+      try {
+        for (const n of names) {
+          writeFileSync(join(work, n + '.json'), JSON.stringify(schemas[n]))
+          writeFileSync(join(work, n + '.standalone.mjs'), writeStandalone(schemas[n]))
+        }
+        execFileSync(process.execPath, [join(ROOT, 'bin/ata.js'), 'build', ...names.map((n) => join(work, n + '.json')),
+          '--no-source', '--no-types', '--strict'], { stdio: ['ignore', 'ignore', 'inherit'] })
 
-function measureColdStart(schemas, docs) {
-  const results = [];
-  const RUNS = 5;
-  const TMP  = tmpdir();
-
-  for (let i = 0; i < schemas.length; i++) {
-    const { label, schema } = schemas[i];
-    const doc = docs[i];
-
-    // Write AOT compiled module to temp file
-    const v       = new Validator(schema);
-    const src     = aot.toStandaloneModule(v, { format: 'esm' });
-    const aotFile = join(TMP, `ata_bench_aot_${i}.mjs`);
-    writeFileSync(aotFile, src);
-
-    // AOT cold start script (ESM)
-    const aotScript = join(TMP, `ata_cold_${i}.mjs`);
-    writeFileSync(aotScript,
-      `const mod = await import(${JSON.stringify(aotFile)});\n` +
-      `const r = mod.validate(${JSON.stringify(doc)});\n` +
-      `if (!r.valid) { process.stderr.write('validation failed: ' + JSON.stringify(r.errors)); process.exit(1); }\n`
-    );
-
-    // AJV cold start script (CJS)
-    const ajvScript = join(TMP, `ajv_cold_${i}.cjs`);
-    writeFileSync(ajvScript,
-      `'use strict';\n` +
-      `const { createRequire } = require('module');\n` +
-      `const req = createRequire(${JSON.stringify(join(BENCH_DIR, 'x.js'))});\n` +
-      `const Ajv = req('ajv');\n` +
-      `const addFormats = req('ajv-formats');\n` +
-      `const ajv = new Ajv();\n` +
-      `addFormats(ajv);\n` +
-      `const validate = ajv.compile(${JSON.stringify(schema)});\n` +
-      `const r = validate(${JSON.stringify(doc)});\n` +
-      `if (!r) { process.stderr.write('validation failed'); process.exit(1); }\n`
-    );
-
-    const aotTimes = [];
-    const ajvTimes = [];
-
-    for (let run = 0; run < RUNS; run++) {
-      let t0  = Date.now();
-      let res = spawnSync(process.execPath, [aotScript], { timeout: 15000 });
-      aotTimes.push(Date.now() - t0);
-      if (res.status !== 0) {
-        process.stderr.write(`AOT cold start failed for ${label}: ${res.stderr?.toString()}\n`);
-      }
-
-      t0  = Date.now();
-      res = spawnSync(process.execPath, [ajvScript], { timeout: 15000 });
-      ajvTimes.push(Date.now() - t0);
-      if (res.status !== 0) {
-        process.stderr.write(`AJV cold start failed for ${label}: ${res.stderr?.toString()}\n`);
+        const at = (n, suffix) => JSON.stringify(join(work, n + suffix))
+        const label = (i) => (names.length === 1 ? 'check' : 'check' + i)
+        const entries = {
+          ata: names.map((n, i) => `export { validate as ${label(i)} } from ${at(n, '.compiled.mjs')}`).join('\n'),
+          standalone: names.map((n, i) => `export { default as ${label(i)} } from ${at(n, '.standalone.mjs')}`).join('\n'),
+          runtime: 'import Ajv from "ajv"; import addFormats from "ajv-formats"\n' +
+            'const a = new Ajv({ allErrors: true }); addFormats(a)\n' +
+            names.map((n, i) => `export const ${label(i)} = a.compile(${JSON.stringify(schemas[n])})`).join('\n'),
+        }
+        sizes[set] = {}
+        for (const arm of ARMS) {
+          const code = await bundle(entries[arm])
+          writeFileSync(fileOf(arm, set), code)
+          sizes[set][arm] = gzipSync(code, { level: 9 }).length
+        }
+      } finally {
+        rmSync(dirname(work), { recursive: true, force: true })
       }
     }
 
-    results.push({ label, aotMs: median(aotTimes), ajvMs: median(ajvTimes) });
-  }
-
-  return results;
-}
-
-// ---------------------------------------------------------------------------
-// 3. Throughput (ops/sec)
-// ---------------------------------------------------------------------------
-
-function measureThroughput(schemas, docs) {
-  // Load AJV now (after bundle size measurement child process is done)
-  const Ajv        = req('ajv');
-  const addFormats = req('ajv-formats');
-
-  const results = [];
-  const WARMUP  = 100_000;
-  const ITERS   = 1_000_000;
-
-  for (let i = 0; i < schemas.length; i++) {
-    const { label, schema } = schemas[i];
-    const doc = docs[i];
-
-    const validator = new Validator(schema);
-
-    // Warmup AOT
-    for (let j = 0; j < WARMUP; j++) validator.validate(doc);
-
-    // Time AOT
-    const t0 = process.hrtime.bigint();
-    for (let j = 0; j < ITERS; j++) validator.validate(doc);
-    const t1 = process.hrtime.bigint();
-    const aotOps = (ITERS / Number(t1 - t0)) * 1e9;
-
-    // AJV: pre-compile then hot loop
-    const ajv          = new Ajv();
-    addFormats(ajv);
-    const ajvValidate  = ajv.compile(schema);
-
-    // Warmup AJV
-    for (let j = 0; j < WARMUP; j++) ajvValidate(doc);
-
-    // Time AJV
-    const t2 = process.hrtime.bigint();
-    for (let j = 0; j < ITERS; j++) ajvValidate(doc);
-    const t3 = process.hrtime.bigint();
-    const ajvOps = (ITERS / Number(t3 - t2)) * 1e9;
-
-    results.push({ label, aotOps, ajvOps });
-  }
-
-  return results;
-}
-
-// ---------------------------------------------------------------------------
-// 4. Compile time (microseconds, median of 200 runs)
-// ---------------------------------------------------------------------------
-
-function measureCompileTime(schemas) {
-  const Ajv        = req('ajv');
-  const addFormats = req('ajv-formats');
-
-  const results = [];
-  const RUNS = 200;
-
-  for (const { label, schema } of schemas) {
-    const aotTimes = [];
-    for (let i = 0; i < RUNS; i++) {
-      const t0 = process.hrtime.bigint();
-      aot.toStandaloneModule(new Validator(schema), { format: 'esm' });
-      const t1 = process.hrtime.bigint();
-      aotTimes.push(Number(t1 - t0) / 1000);
+    log('cold start')
+    const cold = {}
+    const emptyFile = join(dir, 'empty.mjs')
+    writeFileSync(emptyFile, '')
+    const spawnMs = (file) => {
+      const t = ns()
+      const p = spawnSync(process.execPath, [file], { encoding: 'utf8' })
+      const took = (ns() - t) / 1e6
+      if (p.status !== 0) throw new Error(p.stderr)
+      return took
+    }
+    for (const name of NAMES) {
+      const files = { empty: emptyFile }
+      for (const arm of ARMS) {
+        files[arm] = join(dir, `start-${name}-${arm}.mjs`)
+        const ok = arm === 'ata' ? 'check(d).valid' : 'check(d)'
+        writeFileSync(files[arm], `import { check } from ${JSON.stringify('./' + `${name}-${arm}.mjs`)}\n` +
+          `const d = ${JSON.stringify(CASES[name].good(0))}\nif (!${ok}) process.exit(1)\n`)
+      }
+      const times = {}
+      for (let i = 0; i < 15; i++) for (const k in files) (times[k] ??= []).push(spawnMs(files[k]))
+      cold[name] = Object.fromEntries(Object.entries(times).map(([k, v]) => [k, median(v)]))
     }
 
-    const ajvTimes = [];
-    for (let i = 0; i < RUNS; i++) {
-      const t0 = process.hrtime.bigint();
-      const ajv = new Ajv();
-      addFormats(ajv);
-      ajv.compile(schema);
-      const t1 = process.hrtime.bigint();
-      ajvTimes.push(Number(t1 - t0) / 1000);
+    log('speed')
+    const speed = {}
+    for (let i = 0; i < 5; i++) for (const name of NAMES) for (const kind of ['accepted', 'rejected']) for (const arm of ARMS) {
+      const p = spawnSync(process.execPath, [SELF, '--time', fileOf(arm, name), arm, name, kind], { encoding: 'utf8' })
+      if (p.status !== 0) throw new Error(p.stderr)
+      ;(((speed[name] ??= {})[kind] ??= {})[arm] ??= []).push(Number(p.stdout))
     }
 
-    results.push({ label, aotUs: median(aotTimes), ajvUs: median(ajvTimes) });
-  }
+    log('writing modules')
+    const write = {}
+    for (const name of NAMES) {
+      const { schema } = CASES[name]
+      const jobs = {
+        ata: () => toStandaloneModule(new Validator(schema), { format: 'esm' }),
+        standalone: () => writeStandalone(schema),
+        runtime: () => { const a = new Ajv({ allErrors: true }); addFormats(a); a.compile(schema) },
+      }
+      const times = {}
+      for (let i = 0; i < 300; i++) for (const k in jobs) { const t = ns(); jobs[k](); (times[k] ??= []).push((ns() - t) / 1e3) }
+      write[name] = Object.fromEntries(Object.entries(times).map(([k, v]) => [k, median(v)]))
+    }
 
-  return results;
+    const out = []
+    const row = (...c) => out.push(`| ${c.join(' | ')} |`)
+    const int = (n) => Math.round(n).toLocaleString('en-US')
+    row('Measure', 'Schema', 'ata build', 'ajv standalone', 'ajv at runtime')
+    out.push('|---|---|---|---|---|')
+    for (const s in sizes) row('Size, gzipped B', s === 'ten' ? 'ten schemas' : s, ...ARMS.map((a) => int(sizes[s][a])))
+    for (const n of NAMES) row('Cold start, ms', n, ...ARMS.map((a) => cold[n][a].toFixed(1)))
+    for (const kind of ['accepted', 'rejected']) for (const n of NAMES) {
+      row(`${kind[0].toUpperCase() + kind.slice(1)}, ns`, n, ...ARMS.map((a) => {
+        const v = speed[n][kind][a]
+        return `${median(v).toFixed(1)} (${Math.min(...v).toFixed(1)}-${Math.max(...v).toFixed(1)})`
+      }))
+    }
+    for (const n of NAMES) row('Write or compile, µs', n, ...ARMS.map((a) => int(write[n][a])))
+    out.push('')
+    out.push(`An empty Node process took ${NAMES.map((n) => cold[n].empty.toFixed(1)).join(', ')} ms in the three cold start rounds.`)
+    out.push(`Speed cells are the median of five processes, with the lowest and the highest.`)
+    out.push('')
+    const v = (p) => JSON.parse(readFileSync(join(ROOT, p, 'package.json'), 'utf8')).version
+    out.push(`${cpus()[0].model}, Node ${process.versions.node}, ${new Date().toISOString().slice(0, 10)}, ` +
+      `ata-validator ${v('.')}, ajv ${v('node_modules/ajv')}, ajv-formats ${v('node_modules/ajv-formats')}, esbuild ${v('node_modules/esbuild')}.`)
+    process.stdout.write(out.join('\n') + '\n')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 
-// ---------------------------------------------------------------------------
-// Render markdown tables
-// ---------------------------------------------------------------------------
-
-function renderTables(bundleRes, coldRes, throughRes, compileRes, ajvStats) {
-  const lines = [];
-
-  lines.push('## ata-AOT vs AJV-runtime');
-  lines.push('');
-  lines.push('| Dimension | Schema | ata-AOT | AJV-runtime | Ratio |');
-  lines.push('|---|---|---|---|---|');
-
-  // Bundle
-  for (const r of bundleRes) {
-    lines.push(
-      `| Bundle (gz) | ${r.label} | ${fmtBytes(r.aotGz)} | ${fmtBytes(r.ajvGz)} | ${ratioBundleOrTime(r.aotGz, r.ajvGz)} |`
-    );
-  }
-
-  // Cold start
-  for (const r of coldRes) {
-    lines.push(
-      `| Cold start | ${r.label} | ${r.aotMs.toFixed(0)} ms | ${r.ajvMs.toFixed(0)} ms | ${ratioBundleOrTime(r.aotMs, r.ajvMs)} |`
-    );
-  }
-
-  // Throughput
-  for (const r of throughRes) {
-    lines.push(
-      `| Throughput | ${r.label} | ${fmtOps(r.aotOps)} | ${fmtOps(r.ajvOps)} | ${ratioThroughput(r.aotOps, r.ajvOps)} |`
-    );
-  }
-
-  // Compile time
-  for (const r of compileRes) {
-    const fmtUs = us => us >= 1000 ? `${(us / 1000).toFixed(2)} ms` : `${us.toFixed(0)} µs`;
-    lines.push(
-      `| Compile time | ${r.label} | ${fmtUs(r.aotUs)} | ${fmtUs(r.ajvUs)} | ${ratioBundleOrTime(r.aotUs, r.ajvUs)} |`
-    );
-  }
-
-  lines.push('');
-
-  // Conclusion
-  const bundleWin    = bundleRes.every(r => r.aotGz  < r.ajvGz);
-  const coldWin      = coldRes.every(r   => r.aotMs  < r.ajvMs);
-  const compileWin   = compileRes.every(r => r.aotUs < r.ajvUs);
-  const throughWins  = throughRes.filter(r => r.aotOps > r.ajvOps).length;
-  const throughTotal = throughRes.length;
-
-  const wins  = [];
-  const rough = [];
-  const loses = [];
-
-  if (bundleWin)                          wins.push('bundle size');
-  if (coldWin)                            wins.push('cold start');
-  if (compileWin)                         wins.push('compile time');
-  if (throughWins === throughTotal)       wins.push('throughput');
-  else if (throughWins > 0)              rough.push('throughput (schema-dependent)');
-  else                                   loses.push('throughput');
-
-  let conclusion = '**Conclusion:** ata-AOT wins clearly on ' + wins.join(', ');
-  if (rough.length)  conclusion += `; roughly equal on ${rough.join(', ')}`;
-  if (loses.length)  conclusion += `; AJV wins on ${loses.join(', ')}`;
-  conclusion += '.';
-  lines.push(conclusion);
-  lines.push('');
-  lines.push('---');
-  lines.push('');
-
-  // Footer
-  const nodeVer = process.version;
-  const cpuRes  = spawnSync(process.execPath, ['-e', "process.stdout.write(require('os').cpus()[0].model)"], { encoding: 'utf8' });
-  const cpu     = cpuRes.stdout.trim() || 'unknown CPU';
-  lines.push(`*Measured on ${cpu} — Node.js ${nodeVer} — ${new Date().toISOString().slice(0, 10)}*`);
-  lines.push('');
-  lines.push(`> **Bundle size note (AJV):** Measured in a fresh child process by tracing all`);
-  lines.push(`> ${ajvStats.moduleCount} CJS modules evaluated during \`new Ajv() + addFormats() + .compile(schema)\``);
-  lines.push(`> (${fmtBytes(ajvStats.rawBytes)} raw, ${fmtBytes(ajvStats.gzBytes)} gzipped).`);
-  lines.push(`> A tree-shaken esbuild bundle would be marginally smaller; this is the faithful`);
-  lines.push(`> floor for a standard \`require('ajv')\` setup. ata-AOT ships only the per-schema`);
-  lines.push(`> generated function with zero runtime library dependency.`);
-
-  return lines.join('\n');
-}
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
-
-process.stderr.write('Running benchmark (this takes ~30-60 s)...\n');
-process.stderr.write('  [1/4] Bundle sizes...\n');
-const bundleRes = measureBundleSize(SCHEMAS);
-const ajvStats  = { gzBytes: bundleRes[0].ajvGz, rawBytes: bundleRes[0].ajvRaw, moduleCount: bundleRes[0].ajvModules };
-
-process.stderr.write('  [2/4] Cold start (5 spawns x 3 schemas x 2 runtimes)...\n');
-const coldRes = measureColdStart(SCHEMAS, DOCS);
-
-process.stderr.write('  [3/4] Throughput (1 M iters x 3 schemas x 2 runtimes)...\n');
-const throughRes = measureThroughput(SCHEMAS, DOCS);
-
-process.stderr.write('  [4/4] Compile time (200 runs x 3 schemas x 2 runtimes)...\n');
-const compileRes = measureCompileTime(SCHEMAS);
-
-process.stderr.write('Done.\n\n');
-
-const output = renderTables(bundleRes, coldRes, throughRes, compileRes, ajvStats);
-process.stdout.write(output + '\n');
+if (process.argv[2] === '--time') await timeOne(...process.argv.slice(3))
+else await main()
