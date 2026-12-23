@@ -112,7 +112,7 @@ class Ata {
     const out = {
       useDefaults: !!o.useDefaults,
       coerceTypes: o.coerceTypes === 'array' ? 'array' : !!o.coerceTypes,
-      removeAdditional: !!o.removeAdditional,
+      removeAdditional: o.removeAdditional === 'all' || o.removeAdditional === 'failing' ? o.removeAdditional : !!o.removeAdditional,
       verbose: !!o.verbose,
       // The errors are reshaped into the reference's own; the fields only
       // rich errors carry (code, received, suggestion, docUrl) are dropped on

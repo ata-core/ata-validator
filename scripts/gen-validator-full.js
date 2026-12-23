@@ -68,7 +68,8 @@ function renderEngine () {
 // draft7 group (a full entry carries draft7 anyway).
 const SUBS = [
   ["const { createSmall } = require('./engine-small');", "const { createSmall } = require('./engine-full');"],
-  ["need('removeAdditional').build(pre, G.safe, require('./engine-shared-core'))", "need('removeAdditional').build(pre, null, require('./engine-shared'))"],
+  ["need('removeAdditional').build(pre, G.safe, require('./engine-shared-core'), this, map)", "need('removeAdditional').build(pre, null, require('./engine-shared'), this, map)"],
+  ["build(pre, o.coerceTypes === 'array', G.safe, require('./engine-shared-core'))", "build(pre, o.coerceTypes === 'array', null, require('./engine-shared'))"],
   ["const { needsNormalization, scan, DEFINITIONS, HIDDEN, cloneSchema } = require('./schema-scan');", "const { needsNormalization, scan, HIDDEN, cloneSchema } = require('./schema-scan');"],
   ['  const k = (inherit || 0) + (shown ? 8 : 0), c = kept.get(s);', '  const c = kept.get(s);'],
   ['    let schemaObj = normalize(raw, 0, !!o.verbose);', '    let schemaObj = normalize(raw, 0);'],

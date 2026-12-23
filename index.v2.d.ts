@@ -28,7 +28,7 @@ export interface ValidatorOptions {
   /** Needs `Validator.use(coerceTypes)`, from `ata-validator/features/coerceTypes`. */
   coerceTypes?: boolean | 'array';
   /** Needs `Validator.use(removeAdditional)`, from `ata-validator/features/removeAdditional`. */
-  removeAdditional?: boolean;
+  removeAdditional?: boolean | 'all' | 'failing';
   /**
    * When true, missing properties are filled in from their `default` before
    * validation, which needs `Validator.use(defaults)`, from

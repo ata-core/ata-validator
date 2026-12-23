@@ -10,6 +10,9 @@ How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migrat
 
 ### After 2.0.0-rc.3
 
+- Fixed: `coerceTypes` converts behind a `$ref`, in `allOf` members, under a list of types, and in `anyOf` or `oneOf` where the value leaves one branch. It stopped at `properties` and `items`, so such a value was rejected as it came. `null` becomes `""`, `0` or `false`, a boolean becomes a number, and `coerceTypes: 'array'` wraps and unwraps at every depth, not the top level only. A document accepted without the option is not changed by it. Every engine and every written module gives the same document. A process whose first validator uses the option takes 6.2 ms for it where it took 5.9 (Node 25.2.1). tests/test_coercion_reach.js.
+- Fixed: `removeAdditional: 'all'` and `'failing'` were read as `true` without a word. `'all'` now removes undeclared keys in every object whose schema has `properties` or `additionalProperties`, and `'failing'` the keys whose value the `additionalProperties` schema rejects as well. tests/test_coercion_reach.js.
+- Added: `ata build` and `ata compile` take `--coerce-types [array]`, `--remove-additional [all|failing]` and `--use-defaults`, and `build()` the options of the same names. A module written with them runs the same passes as the Validator. A schema the generated pass cannot take, a recursive one for example, has the pass written into its module, where it was refused.
 - The browser and worker root import is 41,288 B gzipped, down from 44,314 B on rc.3 (esbuild 0.28.2, minified). It orders errors once and leaves out Node's branch and source frame helpers. The engine alone remains 6,002 B. See tests/test_whole_entry.mjs.
 - When the operating system runs out of directory watches, `ata build --watch` checks the affected directory every 500 ms. Closing the watcher stops the checks.
 

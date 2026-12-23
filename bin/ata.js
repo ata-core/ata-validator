@@ -55,6 +55,12 @@ Compile options:
   --order                 Hand errors out in the runtime's order (schema declaration
                           order) rather than the order they were found in; adds a sort,
                           and for a schema with $ref its key skeleton
+  --coerce-types [array]  Convert values to the types the schema asks for before
+                          the check, as coerceTypes: true, or 'array'
+  --remove-additional [m] Delete the keys additionalProperties: false forbids, as
+                          removeAdditional: true; all: every undeclared key; failing:
+                          also the keys whose value additionalProperties rejects
+  --use-defaults          Fill each default before the check, as useDefaults: true
   --source                Embed schema source map (default in development)
   --no-source             Omit source map (default in production, NODE_ENV=production)
   --pattern-fallback <m>  platform (default) | reject. reject fails the compile on a
@@ -87,7 +93,13 @@ Build options:
                           validators.mjs) of the nodes form, its kernel inside: the
                           smallest output, each error's instancePath and message
                           only, slower per check than code
-  --use-defaults          With --mode nodes: fill each default, as useDefaults: true
+  --coerce-types [array]  Convert values to the types the schema asks for before
+                          the check, as coerceTypes: true, or 'array'
+  --remove-additional [m] Delete the keys additionalProperties: false forbids, as
+                          removeAdditional: true; all: every undeclared key; failing:
+                          also the keys whose value additionalProperties rejects
+  --use-defaults          Fill each default before the check, as useDefaults: true;
+                          the one of the three --mode nodes takes
   --fast                  With --mode nodes: a closed object's verdict in one walk of
                           its keys, faster on an accepted document, about 150 B more
   --base-uri <uri>        The URI an input without $id is known by: <uri> plus its
@@ -156,6 +168,10 @@ function parseArgs(argv) {
     if (a === '--order') { out.opts.order = true; continue; }
     if (a === '--errors') { out.opts.errors = argv[++i]; continue; }
     if (a === '--mode') { out.opts.mode = argv[++i]; continue; }
+    // The value is optional, so only a word the option takes is read as one:
+    // `ata build --coerce-types schemas/*.json` names files after it.
+    if (a === '--coerce-types') { out.opts.coerceTypes = argv[i + 1] === 'array' ? argv[++i] : true; continue; }
+    if (a === '--remove-additional') { out.opts.removeAdditional = ['all', 'failing'].includes(argv[i + 1]) ? argv[++i] : true; continue; }
     if (a === '--use-defaults') { out.opts.useDefaults = true; continue; }
     if (a === '--fast') { out.opts.fast = true; continue; }
     if (a === '--base-uri') { out.opts.baseUri = argv[++i]; continue; }
@@ -217,6 +233,13 @@ function inferOutput(inputPath, format) {
   const base = path.basename(inputPath, path.extname(inputPath));
   const ext = format === 'cjs' ? '.validator.cjs' : '.validator.mjs';
   return path.join(dir, base + ext);
+}
+
+// The Validator options the passes over the data are asked for with.
+function passOptions (opts) {
+  const out = {};
+  for (const k of ['coerceTypes', 'removeAdditional', 'useDefaults']) if (opts[k] !== undefined) out[k] = opts[k];
+  return out;
 }
 
 // Renders a schema-compile failure through the structured error pipeline so
@@ -305,7 +328,7 @@ function cmdCompile(args) {
   try {
     const pf = args.opts.patternFallback;
     if (pf !== undefined && pf !== 'platform' && pf !== 'reject') throw new Error(`--pattern-fallback must be platform or reject (got "${pf}")`);
-    v = new Validator(schema, pf === 'reject' ? { patternFallback: 'reject' } : undefined);
+    v = new Validator(schema, { ...passOptions(args.opts), ...(pf === 'reject' && { patternFallback: 'reject' }) });
   } catch (e) {
     reportCompileError(input, e.message);
     process.exit(1);
@@ -396,7 +419,7 @@ function cmdBuildNodes(args) {
     usage();
     process.exit(1);
   }
-  for (const o of ['format', 'outDir', 'abortEarly', 'onePass', 'order', 'errors', 'target', 'check', 'cacheFile', 'watch', 'dual']) {
+  for (const o of ['format', 'outDir', 'abortEarly', 'onePass', 'order', 'errors', 'target', 'check', 'cacheFile', 'watch', 'dual', 'coerceTypes', 'removeAdditional']) {
     if (args.opts[o] !== undefined && args.opts[o] !== false && !(o === 'format' && args.opts[o] === 'esm')) {
       process.stderr.write(`error: --mode nodes writes one ES module and takes -o, --use-defaults, --fast and --pattern-tables only (got --${o.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())})\n`);
       process.exit(1);
@@ -469,6 +492,7 @@ function cmdBuild(args) {
     order: args.opts.order === true ? true : undefined,
     errors: args.opts.errors,
     mode: args.opts.mode,
+    ...passOptions(args.opts),
     baseUri: args.opts.baseUri,
     check: !!args.opts.check,
     maxSize: args.opts.maxSize,

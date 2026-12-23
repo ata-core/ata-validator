@@ -11,6 +11,12 @@ export interface BuildOptions {
   suffix?: string;
   /** Use stub error functions for the smallest output. Default: false. */
   abortEarly?: boolean;
+  /** Convert values before the check, as the Validator's `coerceTypes`. Self-contained modules only. */
+  coerceTypes?: boolean | 'array';
+  /** Delete keys before the check, as the Validator's `removeAdditional`. Self-contained modules only. */
+  removeAdditional?: boolean | 'all' | 'failing';
+  /** Fill defaults before the check, as the Validator's `useDefaults`. Self-contained modules only. */
+  useDefaults?: boolean;
   /** Path to incremental cache file. Default: cache disabled. */
   cacheFile?: string;
   /** When true, do not write outputs; only report stale count. */

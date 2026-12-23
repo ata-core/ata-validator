@@ -103,7 +103,12 @@ for (const options of [{ coerceTypes: true }, { coerceTypes: 'array' }, { remove
     }
   }
 }
-assert.throws(() => toStandaloneModule({ type: 'array', items: { type: 'integer' } }, { coerceTypes: true }), /coerceTypes cannot be compiled/)
+{
+  const m = load(toStandaloneModule({ type: 'array', items: { type: 'integer' } }, { coerceTypes: true, format: 'cjs' }))
+  const d = ['1', 2]
+  assert.strictEqual(m.validate(d).valid, true)
+  assert.deepStrictEqual(d, [1, 2])
+}
 
 // applyDefaults is the runtime's defaults pass and validate does not run it
 // unless asked.
@@ -122,8 +127,14 @@ assert.throws(() => toStandaloneModule({ type: 'array', items: { type: 'integer'
   assert.strictEqual(plain.applyDefaults, undefined, 'no applyDefaults without a default')
 }
 
-// Refused where the generated pass cannot carry what the runtime would do.
-assert.throws(() => bundleStandalone([{ $id: 'r', type: 'array', items: { type: 'integer' } }], { coerceTypes: true }), /coerceTypes cannot be compiled/)
+// A pass the generator declines, here for a recursive schema, is carried whole.
+{
+  const s = { $id: 'r', type: 'object', properties: { n: { type: 'integer' }, c: { $ref: '#' } }, additionalProperties: false }
+  const f = load(bundleStandalone([s], { coerceTypes: true, removeAdditional: true }))[0]
+  const d = { n: '1', x: 1, c: { n: '2', y: 1 } }
+  assert.strictEqual((f.validate || f)(d).valid, true)
+  assert.deepStrictEqual(d, { n: 1, c: { n: 2 } })
+}
 // Nothing to carry: a scalar root, which the runtime does not change either.
 {
   const f = load(bundleStandalone([{ $id: 'q', type: 'integer' }], { coerceTypes: true }))[0]

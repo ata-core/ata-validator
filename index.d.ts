@@ -394,8 +394,19 @@ export interface KeywordDefinition {
 }
 
 export interface ValidatorOptions {
-  coerceTypes?: boolean;
-  removeAdditional?: boolean;
+  /**
+   * Converts a value to the `type` its schema asks for, in place, where the
+   * document would be rejected as it stands. 'array' also wraps a lone value
+   * for a `type: 'array'` and unwraps an array of one for a scalar type.
+   */
+  coerceTypes?: boolean | 'array';
+  /**
+   * Deletes the keys `additionalProperties: false` forbids. 'all' deletes the
+   * keys not declared in every object whose schema has `properties` or
+   * `additionalProperties`. 'failing' deletes what `true` does, and the keys
+   * whose value the `additionalProperties` schema rejects.
+   */
+  removeAdditional?: boolean | 'all' | 'failing';
   /**
    * When true, missing properties are filled in from their `default`, in
    * place, before validation. Left out or false (the default from 2.0), the

@@ -18,6 +18,24 @@ function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'ata-aot-cli-')
 
 console.log('\nata aot CLI build tests\n');
 
+test('cli: build and compile write the passes the flags name', () => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'a.json');
+  fs.writeFileSync(file, JSON.stringify({ type: 'object', properties: { n: { type: 'integer' }, d: { type: 'string', default: 'x' } }, required: ['n', 'd'], additionalProperties: { type: 'boolean' } }));
+  const answers = (mod, doc) => { delete require.cache[mod]; const r = require(mod).validate(doc); return JSON.stringify([r.valid, doc]); };
+  // The value is optional: a file after a bare flag is still an input.
+  let res = spawnSync('node', [CLI, 'build', '-f', 'cjs', '--no-source', '--use-defaults', '--remove-additional', 'failing', '--coerce-types', file], { encoding: 'utf8' });
+  assert(res.status === 0, `cli exit ${res.status}: ${res.stderr}`);
+  let got = answers(path.join(dir, 'a.compiled.cjs'), { n: '4', k: 'zz', ok: true });
+  assert(got === '[true,{"n":4,"ok":true,"d":"x"}]', got);
+  res = spawnSync('node', [CLI, 'compile', file, '--coerce-types=array', '--remove-additional=all', '-o', path.join(dir, 'o.cjs')], { encoding: 'utf8' });
+  assert(res.status === 0, `cli exit ${res.status}: ${res.stderr}`);
+  got = answers(path.join(dir, 'o.cjs'), { n: ['4'], d: 'a', k: 1 });
+  assert(got === '[true,{"n":4,"d":"a"}]', got);
+  res = spawnSync('node', [CLI, 'build', file, '--mode', 'schema', '--coerce-types'], { encoding: 'utf8' });
+  assert(res.status === 1 && /self-contained modules/.test(res.stderr), 'schema modules refuse the passes');
+});
+
 test('cli: build emits per-file modules from glob arg', () => {
   const dir = tmpDir();
   fs.copyFileSync(path.join(FIXTURES, 'simple.schema.json'), path.join(dir, 'a.schema.json'));
