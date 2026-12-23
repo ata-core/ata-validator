@@ -1,3 +1,9 @@
+/**
+ * Node's Buffer where its types are loaded, else Uint8Array, which it extends:
+ * a project without the Node types checks these declarations too.
+ */
+type NodeBuffer = typeof globalThis extends { Buffer: { isBuffer(value: any): value is infer B } } ? B : Uint8Array;
+
 export interface ValidationError {
   keyword: string;
   instancePath: string;
@@ -580,7 +586,7 @@ export interface Validator<T = unknown> {
   isValidJSON(jsonString: string): boolean;
 
   /** Parse JSON and validate against the schema. Returns the parsed value and the validation result. Works without the native addon. */
-  validateAndParse(jsonString: string | Buffer): ValidateAndParseResult<T>;
+  validateAndParse(jsonString: string | NodeBuffer): ValidateAndParseResult<T>;
 
   /**
    * Validate, then return a copy holding only the properties the schema declares, with defaults
@@ -593,22 +599,22 @@ export interface Validator<T = unknown> {
   parse(data: unknown): T;
 
   /** Ultra-fast buffer validation via native addon */
-  isValid(input: Buffer | Uint8Array | string): boolean;
+  isValid(input: Uint8Array | string): boolean;
 
   /** Count valid documents in an NDJSON buffer. Requires native addon. */
-  countValid(ndjsonBuf: Buffer | Uint8Array | string): number;
+  countValid(ndjsonBuf: Uint8Array | string): number;
 
   /** Validate an array of buffers, returns count of valid ones. Requires native addon. */
-  batchIsValid(buffers: (Buffer | Uint8Array)[]): number;
+  batchIsValid(buffers: (Uint8Array)[]): number;
 
   /** Zero-copy validation with pre-padded buffer. Requires native addon. */
-  isValidPrepadded(paddedBuffer: Buffer, jsonLength: number): boolean;
+  isValidPrepadded(paddedBuffer: NodeBuffer, jsonLength: number): boolean;
 
   /** Multi-core parallel NDJSON validation. Returns boolean per line. Requires native addon. */
-  isValidParallel(ndjsonBuffer: Buffer): boolean[];
+  isValidParallel(ndjsonBuffer: NodeBuffer): boolean[];
 
   /** Single-thread NDJSON batch validation. Requires native addon. */
-  isValidNDJSON(ndjsonBuffer: Buffer): boolean[];
+  isValidNDJSON(ndjsonBuffer: NodeBuffer): boolean[];
 
   /** Standard Schema V1 interface, compatible with Fastify, tRPC, TanStack, etc. */
   readonly "~standard": StandardSchemaV1Props<T>;
@@ -714,13 +720,13 @@ export function compile<T = unknown>(
 ): (data: unknown) => ValidationResult<T>;
 
 /** Parse JSON using simdjson (native addon) or JSON.parse (fallback). */
-export function parseJSON(jsonString: string | Buffer): unknown;
+export function parseJSON(jsonString: string | NodeBuffer): unknown;
 
 /** Returns ata-validator version string. */
 export function version(): string;
 
 /** Create a simdjson-compatible padded buffer from a JSON string. */
-export function createPaddedBuffer(jsonStr: string): { buffer: Buffer; length: number };
+export function createPaddedBuffer(jsonStr: string): { buffer: NodeBuffer; length: number };
 
 /** Required padding size for simdjson buffers. */
 export const SIMDJSON_PADDING: number;

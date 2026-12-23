@@ -27,6 +27,13 @@ tsc('entry_types_v2.ts', ['--module', 'nodenext', '--moduleResolution', 'nodenex
 tsc('entry_types_v2.ts', ['--module', 'esnext', '--moduleResolution', 'bundler']);
 for (const condition of ['browser', 'workerd']) tsc('entry_types_v2.ts', ['--module', 'esnext', '--moduleResolution', 'bundler', '--customConditions', condition]);
 
+tsc('entry_types_node_buffer.ts', ['--types', 'node', '--module', 'nodenext', '--moduleResolution', 'nodenext']);
+// A web project has no Node types and may check the declarations themselves.
+// The nine uses of Buffer in them were errors there (TS2591).
+for (const args of [['--moduleResolution', 'bundler'], ['--moduleResolution', 'bundler', '--customConditions', 'browser']]) {
+  execFileSync(process.execPath, [TSC_JS, '--noEmit', '--strict', '--types', '', '--target', 'ES2022', '--lib', 'ES2022,DOM', '--module', 'esnext', ...args, path.join(__dirname, 'entry_types_web.ts')], { cwd: ROOT, stdio: 'inherit' });
+}
+
 // What the declarations say holds at run time: use() on the Node entries
 // returns the class and changes nothing.
 const { Validator } = require(ROOT);
