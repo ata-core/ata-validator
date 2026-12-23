@@ -8,6 +8,10 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migration-2.0.md). Code that runs in Node resolves the entries it resolved in 1.x; the changes there are that a `default` is filled in only under `useDefaults: true`, and that the native engine is not installed by default.
 
+### After 2.0.0-rc.3
+
+- When the operating system runs out of directory watches, `ata build --watch` checks the affected directory every 500 ms. Closing the watcher stops the checks.
+
 ### Since 2.0.0-rc.2
 
 Timings are medians of interleaved processes against the tree before each change with an A/A arm, distinct strings or arrays per row, Apple M4 Pro, on the engines each entry names (Node 24.19.0, Node 26.12.1, Bun 1.4.6 for JavaScriptCore); a change below that is slower on a row says so. Against 1.66.2 on login, signup, order, tagged union and number list schemas, the packed release is level or faster once warm on Node 24 and 26 and on Bun, for accepted and rejected values and for JSON text. On Bun it loads in 1.43 ms where 1.66.2 takes 1.40, a first call from a fresh process takes up to 5 percent longer (5.6 ms against 5.3 for the order form), the first rejected document of a process 6 percent longer than on 1.66.3 (4.85 ms against 4.60), an order form without `multipleOf` compiles in 2 percent more time, and one with it compiles in 87 us where it took 81, the cost of the exact check. While an order form's error list warms up on Node it reads up to 1.5 times slower, the cost of asking whether the document owns each name, and level once warm. What each change answers is held by the tests named.

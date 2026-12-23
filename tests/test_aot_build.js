@@ -110,6 +110,29 @@ console.log('\nata aot build tests\n');
       assert(Date.now() - t0 < 1000, 'ends');
     }],
 
+    ['watch: a directory over the OS limit still sees new inputs and stops on close', async () => {
+      const { watch } = require('../lib/aot-build');
+      const dir = tmpDir();
+      const schema = path.join(__dirname, 'fixtures/aot-build/simple.schema.json');
+      fs.copyFileSync(schema, path.join(dir, 'a.schema.json'));
+      const original = fs.watch;
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      let handle, builds = 0;
+      try {
+        fs.watch = () => { throw Object.assign(new Error('watch limit'), { code: 'ENOSPC' }); };
+        handle = await watch({ globs: [path.join(dir, '*.schema.json')] }, () => builds++);
+      } finally { fs.watch = original; }
+      try {
+        fs.copyFileSync(schema, path.join(dir, 'b.schema.json'));
+        const end = Date.now() + 10000;
+        while (builds < 2 && Date.now() < end) await wait(50);
+        assert(fs.existsSync(path.join(dir, 'b.compiled.mjs')), 'new input compiled');
+      } finally { handle.close(); }
+      fs.copyFileSync(schema, path.join(dir, 'c.schema.json'));
+      await wait(900);
+      assert(builds === 2, 'no build after close');
+    }],
+
     ['watch: writing its own cache file does not start another build', async () => {
       // The cache file is JSON and usually sits beside the schemas, so each
       // build's cache write woke the watcher and the builds never stopped.
