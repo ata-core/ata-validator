@@ -379,6 +379,7 @@ const FILES = [
   "tests/test_bundle_cplen.js",
   "tests/test_code_point_pairs.js",
   "tests/test_emitters_suite.js",
+  "tests/test_module_scopes.js",
   "tests/test_browser_tiering.js",
   "tests/test_browser_warmup.js",
   "tests/test_browser_plan_lazy.js",
