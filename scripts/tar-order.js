@@ -65,27 +65,51 @@ function reorder(tar) {
   }
   const order = [];
   for (let i = 0; i < n; i++) if (chain[i][0] === i) order.push(...chain[i]);
-  return Buffer.concat([...settle(order.map((i) => files[i].bytes)), tail]);
+  return Buffer.concat([...settle(insert(order.map((i) => files[i].bytes))), tail]);
 }
 
-// The chains weigh a file against one neighbor. Here a file moves a few places
-// where that makes the text around it smaller, with what stands before it as
-// the history and what follows it counted. The distances were found by trying;
-// the smallest whole order any round gave is kept.
+const HISTORY = 32768, AHEAD = 16384;
+const before = (list, i) => { let from = i; for (let n = 0; from > 0 && n < HISTORY;) n += list[--from].length; return Buffer.concat(list.slice(from, i)).subarray(-HISTORY); };
+const following = (list, i) => { let to = i; for (let n = 0; to < list.length && n < AHEAD;) n += list[to++].length; return Buffer.concat(list.slice(i, to)).subarray(0, AHEAD); };
+// The size of some files with what stands before them as the history.
+const sized = (list, dictionary) => zlib.deflateRawSync(Buffer.concat(list), dictionary.length ? { level: 7, dictionary } : { level: 7 }).length;
+
+// The chains weigh a file against one neighbor. Here each file is taken out
+// once and put where it costs least, anywhere in the list, what it does to
+// the text after it counted. A place is weighed in full only where a fast
+// compression of the file alone comes near the best so far.
+function insert(list) {
+  for (const file of list.slice()) {
+    const i = list.indexOf(file);
+    const here = before(list, i), after = following(list, i + 1);
+    let least = sized([file, after], here) - sized([after], here) - 8, place = -1;
+    const rest = list.slice(0, i).concat(list.slice(i + 1));
+    for (let j = 1; j <= rest.length; j++) {
+      if (j === i) continue;
+      const dictionary = before(rest, j);
+      if (zlib.deflateRawSync(file, { level: 1, dictionary }).length >= least + (file.length > 4000 ? 300 : 60)) continue;
+      const next = following(rest, j);
+      const cost = sized([file, next], dictionary) - sized([next], dictionary);
+      if (cost < least) { least = cost; place = j; }
+    }
+    if (place >= 0) { rest.splice(place, 0, file); list = rest; }
+  }
+  return list;
+}
+
+// Then a file moves a few places where that makes the text around it smaller.
+// The distances were found by trying; the smallest whole order any round gave
+// is kept.
 function settle(list) {
   const whole = (l) => zlib.gzipSync(Buffer.concat(l), { level: 9 }).length;
   let best = list.slice(), low = whole(best);
   for (const width of [1, 3, 7, 13, 2, 5, 19, 1]) {
     for (let i = 0; i + width < list.length; i++) {
-      let from = i, to = i + width + 1;
-      for (let n = 0; from > 0 && n < 32768;) n += list[--from].length;
-      for (let n = 0; to < list.length && n < 16384;) n += list[to++].length;
-      const dictionary = Buffer.concat(list.slice(from, i)).subarray(-32768);
-      const after = Buffer.concat(list.slice(i + width + 1, to)).subarray(0, 16384);
+      const dictionary = before(list, i), after = following(list, i + width + 1);
       const sub = list.slice(i, i + width + 1), inner = sub.slice(1, -1), first = sub[0], last = sub[width];
       const ways = [sub, [...inner, last, first]];
       if (width > 1) ways.push([last, first, ...inner], [last, ...inner, first]);
-      const cost = (l) => zlib.deflateRawSync(Buffer.concat([...l, after]), dictionary.length ? { level: 7, dictionary } : { level: 7 }).length;
+      const cost = (l) => sized([...l, after], dictionary);
       let pick = sub, least = cost(sub);
       for (const w of ways.slice(1)) { const c = cost(w); if (c < least) { least = c; pick = w; } }
       list.splice(i, width + 1, ...pick);
