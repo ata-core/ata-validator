@@ -253,6 +253,7 @@ const FILES = [
   "tests/test_kernels_rank_sync.js",
   "tests/test_kernels_load_statements.mjs",
   "tests/test_ir_listed_errors.mjs",
+  "tests/test_ir_fields.mjs",
   "tests/test_ir_emit_deps_sync.js",
   "tests/test_kernels_pattern_sync.js",
   "tests/test_ir_pattern_engine.js",

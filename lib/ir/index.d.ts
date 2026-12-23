@@ -58,8 +58,12 @@ export interface SpecializeOptions extends IROptions {
    * Only `'isValid'` writes this inlinable form; `'validate'` and `verdict: true` are written without it.
    */
   only?: 'isValid' | 'validate';
-  /** With `richErrors: false`, the fields each error carries, in this order of the plain shape. Default: all five. */
-  fields?: Array<'keyword' | 'instancePath' | 'schemaPath' | 'params' | 'message'>;
+  /**
+   * With `richErrors: false`, the fields each error carries, in this order of the plain shape. Default: the first five.
+   * `missingProperty`, on a `required` error alone, is the name `params.missingProperty` has: a caller that reads
+   * `params` for nothing else asks for it instead.
+   */
+  fields?: Array<'keyword' | 'instancePath' | 'schemaPath' | 'params' | 'message' | 'missingProperty'>;
   /**
    * A module of one export, `parse(data)`: an Error named AtaValidationError for a document the schema refuses,
    * otherwise a new object holding only the declared properties. Needs `cloneSource`; refused (an `ir:` error) with
