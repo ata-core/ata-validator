@@ -523,7 +523,12 @@ paths have no measurement in these docs.
   No release of the package supports 2.0 yet.
 - `@hookform/resolvers` declares the optional peer `ata-validator ^1.23.0`.
   npm 11.19.0 installed an earlier 2.0 build beside it in a new project with an `ERESOLVE
-  overriding peer dependency` warning. `ataResolver` runs on the 2.0 browser entry.
+  overriding peer dependency` warning. `ataResolver` runs on the 2.0 browser
+  entry, with the pieces its schemas need registered before the first submit:
+  for a `format`, `Validator.use(formats)` beside the form. Without one the
+  refusal is a rejected promise inside `handleSubmit`, so nothing is shown and
+  nothing is sent, and the message is only in the console. A schema the build
+  compiles (`@ata-project/unplugin`) needs no piece.
 
 ## From 2.0.0-rc.1
 
