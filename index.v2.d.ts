@@ -1,7 +1,9 @@
 // Types of the 2.0 entry: what `ata-validator` resolves to under the
-// `browser`, `workerd` and `edge-light` conditions, `ata-validator/v2` under
-// every condition (index.v2.browser.mjs and its require form) and
-// `ata-validator/v2/plugin-core`, the same Validator. Two
+// `browser`, `workerd` and `edge-light` conditions (index.v2.browser.mjs, every
+// piece registered but patternFallback), `ata-validator/v2` under every
+// condition (index.v2.small.mjs, nothing registered) and
+// `ata-validator/v2/plugin-core`, the same Validator. "Needs
+// Validator.use(...)" below is for the last two. Two
 // exports, Validator and defineSchema. `ata-validator/v2/verdict-core` is
 // typed by index.v2.edge.d.ts, Validator alone. The Node entries are
 // described by index.d.ts, and the same Validator as 1.x under every
@@ -18,7 +20,9 @@ export type { Feature, FeatureName } from './features/index.js';
  * The options the 2.0 Validator knows. Any other key whose value is not
  * `undefined` is refused by the constructor with `ata2: option <name>`. An
  * option that needs a piece the page did not register is refused with
- * `ata2: option <name> needs 'ata-validator/features/<piece>'`.
+ * `ata2: option <name> needs 'ata-validator/features/<piece>'`. The root import
+ * registers every piece but `patternFallback`; "needs" below is for
+ * `ata-validator/v2`.
  */
 export interface ValidatorOptions {
   /** Needs `Validator.use(coerceTypes)`, from `ata-validator/features/coerceTypes`. */

@@ -3,7 +3,7 @@ import type { Infer, JSONSchema } from './index.js';
 
 /**
  * A validator for a schema that arrives at run time. In a browser or worker
- * bundle the Validator's first load is the engine alone; `load` imports the
+ * bundle it starts from the engine alone (`ata-validator/v2`); `load` imports the
  * pieces this schema names (format checks, default filling, the duplicate
  * search, the meta-schemas, the linear pattern engine, IDNA2008) and the ones
  * its options need, registers them and resolves to the validator, built. `ata-validator/v2/load` does

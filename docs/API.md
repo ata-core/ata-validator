@@ -17,11 +17,11 @@ is `ata-validator/v2` under every condition ([server-bundles.md](server-bundles.
 
 ### Validator.use(...features)
 
-On the 2.0 entries, registers features (`ata-validator/features/<name>`) for
+On `ata-validator/v2`, registers features (`ata-validator/features/<name>`) for
 every Validator of the bundle: `richErrors`, `verbose`, `coerceTypes`,
-`removeAdditional`, `errorMessages`, `metaschemas`. On the Node entries the
-Validator carries all of them, and the call does nothing and returns the class,
-so code that runs on both sides can call it unconditionally.
+`removeAdditional`, `errorMessages`, `metaschemas`. The root import
+carries all of them on every platform, so there the call changes nothing, with one
+exception in a browser or worker bundle: `patternFallback`.
 
 ### new Validator(schema, options?)
 
@@ -133,7 +133,7 @@ const result = v.validate({ name: 'Mert', age: 26 });
 
 ### Error shape
 
-`richErrors` chooses between two shapes of the same errors. The default depends on the entry, and only there: the Node entries give the rich shape, and the browser and worker entry gives the five fields until `Validator.use(richErrors)` registers the feature.
+`richErrors` chooses between two shapes of the same errors. The default depends on the entry, and only there: `ata-validator` gives the rich shape on every platform, and `ata-validator/v2` gives the five fields until `Validator.use(richErrors)` registers the feature.
 
 With `richErrors: false` each error has five fields, `keyword`, `instancePath`, `schemaPath`, `params` and `message`. The list holds the same errors in the same order as the rich list, and those five fields have the same values. Left out, beside the four fields above:
 
@@ -998,17 +998,17 @@ newer than the engine's Unicode data is refused as unassigned, and a zero width
 non-joiner that does not follow a virama is allowed between letters of a
 joining script without reading their exact joining types.
 
-Node, Bun and Deno check these names with no setup. A browser bundle and,
-from 2.0, a Workers or Vercel Edge bundle leave the checks out, 2,863 B
-gzipped beside the `formats` piece, and a page or Worker that validates internationalised names adds
-them with one import:
+`ata-validator` checks these names with no setup, in a browser or worker bundle
+as on Node, Bun and Deno. A bundle of `ata-validator/v2` or of
+`ata-validator/v1` for a browser leaves the checks out, 2,863 B gzipped beside
+the `formats` piece, and adds them with one import:
 
 ```javascript
 import 'ata-validator/idna';
 ```
 
-Without it such a bundle never answers for a name it cannot check. The 2.0
-Validator refuses a schema that asserts `idn-hostname` or `idn-email`, with
+Without it such a bundle never answers for a name it cannot check.
+`ata-validator/v2` refuses a schema that asserts `idn-hostname` or `idn-email`, with
 `ata2: format idn-hostname, import 'ata-validator/idna'`, on the validator's
 first call; `assertFormat: false` and a function of the caller's for the
 name in `formats` are not refused. A `hostname` is checked for letters,
@@ -1021,14 +1021,12 @@ carries IDNA2008 and checks with no setup.
 The `patternFallback` option is left out of browser and Workers bundles too. Node
 has it with no setup. The 2.0 entry that such a bundle gets refuses the option
 with `ata2: option patternFallback` until the application registers its piece
-once, beside the two a schema with patterns needs there:
+once:
 
 ```javascript
 import { Validator } from 'ata-validator';
-import { pattern } from 'ata-validator/features/pattern';
-import { patterns } from 'ata-validator/features/patterns';
 import { patternFallback } from 'ata-validator/features/patternFallback';
-Validator.use(pattern, patterns, patternFallback);
+Validator.use(patternFallback);
 ```
 
 Or `load(schema, { patternFallback })` of `ata-validator/load` registers them
@@ -1037,7 +1035,7 @@ options table says, with two differences. The schema and its documents are
 scanned at the validator's first use and not in the constructor, so
 `'reject'` throws from the first `validate()`, `isValidObject()`,
 `validateJSON()`, `isValidJSON()` or `addSchema()`, and at every call after
-it, and a function is asked then. And without the `patterns` piece a pattern
+it, and a function is asked then. And on `ata-validator/v2` without the `patterns` piece a pattern
 only the linear engine can judge is refused with `ata2: pattern <source> needs
 'ata-validator/features/patterns'`: it is not handed to the function, and it
 does not reach the RegExp.

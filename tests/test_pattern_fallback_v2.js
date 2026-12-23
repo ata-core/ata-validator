@@ -13,7 +13,7 @@
 //
 // Registration belongs to a module, and the browser and edge entries share
 // one (lib/validator-full.js), so each entry is checked in a process of its
-// own: the browser and worker entry (index.v2.browser.mjs, the keyword-table
+// own: the browser and worker entry (index.v2.small.mjs, the keyword-table
 // core) with every piece registered, the small core (lib/validator-small.js)
 // with its features registered, the full entry of 2.0.0-rc.1 and the edge
 // entry, whose verdict core keeps compiled patterns in a table the whole
@@ -34,7 +34,7 @@ const KIND = process.env.ATA_PF2_KIND || ''
 // The small core (lib/validator-small.js) was the plugin's core until
 // 2.0.0-rc.2. `web` is the browser and worker entry; ata-validator/v2/plugin-core
 // is the same class, which the check below holds.
-const ENTRY = { web: 'index.v2.browser.mjs', core: 'lib/validator-small.js', browser: 'index.v2.full.mjs', edge: 'index.v2.edge.mjs' }
+const ENTRY = { web: 'index.v2.small.mjs', core: 'lib/validator-small.js', browser: 'index.v2.full.mjs', edge: 'index.v2.edge.mjs' }
 const load = (f) => import(pathToFileURL(path.join(ROOT, f)).href)
 // The pieces of the browser and worker entry, each by its name.
 const PIECES = path.join('lib', 'core', 'table', 'pieces')

@@ -13,14 +13,16 @@ import { featuresFor } from 'ata-validator/features'
 import { pattern } from 'ata-validator/features/pattern'
 const require = createRequire(import.meta.url)
 const browser = process.execArgv.includes('--conditions=browser')
+// Before the root import, which registers every piece under that condition.
+assert.throws(() => new V2({ pattern: '^a' }).validate('a'), { message: "ata2: pattern needs 'ata-validator/features/pattern'" })
+PluginCore.use(pattern)
+assert.deepStrictEqual([new V2({ pattern: '^a' }).validate('a').valid, new V2({ pattern: '^a' }).validate('b').valid], [true, false])
 const root = await import('ata-validator')
+if (browser) assert.strictEqual(new V2({ format: 'email' }).validate('x').valid, false)
 const same = [PluginCore, require('ata-validator/v2').Validator, require('ata-validator/v2/plugin-core').Validator]
 if (browser) same.push(root.Validator, (await import('ata-validator/lite')).Validator)
 for (const V of same) assert.strictEqual(V, V2)
 if (!browser) assert.notStrictEqual(root.Validator, V2)
-assert.throws(() => new V2({ pattern: '^a' }).validate('a'), { message: "ata2: pattern needs 'ata-validator/features/pattern'" })
-PluginCore.use(pattern)
-assert.deepStrictEqual([new V2({ pattern: '^a' }).validate('a').valid, new V2({ pattern: '^a' }).validate('b').valid], [true, false])
 const v = await load({ pattern: '^a', uniqueItems: true })
 assert.ok(v instanceof V2)
 assert.strictEqual(v.validate(['a', 'a']).valid, false)

@@ -89,11 +89,11 @@ fs.symlinkSync(root, path.join(dir, 'node_modules', 'ata-validator'), 'junction'
 // The last is registerDocuments(): the errors found in a registered document
 // come in that document's order (/b before /a) only when it ran, and in the
 // value's order (/a /b) when the statement was dropped.
-// The root import is the Validator on the table core, where the format checks
+// ata-validator/v2 is the Validator on the table core, where the format checks
 // and registered documents are pieces the page registers (and order, for the
 // Validator's order of errors): with them and without IDNA2008 the idn formats are refused at each site, in its form.
 const PAGE = (spec) => `import { Validator } from '${spec}'
-${spec === 'ata-validator' ? "import { formats } from 'ata-validator/features/formats'\nimport { resources } from 'ata-validator/features/resources'\nimport { order } from 'ata-validator/features/order'\nValidator.use(formats, resources, order)" : ''}
+${spec === 'ata-validator/v2' ? "import { formats } from 'ata-validator/features/formats'\nimport { resources } from 'ata-validator/features/resources'\nimport { order } from 'ata-validator/features/order'\nValidator.use(formats, resources, order)" : ''}
 const out = []
 const t = (f) => { try { out.push(f()) } catch (e) { out.push('threw ' + e.message) } }
 t(() => new Validator({ format: 'idn-hostname' }).validate('a').valid)
@@ -104,7 +104,7 @@ globalThis.__out = out
 `
 const REFUSED = (n, table) => table ? `threw ata2: format ${n} needs 'ata-validator/idna'` : `threw ata2: format ${n}, import 'ata-validator/idna'`
 const WANTS = (t) => [REFUSED('idn-hostname', t), REFUSED('idn-email', t), REFUSED('idn-hostname', t), '/b /a']
-const WANT_OF = { 'ata-validator': WANTS(true), 'ata-validator/v2/verdict-core': WANTS(false) }
+const WANT_OF = { 'ata-validator/v2': WANTS(true), 'ata-validator/v2/verdict-core': WANTS(false) }
 const run = (code) => {
   const g = { console, queueMicrotask, structuredClone, TextEncoder, TextDecoder, URL, WeakRef, setTimeout, clearTimeout }
   g.self = g
@@ -125,14 +125,14 @@ const run = (code) => {
           : undefined)
       },
     }
-    for (const spec of ['ata-validator', 'ata-validator/v2/verdict-core']) {
+    for (const spec of ['ata-validator/v2', 'ata-validator/v2/verdict-core']) {
       const plain = await esbuild.build({ stdin: { contents: PAGE(spec), resolveDir: dir, sourcefile: 'in.mjs' }, bundle: true, format: 'iife', minify: true, write: false, logLevel: 'silent', platform: 'browser' })
       assert.deepStrictEqual(run(plain.outputFiles[0].text), WANT_OF[spec], spec + ', minified')
       const r = await esbuild.build({ stdin: { contents: PAGE(spec), resolveDir: dir, sourcefile: 'in.mjs' }, bundle: true, format: 'iife', minify: true, write: false, logLevel: 'silent', platform: 'browser', plugins: [pure] })
       assert.ok(r.outputFiles[0].text.length > 20000)
       assert.deepStrictEqual(run(r.outputFiles[0].text), WANT_OF[spec], spec + ', every require annotated pure, minified')
     }
-    console.log('ok: with every require annotated pure and the bundle minified, the root import and ata-validator/v2/verdict-core still refuse idn-hostname and idn-email at each site and register their documents')
+    console.log('ok: with every require annotated pure and the bundle minified, ata-validator/v2 and ata-validator/v2/verdict-core still refuse idn-hostname and idn-email at each site and register their documents')
 
     // 3. Vite itself. It applies its CommonJS plugin to files under
     // node_modules only, so the package is packed and extracted there.
@@ -146,7 +146,7 @@ const run = (code) => {
     fs.renameSync(path.join(proj, 'node_modules', 'package'), path.join(proj, 'node_modules', 'ata-validator'))
     const viteEntry = require(path.join(viteDir, 'package.json')).exports['.']
     const { build } = await import(require('url').pathToFileURL(path.join(viteDir, typeof viteEntry === 'string' ? viteEntry : (viteEntry.import && (viteEntry.import.default || viteEntry.import)) || viteEntry.default)).href)
-    for (const spec of ['ata-validator', 'ata-validator/v2/verdict-core']) {
+    for (const spec of ['ata-validator/v2', 'ata-validator/v2/verdict-core']) {
       fs.writeFileSync(path.join(proj, 'main.js'), PAGE(spec))
       for (const minify of [true, false]) {
         const out = await build({ root: proj, logLevel: 'silent', configFile: false, build: { write: false, minify: minify ? undefined : false, rollupOptions: { input: path.join(proj, 'main.js') } } })

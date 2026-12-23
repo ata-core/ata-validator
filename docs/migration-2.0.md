@@ -17,9 +17,9 @@ installs the 1.x line, the `latest` tag.
 | Node, `import` or `require` | `index.mjs`, `index.js`, as in 1.x | `useDefaults: true` where a default must be filled in |
 | A bundle for Node (the `module` condition) | `index.bundle.mjs`, as in 1.x | the same |
 | The `aot` condition | `index.aot.mjs`, `index.aot.js`, as in 1.x | the same |
-| A browser bundle (the `browser` condition) | `index.v2.browser.mjs`, `index.v2.browser.js` for `require` | read on |
-| Cloudflare Workers and Vercel Edge (`workerd`, `edge-light`) | the same two files as the `browser` condition | read on |
-| `ata-validator/v2`, new, under every condition | the same two files as the `browser` condition | nothing; a choice ([server-bundles.md](server-bundles.md)) |
+| A browser bundle (the `browser` condition) | `index.v2.browser.mjs`, `index.v2.browser.js` for `require` | `useDefaults: true` where a default must be filled in, and what the sections below list |
+| Cloudflare Workers and Vercel Edge (`workerd`, `edge-light`) | the same two files as the `browser` condition | the same |
+| `ata-validator/v2`, new, under every condition | `index.v2.small.mjs`, `index.v2.small.js`: the same Validator with nothing registered | nothing; a choice ([server-bundles.md](server-bundles.md)) |
 | `ata-validator/v1`, under every condition | the 1.x Validator ([below](#the-1x-validator-ata-validatorv1)) | nothing |
 
 On every entry, Node included, `format: "url"` is checked: a string the
@@ -35,8 +35,8 @@ value before it is validated.
 On every entry the reference `#/` names the property `""`, as JSON Pointer says,
 where 1.x read it as the whole document. Write `#` for the document itself: a
 `$ref: "#/"` where the schema has no property `""` names nothing, so the Node
-entries refuse every value that reaches it, and the other two refuse the schema
-at the first call.
+entries refuse every value that reaches it, as the root import does in a browser or worker
+bundle, and `ata-validator/v2` refuses the schema at the first call.
 
 `uri-template`, `idn-email`, `iri` and `iri-reference` refuse characters their
 grammars leave out, such as `|` in a template's literal text or a comma in an
@@ -108,8 +108,9 @@ with esbuild 0.28.2, minified, gzip -9, for a page whose only import is
 
 | Bundle | 1.66.0 | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|---:|
-| browser, first load | 58,843 B | 10,107 B | 6,003 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 6,003 B |
+| browser, first load | 58,843 B | 10,107 B | 44,360 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 44,360 B |
+| the same page on `ata-validator/v2` | | 10,107 B | 6,002 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
 `browser` field of `package.json` maps, so the bundle is the same bytes
@@ -117,7 +118,19 @@ whichever way it is built, with that field read or not. wrangler 4 leaves esbuil
 unset, which is `browser`; the 1.66.0 Workers figure is a neutral-platform
 build.
 
-The 2.0 figure is the engine alone, with Standard Schema. It answers a schema
+The root import has every piece registered, so a page that moves from 1.x
+keeps working with no list to keep: formats, `idn-hostname`, `uniqueItems`,
+references, `verbose`, `coerceTypes` and the rest are there, and `validate()`
+reports the errors the Node entry reports, field for field
+(`tests/test_gate_browser_entry.js` compares the two on the official suite's
+six dialects). Two things it does not do as Node does: a schema that declares a
+meta-schema with `$vocabulary` is refused (`ata2: vocabularies`), and the error
+of `validateJSON()` on text that is not JSON has the five plain fields. The
+options it refuses are under [Options](#options). The build plugin
+keeps a page smaller than that: a schema it compiles brings no Validator, and a
+file it reads whole takes `ata-validator/v2` with the pieces its schemas name.
+
+`ata-validator/v2` is the engine alone, with Standard Schema. It answers a schema
 that names no format, no `pattern`, no `uniqueItems`, no `const` or `enum` of
 an object or an array, no reference to another document, no `$dynamicRef`,
 no `unevaluated*` and none of the rarer keywords, in the 2020-12, 2019-09
@@ -128,7 +141,7 @@ is not registered is refused by name. With `formats`, `uri`, `pattern`,
 22,544 B, with `metaschemas` and `resources` as well 26,613 B, and with every
 piece of `ata-validator/features/groups`' `all` 28,864 B.
 `import 'ata-validator/idna'` adds 2,863 B beside `formats`. With every piece
-registered the entry answers every group of the official suite, in all six
+registered it answers every group of the official suite, in all six
 dialects, as the Node Validator does (`scripts/gate.js`, the `table core`
 paths). The cases that declare a
 meta-schema with `$vocabulary` are refused with `ata2: vocabularies`.
@@ -145,9 +158,9 @@ and a page can import it from either. A page that imports `defineSchema`
 beside `Validator` carries no more bytes than one that does not (esbuild,
 minified, gzip level 9), and a module that imports `defineSchema` alone
 carries none of the engine (`tests/test_define_schema_bundle.js`). The
-`require` form adds the function itself to a bundle that requires the entry,
-14 bytes, and a module that requires only `defineSchema` carries the whole
-entry with it (6,494 bytes for Node), so import it there.
+`require` form carries the whole entry whichever name is read, in a browser
+bundle 45,266 B for `ata-validator` and 6,490 B for `ata-validator/v2`, so
+import it there.
 `ata-validator/v2/verdict-core` exports `Validator` alone. There is no
 default export.
 
@@ -180,8 +193,10 @@ and a missing named import then shows as an error from the bundler.
 
 ## Errors
 
-Without the `richErrors` feature, an error has the five fields that
-`richErrors: false` gave on 1.x:
+The root import gives the rich fields by default, as 1.x did (`code`, `docUrl`,
+`expected`, `received`, `detail`, `rank` and the rest), in every bundle. On
+`ata-validator/v2`, without the `richErrors` feature, and anywhere under
+`richErrors: false`, an error has five fields:
 
 ```js
 { keyword: 'type', instancePath: '/a', schemaPath: '#/properties/a/type',
@@ -190,15 +205,14 @@ Without the `richErrors` feature, an error has the five fields that
 
 A value in `params` that comes from the schema, such as the list of an
 `enum` or the value of a `const`, is a copy and not the schema's own object,
-so editing it changes neither the schema nor a verdict. On the browser and
-worker entry the errors of one validator share that copy: copy a params value
+so editing it changes neither the schema nor a verdict. On the 2.0
+entries the errors of one validator share that copy: copy a params value
 before editing it.
 
-1.x gave the rich fields by default (`code`, `docUrl`, `expected`,
-`received`, `detail`, `rank` and the rest). To get them on 2.0:
+To get the rich fields on `ata-validator/v2`:
 
 ```js
-import { Validator } from 'ata-validator'
+import { Validator } from 'ata-validator/v2'
 import { richErrors } from 'ata-validator/features/richErrors'
 Validator.use(richErrors)
 ```
@@ -209,19 +223,20 @@ it once, before the first validator is used.
 The Validator of the Node entries carries every feature. `Validator.use()`
 there does nothing and returns the class, so a module that runs on both
 sides, in a server render and in the page, calls it the same way. A test
-run in Node therefore does not see the refusals of this page. They show in
-the bundle.
+run in Node therefore does not see the refusals of `ata-validator/v2` unless it
+imports that name, which is the same Validator in Node.
 
 `validateJSON()` on text that is not JSON returns the `__parse__` error with
-the same five fields. The frame of the text that 1.x attached is not there.
+five fields. The frame of the text that 1.x attached is not there.
 
 ## Pieces
 
-The browser and worker entry is the engine. What only some schemas need is a
-piece, registered once for every Validator of the bundle:
+The root import has every piece of this section registered, but
+`patternFallback`. On `ata-validator/v2`, the engine alone, what only some
+schemas need is a piece, registered once for every Validator of the bundle:
 
 ```js
-import { Validator } from 'ata-validator'
+import { Validator } from 'ata-validator/v2'
 import { formats } from 'ata-validator/features/formats'
 import { uri } from 'ata-validator/features/uri'
 Validator.use(formats, uri)
@@ -235,7 +250,7 @@ thrown by the first
 that validator, and by every call after it. It is never answered without the
 piece.
 
-| Needed by | Refusal starts with | Import | Bytes added to the 6,003 B bundle |
+| Needed by | Refusal starts with | Import | Bytes added to the 6,002 B bundle |
 |---|---|---|---:|
 | a `format` the engine asserts | `ata2: format email needs 'ata-validator/features/formats'` | `ata-validator/features/formats` | 2,651 |
 | `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri needs 'ata-validator/features/uri'` | `ata-validator/features/uri` | 3,692 |
@@ -306,13 +321,13 @@ Without it, a document that relied on a default to satisfy `required`, or a
 `const`, `enum` or `if` that reads the filled value, is now rejected or
 answered on the document as sent.
 
-On the browser and worker entry the option needs the `defaults` piece. A
-module that runs on both sides and relies on filling passes
-`useDefaults: true` and registers `defaults`.
+On `ata-validator/v2` the option needs the `defaults` piece. A module that
+runs on both sides and relies on filling passes `useDefaults: true`.
 
 ### A schema that arrives at run time
 
-For a schema that is not known when the page is built:
+The root import builds one with `new Validator(schema)`, as in 1.x. On
+`ata-validator/v2`, or to keep the pieces out of a page's first load:
 
 ```js
 import { load } from 'ata-validator/load'
@@ -330,10 +345,11 @@ On Node, where the Validator carries everything, `load` resolves to
 
 ## Features
 
-What an option needs is refused by name until the page registers it, in the
-same way.
+The root import has these registered, but `patternFallback`. On
+`ata-validator/v2` what an option needs is refused by name until the page
+registers it, in the same way.
 
-| Needed by | Refusal | Import | Bytes added to the 6,003 B bundle |
+| Needed by | Refusal | Import | Bytes added to the 6,002 B bundle |
 |---|---|---|---:|
 | the rich error fields; `richErrors: true` | `ata2: option richErrors needs 'ata-validator/features/richErrors'` | `ata-validator/features/richErrors` | 11,780 |
 | `verbose: true` | `ata2: option verbose needs 'ata-validator/features/verbose'` | `ata-validator/features/verbose` | 6,818 |
@@ -379,15 +395,16 @@ and `patterns`, which a page that checks patterns has already, it adds
   `ata-validator/v2/verdict-core`. `compile()` of `ata-validator/v2/web` has
   no such option.
 
-A page that does not pass `richErrors` gets the plain fields and no refusal.
-Only asking for the rich ones by name, with `richErrors: true`, is refused
+On `ata-validator/v2` a page that does not pass `richErrors` gets the plain
+fields and no refusal. Only asking for the rich ones by name, with `richErrors: true`, is refused
 without the feature.
 
 ### idn-hostname, idn-email and hostname without IDNA2008
 
-No browser or worker bundle carries the IDNA2008 checks unless it has
-`import 'ata-validator/idna'`. 1.x left `idn-hostname` unchecked there, and
-so accepted every string. 2.0 does not answer without the check:
+The root import carries the IDNA2008 checks in every bundle. A 1.x browser
+bundle left `idn-hostname` unchecked, and so accepted every string.
+`ata-validator/v2` and the other 2.0 exports carry them only with
+`import 'ata-validator/idna'`, and do not answer without:
 
 - A schema that asserts `idn-hostname` or `idn-email` is refused with
   `ata2: format <name>, import 'ata-validator/idna'`. The refusal comes on
@@ -418,7 +435,7 @@ The build plugin's `featuresFor()` names the feature for an idn format but
 not the import. A page built on `ata-validator/v2/plugin-core` adds the
 import itself, or is refused the same way.
 
-On the browser and worker entry every format, default filling and
+On `ata-validator/v2` every format, default filling and
 `uniqueItems` are pieces (the table under Pieces), and `~standard` is built in. `ata-validator/v2/verdict-core`
 carries them without registering anything.
 
@@ -466,7 +483,7 @@ resolves state different versions.
 
 Plugin 0.17.0 with an earlier, unpublished 2.0 build built the three pages we tried, and
 they answered the same. A validator that passes one of those three options
-stays on the 2.0 browser entry there.
+stays on the Validator there.
 
 ## The native engine is an opt-in
 
@@ -514,48 +531,42 @@ paths have no measurement in these docs.
 - `@rjsf/validator-ata` 6.11.1 depends on `ata-validator ^1.56.0`. npm keeps
   a 1.x copy inside it, also when the application installs 2.0, so rjsf
   forms keep working and keep the 1.x browser entry. Do not force it onto
-  2.0 with an `overrides` entry: the package passes `verbose: true`, every
-  validator then throws an `ata2:` refusal that names `verbose`, the package
-  reads that as invalid, and every document fails (3,845 of 3,845 documents
-  of the JSON Schema Test Suite, draft-07 and 2020-12, in our run on 2.0.0-rc.1). With
-  `verbose` and `metaschemas` registered before the package loads, the same
-  run gave the answers of 1.65.0 on all 3,845 and on 33 playground samples.
+  2.0 with an `overrides` entry: it was run on 2.0.0-rc.1 only. There it failed
+  every document until `verbose` and `metaschemas` were registered before the
+  package loads, and then gave the answers of 1.65.0 on all 3,845 documents of
+  the JSON Schema Test Suite (draft-07 and 2020-12) and on 33 playground
+  samples. The root import registers both now, and that has not been run.
   No release of the package supports 2.0 yet.
-- `@hookform/resolvers` declares the optional peer `ata-validator ^1.23.0`.
-  npm 11.19.0 installed an earlier 2.0 build beside it in a new project with an `ERESOLVE
-  overriding peer dependency` warning. `ataResolver` runs on the 2.0 browser
-  entry, with the pieces its schemas need registered before the first submit:
-  for a `format`, `Validator.use(formats)` beside the form. Without one the
-  refusal is a rejected promise inside `handleSubmit`, so nothing is shown and
-  nothing is sent, and the message is only in the console. In Node every piece
-  is there, so a test of the form that runs in Node on the Node entry passes:
-  submit the form once in a browser. `load` registers what a schema needs without a list
-  to keep, and a resolver made before it finished works from then on:
+- `@hookform/resolvers` 7.0.26 declares the optional peer `ata-validator
+  ^1.23.0`. npm refuses to install it beside 2.0 in a new project (`ERESOLVE`)
+  until a release of it names 2.0, or the application adds an override:
 
-  ```js
-  import { load } from 'ata-validator/load'
-  load(schema) // beside ataResolver(schema)
+  ```json
+  "overrides": { "@hookform/resolvers": { "ata-validator": "$ata-validator" } }
   ```
 
-  With `@ata-project/unplugin` none of this is needed for a schema the build
-  can read: it compiles the schema, or registers the pieces of one it leaves
-  as written.
+  `ataResolver` runs on the browser entry with nothing to register. The value
+  it hands to the submit handler has its defaults only where the resolver is
+  built with `{ useDefaults: true }`.
 
 ## From 2.0.0-rc.1
 
-The browser and worker entry, `ata-validator/v2/plugin-core`,
+The browser and worker entry, `ata-validator/v2`, `ata-validator/v2/plugin-core`,
 `ata-validator/load` and `ata-validator/v2/web` run on a new engine, the
 table core (`lib/core/table/`). What a page carries for the same work, on the
 packed tarball with esbuild 0.28.2, minified, gzip -9:
 
 | Page | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|
-| `import { Validator } from 'ata-validator'`, nothing registered | 10,107 B | 6,003 B |
+| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 44,360 B |
+| `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,002 B |
 | a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,253 B |
 | a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,233 B |
 
-The first two shrink by 41 and 36%. The page with every piece is 913 B larger
-than on rc.1 and far below the 58,843 B of the 1.66.0 browser entry.
+The last two rows are on `ata-validator/v2`. The root import is larger than on
+rc.1 and rc.2 and smaller than the 58,843 B of the 1.66.0 browser entry: on
+those candidates a page without the build plugin whose schema named a format was
+refused at its first call, so its form neither showed an error nor sent.
 
 `compile()` of `ata-validator/v2/web` takes the pieces it may use in
 `pieces`: 5,143 B with none handed, 9,395 B with the seven rc.1 had built in
@@ -563,7 +574,9 @@ than on rc.1 and far below the 58,843 B of the 1.66.0 browser entry.
 `draft7`), against 8,111 B for rc.1's `compile`, and 10,706 B with `lax`,
 `branches` and `order` as well.
 
-What changes for code that ran on rc.1:
+What changes for code that ran on rc.1, on `ata-validator/v2` and the exports
+beside it (the root import registers the pieces named here, `lax`, `branches`
+and `order` among them):
 
 - More of what rc.1 carried is a piece: `pattern`, `deepEqual`, `more`,
   `unevaluated`, `dynamic`, `resources`, `branches`, `order`, `lax` and
@@ -600,7 +613,7 @@ What changes for code that ran on rc.1:
 - A `$ref` to a meta-schema inside a document given by `addSchema()` or
   `schemas` is refused, with `metaschemas` and `resources` registered too:
   8 of the 2,154 schemas of the official suite in the gate's schemas-map run.
-- On the browser and worker entry, the `require()` forms of the format
+- On the browser and worker entries, the `require()` forms of the format
   groups and the option features are refused: `ata2: feature formats is the
   require() form, import it`. Import them. A single format check
   (`ata-validator/features/formatEmail` and the like) works by either form.
@@ -611,18 +624,12 @@ What changes for code that ran on rc.1:
 
 1. Replace a default import, and any named import other than `Validator`,
    or import them from `ata-validator/v1`.
-2. If the code reads `code`, `docUrl`, `expected`, `received` or another rich
-   field of an error, register `richErrors`.
-3. Register the feature for each of `verbose`, `coerceTypes`,
-   `removeAdditional`, the `errorMessage` keyword and meta-schema references
-   that the page uses.
+2. Pass `useDefaults: true` where the code reads a value the schema's
+   `default` filled in, on the page and on the server.
+3. Round a number the page computes before it is checked by `multipleOf`, and
+   look at each `format: "url"`, which is checked now.
 4. Delete `engine`, `strictSchema`, `logger`, `source` and any key the list
    above does not name.
-5. If a schema uses `idn-hostname` or `idn-email`, or must accept `xn--`
-   hostnames, add `import 'ata-validator/idna'`. A Worker needs it too:
-   1.x Workers checked these names with no setup.
-6. If the code reads `branchErrors` or the `params` of an `anyOf` or
-   `oneOf` error, register `branches`. If it relies on the order of the
-   errors, register `order`.
-7. Run the page once. Anything left is an `ata2:` error that names what is
-   missing.
+5. If the code passes `patternFallback`, register its piece.
+6. Submit the form once in a browser. Anything left is an `ata2:` error in
+   the console that names what is missing.

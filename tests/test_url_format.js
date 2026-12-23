@@ -39,7 +39,7 @@ async function main () {
   ways.kernel = fmt_url
   ways['2.0 feature'] = require('../lib/features/formatUrl').formatUrl.checks.url
   ways['2.0 group'] = require('../lib/features/formats').formats.checks.url
-  const { Validator: V2 } = require(path.join('..', 'index.v2.browser.js'))
+  const { Validator: V2 } = require(path.join('..', 'index.v2.small.js'))
   assert.throws(() => new V2(schema).validate({ u: 'x' }), { message: "ata2: format url needs 'ata-validator/features/formats'" }, 'the 2.0 entry names the feature it needs')
 
   let n = 0

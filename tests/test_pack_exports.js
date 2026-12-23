@@ -140,9 +140,9 @@ assert.strictEqual(v1.require, dot.require);
 // condition of its own, so Node, a server bundle, a page and a Worker all
 // resolve the same file. ata-validator/v2/load is lib/core/load.mjs under
 // every condition, where ata-validator/load on Node is the 1.x Validator.
-assert.deepStrictEqual(pkg.exports['./v2'], { types: './index.v2.d.ts', import: dot.browser.import, require: dot.browser.require });
+assert.deepStrictEqual(pkg.exports['./v2'], { types: './index.v2.d.ts', import: './index.v2.small.mjs', require: './index.v2.small.js' });
 assert.deepStrictEqual(pkg.exports['./v2/load'], { types: './load.d.ts', default: './lib/core/load.mjs' });
-for (const f of ['index.v2.browser.mjs', 'index.v2.browser.js', 'index.v2.d.ts', 'index.v2.edge.d.ts', 'lib/core/load.mjs', 'load.d.ts']) assert.ok(packed.has(f), f + ' is in the tarball');
+for (const f of ['index.v2.browser.mjs', 'index.v2.browser.js', 'index.v2.small.mjs', 'index.v2.small.js', 'index.v2.d.ts', 'index.v2.edge.d.ts', 'lib/core/load.mjs', 'load.d.ts']) assert.ok(packed.has(f), f + ' is in the tarball');
 {
   const filesOf = (code, opts, sourcefile) => {
     const r = esbuild.buildSync({ stdin: { contents: code, resolveDir: root, sourcefile }, bundle: true, write: false, metafile: true, format: sourcefile.endsWith('.cjs') ? 'cjs' : 'esm', logLevel: 'silent', ...opts });
@@ -153,12 +153,14 @@ for (const f of ['index.v2.browser.mjs', 'index.v2.browser.js', 'index.v2.d.ts',
   const ALL = [{ platform: 'node' }, { platform: 'browser' }, { platform: 'neutral' }, WORKER, EDGE, { platform: 'node', conditions: ['aot'] }, { platform: 'node', conditions: ['module'] }];
   const imp = "import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator\n";
   const req = "const { Validator } = require('ata-validator/v2')\nglobalThis.V = Validator\n";
-  const root2 = filesOf("import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n", { platform: 'browser' }, 'in.mjs');
-  const rootReq = filesOf("const { Validator } = require('ata-validator')\nglobalThis.V = Validator\n", { platform: 'browser' }, 'in.cjs');
-  assert.ok(rootReq.includes('index.v2.browser.js'));
+  // The files of the engine alone: the root import reads them and the pieces.
+  const inV2 = filesOf(imp, { platform: 'browser' }, 'in.mjs');
+  const reqV2 = filesOf(req, { platform: 'browser' }, 'in.cjs');
+  assert.ok(inV2.includes('index.v2.small.mjs') && !inV2.some((f) => /pieces|features|twins|idna/.test(f)), 'ata-validator/v2 reads no piece: ' + inV2);
+  assert.ok(reqV2.includes('index.v2.small.js'));
   for (const o of ALL) {
-    assert.deepStrictEqual(filesOf(imp, o, 'in.mjs'), root2, 'import of ata-validator/v2 under ' + JSON.stringify(o) + ' reads what the root import reads in a browser bundle');
-    assert.deepStrictEqual(filesOf(req, o, 'in.cjs'), rootReq, 'require of ata-validator/v2 under ' + JSON.stringify(o));
+    assert.deepStrictEqual(filesOf(imp, o, 'in.mjs'), inV2, 'import of ata-validator/v2 under ' + JSON.stringify(o) + ' reads what it reads in a browser bundle');
+    assert.deepStrictEqual(filesOf(req, o, 'in.cjs'), reqV2, 'require of ata-validator/v2 under ' + JSON.stringify(o));
     assert.ok(filesOf("import { load } from 'ata-validator/v2/load'\nglobalThis.L = load\n", o, 'in.mjs').includes('lib/core/load.mjs'), 'ata-validator/v2/load under ' + JSON.stringify(o));
   }
   // Node's own resolution: import and require give the class of the file
@@ -168,14 +170,14 @@ for (const f of ['index.v2.browser.mjs', 'index.v2.browser.js', 'index.v2.d.ts',
     import { createRequire } from 'node:module'
     const require = createRequire(${JSON.stringify(require('node:url').pathToFileURL(path.join(root, 'package.json')).href)})
     const a = await import('ata-validator/v2')
-    const b = await import(${JSON.stringify(require('node:url').pathToFileURL(path.join(root, 'index.v2.browser.mjs')).href)})
+    const b = await import(${JSON.stringify(require('node:url').pathToFileURL(path.join(root, 'index.v2.small.mjs')).href)})
     const l = await import('ata-validator/v2/load')
     let c = null
     try { c = require('ata-validator/v2') } catch (e) { c = e.code }
     console.log(JSON.stringify([a.Validator === b.Validator, Object.keys(a).sort(), typeof l.load, c === null || typeof c === 'string' ? c : c.Validator === a.Validator]))
   `], { cwd: root, encoding: 'utf8' }).trim();
   const [same, names, load, viaRequire] = JSON.parse(out);
-  assert.strictEqual(same, true, 'ata-validator/v2 in Node is the module index.v2.browser.mjs is');
+  assert.strictEqual(same, true, 'ata-validator/v2 in Node is the module index.v2.small.mjs is');
   assert.deepStrictEqual(names, ['Validator', 'defineSchema']);
   assert.strictEqual(load, 'function');
   // require() of an ES module is in Node from 20.19 and 22.12; before those it

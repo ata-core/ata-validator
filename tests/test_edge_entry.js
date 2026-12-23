@@ -102,24 +102,31 @@ const root = path.resolve(__dirname, '..');
     const gz = (r) => require('zlib').gzipSync(r.outputFiles[0].contents, { level: 9 }).length;
     // The files of the package in the root import's bundle.
     const ENTRY_FILES = ['lib/core/table/engine.mjs', 'lib/core/table/entry.mjs', 'lib/core/table/kw.mjs', 'lib/core/table/table.mjs'];
-    const sizes = new Set();
+    const sizes = new Set(); const smalls = new Set();
+    const V2 = "import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator\n";
+    const ROOT = "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n";
     for (const c of ['workerd', 'edge-light']) {
       for (const platform of ['neutral', undefined]) {
+        fs.writeFileSync(named, V2);
+        const small = build([c, 'worker', 'browser'], platform, named);
+        assert.deepStrictEqual(shipped(small).filter((k) => /(^|\/)lib\//.test(k)).map((k) => k.replace(/^.*lib\//, 'lib/')).sort(), ENTRY_FILES, `ata-validator/v2 is the engine alone in a ${c} bundle`);
+        smalls.add(gz(small));
+        fs.writeFileSync(named, ROOT);
         const w2 = build([c, 'worker', 'browser'], platform, named);
         const in2 = shipped(w2);
         // The entry file is one re-export, which leaves no bytes of its own.
         assert.ok(Object.keys(Object.values(w2.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), `the ${c} condition selects the 2.0 browser entry`);
-        // The web engine, its pattern test and the Validator over them, and
-        // no other file of the package: every piece a schema may need, the
-        // format checks among them, is registered by the page or fetched by
-        // ata-validator/load.
-        assert.deepStrictEqual(in2.filter((k) => /(^|\/)lib\//.test(k)).map((k) => k.replace(/^.*lib\//, 'lib/')).sort(), ENTRY_FILES, `the engine alone in a ${c} bundle`);
+        // One engine that generates no code, with every piece a schema may
+        // need (lib/core/table/whole.mjs); ata-validator/v2 above is the
+        // same Validator and no other file of the package.
+        for (const k of in2) assert.ok(!/js-compiler|codegen-engine|interpreter-core|validator-core|native-codes|native-message|lib\/core\/(verdict|feature|engine)/.test(k), `${k} is not in a ${c} bundle`);
         sizes.add(gz(w2));
       }
     }
     sizes.add(gz(build(['browser'], 'browser', named)));
     assert.strictEqual(sizes.size, 1, `the root import is one size under browser, workerd and edge-light, neutral platform or unset: ${[...sizes].join(', ')}`);
-    const size2 = [...sizes][0];
+    const size2 = [...smalls][0];
+    assert.strictEqual(smalls.size, 1, `ata-validator/v2 is one size however it is built: ${[...smalls].join(', ')}`);
     // 10110 bytes (10100 measured with the web engine of
     // perf/v2-web-shapes-2 merged in, 8115 of them the engine alone; 9587
     // before, with no format checks: the eight common ones
@@ -141,8 +148,8 @@ const root = path.resolve(__dirname, '..');
     // 5881 (5880 measured): +63 for refusing bytes that are not UTF-8.
     // 6008 (6007 measured): the exact multipleOf rule in place of a quotient with a tolerance, which
     // passed 8.75000000000001 for 0.25: a wrong accept, not a speed trade.
-    assert.ok(size2 < 6008, `the 2.0 browser and worker bundle is ${size2} bytes gzipped, over 6008`);
-    console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${size2} bytes gzipped however it is built, the table core alone`);
+    assert.ok(size2 < 6008, `ata-validator/v2 is ${size2} bytes gzipped, over 6008`);
+    console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${[...sizes][0]} bytes gzipped however it is built; ata-validator/v2, the table core alone, ${size2}`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
     // (44154 measured; a wrangler build of the worker conditions was 43951).

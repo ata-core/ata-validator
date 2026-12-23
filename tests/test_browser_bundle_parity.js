@@ -48,10 +48,16 @@ const RICH = ['code', 'keyword', 'instancePath', 'schemaPath', 'params', 'messag
 const PLAIN = ['keyword', 'instancePath', 'schemaPath', 'params', 'message']
 const NAMES = ['richErrors', 'metaschemas', 'formats', 'uri', 'patterns', 'uniqueItems', 'defaults', 'draft7', 'pattern', 'deepEqual', 'more', 'unevaluated', 'dynamic', 'resources', 'branches', 'order', 'lax']
 const USE = NAMES.map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + `Validator.use(${NAMES.join(', ')})\n`
-const ESM = (pre, use = USE) => `${pre}import { Validator } from 'ata-validator'\n${use}globalThis.__ata = { Validator }\n`
-const CJS = `const { Validator } = require('ata-validator')\nglobalThis.__ata = { Validator }\n`
+const ESM = (pre, use = USE, from = 'ata-validator/v2') => `${pre}import { Validator } from '${from}'\n${use}globalThis.__ata = { Validator }\n`
+const CJS_OF = (from) => `const { Validator } = require('${from}')\nglobalThis.__ata = { Validator }\n`
+const CJS = CJS_OF('ata-validator/v2')
 const WORKERD = { platform: 'neutral', conditions: ['workerd', 'worker', 'browser'], mainFields: ['browser', 'module', 'main'] }
 const CONFIGS = [
+  // The root import has every piece and IDNA2008: Node's answers, no group excused.
+  { name: 'browser, the root import', src: ESM('', '', 'ata-validator'), root: true, idna: true, opts: { platform: 'browser' } },
+  { name: 'browser, the root require', src: CJS_OF('ata-validator'), root: true, cjs: true, idna: true, opts: { platform: 'browser' } },
+  { name: 'workerd, the root import', src: ESM('', '', 'ata-validator'), root: true, idna: true, opts: WORKERD },
+  { name: 'workerd, the root require', src: CJS_OF('ata-validator'), root: true, cjs: true, idna: true, opts: WORKERD },
   { name: 'browser, import', src: ESM(''), idna: false, opts: { platform: 'browser' } },
   { name: 'browser, import with idna', src: ESM("import 'ata-validator/idna'\n"), idna: true, opts: { platform: 'browser' } },
   { name: 'browser, require, no feature registered', src: CJS, cjs: true, idna: false, bare: true, opts: { platform: 'browser' } },
@@ -108,7 +114,7 @@ function inNode (schema, docs, F, opts) {
       vm.runInContext(result.outputFiles[0].text, ctx)
       vm.runInContext(RUN, ctx)
       const which = Object.keys(result.metafile.inputs).filter((k) => /index\.[\w.]+\.m?js$/.test(k)).map((k) => path.basename(k))
-      assert.deepStrictEqual(which.filter((f) => f !== 'idna.js' && f !== 'idna.mjs'), [c.cjs ? 'index.v2.browser.js' : 'index.v2.browser.mjs'], c.name + ': the entry the condition names')
+      assert.deepStrictEqual(which.filter((f) => f !== 'idna.js' && f !== 'idna.mjs'), [`index.v2.${c.root ? 'browser' : 'small'}.${c.cjs ? 'js' : 'mjs'}`], c.name + ': the entry the condition names')
 
       let compared = 0
       const hostnameOnly = new Set()

@@ -4,7 +4,7 @@
 > `edge-light` conditions resolved to the small engine with every
 > schema-decided group wired in (26,838 B). That Validator is
 > `index.v2.full.mjs` in the package now, and "the browser entry" below means
-> it. The conditions resolve to the table core since (6,003 B, see
+> it. The conditions resolve to the table core since (see
 > docs/migration-2.0.md), which these tables have not been measured against.
 
 `ata-validator/v2/verdict-core` (`index.v2.edge.mjs`, `index.v2.edge.js` for
@@ -19,7 +19,7 @@ No condition of `import { Validator } from 'ata-validator'` resolves to it.
 Until 2.0 it was what the `workerd` and `edge-light` conditions
 named, and the measurements further down call it "the edge entry" for that
 reason. From 2.0 those conditions resolve to the browser entry
-(`index.v2.browser.mjs`), which carries the small engine alone, and a Worker
+(`index.v2.browser.mjs`), which carries one engine, and a Worker
 that wants the second engine imports this entry by name. Both take the same
 options, register features the same way and refuse the same schemas; what
 changes for code written for 1.x is in [migration-2.0.md](migration-2.0.md).
@@ -106,7 +106,7 @@ So the verdict-core entry is for a process that keeps thousands of
 validators or checks millions of passing values. On the earlier
 2.0 build of these tables it paid 17,306 B and about 2 to 3.6 ms of a fresh
 process for it on these nine schemas. The entry is 45,529 B now, and
-the root import 6,003 B before any piece is registered.
+the root import 44,360 B.
 
 ## What a validator does on its first calls
 

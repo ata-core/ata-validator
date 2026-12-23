@@ -69,8 +69,8 @@ validator at its first rejected document or its 64th call: that is the
 difference between the two start columns. Choose it for a long-running server
 that does not bundle, or where bundle size and start-up do not matter.
 
-**`ata-validator/v2`** is the 2.0 Validator, the one a browser or Worker
-bundle gets from `ata-validator`, importable by that name on every platform.
+**`ata-validator/v2`** is the 2.0 Validator with nothing registered. A browser or
+Worker bundle gets the same Validator with every piece from `ata-validator`.
 It interprets the schema and generates no code. On these schemas its bundle is
 0.11 of the Node entry's, it builds 200 validators that accept a document in
 0.43 of the time (14.6 against 33.6 ms), and in 0.10 once each has rejected
@@ -152,8 +152,7 @@ It sits beside `ata-validator/v1`, which is the 1.x Validator under every
 condition: each of the two is one Validator everywhere, and `ata-validator`
 picks between them by platform. `ata-validator/v2` resolves to the same two
 files under every export condition
-(`index.v2.browser.mjs`, `index.v2.browser.js` for `require`), the files the
-`browser`, `workerd` and `edge-light` conditions of `ata-validator` name, typed
+(`index.v2.small.mjs`, `index.v2.small.js` for `require`), typed
 by `index.v2.d.ts`. In a bundle for Node it is the same bytes as in a bundle
 for a browser (`tests/test_v2_export_bundle.mjs`). It exports `Validator` and
 `defineSchema`. `ata-validator/v2/load` is its `load(schema, options)`, which
@@ -200,7 +199,7 @@ for a browser.
 
 ### Through require
 
-`index.v2.browser.js` requires an ES module, so `require('ata-validator/v2')`
+`index.v2.small.js` requires an ES module, so `require('ata-validator/v2')`
 in plain Node needs Node's `require` of ES modules. Bundlers take the file
 either way.
 

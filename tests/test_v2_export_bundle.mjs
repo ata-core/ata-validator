@@ -1,6 +1,6 @@
 // ata-validator/v2 in a bundle for Node is the 2.0 entry a page gets: the
-// same files of the package, the same bytes as the browser bundle of the root
-// import, and it runs from a directory where Node finds no node_modules. The
+// same files of the package, the same bytes as in a browser bundle,
+// and it runs from a directory where Node finds no node_modules. The
 // export is an export-map entry to the files the browser, workerd and
 // edge-light conditions name, so anything else here means the map changed.
 //
@@ -28,7 +28,7 @@ const files = (r) => Object.entries(Object.values(r.metafile.outputs)[0].inputs)
 const gz = (r) => zlib.gzipSync(r.outputFiles[0].contents, { level: 9 }).length
 
 const node = build(PROGRAM('ata-validator/v2'), { platform: 'node' })
-const page = build(PROGRAM('ata-validator'), { platform: 'browser' })
+const page = build(PROGRAM('ata-validator/v2'), { platform: 'browser' })
 
 // The 2.0 entry's files: the web engine, its pattern test and the Validator
 // over them. Nothing of the Node entry (index.js, index.bundle.mjs, the code
@@ -37,7 +37,7 @@ const page = build(PROGRAM('ata-validator'), { platform: 'browser' })
 const ENTRY = ['lib/core/table/engine.mjs', 'lib/core/table/entry.mjs', 'lib/core/table/kw.mjs', 'lib/core/table/table.mjs']
 assert.deepStrictEqual(files(node), ENTRY, 'ata-validator/v2 in a bundle for Node reads the 2.0 entry and nothing else')
 assert.deepStrictEqual(files(page), ENTRY)
-assert.ok(Object.keys(node.metafile.inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'through index.v2.browser.mjs')
+assert.ok(Object.keys(node.metafile.inputs).some((k) => /index\.v2\.small\.mjs$/.test(k)), 'through index.v2.small.mjs')
 
 // The same bytes as the page. The budget is the browser entry's
 // (tests/test_edge_entry.js holds the root import at under 10,110 bytes with
@@ -47,7 +47,7 @@ assert.ok(Object.keys(node.metafile.inputs).some((k) => /index\.v2\.browser\.mjs
 // measured on the 2.0.0-rc.1 tree, with the numeric keywords applied to
 // every number, finite or not; 10,160 with the name of the url format).
 const size = gz(node)
-assert.strictEqual(size, gz(page), `ata-validator/v2 for Node and the root import for a browser are one size (${size} and ${gz(page)})`)
+assert.strictEqual(size, gz(page), `ata-validator/v2 for Node and for a browser are one size (${size} and ${gz(page)})`)
 const BUDGET = 10160
 assert.ok(size <= BUDGET, `ata-validator/v2 bundled for Node is ${size} bytes gzipped, over its ${BUDGET} byte budget`)
 
@@ -60,9 +60,9 @@ try {
   assert.strictEqual(out, '[true,false]')
 } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 
-// The require form in a bundle for Node: index.v2.browser.js and the same engine.
+// The require form in a bundle for Node: index.v2.small.js and the same engine.
 const req = esbuild.buildSync({ stdin: { contents: `const { Validator } = require('ata-validator/v2')\nglobalThis.V = Validator\n`, resolveDir: ROOT, sourcefile: 'in.cjs' }, bundle: true, minify: true, format: 'cjs', platform: 'node', write: false, metafile: true, logLevel: 'silent' })
-assert.deepStrictEqual(Object.keys(req.metafile.inputs).filter((k) => k !== 'in.cjs').map((k) => k.split(path.sep).join('/')).sort(), ['index.v2.browser.js', ...ENTRY].sort())
+assert.deepStrictEqual(Object.keys(req.metafile.inputs).filter((k) => k !== 'in.cjs').map((k) => k.split(path.sep).join('/')).sort(), ['index.v2.small.js', ...ENTRY].sort())
 
 // defineSchema costs an importing page nothing.
 // The same program with the schema written through defineSchema: the page

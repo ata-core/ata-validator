@@ -1,4 +1,4 @@
-// The bytes of three pages on the 2.0 browser entry, each bundled and
+// The bytes of three pages on ata-validator/v2, each bundled and
 // minified by esbuild and gzipped at level 9: the entry alone, a login form
 // with the one format it names and its errors read, and a page that takes any
 // schema (every keyword and format, with the 2.0 Validator's errors). A budget is
@@ -28,7 +28,7 @@ const check = (label, head, pages, budget) => {
   }
   console.log(`ok: ${label}, bytes gzipped: ${out.join(', ')}`)
 }
-// The 2.0 browser entry (index.v2.browser.mjs), the table core from
+// ata-validator/v2 (index.v2.small.mjs), the table core from
 // 2.0.0-rc.2. Any schema: every keyword, with the errors of the 2.0 Validator
 // (lax, branches, order). On 2.0.0-rc.1's entry the three pages were 10107,
 // 11320 and 19320 bytes, its any-schema page with fewer keywords than this.
@@ -39,4 +39,4 @@ globalThis.V = Validator`
 // +63, +60 and +65 for refusing bytes that are not UTF-8.
 // +127, +130 and +165: the exact multipleOf rule in place of a quotient with a tolerance, which
 // passed 8.75000000000001 for 0.25: a wrong accept, not a speed trade.
-check('the 2.0 browser entry', "import { Validator } from './index.v2.browser.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 6003, 'login form': 7253, 'any schema': 20233 })
+check('ata-validator/v2', "import { Validator } from './index.v2.small.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 6003, 'login form': 7253, 'any schema': 20233 })

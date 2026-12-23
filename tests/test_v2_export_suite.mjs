@@ -63,7 +63,7 @@ if (mode === 'registered' || mode === 'bare') {
     } else {
       V = (await import('ata-validator/v2')).Validator
     }
-    const src = mode === 'registered' ? register('ata-validator') : "import { Validator } from 'ata-validator';export { Validator };"
+    const src = mode === 'registered' ? register('ata-validator/v2') : "import { Validator } from 'ata-validator/v2';export { Validator };"
     const b = esbuild.buildSync({ stdin: { contents: src, resolveDir: ROOT, sourcefile: 'in.mjs' }, bundle: true, format: 'esm', platform: 'browser', write: false, logLevel: 'silent' })
     B = await load(b.outputFiles[0].text, 'browser.mjs')
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }

@@ -15,31 +15,32 @@ npm install @ata-validator/native
 
 It pulls in the prebuilt engine for the platform it is installed on. Seven targets are built: macOS on arm64 and x64, Linux on x64 and arm64 against both glibc (2.17 or later, below the 2.28 Node itself needs) and musl, and Windows on x64. A platform without a prebuild still installs and validates, on the pure-JS engine. An installed engine is turned off at runtime with `ATA_NO_NATIVE=1`. Typical schemas compile to specialized JS; shapes the compiler cannot represent (some `$dynamicRef`, cyclic `$ref`, unusual keyword interactions) fall back to an interpreted engine, so every schema validates in every environment. The pure-JS setup scores the same on the official suite as the native one, 1402 of 1402 Draft 2020-12 cases. The buffer and parallel APIs (`isValid` on raw buffers, `isValidPrepadded`, `isValidNDJSON`, `isValidParallel`, `countValid`, `batchIsValid`, `validateAndParse`) work without the addon too, answering through the same checks as `isValidJSON()`, slower than the addon: 177 ns against 92 for a small document on Node 25. In a browser, which has no `Buffer`, they throw and name the methods to use instead.
 
-From 2.0, a browser bundle and a Workers or Vercel Edge bundle get a smaller Validator than Node
+From 2.0, a browser bundle and a Workers or Vercel Edge bundle get another Validator than Node
 does. The `browser`, `workerd` and `edge-light` export conditions all resolve to the 2.0 browser
 entry, which exports `Validator` and `defineSchema` and generates no code. For a page or a Worker whose only
 import is `import { Validator } from 'ata-validator'` (esbuild, minified, gzip level 9) the
-bundle is 6,003 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
+bundle is 44,360 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
 with esbuild's neutral platform. On 1.66.0 the browser first load was 58,843 B and a Workers
-bundle 68,579 B. That bundle is the engine alone. What only some schemas need is a piece the page registers, `Validator.use(formats)` with `import { formats } from 'ata-validator/features/formats'`
-and likewise `uri`, `pattern`, `patterns`, `uniqueItems`, `defaults`, `draft7` and `metaschemas`, or that
-`load(schema)` of `ata-validator/load` fetches for a schema that arrives at run time. With all of
-those but the meta-schemas registered the bundle is 22,544 B. A schema that needs a piece that is
-not registered is refused on its first call with the import line to add, never answered without
-it: a `format`, `uniqueItems`, a pattern the platform RegExp does not run in linear time. A
-`default` is an annotation on those entries: it is filled in only under `useDefaults: true`, which
-needs the `defaults` piece, and Node fills only under the same option. The bundle carries no IDNA2008 either: a schema that asserts `idn-hostname`
-or `idn-email` is refused by name until the bundle has `import 'ata-validator/idna'` (2,863 B beside `formats`).
+bundle 68,579 B. It checks every format, takes
+`verbose`, `coerceTypes`, `removeAdditional` and `useDefaults`, and `validate()` gives the errors
+Node gives, field for field. A schema that declares a meta-schema with `$vocabulary` is refused by name. A `default` is an annotation, there and on Node: it is filled in only under
+`useDefaults: true`. The one option it leaves out is `patternFallback`, a piece of its own.
 
-On those entries an error has five fields (`keyword`, `instancePath`, `schemaPath`, `params`,
-`message`) until the page registers the rich ones, and a few options are features to register
-the same way:
+`ata-validator/v2` is the same Validator with nothing registered: 6,002 B for the same page. What
+only some schemas need is a piece the page registers, `formats`, `uri`, `pattern`, `patterns`,
+`uniqueItems`, `defaults`, `draft7`, `metaschemas`, `richErrors` and others, or that
+`load(schema)` of `ata-validator/v2/load` fetches for a schema that arrives at run time:
 
 ```js
-import { Validator } from 'ata-validator'
-import { richErrors } from 'ata-validator/features/richErrors'
-Validator.use(richErrors)   // 11,780 B more; a no-op on the Node entry
+import { Validator } from 'ata-validator/v2'
+import { formats } from 'ata-validator/features/formats'
+Validator.use(formats)
 ```
+
+The [build plugin](browser.md#in-the-browser) does this for the files it can read whole, so a page
+built with it keeps the smaller size with `import { Validator } from 'ata-validator'` in the
+source. On `ata-validator/v2` an error has five fields (`keyword`, `instancePath`, `schemaPath`,
+`params`, `message`) until `richErrors` is registered.
 
 Something a validator needs that is not registered is refused by name, with an error that
 starts with `ata2:`, never answered without it. The 1.x Validator, with `validate()`,
