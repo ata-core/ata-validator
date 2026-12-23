@@ -37,3 +37,26 @@ assert.throws(() => specialize(FORM, { ...PLAIN, fields: ['missing'] }), /^Error
 assert.throws(() => specialize(FORM, { fields: ['missingProperty'] }), /^Error: ir: fields lists/)
 assert.throws(() => specialize({ anyOf: [FORM, TREE] }, { ...PLAIN, fields: ['schemaPath', 'missingProperty'] }), /^Error: ir: fields cannot leave out/)
 console.log(`ok: fields keeps what it is asked for, ${seen} missing names`)
+
+// `schemaPaths`: each error says where its path stands in the list, and one
+// that is not listed says -1. The caller's table is then a list too.
+{
+  const FLAT = { type: 'object', properties: { a: { type: 'string', minLength: 2 }, b: { type: 'object', properties: { c: { const: 1 } }, required: ['c'] }, 'x"/~': { type: 'number', maximum: 3 } }, required: ['a'] }
+  const list = ['#/type', '#/properties/a/type', '#/properties/a/minLength', '#/properties/b/type', '#/properties/b/properties/c/const', '#/properties/x"~1~0/type', '#/properties/x"~1~0/maximum']
+  const want = new Validator(FLAT, PLAIN); let listed = 0
+  for (const how of [{ verdict: true }, { only: 'validate' }]) {
+    const src = specialize(FLAT, { ...PLAIN, ...how, fields: ['instancePath', 'schemaPath', 'missingProperty'], schemaPaths: list })
+    assert.ok(!/#\//.test(src), src)
+    const mod = await load(src)
+    for (const d of [{}, 1, { a: 1, b: { c: 2 }, 'x"/~': 4 }, { a: 'x', b: {}, 'x"/~': 'y' }, { a: 'xx', b: [] }]) {
+      const w = want.validate(structuredClone(d))
+      assert.deepStrictEqual(mod.validate(structuredClone(d)).errors.map((e) => [e.instancePath, e.schemaPath]), w.errors.map((e) => { const at = list.indexOf(e.schemaPath); if (at !== -1) listed++; else assert.strictEqual(e.keyword, 'required'); return [e.instancePath, at] }))
+    }
+  }
+  assert.strictEqual(listed, 2 * list.length)
+  // Refused where the errors are put in order by their paths, or a path is made while the module runs.
+  const sorted = { type: 'object', additionalProperties: false, properties: Object.fromEntries(Array.from({ length: 20 }, (_, i) => ['p' + i, { type: 'string' }])) }
+  for (const s of [sorted, TREE]) assert.throws(() => specialize(s, { ...PLAIN, verdict: true, fields: ['schemaPath'], schemaPaths: list }), /^Error: ir: schemaPaths/)
+  for (const o of [{}, { fields: ['instancePath'] }, { fields: ['schemaPath', 'message'], schemaPaths: 'x' }]) assert.throws(() => specialize(FLAT, { ...PLAIN, schemaPaths: list, ...o }), /^Error: ir: schemaPaths/)
+}
+console.log('ok: schemaPaths numbers the paths it lists')

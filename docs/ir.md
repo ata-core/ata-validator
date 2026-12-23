@@ -157,6 +157,10 @@ errors, can pass `only` and get a module of that one export:
   `'missingProperty'` can be listed too: a `required` error then has the
   name of the missing property as a field of its own, and a caller that read
   `params` only for that name can leave `params` out.
+- `schemaPaths`, with `schemaPath` in `fields`, is a list of paths. Each
+  error then has the number of its path in the list, and -1 where it is not
+  listed, so a page with a table by path writes no path twice. A schema whose
+  errors are ordered by path, or reached through a `$ref`, is refused.
 
 Without `only` and `fields` the module exports both `isValid` and
 `validate`, as earlier versions wrote it. On a login form (two required
