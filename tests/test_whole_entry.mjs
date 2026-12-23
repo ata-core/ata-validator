@@ -72,7 +72,7 @@ assert.throws(() => new (run(alone).V)({ format: 'email' }).validate('x'), /ata2
 // Budgets are the sizes measured when they were set.
 const gz = (b) => gzipSync(b, { level: 9 }).length
 const sizes = { whole: gz(bundle(PAGE, { format: 'esm', target: 'esnext' })), alone: gz(bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator", { format: 'esm', target: 'esnext' })) }
-assert.ok(sizes.whole <= 44360, `the root import is ${sizes.whole} bytes gzipped, over 44360`)
+assert.ok(sizes.whole <= 44325, `the root import is ${sizes.whole} bytes gzipped, over 44325`)
 assert.ok(sizes.alone <= 6003, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6003`)
 console.log('ok: bytes gzipped:', sizes)
 
@@ -82,3 +82,11 @@ console.log('ok: bytes gzipped:', sizes)
 // plugin's tests, which have the bundler.
 const dirs = ['lib/core', 'lib/core/table', 'lib/core/table/pieces', 'lib/core/table/helpers', 'lib/kernels', 'lib/twins']
 for (const d of dirs) for (const f of fs.readdirSync(resolveDir + d)) if (/\.m?js$/.test(f)) assert.doesNotMatch(fs.readFileSync(`${resolveDir}${d}/${f}`, 'utf8').replace(/^\s*\/\/.*$/gm, ''), /__proto__: null, \.\.\./, `${d}/${f}`)
+
+// An engine reads the sets of a literal's `\p{...}` when it parses the file:
+// 2 ms of a page's load for checks most pages never make.
+{
+  const code = fs.readFileSync(new URL('../lib/idna-impl.js', import.meta.url), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l))
+  assert.deepStrictEqual(code.filter((l) => /\\p\{/.test(l) && !/= RegExp\('/.test(l)), [], 'no literal of lib/idna-impl.js holds a \\p{...}')
+  console.log('ok: the IDNA2008 checks compile their \\p{...} expressions when they are first asked')
+}
