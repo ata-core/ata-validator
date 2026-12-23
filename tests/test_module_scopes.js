@@ -78,6 +78,18 @@ const forms = Array.from({ length: 10 }, (_, i) => {
   s.required.push('extra' + i)
   return aot.toStandaloneModule(new Validator(s))
 })
+// A small and a large form in turn. The large one repeats behind the small one,
+// and gzip finds it only within 32 KB: 1,300 characters more in the two of them
+// once took this page from 8,320 bytes to 20,212.
+const small = { type: 'object', properties: { id: { type: 'integer', minimum: 1 }, name: { type: 'string', minLength: 1 } }, required: ['id', 'name'] }
+const large = { type: 'object', properties: { id: { type: 'integer', minimum: 1 }, createdAt: { type: 'string', format: 'date-time' }, status: { type: 'string', enum: ['active', 'inactive', 'pending'] }, user: { type: 'object', properties: { firstName: { type: 'string', minLength: 1 }, lastName: { type: 'string', minLength: 1 }, email: { type: 'string', format: 'email' }, age: { type: 'integer', minimum: 0, maximum: 150 } }, required: ['firstName', 'lastName', 'email'] }, items: { type: 'array', items: { type: 'object', properties: { sku: { type: 'string', minLength: 1 }, quantity: { type: 'integer', minimum: 1 }, price: { type: 'number', minimum: 0 } }, required: ['sku', 'quantity', 'price'] }, minItems: 1 } }, required: ['id', 'status', 'user', 'items'] }
+const turns = Array.from({ length: 10 }, (_, i) => {
+  const s = JSON.parse(JSON.stringify(i % 2 ? large : small))
+  s.properties['extra' + i] = { type: 'string', minLength: i + 1 }
+  s.properties['n' + i] = { type: 'integer', minimum: i }
+  s.required.push('extra' + i)
+  return aot.toStandaloneModule(new Validator(s))
+})
 async function page (mods, name) {
   const esbuild = require('esbuild')
   const contents = mods.map((_, i) => `import * as m${i} from 'm:${i}';globalThis.x${i}=m${i}.${name};`).join('')
@@ -89,7 +101,9 @@ async function page (mods, name) {
   const errors = await page(forms, 'validate')
   const verdict = await page(forms, 'isValid')
   assert.ok(!/ATA\d{4}/.test(verdict.text), 'a page that reads isValid alone carries no error')
-  assert.ok(errors.bytes <= 6530, `ten forms with errors: ${errors.bytes} B`)
+  const inTurn = await page(turns, 'validate')
+  assert.ok(inTurn.bytes <= 8900, `ten forms, a small and a large in turn: ${inTurn.bytes} B`)
+  assert.ok(errors.bytes <= 6460, `ten forms with errors: ${errors.bytes} B`)
   assert.ok(verdict.bytes <= 2810, `ten forms, isValid alone: ${verdict.bytes} B`)
-  console.log(`ok: ${scoped} of ${schemas.length} modules in closed scopes agree with the Validator; ten forms ${errors.bytes} B with errors, ${verdict.bytes} B for isValid`)
+  console.log(`ok: ${scoped} of ${schemas.length} modules in closed scopes agree with the Validator; ten forms ${errors.bytes} B with errors, ${verdict.bytes} B for isValid, ${inTurn.bytes} B a small and a large in turn`)
 })().catch((e) => { console.error(e); process.exit(1) })

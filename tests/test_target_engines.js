@@ -119,7 +119,11 @@ for (const order of orders) {
     setTargetEngine(e)
     let src
     try { src = toStandaloneModule(new Validator(schema), { format: 'cjs' }) } finally { setTargetEngine(prev) }
-    assert.strictEqual((src.match(/const _PN=/g) || []).length, 1, `${order.join(',')} ${e}: _PN declared once`)
+    // _hop is read by every form; _PN by some, and a helper nothing reads is
+    // not written.
+    const times = (re) => (src.match(re) || []).length
+    assert.strictEqual(times(/const _hop=/g), 1, `${order.join(',')} ${e}: _hop declared once`)
+    assert.strictEqual(times(/const _PN=/g), times(/(?<![\w$])_PN(?![\w$=])/g) > 0 ? 1 : 0, `${order.join(',')} ${e}: _PN declared once where it is read`)
     assert.ok(e === 'v8' ? src.includes('for(var _k in d)') : e === 'jsc' ? src.includes('Object.getOwnPropertyNames(') : src.includes('_ks') && !src.includes('Object.getOwnPropertyNames('), `${order.join(',')} ${e}: the ${e} form`)
     const m = load(src)
     assert.strictEqual(m.isValid({ a: 's', b: 1 }), true)
