@@ -527,8 +527,19 @@ paths have no measurement in these docs.
   entry, with the pieces its schemas need registered before the first submit:
   for a `format`, `Validator.use(formats)` beside the form. Without one the
   refusal is a rejected promise inside `handleSubmit`, so nothing is shown and
-  nothing is sent, and the message is only in the console. A schema the build
-  compiles (`@ata-project/unplugin`) needs no piece.
+  nothing is sent, and the message is only in the console. In Node every piece
+  is there, so a test of the form that runs in Node on the Node entry passes:
+  submit the form once in a browser. `load` registers what a schema needs without a list
+  to keep, and a resolver made before it finished works from then on:
+
+  ```js
+  import { load } from 'ata-validator/load'
+  load(schema) // beside ataResolver(schema)
+  ```
+
+  With `@ata-project/unplugin` none of this is needed for a schema the build
+  can read: it compiles the schema, or registers the pieces of one it leaves
+  as written.
 
 ## From 2.0.0-rc.1
 

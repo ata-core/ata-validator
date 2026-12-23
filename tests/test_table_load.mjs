@@ -90,3 +90,19 @@ const inputs = Object.keys(r.metafile.inputs)
 for (const n of ['lax', 'branches', 'order']) assert.ok(!inputs.some((f) => f.endsWith(`pieces/${n}.mjs`)), n + ' is reachable from load')
 assert.ok(inputs.some((f) => f.endsWith('pieces/pattern.mjs')))
 console.log(`ok: a bundle of load reaches ${inputs.length} files and none of lax, branches or order`)
+
+// What a form library holds: a Validator built where the module loads, refused
+// at a submit, and the same one after load() of its schema in another place.
+const held = spawnSync(process.execPath, ['--input-type=module', '-e', `
+import { Validator } from './lib/core/table/entry.mjs'
+import { load } from './lib/core/load.mjs'
+const schema = { type: 'object', properties: { mail: { type: 'string', format: 'email' }, tags: { type: 'array', uniqueItems: true } }, required: ['mail'] }
+const v = new Validator(schema)
+const ask = (d) => { try { return v.validate(d).valid } catch (e) { return e.message } }
+const before = ask({ mail: 'x' })
+await load(schema)
+console.log(JSON.stringify([before, ask({ mail: 'x' }), ask({ mail: 'a@b.co' }), ask({ mail: 'a@b.co', tags: [1, 1] })]))
+`], { cwd: ROOT, encoding: 'utf8' })
+assert.strictEqual(held.status, 0, held.stderr)
+assert.deepStrictEqual(JSON.parse(held.stdout), ["ata2: format email needs 'ata-validator/features/formats'", false, true, false])
+console.log('ok: a validator refused before load() of its schema answers after it')
