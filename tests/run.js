@@ -541,6 +541,7 @@ const FILES = [
   "tests/test_rule_copies.js",
   "tests/test_ref_inherited_names.mjs",
   "tests/test_hidden_keywords.mjs",
+  "tests/test_empty_name_order.mjs",
   "tests/test_one_answer.js",
   "tests/test_empty_branches.js",
   "tests/test_ir_pattern_refusal.mjs",
