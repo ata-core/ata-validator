@@ -643,7 +643,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // and by a denser gzip (scripts/tar-order.js, scripts/dense-gzip.js): 528271 to
 // 463152 bytes with the same files. The room is for another zlib, whose sizes
 // decide the order.
-assert.ok(size <= 464896, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 441718 since the README keeps what a new reader needs and links the rest in
+// docs/: 463043 to 439974 bytes, with the same room above the figure.
+assert.ok(size <= 441718, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

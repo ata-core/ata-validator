@@ -311,7 +311,7 @@ next to it.
 
 ## 9. Known gaps left in `$vocabulary`, deliberately
 
-Shipped in 1.8.0 and written down in the README, listed here so they are not
+Shipped in 1.8.0 and written down in [supported-keywords.md](supported-keywords.md#known-limitations), listed here so they are not
 rediscovered as bugs:
 
 - A meta-schema that requires a vocabulary ata does not recognise does not make ata
