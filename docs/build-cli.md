@@ -67,13 +67,13 @@ share one 1.1 MB definitions file, come to 32.6 KB gzipped as schema modules aga
 self-contained, on ata 1.51.0.
 
 Bundle sizes for the 10-field user schema in `tests/fixtures/error-dx/user.schema.json`,
-minified and gzipped, measured with `bun build --minify --target=browser` on ata 1.54.0:
+minified and gzipped, measured with `bun build --minify --target=browser` (Bun 1.4.6) on the tree after 2.0.0-rc.3:
 
 | What the app imports | Size | Notes |
 |---|---|---|
-| `Validator` from `ata-validator` | 131.1 KB | The compiler ships with it, because a runtime schema can use any keyword |
-| `isValid` from the compiled module | **1.4 KB** | Nothing else is reachable, so the error collector is dropped |
-| `validate` from the compiled module | **2.0 KB** | Adds the detailed error collector |
+| `Validator` from `ata-validator` | 41.2 KB | The compiler ships with it, because a runtime schema can use any keyword |
+| `isValid` from the compiled module | **1.1 KB** | Nothing else is reachable, so the error collector is dropped |
+| `validate` from the compiled module | **1.7 KB** | Adds the detailed error collector |
 
 `--abort-early` makes the generated source about three times smaller, and after
 bundling it makes no difference: importing only `isValid` already leaves the error
