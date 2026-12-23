@@ -21,6 +21,14 @@ const SCHEMAS = {
   'email without a type': [o({ e: { format: 'email' }, s: S }), ['e', 's']],
   'email with a length': [o({ e: { ...E, maxLength: 9 }, s: S }), ['e', 's']],
   'text that reads like the check': [o({ e: E, s: { enum: ['abc', '\n  if(!_em(d))return false\n', '_fmt1:{if(!_em(d)'] } }), ['e', 's']],
+  // Closed objects and maps call helpers of the generated code beside the
+  // email: the name the string is kept under once hid one, and validate()
+  // threw.
+  'closed': [o({ e: E, s: S }, { additionalProperties: false }), ['e', 's', 'extra']],
+  'closed, with more names': [o({ e: E, s: S, a: {}, b: {}, c: {}, d: {} }, { required: ['e', 's'], additionalProperties: false }), ['e', 's', 'extra']],
+  'other keys by pattern': [o({ e: E, s: S }, { patternProperties: { '^x': S }, additionalProperties: false }), ['e', 's', 'x1']],
+  'unevaluated': [o({ e: E, s: S }, { unevaluatedProperties: false }), ['e', 's', 'extra']],
+  'names and counts': [o({ e: E, s: S }, { propertyNames: { maxLength: 3 }, minProperties: 2, maxProperties: 3 }), ['e', 's', 'extra']],
   'a name of the generated code': [o({ _ok: E, s: S }), ['_ok', 's']],
 }
 const VALUES = [GOOD, BAD, 'x', 'c@d.org', 'abc', null, 5, undefined]
@@ -37,7 +45,7 @@ for (const [name, [schema, keys]] of Object.entries(SCHEMAS)) {
     const r = v.validate(d)
     assert.strictEqual(r.valid ? null : plain(r.errors), ref(d), `${name}: ${JSON.stringify(d)}`)
     n++
-    if (r.valid || docs.length > 100) continue
+    if (r.valid || docs.length > 600) continue
     // Changed after the verdict, before the read.
     for (const k of keys) for (const x of VALUES) {
       const a = { ...d }

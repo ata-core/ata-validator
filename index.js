@@ -21,6 +21,7 @@ core._internals.host = {
   interpreter: () => require('./lib/interpreter'),
 };
 const { env } = require('./lib/env');
+const { isV1Dialect } = require('./lib/dialect');
 
 // Validation as the body arrives: `v.stream(opts)` is a record stream over the
 // validator (lib/stream.js), loaded on first use. Defined here, on the Node
@@ -42,6 +43,28 @@ const loadCodegen = () => {
   return engine;
 };
 core._setCodegenLoader(loadCodegen);
+// A flat schema's first isValidObject(), while the generator is not loaded, is
+// answered by its tier-0 plan: loading the generator took about 3 of that
+// call's 5 ms (Node 24), for a verdict the plan gives. The next call goes the
+// usual way and loads it, so a process that checks one document and exits does
+// not. Only for the first validator of the process: the ones after it are
+// counted at their first call (coldTwin in lib/codegen-engine.js), and past
+// sixteen start on an interpreted twin. Here and not in the core, which the
+// lite and edge bundles carry.
+let first = true;
+const coldTwin = core.Validator.prototype._coldTwin;
+core.Validator.prototype._coldTwin = function (verdict) {
+  if (verdict === 1 && first && engine === null && !this._interpretOnly && this._verdictTail === null && this._validateTail === null &&
+      !this._usesKeywords && !this._needsPreprocess() && !env('ATA_FORCE_NAPI')) {
+    first = false;
+    const schema = this._schemaObj;
+    if (require('./lib/shape-classifier').classify(schema).tier === 0) {
+      const { buildTier0Plan, tier0Verdict } = require('./lib/tier0');
+      return { isValidObject: tier0Verdict(buildTier0Plan(schema, this._userFormats, isV1Dialect(schema), false)) };
+    }
+  }
+  return coldTwin.call(this);
+};
 // The patternFallback option, read when a validator asks for it.
 core._internals.pf = () => require('./lib/pattern-fallback.js');
 // Whether a preprocess pass can be left out of a buffer verdict.

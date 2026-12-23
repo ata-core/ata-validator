@@ -32,15 +32,16 @@ console.log(JSON.stringify({ atImport, afterNew, afterCall: loaded(), compiled: 
 }
 
 // A flat schema's first isValidObject() is answered by its tier-0 plan and
-// loads no generator; the second compiles. The verdicts are the same before
+// loads no generator; the second loads it and the third compiles. The verdicts are the same before
 // and after, and what has to run before or after the schema still does.
 {
   const r = probe(`const S = { type: 'object', required: ['e'], properties: { e: { type: 'string', format: 'email' }, n: { type: 'integer', default: 3 } } }
 const v = new Validator(S)
 const good = v.isValidObject({ e: 'a@b.co' }), first = loaded()
 const bad = v.isValidObject({ e: 'nope' }), second = loaded()
+const third = v.isValidObject({ e: 'a@b.co' })
 const held = new Validator(S).isValidObject
-console.log(JSON.stringify({ good, first, bad, second, compiled: typeof v._jsFn === 'function', third: v.isValidObject({ e: 'a@b.co' }), held: [held({ e: 'a@b.co' }), held({}), held({ e: 'a@b.co' })] }))`)
+console.log(JSON.stringify({ good, first, bad, second, compiled: typeof v._jsFn === 'function', third, held: [held({ e: 'a@b.co' }), held({}), held({ e: 'a@b.co' })] }))`)
   assert.deepStrictEqual(r, { good: true, first: false, bad: false, second: true, compiled: true, third: true, held: [true, false, true] })
 }
 for (const [what, make, doc, want] of [
