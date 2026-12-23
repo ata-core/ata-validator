@@ -279,32 +279,39 @@ errors, 5.2M with `richErrors: false`.
 
 ## Why AOT
 
-| Dimension | Schema | ata-AOT | runtime validator | Difference |
+The other two columns are ajv, the default validator in most frameworks: its own ahead-of-time
+output (`standaloneCode`), and compiling the schema when the application starts.
+
+| Measure | Schema | `ata build` | ajv standalone | ajv at runtime |
 |---|---|---|---|---|
-| Bundle (gzipped) | simple | 1.4 KB | 52.7 KB | 37.6x smaller |
-| Bundle (gzipped) | complex | 2.9 KB | 52.7 KB | 18.2x smaller |
-| Bundle (gzipped) | nested | 4.5 KB | 52.7 KB | 11.7x smaller |
-| Cold start | simple | 21 ms | 38 ms | 1.8x faster |
-| Throughput (1M ops) | simple | 317 Mops/s | 109 Mops/s | 2.9x faster |
-| Compile time | simple | 39 µs | 1.57 ms | 40x faster |
+| Size, gzipped | simple | 950 B | 791 B | 41,377 B |
+| Size, gzipped | complex | 2,350 B | 1,227 B | 41,422 B |
+| Size, gzipped | nested | 3,999 B | 3,849 B | 41,519 B |
+| Size, gzipped | ten schemas | 8,613 B | 5,643 B | 41,848 B |
+| Cold start | simple | 24.7 ms | 25.1 ms | 42.4 ms |
+| Valid document | simple | 3.9 ns | 14.2 ns | 13.3 ns |
+| Valid document | complex | 46.6 ns | 87.8 ns | 84.7 ns |
+| Valid document | nested | 59.0 ns | 276.6 ns | 264.9 ns |
+| Rejected document | simple | 25.9 ns | 21.7 ns | 19.5 ns |
+| Rejected document | complex | 142.2 ns | 95.3 ns | 92.5 ns |
+| Rejected document | nested | 161.2 ns | 293.2 ns | 286.3 ns |
 
-The runtime column is the default validator most frameworks ship. Reproduce on your machine
-with `npm run bench:aot-vs-ajv`. Numbers from one run on Apple M4 Pro, Node 25.2.1, 2026-11-06,
-on ata-validator 1.63.1; the complex and nested schemas in the same run: cold start 21 and 20 ms
-against 41 and 40, throughput 26.3 and 18.6 Mops/s against 13.4 and 4.0, compile 66 and 126 µs
-against 1.62 and 1.73 ms. On 1.51.0, across five runs, throughput moved between 263 and 325 Mops/s
-against 97 to 110, cold start between 20 and 22 ms against 37 to 40, and the compile ratio between
-61x and 65x. The compile row is the time to write a module, a build-time cost; it was 18 µs on
-1.46.0, and modules have carried the one-pass error function since 1.47.0. The throughput row times a single one-million-call
-loop of a few milliseconds, so it moves the most from run to run; treat the last three rows as
-an order of magnitude rather than a constant.
+Compiling ahead of time is what removes the compiler from the bundle and from startup, and
+either tool's output does that: an empty Node process takes 24.6 ms in the same run, so neither
+module adds a cold start that this measures. Between the two, ata's modules check valid
+documents faster on these three schemas, and are larger on all of them. A rejected document costs
+more in ata on the simple and complex schemas and less on the nested one.
 
-The wins are largest on bundle size and compile time because AOT moves work from runtime to
-build time. Throughput and cold start are also faster because the compiled validator is a
-tight straight-line function with no schema-walk overhead.
+Every column is bundled and minified the same way, and both ajv columns run with `allErrors`,
+since `validate()` reports every error. The rejected rows break one rule and read the first
+error's message. Numbers from one run on Apple M4 Pro, Node 25.2.1, 2026-12-23, on ata-validator
+1.66.3 and ajv 8.20.0. Reproduce with `npm run bench:aot-vs-ajv`; the full output, with the
+spread of each speed row and the time to write a module, is in
+[benchmark/baselines/2026-12-23-aot.md](https://github.com/ata-core/ata-validator/blob/master/benchmark/baselines/2026-12-23-aot.md).
+Up to 1.66.3 this table compared only with the runtime column, and its throughput row timed the
+runtime `Validator`, not a compiled module.
 
-What the table does not cover is data that fails. It measures compiled modules on input that
-passes, and a rejection costs more than a verdict: ata builds an error carrying a code, the
+A rejection costs more than a verdict because ata builds an error carrying a code, the
 offending value, a documentation link and a suggestion. On a five-field object schema a
 passing payload costs about 17 ns and a rejected one about 155 ns. `abortEarly: true` or
 `isValidObject()` skips that work when only the verdict matters. Schemas ata declines to
