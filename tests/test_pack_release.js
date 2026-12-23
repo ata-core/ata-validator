@@ -83,9 +83,10 @@ const small = tree('small', FILES);
   for (const [f, text] of Object.entries(FILES)) assert.strictEqual(fs.readFileSync(path.join(small, f), 'utf8'), text, `${f} in the tree is as it was`);
   assert.deepStrictEqual(filesOf(small), Object.keys(FILES).sort(), 'and nothing was left beside it');
 }
-// What npm runs in a user's install stays, and nothing else of `scripts`.
+// What npm runs in a user's install stays, and nothing else of `scripts`. npm 10
+// runs `prepare` for a pack even with --ignore-scripts, so it is a real command.
 {
-  const scripts = { preinstall: 'a', test: 'b', install: 'c', postinstall: 'd', prepare: 'e' };
+  const scripts = { preinstall: 'a', test: 'b', install: 'c', postinstall: 'd', prepare: 'node --version' };
   const root = tree('hooks', { ...FILES, 'package.json': JSON.stringify({ ...JSON.parse(FILES['package.json']), scripts }) });
   const dir = unpack(packRelease(out, { root }).file, path.join(tmp, 'hooks-unpacked'));
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).scripts, { preinstall: 'a', install: 'c', postinstall: 'd' });

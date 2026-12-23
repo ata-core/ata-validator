@@ -10,8 +10,8 @@
     ".": {
       "aot": {"types":"./index.d.ts","import":"./index.aot.mjs","require":"./index.aot.js"},
       "workerd": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","require":"./index.v2.browser.js"},
-      "edge-light": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","require":"./index.v2.browser.js"},
-      "browser": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","require":"./index.v2.browser.js"},
+      "edge-light": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","module":"./index.v2.browser.js","require":"./index.edge.js"},
+      "browser": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","module":"./index.v2.browser.js","require":"./index.js"},
       "types": "./index.d.ts",
       "import": {"module":"./index.bundle.mjs","module-sync":"./index.node.mjs","default":"./index.mjs"},
       "require": "./index.js"
@@ -69,8 +69,8 @@
     "./stream": {"types":"./stream.d.ts","import":"./stream.mjs","default":"./stream.js"},
     "./lite": {
       "workerd": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","require":"./index.v2.browser.js"},
-      "edge-light": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","require":"./index.v2.browser.js"},
-      "browser": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","require":"./index.v2.browser.js"},
+      "edge-light": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","module":"./index.v2.browser.js","require":"./index.edge.js"},
+      "browser": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","module":"./index.v2.browser.js","require":"./index.js"},
       "types": "./index.d.ts",
       "import": {"module":"./index.bundle.mjs","module-sync":"./index.node.mjs","default":"./index.mjs"},
       "require": "./index.js"

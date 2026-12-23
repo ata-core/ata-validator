@@ -53,8 +53,7 @@ fs.symlinkSync(root, path.join(dir, 'node_modules', 'ata-validator'), 'junction'
 // names, and no condition of the root names the entry with the verdict core.
 {
   const dot = pkg.exports['.']
-  for (const c of ['workerd', 'edge-light']) assert.deepStrictEqual(dot[c], dot.browser, `exports["."].${c} is exports["."].browser`)
-  assert.deepStrictEqual([dot.browser.import, dot.browser.require], ['./index.v2.browser.mjs', './index.v2.browser.js'])
+  for (const c of ['workerd', 'edge-light', 'browser']) assert.deepStrictEqual([dot[c].import, dot[c].module || dot[c].require], ['./index.v2.browser.mjs', './index.v2.browser.js'], c)
   assert.ok(!JSON.stringify(dot).includes('index.v2.edge'), 'no condition of the root names the two-engine entry')
   console.log('ok: workerd and edge-light name the browser entry in the export map')
 }

@@ -17,8 +17,9 @@ installs the 1.x line, the `latest` tag.
 | Node, `import` or `require` | `index.mjs`, `index.js`, as in 1.x | `useDefaults: true` where a default must be filled in |
 | A bundle for Node (the `module` condition) | `index.bundle.mjs`, as in 1.x | the same |
 | The `aot` condition | `index.aot.mjs`, `index.aot.js`, as in 1.x | the same |
-| A browser bundle (the `browser` condition) | `index.v2.browser.mjs`, `index.v2.browser.js` for `require` | `useDefaults: true` where a default must be filled in, and what the sections below list |
+| A browser bundle (the `browser` condition) | `index.v2.browser.mjs`, `index.v2.browser.js` for `require` where the bundler sets the `module` condition | `useDefaults: true` where a default must be filled in, and what the sections below list |
 | Cloudflare Workers and Vercel Edge (`workerd`, `edge-light`) | the same two files as the `browser` condition | the same |
+| Jest with the jsdom or the edge environment, `require` | `index.js`, `index.edge.js`, as in 1.x | `useDefaults: true` where a default must be filled in |
 | `ata-validator/v2`, new, under every condition | `index.v2.small.mjs`, `index.v2.small.js`: the same Validator with nothing registered | nothing; a choice ([server-bundles.md](server-bundles.md)) |
 | `ata-validator/v1`, under every condition | the 1.x Validator ([below](#the-1x-validator-ata-validatorv1)) | nothing |
 

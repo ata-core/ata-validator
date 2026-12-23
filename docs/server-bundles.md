@@ -211,7 +211,8 @@ either way.
 
 Where `require` of an ES module is not available, use `import`, or
 `await import('ata-validator/v2')` from CommonJS. There is no second CommonJS
-copy of the engine.
+copy of the engine. Jest does not require ES modules by default, so
+`require('ata-validator/v2')` fails in it; `require('ata-validator')` loads.
 
 ## A Standard Schema to JSON Schema bridge
 

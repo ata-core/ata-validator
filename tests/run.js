@@ -135,6 +135,7 @@ const FILES = [
   "tests/test_pack_release.js",
   "tests/test_packed_package.js",
   "tests/test_pack_exports.js",
+  "tests/test_require_web_conditions.js",
   "tests/test_pack_reach.js",
   "tests/test_entry_types.js",
   "tests/test_v2_export_bundle.mjs",

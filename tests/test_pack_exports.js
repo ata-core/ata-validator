@@ -49,13 +49,17 @@ for (const [t, names] of targets) {
 // The 2.0 entries are what the browser and worker conditions name.
 const dot = pkg.exports['.'];
 assert.strictEqual(dot.browser.import, './index.v2.browser.mjs');
-assert.strictEqual(dot.browser.require, './index.v2.browser.js');
+// require(): a bundler sets `module` and gets the 2.0 entry. A loader that does
+// not, Jest for one, cannot require the ES module that entry is, and gets the
+// CommonJS file 1.x named (tests/test_require_web_conditions.js).
+assert.deepStrictEqual([dot.browser.module, dot.browser.require], ['./index.v2.browser.js', './index.js']);
+assert.deepStrictEqual([dot['edge-light'].module, dot['edge-light'].require], ['./index.v2.browser.js', './index.edge.js']);
+assert.strictEqual(dot.workerd.require, './index.v2.browser.js');
 // One engine: the worker conditions name the browser entry's files. The
 // Validator with the verdict core as a second engine is an export of its
 // own, ata-validator/v2/verdict-core, under every condition.
 for (const c of ['workerd', 'edge-light']) {
   assert.strictEqual(dot[c].import, './index.v2.browser.mjs');
-  assert.strictEqual(dot[c].require, './index.v2.browser.js');
 }
 // ata-validator/v2/verdict-core and ata-validator/v2/plugin-core: the same
 // files as before under the browser and worker conditions, and elsewhere
@@ -129,7 +133,7 @@ assert.strictEqual(v1.require, dot.require);
     const r = esbuild.buildSync({ stdin: { contents: `const { Validator } = require(${JSON.stringify(spec)})\nglobalThis.V = Validator\n`, resolveDir: root, sourcefile: 'in.cjs' }, bundle: true, write: false, metafile: true, format: 'iife', logLevel: 'silent', ...opts });
     return Object.keys(r.metafile.inputs).filter((k) => /^index\.[\w.]+$/.test(k));
   };
-  for (const o of [{ platform: 'browser' }, WORKER, { platform: 'neutral', conditions: ['edge-light'], mainFields: ['module', 'main'] }]) {
+  for (const o of [{ platform: 'browser' }, WORKER, { platform: 'neutral', conditions: ['edge-light', 'module'], mainFields: ['module', 'main'] }]) {
     assert.deepStrictEqual(requireOf('ata-validator/v2/plugin-core', o), ['index.v2.core.mjs']);
     assert.deepStrictEqual(requireOf('ata-validator/v2/verdict-core', o), ['index.v2.edge.js']);
     assert.deepStrictEqual(requireOf('ata-validator', o), ['index.v2.browser.js']);
