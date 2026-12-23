@@ -157,6 +157,16 @@ assert.ok(same({ type: 'object', properties: { a: { $ref: '#/$defs/n' }, b: { $r
   }
 }
 
+// An array an accessor makes longer while it is walked: the new element counts.
+{
+  const v = new Validator({ type: 'array', items: { type: 'string' } })
+  const m = load(aot.toStandaloneModule(v, { format: 'cjs' }))
+  const grows = () => { const a = ['x', 'y']; Object.defineProperty(a, 1, { get () { if (a.length === 2) a.push(7); return 'y' } }); return a }
+  assert.strictEqual(m.validate(grows()).valid, false)
+  assert.strictEqual(m.isValid(grows()), false)
+  assert.strictEqual(m.validate(grows()).errors[0].instancePath, '/2')
+}
+
 // A schema's own messages, and keywords the Validator was given.
 {
   const said = { type: 'object', properties: { a: { type: 'string', minLength: 2, errorMessage: { minLength: 'too short' } }, b: { type: 'integer', errorMessage: 'a whole number' } }, required: ['a'], errorMessage: { required: { a: 'a is needed' } } }

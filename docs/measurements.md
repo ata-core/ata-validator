@@ -60,23 +60,23 @@ errors, 5.2M with `richErrors: false`.
 
 | Measure | Schema | `ata build` | runtime validator |
 |---|---|---|---|
-| Size, gzipped | simple | 724 B | 41,377 B |
-| Size, gzipped | complex | 1,759 B | 41,422 B |
-| Size, gzipped | nested | 2,624 B | 41,519 B |
-| Size, gzipped | ten schemas | 4,549 B | 41,848 B |
-| Cold start | simple | 19.7 ms | 34.6 ms |
-| Valid document | simple | 2.5 ns | 12.6 ns |
-| Valid document | complex | 37.6 ns | 80.0 ns |
-| Valid document | nested | 44.5 ns | 252.9 ns |
-| Rejected document | simple | 10.7 ns | 18.9 ns |
-| Rejected document | complex | 44.8 ns | 88.9 ns |
-| Rejected document | nested | 58.3 ns | 274.0 ns |
-| Write or compile | simple | 295 µs | 1,196 µs |
+| Size, gzipped | simple | 726 B | 41,377 B |
+| Size, gzipped | complex | 1,773 B | 41,422 B |
+| Size, gzipped | nested | 2,648 B | 41,519 B |
+| Size, gzipped | ten schemas | 4,578 B | 41,848 B |
+| Cold start | simple | 21.7 ms | 37.9 ms |
+| Valid document | simple | 2.7 ns | 12.9 ns |
+| Valid document | complex | 32.5 ns | 83.9 ns |
+| Valid document | nested | 45.9 ns | 259.8 ns |
+| Rejected document | simple | 10.9 ns | 18.7 ns |
+| Rejected document | complex | 39.5 ns | 90.4 ns |
+| Rejected document | nested | 60.2 ns | 282.0 ns |
+| Write or compile | simple | 358 µs | 1,342 µs |
 
 The runtime column is the default validator most frameworks ship, compiling the schema when the
 application starts, with every error reported. Both sides go through esbuild (bundled, minified),
-and that file is weighed, started and timed. One run on Apple M4 Pro, Node 25.2.1, 2026-12-23,
-on the tree after ata-validator 2.0.0-rc.3. An empty Node process took 19.8 to 20.0 ms in the same
+and that file is weighed, started and timed. One run on Apple M4 Pro, Node 25.2.1, 2026-12-24,
+on the tree after ata-validator 2.0.0-rc.3. An empty Node process took 21.5 to 21.8 ms in the same
 run, so a compiled module adds no cold start this measures.
 
 The ten schemas are the simple and the nested one in turn, each with two fields of its own. Their
