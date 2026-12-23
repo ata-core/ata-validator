@@ -61,22 +61,22 @@ errors, 5.2M with `richErrors: false`.
 | Measure | Schema | `ata build` | runtime validator |
 |---|---|---|---|
 | Size, gzipped | simple | 726 B | 41,377 B |
-| Size, gzipped | complex | 1,773 B | 41,422 B |
-| Size, gzipped | nested | 2,648 B | 41,519 B |
-| Size, gzipped | ten schemas | 4,578 B | 41,848 B |
-| Cold start | simple | 21.7 ms | 37.9 ms |
-| Valid document | simple | 2.7 ns | 12.9 ns |
-| Valid document | complex | 32.5 ns | 83.9 ns |
-| Valid document | nested | 45.9 ns | 259.8 ns |
-| Rejected document | simple | 10.9 ns | 18.7 ns |
-| Rejected document | complex | 39.5 ns | 90.4 ns |
-| Rejected document | nested | 60.2 ns | 282.0 ns |
-| Write or compile | simple | 358 µs | 1,342 µs |
+| Size, gzipped | complex | 1,786 B | 41,422 B |
+| Size, gzipped | nested | 2,659 B | 41,519 B |
+| Size, gzipped | ten schemas | 4,592 B | 41,848 B |
+| Cold start | simple | 21.6 ms | 37.7 ms |
+| Valid document | simple | 2.7 ns | 13.1 ns |
+| Valid document | complex | 33.1 ns | 83.4 ns |
+| Valid document | nested | 45.2 ns | 257.7 ns |
+| Rejected document | simple | 10.8 ns | 18.6 ns |
+| Rejected document | complex | 40.2 ns | 87.7 ns |
+| Rejected document | nested | 59.4 ns | 279.4 ns |
+| Write or compile | simple | 352 µs | 1,279 µs |
 
 The runtime column is the default validator most frameworks ship, compiling the schema when the
 application starts, with every error reported. Both sides go through esbuild (bundled, minified),
 and that file is weighed, started and timed. One run on Apple M4 Pro, Node 25.2.1, 2026-12-24,
-on the tree after ata-validator 2.0.0-rc.3. An empty Node process took 21.5 to 21.8 ms in the same
+on the tree after ata-validator 2.0.0-rc.3. An empty Node process took 21.1 to 21.7 ms in the same
 run, so a compiled module adds no cold start this measures.
 
 The ten schemas are the simple and the nested one in turn, each with two fields of its own. Their

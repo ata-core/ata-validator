@@ -152,6 +152,16 @@ function paths(ir, FullValidator, web) {
       }
     }
   }
+  // A schema that names itself by its $id: a bundle does as the Validator does.
+  {
+    const self = { $id: 'https://e.test/n', type: 'object', properties: { v: { type: 'integer' }, next: { $ref: 'https://e.test/n' } }, additionalProperties: false };
+    for (const o of [C, R, F, { ...C, ...R }, { removeAdditional: 'all' }]) for (const s of [self, { ...self, additionalProperties: { type: 'string' } }]) for (const write of ['bundleStandalone', 'bundleCompact']) {
+      const a = { next: { v: '1', k: 3 } }, b = structuredClone(a);
+      const valid = new Validator(s, o).validate(a).valid, x = load(build[write]([s], { format: 'cjs', ...o }));
+      const f = (x.default || x)[0];
+      assert.deepStrictEqual([(f.validate || f)(b).valid, b], [valid, a], `${write} ${JSON.stringify(o)}`);
+    }
+  }
   // The suite as the judge: a key goes exactly where a Validator of its own
   // rejects the value.
   let judged = 0;

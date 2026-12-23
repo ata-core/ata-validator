@@ -653,7 +653,7 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 431761 bytes with the same files (431805 now), the room as before.
 // 441700 with the writer of one-program modules (lib/module-program.js,
 // lib/module-email.js): 432725 to about 440000 bytes. It is read by ata build
-// only, and takes 21% off the validate() pages it writes for SchemaStore.
+// only, and takes 20% off the validate() pages it writes for SchemaStore.
 // 446300 with the coercion and removal passes that reach what validation does,
 // their options in ata build, and bundles that name what they cannot compile:
 // 439956 to 444545 bytes.

@@ -165,6 +165,9 @@ assert.ok(same({ type: 'object', properties: { a: { $ref: '#/$defs/n' }, b: { $r
   assert.strictEqual(m.validate(grows()).valid, false)
   assert.strictEqual(m.isValid(grows()), false)
   assert.strictEqual(m.validate(grows()).errors[0].instancePath, '/2')
+  // And one it makes shorter: what is gone is not asked about.
+  const shrinks = () => { const a = ['x', 'y']; Object.defineProperty(a, 0, { get () { a.length = 1; return 'x' } }); return a }
+  for (const f of [v.validate(shrinks()).valid, m.isValid(shrinks()), m.validate(shrinks()).valid]) assert.strictEqual(f, true)
 }
 
 // A schema's own messages, and keywords the Validator was given.
