@@ -24,10 +24,10 @@ assert.deepStrictEqual(names('const a=function f(){return 1},b=2;let c'), ['a,b'
 // Statements after a declaration are marked, they may fill a table.
 assert.deepStrictEqual(names('const t=[];for(let i=0;i<3;i++)t[i]=1;function f(){}'), ['t!', 'f'])
 // Braces and names inside strings, comments, templates and expressions.
-assert.deepStrictEqual(names('const a="}const z=1";// function q(){\nconst b=/[/}]{2}\\/const y/g;/* let w */const c=`}${{a:`{`}.a}{`;let d'), ['a', 'b', 'c', 'd'])
+assert.deepStrictEqual(names('const a="}const z=1";// function q(){\nconst b=/[/}]{2}\\/const y/g;/* let w */const c=`}{`;let d'), ['a', 'b', 'c', 'd'])
 assert.deepStrictEqual(names('const a=6/2/1;const b=(1)/2'), ['a', 'b'])
 // Not read for certain: refused, and the module keeps the older layout.
-for (const t of ['const {a}=b', 'const a="', 'const a=(1', 'function* g(){}', 'a=1;const b=2']) assert.strictEqual(parts(t), null, t)
+for (const t of ["const c=`${1}`", 'const {a}=b', 'const a="', 'const a=(1', 'function* g(){}', 'a=1;const b=2']) assert.strictEqual(parts(t), null, t)
 
 const load = (src) => { const m = { exports: {} }; new Function('module', 'exports', 'require', src)(m, m.exports, require); return m.exports }
 const T = (o) => ({ type: 'object', ...o })
