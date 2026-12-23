@@ -31,6 +31,29 @@ console.log(JSON.stringify({ atImport, afterNew, afterCall: loaded(), compiled: 
   assert.deepStrictEqual(r, { atImport: false, afterNew: false, afterCall: true, compiled: true, a: true, b: 'minimum' })
 }
 
+// A flat schema's first isValidObject() is answered by its tier-0 plan and
+// loads no generator; the second compiles. The verdicts are the same before
+// and after, and what has to run before or after the schema still does.
+{
+  const r = probe(`const S = { type: 'object', required: ['e'], properties: { e: { type: 'string', format: 'email' }, n: { type: 'integer', default: 3 } } }
+const v = new Validator(S)
+const good = v.isValidObject({ e: 'a@b.co' }), first = loaded()
+const bad = v.isValidObject({ e: 'nope' }), second = loaded()
+const held = new Validator(S).isValidObject
+console.log(JSON.stringify({ good, first, bad, second, compiled: typeof v._jsFn === 'function', third: v.isValidObject({ e: 'a@b.co' }), held: [held({ e: 'a@b.co' }), held({}), held({ e: 'a@b.co' })] }))`)
+  assert.deepStrictEqual(r, { good: true, first: false, bad: false, second: true, compiled: true, third: true, held: [true, false, true] })
+}
+for (const [what, make, doc, want] of [
+  ['a rejected first call', 'new Validator({ type: "object", properties: { a: { type: "string" } } })', '{ a: 1 }', false],
+  ['a check beside the schema', '(() => { const v = new Validator({ type: "object", properties: { a: { type: "string" } } }); v._extendVerdict(() => () => false); return v })()', '{ a: "x" }', false],
+  ['coercion', 'new Validator({ type: "object", properties: { a: { type: "integer" } } }, { coerceTypes: true })', '{ a: "1" }', true],
+  ['a nested schema', 'new Validator({ type: "object", properties: { a: { type: "object", required: ["b"] } } })', '{ a: {} }', false],
+  ['a format of the caller', 'new Validator({ type: "object", properties: { a: { type: "string", format: "x" } } }, { formats: { x: (s) => s === "y" } })', '{ a: "z" }', false],
+]) {
+  const r = probe(`const v = ${make}; console.log(JSON.stringify([v.isValidObject(${doc}), v.isValidObject(${doc}), v.isValidObject(${doc})]))`)
+  assert.deepStrictEqual(r, [want, want, want], what)
+}
+
 // Loaded once the event loop is free, with no validator in sight.
 {
   const r = probe(`const atImport = loaded()
