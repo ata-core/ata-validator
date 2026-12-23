@@ -398,6 +398,7 @@ const FILES = [
   "tests/test_unique_items_error_pair.js",
   "tests/test_rich_errors_generated.js",
   "tests/test_rich_error_shape.js",
+  "tests/test_passed_email.js",
   "tests/test_captured_verdict_stub.js",
   "tests/test_generated_returns_rewrite.js",
   "tests/test_deep_pointer_refs.js",
