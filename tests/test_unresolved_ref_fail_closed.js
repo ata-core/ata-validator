@@ -282,9 +282,9 @@ check('reached cases: every generator and module form declines, as at 0eff4af', 
     assert.strictEqual(aot.toSchemaModule(new Validator(s), { format: 'cjs', runtime: './e.cjs' }), null, `${label}: toSchemaModule`)
     assert.ok(!build.compiledEligible(s) || build.compiledModuleFor(s, { format: 'cjs', plainErrors: true }) === null, `${label}: compiled module`)
     for (const f of ['bundleStandalone', 'bundleCompact']) {
-      assert.ok(/module\.exports=\[null\];/.test(Validator[f]([s], { format: 'cjs' })), `${label}: ${f} leaves the slot empty`)
+      assert.throws(() => Validator[f]([s], { format: 'cjs' }), /no validator could be generated for the schema at index 0/, `${label}: ${f} refuses`)
     }
-    // A bundle's empty slot is answered at load by a Validator.
+    // An empty slot of Validator.bundle() is answered at load by a Validator.
     const [loaded] = Validator.loadBundle([null], [s])
     assert.strictEqual(loaded.isValidObject(d), ok(c), `${label}: loadBundle`)
   }

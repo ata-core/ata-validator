@@ -164,7 +164,11 @@ export interface ToStandaloneModuleOptions {
   positions?: boolean;
 }
 
-/** Bundle multiple schemas into one self-contained module (no ata-validator runtime). */
+/**
+ * Bundle multiple schemas into one self-contained module (no ata-validator
+ * runtime). Throws, naming the index, for a schema no validator can be
+ * generated for.
+ */
 export function bundleStandalone(schemas: unknown[], options?: BundleStandaloneOptions): string;
 
 /** Like {@link bundleStandalone} but deduplicates shared bodies for smaller output. */
