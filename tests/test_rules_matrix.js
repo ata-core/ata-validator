@@ -51,6 +51,8 @@ const APART = {
       const before = r.diffs.length
       r.diffs = r.diffs.filter((d) => !(beside(d.path) && stricter(d)))
       console.log(`  refused by an engine beside the Validator: ${before - r.diffs.length} documents`)
+      // Lower it when one of them comes to answer as the Validator does.
+      assert.strictEqual(before - r.diffs.length, TWIN ? 0 : 6848, 'bounds: documents an engine beside the Validator refuses and the rule accepts')
     }
     for (const d of r.diffs) (inIr(d.path) ? failures : pending).push({ ...d, rule: name })
     for (const [row, l] of r.apart) if (!APART[name].some((a) => a.is(row))) failures.push({ rule: name, path: 'interpreted engine', row, document: '', says: l[0] })

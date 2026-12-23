@@ -35,7 +35,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { reorder } = require('./tar-order.js');
+const { reorder, members } = require('./tar-order.js');
 const { denseGzip } = require('./dense-gzip.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -194,7 +194,12 @@ function npmPack(dir) {
 // Writes a tarball's files again in fewer bytes. The new file has to unpack,
 // by zlib, to the text that was packed into it.
 function smaller(file) {
-  const tar = reorder(zlib.gunzipSync(fs.readFileSync(file)));
+  const given = zlib.gunzipSync(fs.readFileSync(file));
+  const tar = reorder(given);
+  // Header and contents of every file, whatever place it has now.
+  const list = (t) => members(t).files.map((f) => f.bytes.toString('latin1')).sort();
+  const x = list(given), y = list(tar);
+  if (tar.length !== given.length || x.length !== y.length || x.some((b, i) => b !== y[i])) throw new Error('the reordered tarball does not hold the files npm packed');
   const packed = denseGzip(tar);
   if (!zlib.gunzipSync(packed).equals(tar)) throw new Error('the denser gzip does not unpack to what was packed');
   fs.writeFileSync(file, packed);
