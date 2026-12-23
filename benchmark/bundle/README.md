@@ -39,8 +39,8 @@ with it, and it has grown since 1.22.0 with the correctness work of the 1.31 rel
 writes that one-pass function into modules, in 1.49 the 2019-09 and draft-06 meta-schemas;
 gzipped it is larger than the Zod row, while it starts sooner. A Bun build reads the CommonJS
 entry, which carries the error tools too; the browser and edge entries leave out the ones an
-app does not import. Which one belongs in your build is an environment question, and the
-README of the main package has the guidance.
+app does not import. Which one belongs in your build is an environment question, and
+[choosing-a-path.md](../../docs/choosing-a-path.md) has the guidance.
 
 ## Two things this harness exists to prevent
 

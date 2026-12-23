@@ -505,8 +505,8 @@ never used it. The buffer and batch APIs (`isValid` on a buffer,
 `batchIsValid`, `validateAndParse`) and `validateJSON()` and `isValidJSON()`
 on text of 8 KB or more answer through the JavaScript engine instead of
 simdjson, and the line and column of an error in JSON text of 32 KB or more
-are found by a walk in JavaScript. For the buffer path the README's
-measurement is 177 ns against 92 for a small document on Node 25; the other
+are found by a walk in JavaScript. For the buffer path the measurement in
+[installs-and-entries.md](installs-and-entries.md) is 177 ns against 92 for a small document on Node 25; the other
 paths have no measurement in these docs.
 
 ## Packages that depend on ata-validator

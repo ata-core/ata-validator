@@ -1,6 +1,6 @@
 # @ata/validator
 
-The JSON Schema validator `ata-validator`, published to JSR for Deno projects. This package re-exports the npm package of the same version; the engine, the types and the tests are there, and the [npm README](https://www.npmjs.com/package/ata-validator) is the documentation.
+The JSON Schema validator `ata-validator`, published to JSR for Deno projects. This package re-exports the npm package of the same version; the engine, the types and the tests are there, and the [npm README](https://www.npmjs.com/package/ata-validator), with the guides it links to, is the documentation.
 
 ```ts
 import { Validator } from "jsr:@ata/validator";

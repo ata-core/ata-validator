@@ -46,7 +46,10 @@ for (const [a, b] of [['let a = 1', 'let b = 1'], ["f('a')", 'f("a")'], ['f(`a  
 
 // ---- what stops a pack: a small package, spoiled in one way at a time
 const FILES = {
-  'package.json': JSON.stringify({ name: 'p', version: '1.0.0', main: 'index.js', files: ['index.js', 'index.d.ts', 'lib/'] }),
+  'package.json': JSON.stringify({
+    name: 'p', version: '1.0.0', main: 'index.js', exports: { '.': { import: './index.js', default: './index.js' } },
+    scripts: { test: 'node test.js' }, files: ['index.js', 'index.d.ts', 'lib/'], devDependencies: { q: '1.0.0' }, license: 'MIT',
+  }),
   'index.js': '// a\nmodule.exports = require("./lib/a"); // b\n',
   'index.d.ts': '// declarations keep their comments\nexport {}\n',
   'lib/operators.js': 'function sum(a, b) { return a + +b; }\nconst re = /a b/;\n',
@@ -75,18 +78,34 @@ const small = tree('small', FILES);
   assert.strictEqual(fs.readFileSync(path.join(dir, 'lib/gaps.js'), 'utf8'),
     'function f(){\r\nreturn\n1\n}\nconst x=f()\n');
   assert.strictEqual(fs.readFileSync(path.join(dir, 'lib/directive.js'), 'utf8'), FILES['lib/directive.js']);
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  assert.deepStrictEqual(Object.keys(pkg), ['name', 'version', 'main', 'exports', 'license'], 'package.json without what only the repository uses');
   for (const [f, text] of Object.entries(FILES)) assert.strictEqual(fs.readFileSync(path.join(small, f), 'utf8'), text, `${f} in the tree is as it was`);
   assert.deepStrictEqual(filesOf(small), Object.keys(FILES).sort(), 'and nothing was left beside it');
 }
+// What npm runs in a user's install stays, and nothing else of `scripts`.
+{
+  const scripts = { preinstall: 'a', test: 'b', install: 'c', postinstall: 'd', prepare: 'e' };
+  const root = tree('hooks', { ...FILES, 'package.json': JSON.stringify({ ...JSON.parse(FILES['package.json']), scripts }) });
+  const dir = unpack(packRelease(out, { root }).file, path.join(tmp, 'hooks-unpacked'));
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).scripts, { preinstall: 'a', install: 'c', postinstall: 'd' });
+}
 const edit = (f, g) => (dir) => fs.writeFileSync(path.join(dir, f), g(fs.readFileSync(path.join(dir, f), 'utf8')));
 const broken = (f, text) => tree(`broken-${f.replace(/\W/g, '-')}`, { ...FILES, [f]: text });
+const field = (g) => edit('package.json', (t) => { const p = JSON.parse(t); return JSON.stringify(g(p) || p); });
 const named = JSON.stringify({ ...JSON.parse(FILES['package.json']), exports: { '.': './index.js', './b': './lib/b.js' } });
 for (const [what, opts, message] of [
   ['a file that does not parse', { root: broken('lib/a.js', '// a\nlet = = 1\n') }, /lib\/a\.js: .*Unexpected token/],
   ['a file package.json names and the tree lacks', { root: broken('package.json', named) }, /package\.json names lib\/b\.js/],
   ['a file lost', { root: small, change: (d) => fs.rmSync(path.join(d, 'lib/a.js')) }, /lib\/a\.js is missing/],
   ['a file more', { root: small, change: (d) => fs.writeFileSync(path.join(d, 'lib/b.js'), 'f()\n') }, /lib\/b\.js was not packed from the tree/],
-  ['another package.json', { root: small, change: edit('package.json', (t) => t.replace('{', '{ ')) }, /package\.json is not code and its bytes differ/],
+  ['a package.json field changed', { root: small, change: field((p) => { p.license = 'X'; }) }, /package\.json: license differs/],
+  ['a package.json condition moved', { root: small, change: field((p) => { p.exports['.'] = { default: './index.js', import: './index.js' }; }) }, /package\.json: exports differs/],
+  ['a package.json field lost', { root: small, change: field((p) => { delete p.license; }) }, /package\.json: license differs/],
+  ['a package.json field more', { root: small, change: field((p) => { p.bundledDependencies = []; }) }, /package\.json: bundledDependencies differs/],
+  ['package.json fields in another order', { root: small, change: field((p) => ({ version: p.version, ...p })) }, /package\.json: its fields are in another order/],
+  ['the scripts back in package.json', { root: small, change: field((p) => { p.scripts = { test: 'node test.js' }; }) }, /package\.json: scripts differs/],
+  ['the development dependencies back', { root: small, change: field((p) => { p.devDependencies = { q: '1.0.0' }; }) }, /package\.json: devDependencies differs/],
   ['another declaration', { root: small, change: edit('index.d.ts', (t) => t.replace(/^.*\n/, '')) }, /index\.d\.ts is not code and its bytes differ/],
   ['other code', { root: small, change: edit('lib/a.js', (t) => t.replace('1', '2')) }, /lib\/a\.js: token \d+ differs/],
   ['code that no longer parses', { root: small, change: edit('lib/a.js', (t) => t + '(') }, /lib\/a\.js: does not parse without its comments/],
@@ -104,9 +123,15 @@ for (const [what, opts, message] of [
 // ---- the package: two runs, byte for byte, and a second opinion
 const one = packRelease(path.join(tmp, 'one')), two = packRelease(path.join(tmp, 'two'));
 assert.ok(fs.readFileSync(one.file).equals(fs.readFileSync(two.file)), 'two runs write the same bytes');
+const dir = unpack(one.file, path.join(tmp, 'one-unpacked'));
+{
+  const src = require('../package.json'), { scripts, devDependencies, files, ...rest } = src;
+  assert.ok(scripts && devDependencies && files, 'the repository keeps the fields');
+  for (const s of ['preinstall', 'install', 'postinstall']) assert.strictEqual(scripts[s], undefined, `an install of the package runs no ${s}`);
+  assert.strictEqual(JSON.stringify(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))), JSON.stringify(rest), 'and the tarball has the others as they are');
+}
 // The order emitter reads functions from the packed source by column.
 // A nested closing brace at column zero can truncate a generated module.
-const dir = unpack(one.file, path.join(tmp, 'one-unpacked'));
 {
   const { Validator } = require(path.join(dir, 'index.js'));
   const { toStandaloneModule } = require(path.join(dir, 'aot.js'));

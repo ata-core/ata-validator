@@ -299,7 +299,7 @@ failure: a Readable is destroyed, a Web stream's reader cancelled, an iterator r
 http request is the exception: it is left open and the rest of its body is read and dropped, so
 the response the handler writes next reaches the client instead of a closed socket (which Node's
 `fetch` reports as `write EPIPE` and Chrome as "Failed to fetch"). Memory does not grow with the
-body; see the README for the measured figures.
+body; see [streaming.md](streaming.md) for the measured figures.
 
 ## Plans: ata-validator/ir and ata-validator/plan
 

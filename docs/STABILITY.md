@@ -14,7 +14,7 @@ ata-validator follows semantic versioning. From 1.0.0 on:
 
 - The root export (`ata-validator`): `Validator` and its documented instance and static methods, `defineSchema`, `Infer`, `JSONSchema`, `validate`, `validateAsync`, `parseAsync`, `compile`, `parseJSON`, `createPaddedBuffer`, `toTypeScript`, `version`, `SIMDJSON_PADDING`, the renderers (`renderPretty`, `renderCompact`, `renderJSON`), and the Standard Schema V1 surface (`~standard`).
 - The subpath exports: `ata-validator/t`, `ata-validator/build`, `ata-validator/compat`, `ata-validator/stream` (`RecordStream`, `streamValidator`, `validateStream`; since 1.62.0), `ata-validator/plan` and `ata-validator/plan-rich` (`fromPlan`; since 1.63.0) and `ata-validator/ir` (`tablePlan`, `tableModule`, `specialize`, `compileClosures`; since 1.63.0, experimental within 1.x, see below).
-- The `ata` CLI commands and flags documented in the README.
+- The `ata` CLI commands and flags documented in the README, [build-cli.md](build-cli.md), [error-messages.md](error-messages.md), [choosing-a-path.md](choosing-a-path.md), [usage.md](usage.md) and [bun-aot.md](bun-aot.md).
 - The error result shape and the error code registry (below).
 
 Anything under `lib/`, `src/`, `include/`, or `deps/` is internal. Reaching into internals is not covered by semver.
@@ -34,7 +34,7 @@ Example: the instance methods `toStandalone()`/`toStandaloneModule()` were depre
 
 ## Spec coverage
 
-ata-validator targets JSON Schema Draft 2020-12, and reads Draft 2019-09, draft-07, draft-06 and draft-04 by rewriting them to it. Against the full official suite with nothing excluded it passes 1402 of 1402 Draft 2020-12 cases, 1372 of 1372 Draft 2019-09 cases, 1036 of 1036 Draft 7 cases, 942 of 942 draft-06 cases, 723 of 723 draft-04 cases and 1369 of 1369 cases of the v1 dialect, the same with code generation blocked; `npm run test:suite` reproduces all six and would name any failure. Known limitations are documented in the README's "Known limitations" section and are considered scope decisions, not bugs, for the 1.x line.
+ata-validator targets JSON Schema Draft 2020-12, and reads Draft 2019-09, draft-07, draft-06 and draft-04 by rewriting them to it. Against the full official suite with nothing excluded it passes 1402 of 1402 Draft 2020-12 cases, 1372 of 1372 Draft 2019-09 cases, 1036 of 1036 Draft 7 cases, 942 of 942 draft-06 cases, 723 of 723 draft-04 cases and 1369 of 1369 cases of the v1 dialect, the same with code generation blocked; `npm run test:suite` reproduces all six and would name any failure. Known limitations are documented in [supported-keywords.md](supported-keywords.md#known-limitations) and are considered scope decisions, not bugs, for the 1.x line.
 
 ## Compiled output
 

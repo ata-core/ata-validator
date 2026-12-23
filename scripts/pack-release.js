@@ -15,6 +15,10 @@
 // links, type directives and a #! line. A comment that had a line to itself
 // takes the line with it.
 //
+// package.json goes without `scripts`, `devDependencies` and `files`, which
+// npm reads in the repository and not in an installed package. A script npm
+// runs when a user installs the package would stay.
+//
 // The tarball npm wrote is then written again: its files in an order that
 // compresses better (scripts/tar-order.js), by a slower and denser gzip
 // (scripts/dense-gzip.js). What is unpacked from it is the same.
@@ -27,7 +31,9 @@
 //     leading comment had its own lines);
 //   - a comment that should stay and did not, or stands elsewhere;
 //   - another list of files, another mode, or another byte in a file that is
-//     not code (package.json, declarations, README, LICENSE);
+//     not code (declarations, README, LICENSE);
+//   - another package.json than the packed one without those fields, its
+//     fields compared one by one, the order of the keys included;
 //   - a file package.json names that is not in the tarball.
 
 const { execSync } = require('child_process');
@@ -152,6 +158,30 @@ function namedFiles(pkg) {
   return [...named].map((f) => f.replace(/^\.\//, ''));
 }
 
+// package.json as it is published. The scripts named here are those npm runs in
+// an install from the registry.
+const HOOKS = ['preinstall', 'install', 'postinstall'];
+function published(pkg) {
+  const { scripts = {}, devDependencies, files, ...rest } = pkg;
+  const hooks = HOOKS.filter((h) => scripts[h] !== undefined);
+  if (hooks.length) rest.scripts = Object.fromEntries(hooks.map((h) => [h, scripts[h]]));
+  return rest;
+}
+// One field a line.
+const write = (pkg) => `{\n${Object.keys(pkg).map((k) => `${JSON.stringify(k)}:${JSON.stringify(pkg[k])}`).join(',\n')}\n}\n`;
+
+// Every field of a published package.json that is not the packed one's.
+function fields(before, after) {
+  let have;
+  try { have = JSON.parse(after); } catch (e) { return [`does not parse: ${e.message}`]; }
+  const want = published(JSON.parse(before));
+  const names = [...new Set([...Object.keys(want), ...Object.keys(have)])];
+  // As text: the order of the conditions in `exports` decides what resolves.
+  const found = names.filter((k) => JSON.stringify(want[k]) !== JSON.stringify(have[k])).map((k) => `${k} differs`);
+  if (!found.length && Object.keys(want).join('\n') !== Object.keys(have).join('\n')) found.push('its fields are in another order');
+  return found;
+}
+
 // Every way <after> is not <before> without its comments.
 function problems(before, after) {
   const found = [];
@@ -163,6 +193,7 @@ function problems(before, after) {
     if (!has.has(f)) continue;
     const a = fs.readFileSync(path.join(before, f)), b = fs.readFileSync(path.join(after, f));
     if (fs.statSync(path.join(before, f)).mode !== fs.statSync(path.join(after, f)).mode) found.push(`${f} has another mode`);
+    if (f === 'package.json') { for (const d of fields(a.toString('utf8'), b.toString('utf8'))) found.push(`${f}: ${d}`); continue; }
     if (!CODE.test(f)) { if (!a.equals(b)) found.push(`${f} is not code and its bytes differ`); continue; }
     const d = difference(a.toString('utf8'), b.toString('utf8'), f);
     if (d !== null) found.push(`${f}: ${d}`);
@@ -265,6 +296,8 @@ function packRelease(out, { root = ROOT, change, dense = true } = {}) {
       const p = path.join(work, f);
       try { fs.writeFileSync(p, fill(compact(withoutComments(fs.readFileSync(p, 'utf8'), f), f), f)); } catch (e) { throw new Error(`${f}: ${e.message}`); }
     }
+    const manifest = path.join(work, 'package.json');
+    fs.writeFileSync(manifest, write(published(JSON.parse(fs.readFileSync(manifest, 'utf8')))));
     if (change) change(work);
     const packed = npmPack(work);
     if (dense) packed.size = smaller(packed.file);
