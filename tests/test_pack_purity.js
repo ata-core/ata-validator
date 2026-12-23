@@ -650,7 +650,7 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 437727 since a second pass moves files a few places (scripts/tar-order.js):
 // 440385 to 435983 bytes with the same files, the room as before.
 // 433505 since a file is also tried at every place in the list: 437642 to
-// 431761 bytes with the same files (432805 now), the room as before.
+// 431761 bytes with the same files (432569 now), the room as before.
 assert.ok(size <= 433505, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
