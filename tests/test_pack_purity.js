@@ -645,7 +645,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // decide the order.
 // 441718 since the README keeps what a new reader needs and links the rest in
 // docs/: 463043 to 439974 bytes, with the same room above the figure.
-assert.ok(size <= 441718, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 440770 since package.json is packed without scripts, devDependencies and files:
+// 439974 to 439026 bytes, the room as before.
+assert.ok(size <= 440770, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
