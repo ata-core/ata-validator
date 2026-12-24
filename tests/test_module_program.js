@@ -170,6 +170,18 @@ assert.ok(same({ type: 'object', properties: { a: { $ref: '#/$defs/n' }, b: { $r
   for (const f of [v.validate(shrinks()).valid, m.isValid(shrinks()), m.validate(shrinks()).valid]) assert.strictEqual(f, true)
 }
 
+// A getter of the first name that gives its object a prototype with the other
+// required name: that name is inherited, in a branch as anywhere.
+{
+  const item = { type: 'object', properties: { a: { type: 'integer' }, size: { type: 'integer' } }, required: ['a', 'size'] }
+  const swaps = () => { const o = {}; Object.defineProperty(o, 'a', { enumerable: true, configurable: true, get () { Object.setPrototypeOf(o, { size: 1 }); return 1 } }); return o }
+  for (const [schema, at] of [[item, (x) => x], [{ items: item }, (x) => [x]], [{ properties: { v: { anyOf: [item, { type: 'null' }] } } }, (v) => ({ v })], [{ properties: { v: { oneOf: [{ type: 'null' }, item] } } }, (v) => ({ v })], [{ type: 'array', contains: item }, (x) => [x]]]) {
+    const m = load(aot.toStandaloneModule(new Validator(schema), { format: 'cjs' }))
+    assert.strictEqual(m.validate(at(swaps())).valid, false, JSON.stringify(schema))
+    assert.strictEqual(m.isValid(at(swaps())), false)
+  }
+}
+
 // A schema's own messages, and keywords the Validator was given.
 {
   const said = { type: 'object', properties: { a: { type: 'string', minLength: 2, errorMessage: { minLength: 'too short' } }, b: { type: 'integer', errorMessage: 'a whole number' } }, required: ['a'], errorMessage: { required: { a: 'a is needed' } } }
