@@ -61,15 +61,27 @@ async function main () {
     if (formats.URL_FAST.test(s)) { fast++; if (!want) assert.fail(`the expression accepts ${JSON.stringify(s)}`) }
     if (formats.url(s) !== want || fmt_url(s) !== want) assert.fail(`url: ${JSON.stringify(s)}`)
   }
+  // Generated code has an arm more, for "www." hosts, and takes the same strings.
+  const generated = new RegExp(require('../lib/formats-source').urlFast());
+  let www = 0;
+  const host = ['www.', 'www', 'w', 'a', 'com', '.', '-', '--', '1', 'xn--a', ':80', ':', ':99999', '/', '?', '#', '@', ' ', 'é'];
+  for (let i = 0; i < 400000; i++) {
+    let s = (r(2) ? 'https://' : 'http://') + (r(3) ? 'www.' : '');
+    for (let j = r(7); j > 0; j--) s += host[r(host.length)];
+    const got = generated.test(s);
+    if (got !== formats.URL_FAST.test(s)) assert.fail(`the two expressions differ on ${JSON.stringify(s)}`);
+    if (got) { www++; if (!oracle(s)) assert.fail(`the generated expression accepts ${JSON.stringify(s)}`); }
+  }
+  assert.ok(www > 20000, `both expressions accepted some (${www})`);
   assert.ok(fast > 10000, `the expression was exercised (${fast})`)
 
   // The hosts it is there for do not reach the parser.
   for (const s of ['https://www.example.com/a', 'http://localhost:3000', 'https://my-shop.example.com?q', 'https://cdn2.example.com', 'https://3m.example.com#a', 'https://bucket-12.s3.eu-west-1.amazonaws.com/k']) assert.ok(formats.URL_FAST.test(s), s)
 
   // The expression does not walk back over a long host more than once.
-  for (const s of ['https://' + 'a-'.repeat(100000), 'https://' + 'a.'.repeat(100000) + '1', 'https://' + 'a'.repeat(200000) + '!', 'https://' + 'a1'.repeat(100000) + '!', 'https://' + '.'.repeat(200000), 'https://' + 'a-1.'.repeat(50000) + '-']) {
+  for (const s of ['https://www.' + 'a'.repeat(200000) + '!', 'https://www.' + 'a-1.'.repeat(50000) + '-', 'https://' + 'a-'.repeat(100000), 'https://' + 'a.'.repeat(100000) + '1', 'https://' + 'a'.repeat(200000) + '!', 'https://' + 'a1'.repeat(100000) + '!', 'https://' + '.'.repeat(200000), 'https://' + 'a-1.'.repeat(50000) + '-']) {
     const t = process.hrtime.bigint()
-    formats.URL_FAST.test(s)
+    formats.URL_FAST.test(s); generated.test(s)
     const ms = Number(process.hrtime.bigint() - t) / 1e6
     assert.ok(ms < 1000, `a ${s.length}-character host took ${ms} ms`)
   }
