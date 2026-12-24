@@ -117,13 +117,33 @@ for (let i = 0; i < 20000; i++) {
   read.container = null
   assert.strictEqual(show(makeRich(site, '', params, 'no', doc, doc, undefined)), want)
   if (want.includes('"suggestion"')) near++
-  const words = [3, null, ...Object.keys(doc)]
-  const enumParams = { allowedValues: words }
-  const wantEnum = show(enrich({ keyword: 'enum', instancePath: '/a', schemaPath: '#/enum', params: enumParams, message: 'no' }, { data: { a: name } }))
-  assert.strictEqual(show(makeRich(errorSite('enum', '#/enum', enumParams, undefined, "'/a'"), '/a', enumParams, 'no', name, { a: name }, undefined)), wantEnum)
-  if (wantEnum.includes('"suggestion"')) near++
+  // With a value that is no string, and with strings alone, which are looked
+  // through first; past 30 values nothing is offered.
+  const strings = Object.keys(doc)
+  for (const words of [[3, null, ...strings], strings, [...strings, ...Array.from({ length: 28 }, (_, i) => 'zzzz' + i)]]) {
+    const enumParams = { allowedValues: words }
+    const wantEnum = show(enrich({ keyword: 'enum', instancePath: '/a', schemaPath: '#/enum', params: enumParams, message: 'no' }, { data: { a: name } }))
+    assert.strictEqual(show(makeRich(errorSite('enum', '#/enum', enumParams, undefined, "'/a'"), '/a', enumParams, 'no', name, { a: name }, undefined)), wantEnum)
+    if (wantEnum.includes('"suggestion"')) near++
+  }
 }
 assert.ok(near > 5000, `too few near names: ${near}`)
+
+// Text at the edge of what reads as a number, and the formats, those with
+// nothing to say and those named like something every object has included.
+let coerced = 0
+const NUMBERISH = ['', '-', '0', '-0', '9', '12', '-12', '1.5', '-1.5', '1.', '.5', '-.5', '1..2', '1.2.3', '12.50', '--1', '1-', '-1.', '+1', '1e3', ' 1', '1 ', '1\n', '/', ':', '0x1', '١', 'true', 'false', 'True', 't', 'truely', 'abc', '\u0000']
+for (const value of [...NUMBERISH, 1, null, true, undefined, {}, []]) {
+  for (const [keyword, params] of [...['integer', 'number', 'boolean', 'string', 'object', 'null'].map((type) => ['type', { type }]), ['type', { type: ['integer', 'null'] }],
+    ...['email', 'date', 'uuid', 'ipv4', 'ipv6', 'url', 'uri', 'time', 'nope', 'constructor', 'toString', '__proto__'].map((format) => ['format', { format }]), ['enum', { allowedValues: [] }], ['enum', { allowedValues: [1, 2] }]]) {
+    const build = (f) => { try { return show(f()) } catch (e) { return 'threw ' + e.message } }
+    const want = build(() => enrich({ keyword, instancePath: '/a', schemaPath: '#/x', params, message: 'no' }, { data: { a: value } }))
+    read.container = null
+    assert.strictEqual(build(() => makeRich(errorSite(keyword, '#/x', params, params.format, "'/a'"), '/a', params, 'no', value, { a: value }, undefined)), want)
+    if (want.includes('would coerce')) coerced++
+  }
+}
+assert.ok(coerced > 8, `too few numbers in text: ${coerced}`)
 
 // Enumerable names on Object.prototype are not the object's own.
 Object.prototype.polluted = 'p'.repeat(70) // eslint-disable-line no-extend-native
