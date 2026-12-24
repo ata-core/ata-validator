@@ -36,7 +36,7 @@ for (const { file, cases: groups, formats } of files) {
   for (const group of groups) {
     // Each case's external documents, fresh for every Validator.
     const opts = () => formats ? { schemas: suite.registry(group) } : { schemas: suite.registry(group), assertFormat: false, useDefaults: false };
-    let plain, calls = 0, never, always, counted, vNever, vAlways;
+    let plain, calls = 0, never, always, counted, vNever, vWarm, vAlways;
     const EXTRA = { keyword: 'extra', instancePath: '', schemaPath: '#/extra', params: {}, message: 'extra check failed' };
     try {
       plain = new Validator(clone(group.schema), opts());
@@ -48,6 +48,11 @@ for (const { file, cases: groups, formats } of files) {
       always._extendVerdict(() => () => true);
       vNever = new Validator(clone(group.schema), opts());
       vNever._extendValidate(() => ({ check: () => false, errors: () => [EXTRA] }));
+      // Read often enough that the function collecting the schema's errors is
+      // also the one that says whether there are any.
+      vWarm = new Validator(clone(group.schema), opts());
+      vWarm._extendValidate(() => ({ check: () => false, errors: () => [EXTRA] }));
+      for (let i = 0; i < 4; i++) assert.ok(vWarm.validate(clone(group.tests[0].data)).errors.length);
       vAlways = new Validator(clone(group.schema), opts());
       vAlways._extendValidate(() => ({ check: () => true, errors: () => null }));
     } catch { continue; }
@@ -71,9 +76,9 @@ for (const { file, cases: groups, formats } of files) {
       const ra = vAlways.validate(clone(t.data));
       if (ra.valid !== pr.valid) fail(`validate with a passing check said ${ra.valid}, plain ${pr.valid}`);
       else if (!pr.valid && key(ra.errors) !== key(pr.errors)) fail('a passing check changed the errors');
-      const rn = vNever.validate(clone(t.data));
-      if (rn.valid !== false) fail('validate skipped a check that always fails');
-      else {
+      for (const v of [vNever, vWarm]) {
+        const rn = v.validate(clone(t.data));
+        if (rn.valid !== false) { fail('validate skipped a check that always fails'); continue; }
         const want = pr.valid ? [] : pr.errors;
         const got = rn.errors;
         if (key(got.slice(0, want.length)) !== key(want)) fail('the schema errors changed or moved behind the check');
@@ -226,6 +231,31 @@ assert.ok(fused > 450, `only ${fused} schema groups used the fused function`);
     assert.strictEqual(v.isValidJSON('{}'), false, `${engine || 'codegen'}: isValidJSON checks the defaulted document`);
     assert.strictEqual(v.validateJSON('{"a":"fine"}').valid, true);
     assert.strictEqual(v.isValidJSON('{"a":"fine"}'), true);
+  }
+}
+
+// Past the reads that switch the error builder, the function that collects the
+// schema's errors also says whether the schema has any. A document only the
+// check refuses keeps the check's error and gains none; one both refuse has the
+// schema's first; and one put right before its errors are read still has one.
+{
+  const mine = { keyword: 'ext', instancePath: '/a', schemaPath: '#', params: {}, message: 'a must not be 13' };
+  const ext = () => ({ check: (d) => d.a !== 13, errors: (d) => (d.a === 13 ? [{ ...mine }] : null) });
+  const s = { type: 'object', properties: { a: { type: 'number' }, b: { type: 'array', items: { type: 'string', minLength: 2 } } }, required: ['a'] };
+  for (const options of [{}, { richErrors: false }, { coerceTypes: true }, { engine: 'interpreter' }]) {
+    const v = new Validator(s, options);
+    v._extendValidate(ext);
+    const read = (d) => { const r = v.validate(d); assert.strictEqual(r.valid, false); return r.errors.map((e) => e.keyword); };
+    for (let i = 0; i < 12; i++) {
+      const at = `${JSON.stringify(options)}, read ${i}`;
+      assert.deepStrictEqual(read({ a: 13, b: ['xy'] }), ['ext'], at);
+      assert.deepStrictEqual(read({ a: 13, b: ['xy', 'x'] }), ['minLength', 'ext'], at);
+      assert.deepStrictEqual(read({ a: 1, b: ['x'] }), ['minLength'], at);
+      const d = { a: 13 }, r = v.validate(d);
+      d.a = 1;
+      assert.strictEqual(r.valid, false, at);
+      assert.strictEqual(r.errors.length, 1, at);
+    }
   }
 }
 
