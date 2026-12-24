@@ -86,6 +86,8 @@ Generated code (the default engine, and the modules `ata build` writes) reads a 
 
 A walk over an object's names (`additionalProperties`, `patternProperties`) reads the value of an enumerable name before it asks whether the object owns it, so an enumerable getter on the prototype runs. Its value is not counted.
 
+The same holds for an optional property of an object in an array or a map: a value it inherits under a declared name is checked before it is found not to be its own, so the caller's format functions and getters on the prototype can run for it. What they answer does not count.
+
 Under `not` and in an `if` the same reading turns the answer around: an object that should fail the subschema passes it, so a valid document can be rejected. The interpreter answers the first calls of a validator and generated code the later ones, and `isValid` and `validate` of a module read in a different order, so for such an object two calls can differ.
 
 Data from `JSON.parse`, `structuredClone` or a plain object literal has no getters and no traps, so it cannot meet any of them. tests/test_prototype_ask_matrix.js lists each case by code generation entry point and position, and fails if one is added.

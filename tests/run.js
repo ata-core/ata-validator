@@ -360,6 +360,7 @@ const FILES = [
   "tests/test_oneof_keyed.js",
   "tests/test_shared_def_copies.js",
   "tests/test_inherited_keys.js",
+  "tests/test_inherited_optional.js",
   "tests/test_normalized_cache.js",
   "tests/test_keyword_context.js",
   "tests/test_undefined_property.js",

@@ -272,6 +272,14 @@ function bothEngines (schema, cases, label) {
     // How much source the key loops added over the whole compile, held to
     // KEY_LOOP_BUDGET.
     'keyLoopChars',
+    // How many loops over elements enclose the node being written, raised or
+    // set aside for a branch and restored in a finally (genEach, genBranch).
+    // It picks where an optional property asks who owns its name, never
+    // whether its check is written.
+    'looped',
+    // How much text asking late added, in the function being written (restored
+    // by genIsolated) and in the whole compile. Lengths alone.
+    'lateText', 'lateAll',
   ])
 
   const src = require('node:fs').readFileSync(require.resolve('../lib/js-compiler.js'), 'utf8')
