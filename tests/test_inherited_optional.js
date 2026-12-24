@@ -11,7 +11,6 @@ const LEAVES = [
   { type: 'integer' }, { type: 'string', minLength: 2 }, { enum: ['a', 1] }, { const: { a: 1 } }, { type: 'string', format: 'email' },
   { type: 'object', properties: { zz: { type: 'integer' } } }, { type: 'object', required: ['q'] }, { type: 'object', additionalProperties: { type: 'integer' } },
   { type: 'array', items: { type: 'integer' } }, { anyOf: [{ type: 'integer' }, { type: 'boolean' }] }, { not: { type: 'string' } },
-  // More refusals than are asked about one by one.
   { type: 'object', properties: Object.fromEntries([...'abcdefgh'].map((k) => [k, { type: 'integer', minimum: 1 }])) }
 ]
 const VALUES = [1, 'x', 'bad', {}, { zz: 's' }, { q: 1 }, [1], ['a'], null, true, { a: 1 }, { a: 'b' }]
@@ -22,7 +21,7 @@ const WRAPS = [
   (l) => ({ type: 'object', properties: { zz: l }, additionalProperties: false }),
   (l) => ({ not: { type: 'object', properties: { zz: l } } }),
   (l) => ({ type: 'object', properties: { b: { type: 'object', properties: { zz: l } } } }),
-  // Elements of an array or a map, where generated code asks late.
+  // Elements of an array or a map.
   (l) => ({ type: 'object', properties: { list: { type: 'array', items: { type: 'object', properties: { zz: l } } } } }),
   (l) => ({ type: 'object', properties: { list: { type: 'array', items: { properties: { zz: l, a: { type: 'integer' } } } } } }),
   (l) => ({ type: 'object', properties: { list: { type: 'array', items: { type: 'object', properties: { zz: l }, additionalProperties: false } } } }),
