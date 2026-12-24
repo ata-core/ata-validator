@@ -538,7 +538,7 @@ paths have no measurement in these docs.
   the JSON Schema Test Suite (draft-07 and 2020-12) and on 33 playground
   samples. The root import registers both now, and that has not been run.
   No release of the package supports 2.0 yet.
-- `@hookform/resolvers` 7.0.26 declares the optional peer `ata-validator
+- `@hookform/resolvers` 7.0.27 declares the optional peer `ata-validator
   ^1.23.0`. npm refuses to install it beside 2.0 in a new project (`ERESOLVE`)
   until a release of it names 2.0, or the application adds an override:
 
@@ -549,6 +549,15 @@ paths have no measurement in these docs.
   `ataResolver` runs on the browser entry with nothing to register. The value
   it hands to the submit handler has its defaults only where the resolver is
   built with `{ useDefaults: true }`.
+- `@ata-project/keywords` 0.3.5 and `ata-vite` 0.8.2 take 2.0.0, but npm does
+  not count a release candidate as one, and refuses to install either beside
+  `ata-validator@next`. One override covers them and the resolver:
+
+  ```json
+  "overrides": { "ata-validator": "$ata-validator" }
+  ```
+
+  Not where `@rjsf/validator-ata` is installed: it would lose its 1.x copy.
 
 ## From 2.0.0-rc.1
 
@@ -622,6 +631,9 @@ and `order` among them):
   others are not.
 
 ## Checklist for a browser or worker bundle
+
+Where `npm install` stops with `ERESOLVE`, start at
+[Packages that depend on ata-validator](#packages-that-depend-on-ata-validator).
 
 1. Replace a default import, and any named import other than `Validator`,
    or import them from `ata-validator/v1`.
