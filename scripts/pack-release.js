@@ -206,11 +206,11 @@ function problems(before, after) {
 }
 
 // Bun keeps the transpiled text of a file on disk from 4,096 bytes up and
-// transpiles a smaller one at every start. These three are read by every import
+// transpiles a smaller one at every start. These are read by every import
 // of the package and fall under that without their comments, which made
 // the import 0.15 to 0.2 ms slower, so line breaks at their end carry them there.
 const CACHED = 4096;
-const FILL = new Set(['lib/dialect.js', 'lib/keywords.js', 'lib/schema-scan.js']);
+const FILL = new Set(['lib/dialect.js', 'lib/keywords.js', 'lib/schema-scan.js', 'lib/validate-once.js']);
 const fill = (text, f) => FILL.has(f) ? text + '\n'.repeat(Math.max(0, CACHED - Buffer.byteLength(text))) : text;
 
 // Commands go through the shell (npm is npm.cmd on Windows) and carry no path:

@@ -43,6 +43,8 @@ const loadCodegen = () => {
   return engine;
 };
 core._setCodegenLoader(loadCodegen);
+const { validateOnce } = require('./lib/validate-once.js');
+validateOnce(core.Validator);
 // A flat schema's first isValidObject(), while the generator is not loaded, is
 // answered by its tier-0 plan: loading the generator took about 3 of that
 // call's 5 ms (Node 24), for a verdict the plan gives. The next call goes the
@@ -102,7 +104,7 @@ function warmUp () {
   // Untouched: neither compiled for validate() nor a verdict or validate
   // method read off it (the prototype's accessors bind the method on the
   // instance at the first read, a verdict-only compile sets no other mark).
-  const untouched = (v) => !v._initialized && !Object.prototype.hasOwnProperty.call(v, 'isValidObject') && !Object.prototype.hasOwnProperty.call(v, 'validate');
+  const untouched = (v) => !v._initialized && !v._early && !Object.prototype.hasOwnProperty.call(v, 'isValidObject') && !Object.prototype.hasOwnProperty.call(v, 'validate');
   if (!list.some((r) => { const v = r.deref(); return v !== undefined && untouched(v); })) return;
   try {
     const v = new core.Validator({

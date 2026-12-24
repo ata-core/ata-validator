@@ -272,6 +272,8 @@ function bothEngines (schema, cases, label) {
     // How much source the key loops added over the whole compile, held to
     // KEY_LOOP_BUDGET.
     'keyLoopChars',
+    // Which of the root's objects are functions of their own, chosen once.
+    'inlineParts',
   ])
 
   const src = require('node:fs').readFileSync(require.resolve('../lib/js-compiler.js'), 'utf8')

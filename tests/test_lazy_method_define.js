@@ -55,6 +55,9 @@ const nonExtMessage = (k) => {
   try { Object.defineProperty(Object.preventExtensions({}), k, { value: 1, writable: true, enumerable: true, configurable: true }) } catch (e) { return e.message }
   throw new Error('unreachable')
 }
+// validate() is an own property once it has its last form, at the 64th call
+// (lib/validate-once.js); before that the accessor answers the same function.
+const settle = (v) => { for (let i = 0; i < 64; i++) v.validate({ a: 1 }) }
 const throwsNonExt = (f, k) => assert.throws(f, (e) => e instanceof TypeError && e.message === nonExtMessage(k))
 
 let pass = 0
@@ -94,7 +97,7 @@ for (const entry of ENTRIES) {
       const v = new Validator(schema())
       const fn = v[n]
       assert.strictEqual(typeof fn, 'function', n)
-      assert.strictEqual(dataDesc(v, n), fn, n)
+      if (n === 'validate') assert.strictEqual(own(v, n), false); else assert.strictEqual(dataDesc(v, n), fn, n)
       assert.strictEqual(v[n], fn, `${n} read twice is the same function`)
     }
   })
@@ -103,7 +106,10 @@ for (const entry of ENTRIES) {
     const v = new Validator(schema())
     assert.strictEqual(v.validate({ a: 1 }).valid, true)
     assert.strictEqual(v.validate({}).valid, false)
-    dataDesc(v, 'validate')
+    settle(v)
+    const last = dataDesc(v, 'validate')
+    settle(v)
+    assert.strictEqual(dataDesc(v, 'validate'), last, 'written once')
     for (const n of LAZY) if (own(v, n)) dataDesc(v, n)
     assert.ok(own(v, '_schemaObj'))
     assert.strictEqual(typeof v._schemaObj, 'object')
@@ -153,7 +159,7 @@ for (const entry of ENTRIES) {
     assert.strictEqual(delete x.validate, true)
     assert.strictEqual(own(x, 'validate'), false)
     const f2 = x.validate
-    assert.strictEqual(dataDesc(x, 'validate'), f2)
+    assert.strictEqual(x.validate, f2)
     assert.strictEqual(f1({ a: 1 }).valid, true)
     assert.strictEqual(f2({}).valid, false)
 
@@ -244,7 +250,6 @@ for (const entry of ENTRIES) {
     assert.strictEqual(own(b, 'validate'), false)
     assert.strictEqual(b.validate({ a: 1 }).valid, true)
     assert.strictEqual(b.validate({}).valid, false)
-    dataDesc(b, 'validate')
     assert.notStrictEqual(a.validate, b.validate)
     const keysB = Object.keys(b)
     void b.validateAndParse

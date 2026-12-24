@@ -40,6 +40,8 @@ const EXPECTED = [
   'lib/schema-order.js',
   'lib/schema-scan.js',
   'lib/suggestions.js',
+  // Written once, validate() is put into its caller: 2.8 against 7.1 ns.
+  'lib/validate-once.js',
   'lib/validator-core.js',
 ]
 
