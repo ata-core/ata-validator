@@ -57,6 +57,28 @@ for (const dialect of ['draft2020-12', 'draft7']) {
   }
 }
 
+// The text of an object is written once in a read. An object changed between two
+// reads is written again, also where the read before it threw with the text at
+// hand: the names missing at the root are reported before `deep` is entered.
+{
+  const v = new Validator({ type: 'object', required: ['email', 'password'], properties: { deep: { type: 'object', properties: { n: { type: 'integer' } } } } })
+  const doc = { pad: 'x'.repeat(80) }
+  const received = () => v.validate(doc).errors.map((e) => e.received)
+  for (let i = 0; i < 10; i++) {
+    doc['step' + i] = i
+    assert.deepStrictEqual(received(), [`[object, ${i + 2} keys]`, `[object, ${i + 2} keys]`])
+  }
+  let armed = false
+  doc.deep = { get n () { if (armed) throw new Error('getter'); return 1 } }
+  assert.deepStrictEqual(received(), ['[object, 12 keys]', '[object, 12 keys]'])
+  const r = v.validate(doc)
+  armed = true
+  assert.throws(() => r.errors, /getter/)
+  armed = false
+  doc.more = 1
+  assert.deepStrictEqual(received(), ['[object, 13 keys]', '[object, 13 keys]'])
+}
+
 assert.ok(compared >= 4000, `too few comparisons: ${compared}`)
 assert.ok(switched >= 500, `too few results came from the rich generated path: ${switched}`)
 assert.ok(ownObjects >= 2000, `too few errors checked for ownership: ${ownObjects}`)

@@ -382,7 +382,9 @@ const root = path.resolve(__dirname, '..');
     // 71000 (70948 measured): coerceTypes behind references, allOf and settled
     // branches, removeAdditional 'all' and 'failing', and bundles that name a
     // schema they cannot compile.
-    assert.ok(size < 71000, `the Workers bundle is ${size} bytes gzipped, over 71000`);
+    // 71150 (71118 measured): the typo hints leave out names too far off
+    // before computing their distance.
+    assert.ok(size < 71150, `the Workers bundle is ${size} bytes gzipped, over 71150`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

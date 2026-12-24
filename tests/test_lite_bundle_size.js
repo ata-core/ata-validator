@@ -397,7 +397,9 @@ const esbuild = require('esbuild')
 // 65800 (65798 measured) with the defaults pass in one file for every entry.
 // 67800 (67753 measured) with coerceTypes behind references, allOf and settled
 // branches, and removeAdditional 'all' and 'failing', both read as true before.
-const BUDGET = 67800
+// 67904 (67904 measured): the typo hints leave out names too far off before
+// computing their distance.
+const BUDGET = 67904
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],
