@@ -83,6 +83,8 @@ Generated code (the default engine, and the modules `ata build` writes) reads a 
 - a getter of a class instance that deletes a later name the class's prototype also holds
 - a `Proxy` that answers for a name it does not own
 
+Under `not` and in an `if` the same reading turns the answer around: an object that should fail the subschema passes it, so a valid document can be rejected. The interpreter answers the first calls of a validator and generated code the later ones, and `isValid` and `validate` of a module read in a different order, so for such an object two calls can differ.
+
 Data from `JSON.parse`, `structuredClone` or a plain object literal has no getters and no traps, so it cannot meet any of them. tests/test_prototype_ask_matrix.js lists each case by code generation entry point and position, and fails if one is added.
 
 For such a `Proxy` the default engine's answer can also change with the number of calls. A validator's first calls may run on an engine that asks the document itself, and refuse it, and generated code takes over after them and accepts it. tests/test_one_answer.js counts the rows where that happens. Where a document can be a `Proxy` whose `get` trap makes values up, build the validator with `engine: 'interpreter'`, or check a copy, `{ ...doc }`, which holds the names the document owns at its first level.
