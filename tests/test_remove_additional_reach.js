@@ -7,7 +7,8 @@
 // `patternProperties` and `additionalProperties`, and `dependentSchemas`.
 // The pass used to follow `properties` only, so the same extra key was
 // removed at the top and left in an array element, and the document was
-// rejected. `anyOf`, `oneOf`, `not` and `if` are not followed: removing for a
+// rejected. `anyOf` and `oneOf` are followed where the value leaves one branch,
+// `not` and `if` are not: removing for a
 // branch that does not apply would delete data the one that does accepts.
 // Every path gives the same document and verdict: generated code (cold and
 // hot), the interpreted engine, the closure tree, lite, ata-validator/ir, and
@@ -33,7 +34,7 @@ const cases = [
   ['under a pattern', { type: 'object', patternProperties: { '^x-': item } }, { 'x-a': { id: 1, extra: 2 } }, { 'x-a': { id: 1 } }],
   ['additionalProperties map', { type: 'object', additionalProperties: item }, { a: { id: 1, extra: 2 } }, { a: { id: 1 } }],
   ['dependentSchemas', { type: 'object', properties: { a: {} }, dependentSchemas: { a: { properties: { b: item } } } }, { a: 1, b: { id: 1, extra: 1 } }, { a: 1, b: { id: 1 } }],
-  ['anyOf is not followed', { anyOf: [item, { type: 'object' }] }, { id: 1, extra: 1 }, { id: 1, extra: 1 }],
+  ['anyOf with two branches left is not followed', { anyOf: [item, { type: 'object' }] }, { id: 1, extra: 1 }, { id: 1, extra: 1 }],
   ['oneOf is not followed', { oneOf: [item, { required: ['extra'] }] }, { id: 1, extra: 1 }, { id: 1, extra: 1 }],
 ]
 

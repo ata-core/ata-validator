@@ -127,11 +127,34 @@ function refFill (s, d, root) {
   for (const k of Object.keys(props)) if (hasOwn(d, k)) refFill(props[k], d[k], root)
 }
 // removeAdditional under the same rule: a closed object reached through
-// properties, items, $ref or allOf loses its own enumerable undeclared keys.
+// properties, items, $ref or allOf loses its own enumerable undeclared keys, and
+// one in an anyOf or oneOf where every other branch is ruled out by the value's
+// type or by a property of its own that differs from the branch's const or enum.
+function refRuledOut (s, d, root) {
+  if (s === false) return true
+  if (!isObj(s)) return false
+  const ref = sk(s, '$ref'); if (ref !== undefined && refRuledOut(root.$defs[ref.slice(8)], d, root)) return true
+  const all = sk(s, 'allOf'); if (all && all.some((x) => refRuledOut(x, d, root))) return true
+  const t = sk(s, 'type')
+  if (t !== undefined && ![].concat(t).some((x) => x === (Array.isArray(d) ? 'array' : 'object'))) return true
+  if (sk(s, 'const') !== undefined && !(typeof sk(s, 'const') === 'object' && sk(s, 'const') !== null)) return true
+  if (Array.isArray(d)) return false
+  const props = sk(s, 'properties') || {}
+  return Object.keys(props).some((k) => {
+    const c = isObj(props[k]) ? (sk(props[k], 'const') !== undefined ? [sk(props[k], 'const')] : sk(props[k], 'enum')) : undefined
+    return c !== undefined && !c.some((x) => typeof x === 'object' && x !== null) && hasOwn(d, k) && d[k] !== undefined && !c.includes(d[k])
+  })
+}
 function refRemove (s, d, root) {
   if (!isObj(s)) return
   const ref = sk(s, '$ref'); if (ref !== undefined) refRemove(root.$defs[ref.slice(8)], d, root)
   const all = sk(s, 'allOf'); if (all) for (const x of all) refRemove(x, d, root)
+  if (typeof d === 'object' && d !== null) {
+    for (const k of ['anyOf', 'oneOf']) {
+      const left = (sk(s, k) || []).filter((x) => !refRuledOut(x, d, root))
+      if (left.length === 1) refRemove(left[0], d, root)
+    }
+  }
   if (Array.isArray(d)) { const it = sk(s, 'items'); if (it !== undefined) for (let i = 0; i < d.length; i++) if (hasOwn(d, i)) refRemove(it, d[i], root) }
   if (!isObj(d)) return
   const props = sk(s, 'properties') || {}

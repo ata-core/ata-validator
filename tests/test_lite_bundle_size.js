@@ -395,9 +395,9 @@ const esbuild = require('esbuild')
 // names instead of carrying a reading of its own (targetsOf in
 // lib/interpreter-core.js), and leaving out a default that needs itself.
 // 65800 (65798 measured) with the defaults pass in one file for every entry.
-// 67600 (67565 measured) with coerceTypes behind references, allOf and settled
+// 67800 (67753 measured) with coerceTypes behind references, allOf and settled
 // branches, and removeAdditional 'all' and 'failing', both read as true before.
-const BUDGET = 67600
+const BUDGET = 67800
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

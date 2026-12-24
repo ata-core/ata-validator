@@ -162,6 +162,27 @@ function paths(ir, FullValidator, web) {
       assert.deepStrictEqual([(f.validate || f)(b).valid, b], [valid, a], `${write} ${JSON.stringify(o)}`);
     }
   }
+  // removeAdditional in anyOf and oneOf: where the value leaves one branch (#170).
+  {
+    const X = { removeAdditional: true }, id = obj({ id: { type: 'integer' } }, { required: ['id'], additionalProperties: false });
+    const text = { type: 'string' }, d = { v: { id: 1, extra: 'x' } }, gone = { v: { id: 1 } };
+    for (const k of ['anyOf', 'oneOf']) {
+      const at = (...l) => obj({ v: { [k]: l } });
+      for (const o of [X, F, { ...X, ...A }]) {
+        same(at(text, id), o, d, [true, gone]);
+        same(at(id, text), o, { v: 'x' }, [true, { v: 'x' }]);
+        same(obj({ v: { type: 'array', items: { [k]: [text, id] } } }), o, { v: ['a', { id: 1, extra: 'x' }] }, [true, { v: ['a', { id: 1 }] }]);
+        same({ ...at({ $ref: '#/$defs/id' }, text), $defs: { id } }, o, d, [true, gone]);
+        // Two branches take an object: which keys are additional is not known.
+        same(at(id, obj({ name: text }, { required: ['name'], additionalProperties: false })), o, d, [false, d]);
+        // A property with a fixed value tells them apart.
+        const tagged = (t, more) => obj({ t: { const: t }, ...more }, { required: ['t'], additionalProperties: false });
+        same(at(tagged('a', { n: text }), tagged('b', { m: text })), o, { v: { t: 'b', m: 'y', n: 'z' } }, [true, { v: { t: 'b', m: 'y' } }]);
+        // An accepted value is not touched.
+        same(at(id, obj({ id: {}, extra: text })), o, d, [k === 'anyOf' || k === 'oneOf', d]);
+      }
+    }
+  }
   // The suite as the judge: a key goes exactly where a Validator of its own
   // rejects the value.
   let judged = 0;
