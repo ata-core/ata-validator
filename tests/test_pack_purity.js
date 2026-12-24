@@ -657,7 +657,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 446300 with the coercion and removal passes that reach what validation does,
 // their options in ata build, and bundles that name what they cannot compile:
 // 439956 to 444545 bytes.
-assert.ok(size <= 446300, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 447900 with errors that are written once where they happen: the texts, hints
+// and order of a list worked out from what the schema and the error already
+// say (lib/enrich-site.js). 445338 to 447038 bytes.
+assert.ok(size <= 447900, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

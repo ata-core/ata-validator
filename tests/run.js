@@ -24,6 +24,8 @@ const FILES = [
   "tests/test_small_verdict_parts.js",
   "tests/test_settled_validate.js",
   "tests/test_extended_error_reads.js",
+  "tests/test_received_text.js",
+  "tests/test_read_order.js",
   "tests/test_one_program_twin.js",
   "tests/test_one_program_twin_empty.js",
   "tests/test_one_program_twin_count.js",
