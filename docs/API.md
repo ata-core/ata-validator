@@ -82,6 +82,9 @@ Generated code (the default engine, and the modules `ata build` writes) reads a 
 - a getter read earlier that swaps the document's prototype for one that has the name
 - a getter of a class instance that deletes a later name the class's prototype also holds
 - a `Proxy` that answers for a name it does not own
+- a getter that deletes a declared name already read and adds an undeclared one, on an object closed with `additionalProperties: false` over more than eight names, which is counted before it is walked
+
+A walk over an object's names (`additionalProperties`, `patternProperties`) reads the value of an enumerable name before it asks whether the object owns it, so an enumerable getter on the prototype runs. Its value is not counted.
 
 Under `not` and in an `if` the same reading turns the answer around: an object that should fail the subschema passes it, so a valid document can be rejected. The interpreter answers the first calls of a validator and generated code the later ones, and `isValid` and `validate` of a module read in a different order, so for such an object two calls can differ.
 
