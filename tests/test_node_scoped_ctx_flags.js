@@ -200,6 +200,9 @@ function bothEngines (schema, cases, label) {
     // schema nodes whose keyword checks were written, read once at the end to
     // decline a schema where any node was missed.
     'keywords', 'kwEmitted',
+    // What an extension writes into the verdict, handed to the compile, and the
+    // nodes it was written for, all of them looked up at the end.
+    'woven', 'wovenDone',
     // Whether the combined generator builds errors enriched (fixed for the
     // compile), and whether it has bound makeRich as a closure value yet.
     'rich', 'richMk',
