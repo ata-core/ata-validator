@@ -182,6 +182,51 @@ assert.ok(same({ type: 'object', properties: { a: { $ref: '#/$defs/n' }, b: { $r
   }
 }
 
+// A closed object of more than eight names is counted before it is walked. The
+// documents where the count and the enumerable names differ, against the
+// Validator, with every name required and with none.
+{
+  const names = Array.from({ length: 10 }, (_, i) => 'k' + i)
+  const full = () => Object.fromEntries(names.map((n) => [n, 1]))
+  const hide = (o, k) => Object.defineProperty(o, k, { value: 1, enumerable: false, configurable: true })
+  const docs = {
+    full,
+    extra: () => ({ ...full(), x: 1 }),
+    missing: () => { const o = full(); delete o.k3; return o },
+    'one missing, one extra': () => { const o = full(); delete o.k3; o.x = 1; return o },
+    'undefined value': () => ({ ...full(), k3: undefined }),
+    'undefined value, extra': () => ({ ...full(), k3: undefined, x: 1 }),
+    'hidden name': () => hide(full(), 'k3'),
+    'hidden name, extra': () => { const o = hide(full(), 'k3'); o.x = 1; return o },
+    'hidden extra': () => hide(full(), 'x'),
+    'symbol key': () => ({ ...full(), [Symbol('x')]: 1 }),
+    'no prototype, extra': () => { const o = Object.assign(Object.create(null), full()); delete o.k3; o.x = 1; return o },
+    'inherited name, extra': () => { const o = Object.assign(Object.create({ k3: 1 }), full()); delete o.k3; o.x = 1; return o },
+    'inherited extra': () => Object.assign(Object.create({ x: 1 }), full()),
+    empty: () => ({}),
+    'only extra': () => ({ x: 1 })
+  }
+  for (const required of [names, names.slice(0, 4), []]) {
+    for (const nested of [false, true]) {
+      const inner = { type: 'object', properties: Object.fromEntries(names.map((n) => [n, { type: 'integer' }])), required, additionalProperties: false }
+      const schema = nested ? { type: 'object', properties: { first: { type: 'string' }, in: inner } } : inner
+      const v = new Validator(schema)
+      const text = aot.toStandaloneModule(v, { format: 'cjs' })
+      assert.ok(text.slice(text.lastIndexOf('return function(d)')).includes('getOwnPropertyNames'))
+      const m = load(text)
+      for (const [name, make] of Object.entries(docs)) {
+        for (const first of nested ? ['a', 1] : [0]) {
+          const doc = () => nested ? { first, in: make() } : make()
+          const want = v.validate(doc()); const got = m.validate(doc())
+          const list = (r) => (r.errors || []).map((e) => [e.keyword, e.instancePath, e.schemaPath, e.params])
+          assert.deepStrictEqual([got.valid, list(got)], [want.valid, list(want)], `${name}, ${required.length} required`)
+          assert.strictEqual(m.isValid(doc()), want.valid, name)
+        }
+      }
+    }
+  }
+}
+
 // A schema's own messages, and keywords the Validator was given.
 {
   const said = { type: 'object', properties: { a: { type: 'string', minLength: 2, errorMessage: { minLength: 'too short' } }, b: { type: 'integer', errorMessage: 'a whole number' } }, required: ['a'], errorMessage: { required: { a: 'a is needed' } } }
