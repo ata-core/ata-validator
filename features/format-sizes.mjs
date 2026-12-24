@@ -2,9 +2,9 @@
 // Bytes (gzip -9, minified) each way of registering format checks adds to the
 // plugin's core, which featuresFor() (features/index.mjs) reads to name the
 // per-name features or the formats and uri groups, whichever is smaller.
-export const FLOOR = 6002;
-export const OWN = {"formatEmail":175,"formatDate":108,"formatDateTime":-24,"formatTime":-1,"formatDuration":105,"formatUuid":198,"formatIpv4":-19,"formatIpv6":-18,"formatHostname":-21,"formatRegex":61,"formatJsonPointer":-21,"formatRelativeJsonPointer":49,"formatUriTemplate":305,"formatIdnEmail":122,"formatIdnHostname":-13,"formatUri":-67,"formatUriReference":-8,"formatIri":-67,"formatIriReference":-7,"formatUrl":160};
-export const PART = {"URI_FAST":150,"idna":231,"ipv4":116,"ipv6":476,"jsonPointer":129,"pair":102,"_uriWalk":1038,"dateTime":400,"hostname":160};
+export const FLOOR = 6001;
+export const OWN = {"formatEmail":171,"formatDate":106,"formatDateTime":-23,"formatTime":-1,"formatDuration":104,"formatUuid":196,"formatIpv4":-20,"formatIpv6":-22,"formatHostname":-21,"formatRegex":60,"formatJsonPointer":-23,"formatRelativeJsonPointer":49,"formatUriTemplate":306,"formatIdnEmail":123,"formatIdnHostname":-15,"formatUri":-71,"formatUriReference":-9,"formatIri":-70,"formatIriReference":-8,"formatUrl":160};
+export const PART = {"URI_FAST":152,"idna":232,"ipv4":117,"ipv6":478,"jsonPointer":130,"pair":102,"_uriWalk":1042,"dateTime":400,"hostname":161};
 export const PARTS = {"formatEmail":["hostname","idna","ipv4","ipv6"],"formatDate":["pair"],"formatDateTime":["dateTime","pair"],"formatTime":["dateTime","pair"],"formatDuration":[],"formatUuid":[],"formatIpv4":["ipv4"],"formatIpv6":["ipv6"],"formatHostname":["hostname","idna"],"formatRegex":[],"formatJsonPointer":["jsonPointer"],"formatRelativeJsonPointer":["jsonPointer"],"formatUriTemplate":[],"formatIdnEmail":["idna"],"formatIdnHostname":["idna"],"formatUri":["URI_FAST","_uriWalk","ipv6"],"formatUriReference":["_uriWalk","ipv6"],"formatIri":["URI_FAST","_uriWalk","ipv6"],"formatIriReference":["_uriWalk","ipv6"],"formatUrl":[]};
-export const GROUP = {"formats":2555,"uri":3698,"both":3685};
-export const SHARE = 3;
+export const GROUP = {"formats":2555,"uri":3700,"both":3689};
+export const SHARE = 2.7;

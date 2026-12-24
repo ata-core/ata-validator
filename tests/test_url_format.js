@@ -47,8 +47,8 @@ async function main () {
     for (let round = 0; round < 30; round++) for (const s of GOOD.concat(BAD)) { assert.strictEqual(f(s), oracle(s), `${name}: ${JSON.stringify(s)}`); n++ }
   }
 
-  // The two expressions accept nothing the parser refuses, and the check as a
-  // whole is the parser's answer, on strings built around both.
+  // The expression accepts nothing the parser refuses, and the check as a whole
+  // is the parser's answer, on strings built around it.
   const pre = ['http://', 'https://', 'http:/', 'https:', 'HTTP://', 'ftp://', '', '//', 'https:///']
   const part = ['a', 'b', 'xn', 'xn--', '--', '1', '0x', '-', '.', '..', ':', ':80', ':65536', '/', '?', '#', '%', '%zz', '%41', '@', ' ', '\t', '\n', '\\', '[', ']', 'é', '\ud800', '­', '。', '\0', '<', '|', '^', 'com', 'localhost', 'a'.repeat(70)]
   let seed = 20261216
@@ -58,15 +58,18 @@ async function main () {
     let s = pre[r(5) < 4 ? r(2) : r(pre.length)]
     for (let j = r(9); j > 0; j--) s += part[r(part.length)]
     const want = oracle(s)
-    if (formats.URL_PLAIN.test(s) || formats.URL_HOST.test(s)) { fast++; if (!want) assert.fail(`an expression accepts ${JSON.stringify(s)}`) }
+    if (formats.URL_FAST.test(s)) { fast++; if (!want) assert.fail(`the expression accepts ${JSON.stringify(s)}`) }
     if (formats.url(s) !== want || fmt_url(s) !== want) assert.fail(`url: ${JSON.stringify(s)}`)
   }
-  assert.ok(fast > 10000, `the expressions were exercised (${fast})`)
+  assert.ok(fast > 10000, `the expression was exercised (${fast})`)
 
-  // No expression walks back over a long host more than once.
-  for (const s of ['https://' + 'a-'.repeat(100000), 'https://' + 'a.'.repeat(100000) + '1', 'https://' + 'a'.repeat(200000) + '!']) {
+  // The hosts it is there for do not reach the parser.
+  for (const s of ['https://www.example.com/a', 'http://localhost:3000', 'https://my-shop.example.com?q', 'https://cdn2.example.com', 'https://3m.example.com#a', 'https://bucket-12.s3.eu-west-1.amazonaws.com/k']) assert.ok(formats.URL_FAST.test(s), s)
+
+  // The expression does not walk back over a long host more than once.
+  for (const s of ['https://' + 'a-'.repeat(100000), 'https://' + 'a.'.repeat(100000) + '1', 'https://' + 'a'.repeat(200000) + '!', 'https://' + 'a1'.repeat(100000) + '!', 'https://' + '.'.repeat(200000), 'https://' + 'a-1.'.repeat(50000) + '-']) {
     const t = process.hrtime.bigint()
-    formats.URL_PLAIN.test(s); formats.URL_HOST.test(s)
+    formats.URL_FAST.test(s)
     const ms = Number(process.hrtime.bigint() - t) / 1e6
     assert.ok(ms < 1000, `a ${s.length}-character host took ${ms} ms`)
   }
@@ -86,6 +89,6 @@ async function main () {
   assert.strictEqual(new Validator({ format: 'urls' }).validate('x').valid, true)
   const e = v.validate({ u: 'x' }).errors
   assert.deepStrictEqual([e.length, e[0].keyword, e[0].instancePath, e[0].params.format], [1, 'format', '/u', 'url'])
-  console.log(`ok: format url is the platform parser's answer on ${Object.keys(ways).length} ways (${n} checks) and 400000 strings, ${fast} by an expression`)
+  console.log(`ok: format url is the platform parser's answer on ${Object.keys(ways).length} ways (${n} checks) and 400000 strings, ${fast} by the expression`)
 }
 main().catch((e) => { console.error(e); process.exit(1) })
