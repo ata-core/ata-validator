@@ -34,8 +34,21 @@ function members(tar) {
 const key = (name) => { const s = name.toLowerCase().replace('/twins/', '/').replace(/\.(?:mjs|cjs|js)$/, ''); return s.slice(s.lastIndexOf('/') + 1) + '\0' + s; };
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-function reorder(tar) {
+// The search ends in another place whenever a file changes, 446,921 to 448,707
+// bytes for the same package, and takes a minute. So the order it found is kept
+// in scripts/tar-order.json and used as it is; a file the list does not name is
+// put where it costs least. `node scripts/tar-order.js <tarball>` searches on
+// from the order the tarball has and writes the list when it got smaller.
+const LIST = require('path').join(__dirname, 'tar-order.json');
+
+function reorder(tar, kept = require(LIST)) {
   const { files, tail } = members(tar);
+  const place = new Map(kept.map((name, i) => ['package/' + name, i]));
+  if (files.some((f) => place.has(f.name))) {
+    const fresh = files.filter((f) => !place.has(f.name)).sort((a, b) => compare(a.name, b.name)).map((f) => f.bytes);
+    const known = files.filter((f) => place.has(f.name)).sort((a, b) => place.get(a.name) - place.get(b.name)).map((f) => f.bytes);
+    return Buffer.concat([...insert([...known, ...fresh], fresh), tail]);
+  }
   files.sort((a, b) => compare(key(a.name), key(b.name)) || compare(a.name, b.name));
   const n = files.length;
   const words = (b) => new Set(b.toString('latin1').match(/[A-Za-z_$][A-Za-z_$0-9]{3,}/g));
@@ -83,8 +96,8 @@ const sized = (list, dictionary) => zlib.deflateRawSync(Buffer.concat(list), dic
 // once and put where it costs least, anywhere in the list, what it does to
 // the text after it counted. A place is weighed in full only where a fast
 // compression of the file alone comes near the best so far.
-function insert(list) {
-  for (const file of list.slice()) {
+function insert(list, moved = list.slice()) {
+  for (const file of moved) {
     const i = list.indexOf(file);
     const here = before(list, i), after = following(list, i + 1);
     let least = sized([file, after], here) - sized([after], here) - 8, place = -1;
@@ -124,4 +137,19 @@ function settle(list) {
   return best;
 }
 
+// Rounds until one makes nothing smaller.
+function search(file) {
+  const { files } = members(zlib.gunzipSync(require('fs').readFileSync(file)));
+  const name = new Map(files.map((f) => [f.bytes, f.name.replace(/^package\//, '')]));
+  let list = files.map((f) => f.bytes), low = packed(list);
+  for (;;) {
+    const next = settle(insert(list)), n = packed(next);
+    if (n >= low) break;
+    console.log(`${low} to ${n} bytes by zlib`);
+    list = next; low = n;
+    require('fs').writeFileSync(LIST, JSON.stringify(list.map((b) => name.get(b)), null, 0).replace(/,/g, ',\n') + '\n');
+  }
+}
+
 module.exports = { reorder, members };
+if (require.main === module) search(process.argv[2]);

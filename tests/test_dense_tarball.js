@@ -60,6 +60,13 @@ const names = members(ordered).files.map((f) => f.name)
 assert.strictEqual(Math.abs(names.indexOf('p/a.js') - names.indexOf('p/c.js')), 1, 'files that share their text are neighbors')
 assert.ok(names.includes('p/deep/long.js'), 'a name in two parts')
 
+// The kept order: the files it names in that order, one it does not name put
+// somewhere, one that is gone passed over.
+const kept = Buffer.concat([file('package/a.js', words('first')), file('package/new.js', words('second')), file('package/b.js', words('third')), file('package/c.js', words('second')), end])
+const byList = reorder(kept, ['c.js', 'gone.js', 'a.js', 'b.js'])
+assert.deepStrictEqual(list(byList), list(kept), 'the same members by the list')
+assert.deepStrictEqual(members(byList).files.map((f) => f.name).filter((n) => n !== 'package/new.js'), ['package/c.js', 'package/a.js', 'package/b.js'])
+
 const one = file('p/a.js', 'a')
 for (const [what, bad, message] of [
   ['a link', [file('p/l', '', '2'), end], /"p\/l" is not a regular file/],
