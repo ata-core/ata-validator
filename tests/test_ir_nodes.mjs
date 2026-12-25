@@ -386,3 +386,13 @@ function differential (kernelFor, { quiet = false, count = COUNT, table = false,
   }
   console.log(`ok: ${Object.keys(MUTANTS).length + Object.keys(VERDICT).length} mutants of the kernel caught`)
 }
+
+// ---- the schemas as data ---------------------------------------------------------
+{
+  const r = nodeChunk([{ type: 'object', properties: { a: { type: 'string', minLength: 2, format: 'url' }, b: { anyOf: [{ type: 'null' }, { $ref: '#' }] } }, required: ['b'] }, { contains: {} }], { tree: true, smallFormats: true })
+  assert.deepStrictEqual([r.nodes, r.roots[0], r.uses, r.formats, [...r.refused.keys()]], [[[0, 1, 1, 2, 4, ['nUrl', 'url']], [0, 16], [19, 4], [17, [1, 2]], [-2, ['a', 0, 'b', 3], 2]], 2, ['nUrl'], [], [1]])
+  // An operand left out of a list of messages is null, so the data is JSON.
+  assert.deepStrictEqual(nodeChunk([{ type: 'string', minLength: 1, errorMessage: { minLength: 'x' } }], { tree: true }).nodes, [[-4, [null, 'x'], 0, 1, 1, 1]])
+  assert.ok(nodeModule({ type: 'string' }, { tree: true }).refused.includes('tree'))
+  console.log('ok: the schemas as data, for a writer outside this package')
+}

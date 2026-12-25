@@ -162,6 +162,8 @@ export interface NodeOptions {
   kernel?: string;
   /** The `url` format by the platform's parser alone: fewer bytes, slower on a common address. */
   smallFormats?: boolean;
+  /** nodeChunk only: the schemas as data in place of text, `{ nodes, roots, uses, formats, refused }`, each node a list of codes and operands. */
+  tree?: boolean;
   /** `'isValid'`: the module exports the verdict alone, and its flags leave the errors out of the kernel. */
   only?: 'isValid';
   /** A closed object's verdict in one walk of its own keys: an accepted document is checked faster, the kernel is about 150 B larger gzipped. */
