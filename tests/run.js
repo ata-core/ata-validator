@@ -510,6 +510,7 @@ const FILES = [
   "tests/test_required_after_caller_code.js",
   "tests/test_prototype_ask_matrix.js",
   "tests/test_live_helpers.js",
+  "tests/test_ip_duration_readers.js",
   "tests/test_closed_prototype_forms.js",
   "tests/test_aot_error_shape.js",
   "tests/test_defaults_own_keys.js",

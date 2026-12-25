@@ -661,7 +661,7 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // and order of a list worked out from what the schema and the error already
 // say (lib/enrich-site.js). 445338 to 447038 bytes.
 // 446500 since the order the search found is kept in scripts/tar-order.json and
-// searched on from there: 448158 to 445595 bytes with the same files (445656 now). Run
+// searched on from there: 448158 to 445595 bytes with the same files (445633 now). Run
 // `node scripts/tar-order.js <tarball>` again when files have changed a lot.
 assert.ok(size <= 446500, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
