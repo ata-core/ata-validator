@@ -466,6 +466,7 @@ const FILES = [
   "tests/test_compiled_standard.js",
   "tests/test_verify.js",
   "tests/test_target_engines.js",
+  "tests/test_closed_own_first.js",
   "tests/test_native_positions.js",
   "tests/test_validate_json_single_parse.js",
   "tests/test_single_pass_errors.js",

@@ -114,6 +114,8 @@ Build options:
   --target bun            Write every module for Bun's ahead-of-time compiler, and beside
                           each a .bun.ts with the schema as a TypeScript type and a typed
                           parse(text); the plain module answers every check
+  --target node           Write every module for V8 (Node, Deno, Workers, Chrome): checks
+                          of closed objects are faster there and slower in Safari and Bun
   --strict-schema         Fail the build on schema authoring mistakes: unknown
                           keywords (with a spelling suggestion), keywords the
                           node's type makes inert, unresolvable local $refs,
@@ -349,7 +351,7 @@ function cmdCompile(args) {
   // error that says why: reported as a compile error, not a stack trace.
   let src;
   try {
-    src = aot.toStandaloneModule(v, { format, abortEarly, source, sourceMap, schemaFile, onePass: args.opts.onePass === true ? true : undefined, order: args.opts.order === true ? true : undefined, onWarning: (w) => compileWarnings.push(w) });
+    src = aot.toStandaloneModule(v, { format, target: args.opts.target, abortEarly, source, sourceMap, schemaFile, onePass: args.opts.onePass === true ? true : undefined, order: args.opts.order === true ? true : undefined, onWarning: (w) => compileWarnings.push(w) });
   } catch (e) {
     reportCompileError(input, e.message);
     process.exit(1);
@@ -374,9 +376,9 @@ function cmdCompile(args) {
   const sizeBytes = Buffer.byteLength(src, 'utf8');
   process.stdout.write(`ata: compiled ${input} -> ${output} (${sizeBytes.toLocaleString()} bytes, ${format}${abortEarly ? ', abort-early' : ''})\n`);
 
-  if (args.opts.target !== undefined) {
+  if (args.opts.target !== undefined && args.opts.target !== 'node') {
     if (args.opts.target !== 'bun') {
-      reportCompileError(input, `--target must be bun (got ${JSON.stringify(args.opts.target)})`);
+      reportCompileError(input, `--target must be bun or node (got ${JSON.stringify(args.opts.target)})`);
       process.exit(1);
     }
     const { writeBunTarget, Declined } = require('../lib/bun-target');
@@ -464,8 +466,8 @@ function cmdBuild(args) {
     return;
   }
   if (args.opts.mode === 'nodes') { cmdBuildNodes(args); return; }
-  if (args.opts.target !== undefined && args.opts.target !== 'bun') {
-    process.stderr.write(`error: --target must be bun (got ${JSON.stringify(args.opts.target)})\n`);
+  if (args.opts.target !== undefined && args.opts.target !== 'bun' && args.opts.target !== 'node') {
+    process.stderr.write(`error: --target must be bun or node (got ${JSON.stringify(args.opts.target)})\n`);
     process.exit(1);
   }
   if (args._.length === 0) {

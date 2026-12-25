@@ -2,6 +2,11 @@ import { Validator, JSONSchema } from './index';
 
 /** Options accepted by the standalone emitters. See docs/aot.md. */
 export interface StandaloneOptions {
+  /**
+   * `'node'` writes the module for V8 alone (Node, Deno, Workers, Chrome): checks of
+   * closed objects are faster there and slower in Safari and Bun. Same answers.
+   */
+  target?: 'node';
   /** Build tables for eligible linear patterns. Default: 'auto'. */
   patternTables?: 'auto' | 'always' | 'never';
   /** Module format for the emitted source. Default: 'esm'. */

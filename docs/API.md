@@ -490,6 +490,15 @@ registered beside it, any option but the defaults) always gets the
 self-contained module. `toCompactModule(validator, { errorRuntime })` and
 `errorRuntimeSource(format)` in `ata-validator/aot` do the same by hand.
 
+`ata build --target node` writes every module for V8 alone: Node, Deno,
+Workers, Chrome. The check that a closed object of up to eight names, all
+required, has no other key is written in the order V8 is faster with (14.4 to
+12.6 ns for ten names in two objects on Node 24) and JavaScriptCore slower
+(12.7 to 14.5 ns on Bun 1.4), so leave it out for modules that Safari or Bun
+may load. The answers are the same. `toStandaloneModule` in
+`ata-validator/build` and `ata-validator/aot` takes `target: 'node'`. A
+`Validator` in Node or Deno takes that form by itself.
+
 `ata build --target bun` writes every module for executables built with
 `bun build --compile --aot`, and beside each a `.bun.ts`. The module takes
 the form for JavaScriptCore compiled ahead of time: a closed object's keys

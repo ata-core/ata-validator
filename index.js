@@ -37,9 +37,29 @@ Object.defineProperty(core.Validator.prototype, 'stream', {
 // timer is unref'd, so a script that has finished does not stay to load it.
 // The loader lives here rather than in the core, which the browser build
 // shares and which has no use for it there.
+// On V8 a closed object's walk asks who owns a key before it compares names
+// (lib/v8-forms.js, which has the reasons and does the same for a written
+// module; the expression is here too, so a process reads one file less). The
+// functions of a process are made again for each validator of a schema: the
+// shared name `_hop` is then a variable to V8 and each key became a call, 82
+// against 28 ns from the sixth validator on, so they read hasOwnProperty where
+// it lives. A bundle without `process` keeps the text as it came.
+const ON_V8 = typeof Bun === 'undefined' && typeof process === 'object' && process !== null && !!process.versions && !!process.versions.v8;
+const ownFirst = (compileFn) => {
+  const { compileFunction } = compileFn;
+  const walk = /for\(var _k in ([^()]+)\)if\(((?:_k!=="(?:[^"\\]|\\.)*"&&)+)_hop\.call\(\1,_k\)\)(return false|break _no)/g;
+  compileFn.compileFunction = (...args) => {
+    const last = args.length - 1;
+    if (last >= 0 && args[last].includes('"&&_hop.call(')) args[last] = args[last].replace(walk, (m, v, names, out) => `for(var _k in ${v})if(Object.prototype.hasOwnProperty.call(${v},_k)&&${names.slice(0, -2)})${out}`);
+    return compileFunction(...args);
+  };
+};
 let engine = null;
 const loadCodegen = () => {
-  if (engine === null) core._registerCodegen(engine = require('./lib/codegen-engine.js'));
+  if (engine === null) {
+    if (ON_V8) ownFirst(require('./lib/compile-fn.js'));
+    core._registerCodegen(engine = require('./lib/codegen-engine.js'));
+  }
   return engine;
 };
 core._setCodegenLoader(loadCodegen);

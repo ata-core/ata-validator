@@ -108,6 +108,11 @@ export interface BundleStandaloneOptions {
 }
 
 export interface ToStandaloneModuleOptions {
+  /**
+   * `'node'` writes the module for V8 alone (Node, Deno, Workers, Chrome): checks of
+   * closed objects are faster there and slower in Safari and Bun. Same answers.
+   */
+  target?: 'node';
   /** Build tables for eligible linear patterns. Default: 'auto'. */
   patternTables?: 'auto' | 'always' | 'never';
   /** `'reject'` refuses a schema with a pattern outside the linear-time engine; a function throws. */
