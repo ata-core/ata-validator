@@ -123,4 +123,11 @@ assert.ok(!liteNoFormat.includes('lib/formats.js'), 'lite on a schema without a 
 const liteFormat = liteLoaded({ type: 'object', properties: { id: { type: 'integer', minimum: 1 }, name: { type: 'string', minLength: 1 }, mail: { type: 'string', format: 'email' } }, required: ['id', 'name'] })
 assert.ok(liteFormat.includes('lib/formats.js'), 'lite on a schema with a format loads lib/formats.js')
 
+// V8 reads an expression literal while it parses the file, and the table
+// behind \p{...} costs more than the rest of the file: 0.15 ms of a process.
+{
+  const text = require('node:fs').readFileSync(require('node:path').join(__dirname, '../lib/formats.js'), 'utf8')
+  assert.ok(!/= \/.*\\p\{/.test(text), 'lib/formats.js holds a \\p{...} expression as a literal; compile it at the first use')
+}
+
 console.log(`ok: an ordinary schema's first answers load the ${EXPECTED.length} expected modules and no others`)

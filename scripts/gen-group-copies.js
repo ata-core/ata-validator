@@ -91,7 +91,13 @@ const IDNA_FROM = "require('./idna').__ataIdna()";
 function formatsSource () {
   const src = read('formats.js');
   if (src.split(IDNA_FROM).length !== 2) throw new Error('gen-group-copies: lib/formats.js no longer reaches lib/idna.js once, as before');
-  return src;
+  // Compiled at the first address in Node, which loads the file in every
+  // process with a format. The copies are for pages, where the expression as
+  // a literal is 28 bytes fewer.
+  const LATE = /^\/\/ Compiled at the first address: [^\n]*\n\/\/ [^\n]*\nconst IDN_EMAIL = String\.raw`([^`]*)`;\nlet _idnEmail = null;\n/m;
+  const TEST = "(_idnEmail || (_idnEmail = new RegExp(IDN_EMAIL, 'u'))).test(s)";
+  if (!LATE.test(src) || src.split(TEST).length !== 2) throw new Error('gen-group-copies: lib/formats.js no longer compiles IDN_EMAIL as before');
+  return src.replace(LATE, (_, text) => `const IDN_EMAIL = /${text}/u;\n`).replace(TEST, 'IDN_EMAIL.test(s)');
 }
 
 // lib/formats-full.js: lib/formats.js whole, for the 2.0 engines
