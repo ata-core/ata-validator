@@ -6,7 +6,7 @@ import * as K from '../lib/kernels/index.mjs'
 import * as ALL from '../lib/kernels/nodes.mjs'
 import { nodesKernel } from '../lib/ir/nodes-kernel.mjs'
 
-export const kernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUri,nUuid,nDate,nDateTime}')()
+export const kernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUri,nUrl,nUuid,nDate,nDateTime}')()
 export const kernelFor = (flags) => kernelOf(nodesKernel(flags))
 export const EVERY = ALL
 export function loadNodes (src, N) {
@@ -14,7 +14,7 @@ export function loadNodes (src, N) {
     .replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K')
     .replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N')
     .replace(/^export const /m, 'const ')
-  return new Function('N', 'K', body + '\nreturn {validate,isValid}')(N, K)
+  return new Function('N', 'K', body + '\nreturn {validate:typeof validate==="undefined"?null:validate,isValid}')(N, K)
 }
 // A chunk of several schemas (nodeChunk), its S<i> variables returned.
 export function loadChunk (r, n, N) {

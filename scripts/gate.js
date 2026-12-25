@@ -95,15 +95,21 @@ const irModule = (src) => new Function('K', functionBody(src))(K);
 const irData = (src) => { const m = /^import \{([^}]*)\} from "[^"\n]*"\n/.exec(src); return new Function('K', `const {${m[1]}}=K\n` + src.slice(m[0].length).replace(/^export const\{isValid,validate\}=/m, 'const{isValid,validate}=') + 'return{isValid,validate}')(K); };
 // A nodes module: its kernel (every check on, or the text written for the
 // schema's flags) and its ata-validator/kernels imports handed in.
-const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUri,nUuid,nDate,nDateTime}')();
-const nodesModule = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate,isValid}')(N, K);
+const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUri,nUrl,nUuid,nDate,nDateTime}')();
+const nodesModule = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate:typeof validate==="undefined"?null:validate,isValid}')(N, K);
 // Why the nodes paths declined each schema, by path and reason.
 const nodesRefused = {};
-function nodesPath(useDefaults, flagged, table, fast) {
+// With `verdict`, isValid is the module written for the verdict alone, on the
+// kernel without its errors, beside the validate() of the full module.
+function nodesPath(useDefaults, flagged, table, fast, verdict) {
   return { fields: NODES, branches: false, ref: { richErrors: false, useDefaults }, fills: true, build: (s, o, name) => {
     const r = nodes.nodeModule(s, { ...o, useDefaults, ...(table ? { table: true, names: true } : {}), ...(fast ? { fast: true } : {}) });
     if (r.source === null) { const m = nodesRefused[name] || (nodesRefused[name] = {}); m[r.refused] = (m[r.refused] || 0) + 1; return null; }
-    return nodesModule(r.source, flagged ? nodesKernelOf(nodes.nodesKernel(r.flags)) : nodes.all);
+    const m = nodesModule(r.source, flagged ? nodesKernelOf(nodes.nodesKernel(r.flags)) : nodes.all);
+    if (!verdict) return m;
+    const v = nodes.nodeModule(s, { ...o, useDefaults, only: 'isValid' });
+    if (v.source === null || v.flags.__er) throw new Error('the verdict alone is refused where the full module is written: ' + v.refused);
+    return { validate: m.validate, isValid: nodesModule(v.source, nodesKernelOf(nodes.nodesKernel(v.flags))).isValid };
   } };
 }
 const irRefused = (e) => e && typeof e.message === 'string' && e.message.startsWith('ir:');
@@ -457,6 +463,8 @@ const PATHS = {
   'nodes, one table': nodesPath(true, true, true),
   // A closed object's verdict in one walk of its keys (`fast`).
   'nodes, fast': nodesPath(true, true, false, true),
+  // The verdict alone (`only: 'isValid'`), on a kernel without errors.
+  'nodes, verdict': nodesPath(true, true, false, false, true),
 };
 
 // Differences that are known and written down where they are made, by the

@@ -4,8 +4,8 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.3 at commit `d9c029f`. Node v24.19.0 on darwin-arm64.
-- Gate: 46 paths, each held to the Validator on the same documents. Official suite: 2312 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 2.0.0-rc.3 at commit `fd60418`, with uncommitted changes to `CHANGELOG.md`, `lib/ir/index.d.ts`, `lib/ir/nodes-kernel.mjs`, `lib/ir/nodes.mjs`, `lib/kernels/nodes.mjs`, `scripts/gate.js`, `tests/nodes-load.mjs`, `tests/test_ir_nodes.mjs`, `tests/test_object_kinds_modules.mjs`. Node v24.19.0 on darwin-arm64.
+- Gate: 47 paths, each held to the Validator on the same documents. Official suite: 2312 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `5010d02`: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
 - With `eval` and `new Function` blocked: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
 - Native engine: loaded from local build, version 2.0.0-rc.3.
@@ -84,6 +84,7 @@ The suite checkout is at the commit this tree pins.
 | nodes, no defaults | nodes | yes | 1543 | 769 | 25147 | 0 | 0 | 0 | 0 | 0 |
 | nodes, one table | nodes | yes | 1501 | 811 | 24559 | 0 | 0 | 0 | 0 | 0 |
 | nodes, fast | nodes | yes | 1537 | 775 | 25063 | 0 | 0 | 0 | 0 | 0 |
+| nodes, verdict | nodes | yes | 1537 | 775 | 25063 | 0 | 0 | 0 | 0 | 0 |
 
 ## Paths, SchemaStore
 
@@ -137,6 +138,7 @@ The suite checkout is at the commit this tree pins.
 | nodes, no defaults | nodes | yes | 397 | 95 | 12662 | 0 | 0 | 0 | 0 | 0 |
 | nodes, one table | nodes | yes | 237 | 255 | 6323 | 0 | 0 | 0 | 0 | 0 |
 | nodes, fast | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
+| nodes, verdict | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
 
 ## Differences
 
@@ -255,7 +257,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `d9c029f`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `fd60418`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -274,9 +276,19 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "d9c029f5336be10284625ff7e8a8cabe839e3f88",
+  "commit": "fd60418d4391e8fba0416099bc1ece5830bcaf3b",
   "version": "2.0.0-rc.3",
-  "uncommitted": []
+  "uncommitted": [
+   "CHANGELOG.md",
+   "lib/ir/index.d.ts",
+   "lib/ir/nodes-kernel.mjs",
+   "lib/ir/nodes.mjs",
+   "lib/kernels/nodes.mjs",
+   "scripts/gate.js",
+   "tests/nodes-load.mjs",
+   "tests/test_ir_nodes.mjs",
+   "tests/test_object_kinds_modules.mjs"
+  ]
  },
  "corpora": {
   "suite": {
@@ -1046,6 +1058,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "nodes, fast",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1537,
+     "declined": 775,
+     "docs": 25063,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, verdict",
      "fields": "nodes",
      "ordered": true,
      "abortAllowed": false,
@@ -2015,6 +2043,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "nodes, fast",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 253,
+     "declined": 239,
+     "docs": 6858,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, verdict",
      "fields": "nodes",
      "ordered": true,
      "abortAllowed": false,

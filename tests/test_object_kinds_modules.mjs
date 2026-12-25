@@ -72,8 +72,8 @@ const FORMS = {
 }
 // The nodes form (lib/ir/nodes.mjs), with the kernel written for the
 // schema's checks as a page's build writes it, and with every check on.
-const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUri,nUuid,nDate,nDateTime}')()
-const loadNodes = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate,isValid}')(N, K)
+const nodesKernelOf = (text) => new Function(text.replace(/^export const /gm, 'const ') + '\nreturn {V,O,C,U,L,R,W,nEmail,nUri,nUrl,nUuid,nDate,nDateTime}')()
+const loadNodes = (src, N) => new Function('N', 'K', src.replace(/^import \{([^}]*)\} from "ata-validator\/kernels"$/m, 'const {$1}=K').replace(/^import \{([^}]*)\} from "[^"]*"$/m, 'const {$1}=N').replace(/^export const /m, 'const ') + '\nreturn {validate:typeof validate==="undefined"?null:validate,isValid}')(N, K)
 const nodesForm = (flagged, fast) => (sc) => {
   const r = nodeModule(sc, { useDefaults: false, ...(fast ? { fast: true } : {}) })
   if (r.source === null) throw new Error('ir: ' + r.refused)
@@ -83,6 +83,12 @@ const nodesForm = (flagged, fast) => (sc) => {
 FORMS.nodes = nodesForm(true)
 FORMS['nodes, every check'] = nodesForm(false)
 FORMS['nodes, fast'] = nodesForm(true, true)
+// The verdict alone, on the kernel without its errors.
+FORMS['nodes, verdict'] = (sc) => {
+  const r = nodeModule(sc, { useDefaults: false, only: 'isValid' })
+  if (r.source === null) throw new Error('ir: ' + r.refused)
+  return loadNodes(r.source, nodesKernelOf(nodesKernel(r.flags))).isValid
+}
 // The schemas the nodes form takes: all eleven. A set that shrinks fails the
 // test.
 const NODES_TAKE = ['refs', 'loose', 'strict', 'user', 'order', 'login', 'signup', 'contact', 'address', 'bounds', 'profile']

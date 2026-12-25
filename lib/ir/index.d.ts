@@ -160,6 +160,10 @@ export interface NodeOptions {
   richErrors?: false;
   /** Where the module imports the kernel from (default `ata-validator/nodes`, every check on). */
   kernel?: string;
+  /** The `url` format by the platform's parser alone: fewer bytes, slower on a common address. */
+  smallFormats?: boolean;
+  /** `'isValid'`: the module exports the verdict alone, and its flags leave the errors out of the kernel. */
+  only?: 'isValid';
   /** A closed object's verdict in one walk of its own keys: an accepted document is checked faster, the kernel is about 150 B larger gzipped. */
   fast?: boolean;
 }
