@@ -25,7 +25,7 @@ An order form with six fields, an email format, a pattern and a default, its err
 | without the plugin | 43,772 B | 562 ms | 7.9 ms |
 | with the plugin | 1,545 B | 344 ms | 0.8 ms |
 
-Both rows were measured on 2.0 after rc.3 (2026-12-26). The sizes are an esbuild build, minified, gzip level 9. The times are Chrome with Lighthouse's mobile throttling (CPU 4x slower, 1.6 Mbps, 150 ms round trip), the files served gzipped, medians of 11 runs; the submit is made as soon as the page has loaded, before the runtime warms itself up in idle time, so a later submit on the runtime takes less than that.
+Both rows were measured on 2.0.0-rc.4. The sizes are an esbuild build, minified, gzip level 9. The times are Chrome with Lighthouse's mobile throttling (CPU 4x slower, 1.6 Mbps, 150 ms round trip), the files served gzipped, medians of 11 runs; the submit is made as soon as the page has loaded, before the runtime warms itself up in idle time, so a later submit on the runtime takes less than that.
 
 What a page's validators add to its first load, gzipped, in applications built the usual way (Vite + React, Next.js 16), forms of six fields reading their errors on submit:
 

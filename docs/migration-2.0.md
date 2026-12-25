@@ -6,7 +6,7 @@ changes there are that a `default` is filled in only under `useDefaults: true`
 ([Defaults](#defaults)), and that the native engine is no longer installed by
 default ([The native engine is an opt-in](#the-native-engine-is-an-opt-in)).
 
-2.0.0-rc.3 is a release candidate under the `next` dist-tag:
+2.0.0-rc.4 is a release candidate under the `next` dist-tag:
 `npm install ata-validator@next`. A plain `npm install ata-validator` still
 installs the 1.x line, the `latest` tag.
 
