@@ -450,6 +450,11 @@ written into the module they throw rather than leave the option out. Under
 `toStandaloneModule` and `bundleCompact` refuse `verbose`, by name, since
 they do not write those errors; `Validator.fromStandalone` refuses both.
 
+`bundleStandalone` and `bundleCompact` throw for a schema no validator can be
+generated for. With `onMissing: 'null'` they leave `null` in its place, for a
+caller that bundles schemas it may never call; check the place before calling
+it.
+
 A schema with `errorMessage` gets its messages in every module that hands
 out errors, as the runtime gives them: the module carries the part of the
 schema that holds the messages and the runtime's functions that pick them.
@@ -1023,7 +1028,7 @@ import 'ata-validator/idna';
 
 Without it such a bundle never answers for a name it cannot check.
 `ata-validator/v2` refuses a schema that asserts `idn-hostname` or `idn-email`, with
-`ata2: format idn-hostname, import 'ata-validator/idna'`, on the validator's
+`ata2: format idn-hostname needs 'ata-validator/idna'`, on the validator's
 first call; `assertFormat: false` and a function of the caller's for the
 name in `formats` are not refused. A `hostname` is checked for letters,
 digits and hyphens, and one with an `xn--` label is rejected, valid or not.

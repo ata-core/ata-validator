@@ -5,7 +5,7 @@
 // passed and the program that loaded the file threw a TypeError on its first
 // call (issue #172). The build throws, and says which schema and why.
 // Validator.bundle() keeps its null, which loadBundle() answers with a
-// Validator of its own.
+// Validator of its own, and `onMissing: 'null'` asks the two for theirs.
 
 const assert = require('node:assert')
 const { spawnSync } = require('node:child_process')
@@ -30,6 +30,18 @@ for (const label of ['bundleStandalone', 'bundleCompact']) {
     }
     assert.throws(() => write([{ ...bad, $id: 'urn:a' }, { ...good, $id: 'urn:g' }, { ...bad, $id: 'urn:b' }]), /schemas at index 0 \("urn:a"\), 2 \("urn:b"\):/, label)
     assert.throws(() => write(Array(12).fill(bad)), /8, 9 and 2 more:/, label)
+    // Asked for by name, the place is null and every other validator is as it
+    // would be alone, with ids, with shared helpers and under each option that
+    // writes a wrapper of its own.
+    const email = { type: 'object', properties: { e: { type: 'string', minLength: 2, pattern: '^a' } }, required: ['e'] }
+    for (const list of [[bad, email, bad, email, bad], [bad, email, bad, email, bad].map((s, i) => ({ ...s, $id: 'urn:' + i }))]) for (const opts of [{}, { abortEarly: true }, { order: true }]) {
+      if (opts.order && label === 'bundleCompact') continue
+      const got = load(write(list, { ...opts, onMissing: 'null' }))
+      assert.deepStrictEqual(got.map((f) => f === null), [true, false, true, false, true], label)
+      const alone = load(write([email], opts))[0]
+      for (const d of [{ e: 'ab' }, { e: 'b' }, {}, 1]) for (const f of [got[1], got[3]]) assert.deepStrictEqual(JSON.stringify(f(d)), JSON.stringify(alone(d)), label)
+    }
+    assert.deepStrictEqual(load(write([bad], { onMissing: 'null' })), [null], label)
   }
 }
 assert.strictEqual(load(Validator.bundle([bad]))[0], null)

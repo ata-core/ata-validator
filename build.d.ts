@@ -105,6 +105,8 @@ export interface BundleStandaloneOptions {
   verbose?: boolean;
   /** `'reject'` refuses a schema with a pattern outside the linear-time engine; a function throws. */
   patternFallback?: 'platform' | 'reject';
+  /** `'null'` in place of a throw where no validator can be generated. */
+  onMissing?: 'null';
 }
 
 export interface ToStandaloneModuleOptions {

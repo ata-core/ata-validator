@@ -408,7 +408,7 @@ bundle left `idn-hostname` unchecked, and so accepted every string.
 `import 'ata-validator/idna'`, and do not answer without:
 
 - A schema that asserts `idn-hostname` or `idn-email` is refused with
-  `ata2: format <name>, import 'ata-validator/idna'`. The refusal comes on
+  `ata2: format <name> needs 'ata-validator/idna'`. The refusal comes on
   the validator's first call, like the others, for a format the schema's own
   JSON text shows, wherever it sits. A format in a document given through
   `schemas` or `addSchema()` is refused by the call whose value first

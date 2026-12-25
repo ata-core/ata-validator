@@ -519,6 +519,8 @@ export interface PatternMatcher {
 export type PatternFallbackFunction = (source: string, flags: string) => PatternMatcher;
 
 export interface BundleStandaloneOptions extends Omit<ValidatorOptions, 'patternFallback'> {
+  /** `'null'` in place of a throw where no validator can be generated. */
+  onMissing?: 'null';
   /** Build tables for eligible linear patterns. Default: 'auto'. */
   patternTables?: 'auto' | 'always' | 'never';
   /** `'reject'` refuses a schema with a pattern outside the linear-time engine; a function throws. */
