@@ -184,6 +184,7 @@ const FILES = [
   "tests/test_aot_cli_smoke.js",
   "tests/test_bundle_standalone.js",
   "tests/test_bundle_names_uncompiled.js",
+  "tests/test_module_cross_schema_errors.js",
   "tests/test_from_standalone_defaults.js",
   "tests/test_standalone_anyof.js",
   "tests/test_standalone_formats.js",

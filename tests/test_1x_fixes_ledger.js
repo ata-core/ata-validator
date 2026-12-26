@@ -74,6 +74,11 @@ const LEDGER = [
   ['a14b92e', 'n/a: the 1.66.3 version bump; this tree is 2.0.0-rc.2', []],
   ['6dd8c13', 'n/a: the 1.x correctness report; this tree writes its own', []],
   ['c08434c', 'n/a: the lockfile of 1.66.3; this tree pins its own version', []],
+  // After 1.66.3.
+  ['9d97e6c', 'brought 3064495', ['tests/test_bundle_names_uncompiled.js']],
+  ['0aec7b3', 'n/a: the 1.x README figures and their benchmark; this tree measures its own', []],
+  ['cf70393', 'n/a: 1.x keeps null with a warning; this tree throws and has onMissing. A blocked process throws in both, 6846a4c', ['tests/test_bundle_names_uncompiled.js']],
+  ['6e2d3b6', 'brought 36babeb', ['tests/test_enrich_received.js']],
 ]
 
 // The test files are there and `npm test` runs them.
@@ -95,11 +100,11 @@ for (const f of ['lib/formats.js', 'lib/formats-full.js']) {
 
 // Every 1.x commit since the merge base is in the ledger.
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-let base = null
-for (const ref of ['master', 'origin/master']) {
-  try { git('rev-parse', '--verify', '--quiet', ref + '^{commit}'); base = ref; break } catch {}
-}
-if (base === null) {
+// Both refs: a local `master` left behind hid the commits merged since.
+const bases = ['master', 'origin/master'].filter((ref) => {
+  try { git('rev-parse', '--verify', '--quiet', ref + '^{commit}'); return true } catch { return false }
+})
+if (bases.length === 0) {
   // Only a shallow clone may go without the ref. release:check runs from a
   // full checkout (no CI job runs it); a full checkout with no master ref
   // would pass a release having compared nothing.
@@ -108,8 +113,9 @@ if (base === null) {
   assert.ok(shallow, 'no master or origin/master ref in this full checkout: fetch master (git fetch origin master:master) so the 1.x commits can be checked')
   console.log('test_1x_fixes_ledger: skipped the 1.x commit check in a shallow clone, no master ref; the ledger itself checked')
 } else {
-  const mb = git('merge-base', 'HEAD', base)
-  const commits = git('log', '--no-merges', '--format=%H %s', `${mb}..${base}`).split('\n').filter(Boolean)
+  const base = bases.join(' and ')
+  const mb = git('merge-base', 'HEAD', bases[0])
+  const commits = git('log', '--no-merges', '--format=%H %s', ...bases, '--not', 'HEAD').split('\n').filter(Boolean)
   const missing = commits.filter((l) => !LEDGER.some(([c]) => l.startsWith(c)))
   assert.deepStrictEqual(missing, [], `1.x commits on ${base} since ${mb.slice(0, 7)} that this ledger does not account for; bring each over or record why not`)
   console.log(`ok: ${commits.length} 1.x commits on ${base} since ${mb.slice(0, 7)} are each accounted for; ${LEDGER.length} ledger entries, their tests in npm test`)
