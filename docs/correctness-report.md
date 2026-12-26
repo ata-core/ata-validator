@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.4 at commit `45057a4`. Node v24.19.0 on darwin-arm64.
+- Tree: ata-validator 2.0.0-rc.5 at commit `fca5cb5`. Node v24.19.0 on darwin-arm64.
 - Gate: 47 paths, each held to the Validator on the same documents. Official suite: 2312 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `5010d02`: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
 - With `eval` and `new Function` blocked: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
-- Native engine: loaded from local build, version 2.0.0-rc.4.
+- Native engine: loaded from local build, version 2.0.0-rc.5.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -257,7 +257,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `45057a4`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `fca5cb5`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -276,8 +276,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "45057a4b74e805e6bed6035df16c6d2a2fb479fc",
-  "version": "2.0.0-rc.4",
+  "commit": "fca5cb5432c8f2b86dcbc89d6b45a503164a6e9d",
+  "version": "2.0.0-rc.5",
   "uncommitted": []
  },
  "corpora": {
@@ -299,7 +299,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
  "gate": {
   "suite": {
    "format": "ata-gate/1",
-   "ata": "2.0.0-rc.4",
+   "ata": "2.0.0-rc.5",
    "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
@@ -314,7 +314,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      },
      {
       "source": "local build",
-      "version": "2.0.0-rc.4"
+      "version": "2.0.0-rc.5"
      }
     ]
    },
@@ -1284,7 +1284,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
   },
   "schemastore": {
    "format": "ata-gate/1",
-   "ata": "2.0.0-rc.4",
+   "ata": "2.0.0-rc.5",
    "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
@@ -1299,7 +1299,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      },
      {
       "source": "local build",
-      "version": "2.0.0-rc.4"
+      "version": "2.0.0-rc.5"
      }
     ]
    },
