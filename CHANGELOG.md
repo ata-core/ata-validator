@@ -6,7 +6,8 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 ### Fixed
 
-- `bundleStandalone()` and `bundleCompact()` throw when no validator can be generated for a schema, and name its index and `$id`. They wrote `null` in its place: the build passed and the program that loaded the bundle threw a TypeError on the first call. In a process that blocks code generation from strings (`node --disallow-code-generation-from-strings`) that was every schema, and the error says so. The build step needs code generation, the bundle it writes does not. `Validator.bundle()` keeps its `null`, which `loadBundle()` answers with a `Validator`. There `ata compile` gives the same reason in place of "schema is too complex", and `ata build` fails with it, where it skipped every schema and exited 0. tests/test_bundle_names_uncompiled.js (#172).
+- `bundleStandalone()` and `bundleCompact()` throw in a process that blocks code generation from strings (`node --disallow-code-generation-from-strings`). They wrote `null` for every schema: the build passed and the program that loaded the bundle threw a TypeError on the first call. The build step needs code generation, the bundle it writes does not. `ata compile` gives the same reason in place of "schema is too complex", and `ata build` fails with it, where it skipped every schema and exited 0. tests/test_bundle_names_uncompiled.js (#172).
+- A schema the compiler does not support still leaves `null` in its place in such a bundle, and the build now prints a warning (`ATA_BUNDLE_MISSING`) with its index and `$id`. `onMissing: 'null'` says the `null` is expected and prints none. In 2.0 the build fails for such a schema unless that option is given.
 
 ## 1.66.3 - 2026-12-22
 

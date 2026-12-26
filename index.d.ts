@@ -503,6 +503,8 @@ export interface BundleStandaloneOptions extends Omit<ValidatorOptions, 'pattern
   patternFallback?: 'platform' | 'reject';
   /** Module format for the emitted bundle. Default: 'cjs'. */
   format?: 'esm' | 'cjs';
+  /** `'null'`: no warning where the bundle holds `null` for a schema. */
+  onMissing?: 'null';
 }
 
 export interface StandardSchemaV1Props<Output = unknown, Input = unknown> {
