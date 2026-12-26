@@ -12,7 +12,7 @@ const B = require('../build')
 
 const load = (c) => { const m = { exports:{} }; new Function('module','exports','require',c)(m, m.exports, require); return m.exports }
 const shared = [
- { $id:'user', type:'object', properties:{ name:{ type:'string', minLength:2, pattern:'^[a-z]' }, mail:{ type:'string', format:'email' }, role:{ enum:['a','b'], default:'a' }, home:{ $ref:'address' } }, required:['name'], additionalProperties:false },
+ { $id:'user', type:'object', properties:{ name:{ type:'string', minLength:2, pattern:'^[a-z]' }, mail:{ type:'string', format:'email' }, role:{ enum:['a','b'], default:'a' }, home:{ $ref:'address' } }, required:['name', 'role'], additionalProperties:false },
  { $id:'address', type:'object', definitions:{ zip:{ type:'string', pattern:'^[0-9]{5}$' } }, properties:{ zip:{ $ref:'#/definitions/zip' }, city:{ type:'string', maxLength:4 } }, required:['zip'] },
  { $id:'tree', type:'object', properties:{ v:{ type:'integer' }, kids:{ type:'array', items:{ $ref:'#' } } }, required:['v'] },
  { $id:'pick', anyOf:[{ $ref:'user#' }, { type:'object', properties:{ id:{ type:'integer' } }, required:['id'] }] },
@@ -53,6 +53,22 @@ for (const [k, s] of Object.entries(S)) for (const vo of [{}, { coerceTypes: 'ar
   const v = new Validator(a, { schemas: shared })
   const f = load(B.bundleStandalone([a, ...checked], { format: 'cjs', order: true }))[0]
   for (const d of docs) assert.strictEqual(key(f(d), true), key(v.validate(d), true), 'bundle ' + JSON.stringify(d))
+}
+// A default in the other document fills a property that document requires.
+{
+  const v = new Validator(S.user, { schemas: shared, useDefaults: true })
+  for (const o of [{}, { onePass: true }, { order: true }]) {
+    const d = { u: { name: 'ab' } }
+    assert.strictEqual(load(B.toStandaloneModule(v, { format: 'cjs', ...o })).validate(d).valid, v.validate({ u: { name: 'ab' } }).valid)
+    assert.strictEqual(d.u.role, 'a')
+  }
+}
+// Registered and not referred to: the module is the one without it.
+{
+  const s = { type: 'object', properties: { a: { anyOf: [{ type: 'string', minLength: 2 }, { type: 'integer' }] }, b: { type: 'array', items: { type: 'integer' } } } }
+  for (const o of [{}, { onePass: true }, { plainErrors: true }, { order: true }]) {
+    assert.strictEqual(B.toStandaloneModule(new Validator(s, { schemas: shared }), o), B.toStandaloneModule(new Validator(s), o), JSON.stringify(o))
+  }
 }
 assert.ok(refused > compared / 3, 'too few refusals to tell')
 console.log(`ok: ${compared} answers of modules whose schema names another are the Validator's, ${refused} of them refusals`)
