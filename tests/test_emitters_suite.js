@@ -23,22 +23,6 @@ const check = (k, got, want, where) => {
   counts[k] = (counts[k] || 0) + 1;
   if (got !== want) bad.push(`${k} ${where}: got ${got}, want ${want}`);
 };
-// A bundle refuses a schema it cannot compile and names its index: those are
-// left out and the rest bundled, until nothing is refused. A bundle refused
-// for another reason (two schemas under one $id) has no source.
-const bundleOf = (all, kind, schemaOf, opts) => {
-  let bundled = all;
-  for (;;) {
-    try { return { bundled, src: Validator[kind](bundled.map(schemaOf), opts) }; } catch (e) {
-      const named = /no validator could be generated for the schemas? at index (.*?)(?: and \d+ more)?: /.exec(e.message);
-      if (named === null) return { bundled, src: null };
-      const out = new Set(named[1].replace(/ \("(?:[^"\\]|\\.)*"\)/g, '').split(', ').map(Number));
-      const kept = bundled.filter((_, i) => !out.has(i));
-      assert.ok(kept.length < bundled.length, e.message);
-      bundled = kept;
-    }
-  }
-};
 for (const dialect of ['draft2020-12', 'draft2019-09', 'draft7', 'draft6', 'draft4']) {
   for (const { file: f, cases } of suite.files(dialect)) {
     const groups = [];
@@ -65,10 +49,8 @@ for (const dialect of ['draft2020-12', 'draft2019-09', 'draft7', 'draft6', 'draf
     // One bundle per file, every schema in it.
     for (const kind of ['bundleStandalone', 'bundleCompact']) {
       let fns;
-      const { bundled, src } = bundleOf(groups, kind, (x) => x.schema, { format: 'cjs' });
-      if (src === null) continue;
-      try { fns = load(src); } catch { continue; }
-      bundled.forEach(({ g, v }, i) => {
+      try { fns = load(Validator[kind](groups.map((x) => x.schema), { format: 'cjs' })); } catch { continue; }
+      groups.forEach(({ g, v }, i) => {
         if (typeof fns[i] !== 'function') return;
         for (const t of g.tests) {
           let got;
@@ -85,15 +67,10 @@ for (const dialect of ['draft2020-12', 'draft2019-09', 'draft7', 'draft6', 'draf
   const formatFiles = ['', 'optional'].flatMap((dir) => suite.files('draft2020-12', { dir, which: 'assertion' }));
   for (const { file: f, cases } of formatFiles) {
     const groups = cases.map((g) => ({ g, v: new Validator(g.schema, { assertFormat: true }) }));
-    const bundleAll = (kind) => {
-      const { bundled, src } = bundleOf(groups, kind, ({ g }) => g.schema, { format: 'cjs', assertFormat: true });
-      const fns = load(src);
-      return groups.map((x) => fns[bundled.indexOf(x)]);
-    };
     const builds = {
       'format toStandaloneModule': () => groups.map(({ v }) => { const src = aot.toStandaloneModule(v, { format: 'cjs' }); if (!src) return null; const m = load(src); return (d) => m.validate(d); }),
-      'format bundleStandalone': () => bundleAll('bundleStandalone'),
-      'format bundleCompact': () => bundleAll('bundleCompact'),
+      'format bundleStandalone': () => load(Validator.bundleStandalone(groups.map(({ g }) => g.schema), { format: 'cjs', assertFormat: true })),
+      'format bundleCompact': () => load(Validator.bundleCompact(groups.map(({ g }) => g.schema), { format: 'cjs', assertFormat: true })),
     };
     for (const [k, build] of Object.entries(builds)) {
       const fns = build();

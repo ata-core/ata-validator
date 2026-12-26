@@ -638,6 +638,12 @@ const bundle = Validator.bundleCompact(schemas);
 // 5 schema types across 500 routes -> 17KB vs 3.6MB without dedup
 ```
 
+A schema the compiler does not support has `null` in its place in this bundle
+and in that of `bundleStandalone()`, and the build prints a warning with its
+index and `$id` (`ATA_BUNDLE_MISSING`). `onMissing: 'null'` says the `null` is
+expected and prints none. Both throw in a process that blocks code generation
+from strings, where nothing can be compiled.
+
 ### Validator.loadBundle(modules, schemas, options?)
 
 Loads a bundle.
