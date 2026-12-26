@@ -82,6 +82,27 @@ test('a registered schema is part of the text', () => {
   assert.deepStrictEqual([str, num, again].map((v) => v.validate('a').valid), [true, false, true])
 })
 
+test('schemas under one $id and options set to false keep their own errors', () => {
+  const read = (v, d) => JSON.stringify([v.validate(d).valid, v.validate(d).errors])
+  const root = { type: 'object', properties: { p: { $ref: 'urn:p' } } }, docs = [{ p: 'abc' }, { p: 5 }, { p: 'abcdefgh' }]
+  const parts = [{ $id: 'urn:p', type: 'string', maxLength: 4 }, { $id: 'urn:p', type: 'number', maximum: 3 }, { $id: 'urn:p', type: 'string', minLength: 6 }]
+  const on = (v, d) => { for (let i = 0; i < 100; i++) v.validate(d); return v }
+  for (const o of [{}, { richErrors: false }]) {
+    const make = (s) => new Validator(root, { ...o, schemas: [s] })
+    const want = parts.map((s) => docs.map((d) => read(make(s), d)))
+    for (let r = 0; r < 3; r++) parts.forEach((s, i) => { const v = on(make(s), docs[0]); for (let k = 0; k < 4; k++) docs.forEach((d, j) => assert.strictEqual(read(v, d), want[i][j])) })
+  }
+  const s = { type: 'object', properties: { m: { type: 'string', format: 'email' } } }, d = { m: 'nope' }
+  for (const o of [{}, { assertFormat: false }, { verbose: false }, { richErrors: false }, { richErrors: false, assertFormat: false }]) {
+    const want = read(new Validator(structuredClone(s), o), d)
+    for (const other of [{}, { assertFormat: false }, { richErrors: false }]) {
+      on(new Validator(s, other), { m: 'a@b.co' })
+      const v = on(new Validator(s, o), { m: 'a@b.co' })
+      for (let k = 0; k < 4; k++) assert.strictEqual(read(v, d), want, JSON.stringify([o, other]))
+    }
+  }
+})
+
 test('a check added to one validator does not reach the others', () => {
   const a = warm(new Validator(schema(), {})), b = new Validator(schema(), {})
   b._extendChecks(() => ({ check: (d) => d.id !== 1, errors: () => [{ keyword: 'mine', instancePath: '/id', schemaPath: '#', params: {}, message: 'not one' }] }))

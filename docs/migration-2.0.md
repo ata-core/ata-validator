@@ -109,8 +109,8 @@ with esbuild 0.28.2, minified, gzip -9, for a page whose only import is
 
 | Bundle | 1.66.0 | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|---:|
-| browser, first load | 58,843 B | 10,107 B | 43,367 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 43,367 B |
+| browser, first load | 58,843 B | 10,107 B | 43,383 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 43,383 B |
 | the same page on `ata-validator/v2` | | 10,107 B | 6,002 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
@@ -352,11 +352,11 @@ registers it, in the same way.
 
 | Needed by | Refusal | Import | Bytes added to the 6,002 B bundle |
 |---|---|---|---:|
-| the rich error fields; `richErrors: true` | `ata2: option richErrors needs 'ata-validator/features/richErrors'` | `ata-validator/features/richErrors` | 11,597 |
-| `verbose: true` | `ata2: option verbose needs 'ata-validator/features/verbose'` | `ata-validator/features/verbose` | 7,023 |
+| the rich error fields; `richErrors: true` | `ata2: option richErrors needs 'ata-validator/features/richErrors'` | `ata-validator/features/richErrors` | 11,604 |
+| `verbose: true` | `ata2: option verbose needs 'ata-validator/features/verbose'` | `ata-validator/features/verbose` | 7,034 |
 | `coerceTypes` | `ata2: option coerceTypes needs 'ata-validator/features/coerceTypes'` | `ata-validator/features/coerceTypes` | 7,995 |
 | `removeAdditional` | `ata2: option removeAdditional needs 'ata-validator/features/removeAdditional'` | `ata-validator/features/removeAdditional` | 8,495 |
-| the `errorMessage` keyword in a schema | `ata2: errorMessage needs 'ata-validator/features/errorMessages'` | `ata-validator/features/errorMessages` | 7,196 |
+| the `errorMessage` keyword in a schema | `ata2: errorMessage needs 'ata-validator/features/errorMessages'` | `ata-validator/features/errorMessages` | 7,205 |
 | `assertFormat: false` | `ata2: option assertFormat needs 'ata-validator/features/formatsOff'` | `ata-validator/features/formatsOff` | 4,770 |
 | `patternFallback`, any value | `ata2: option patternFallback` | `ata-validator/features/patternFallback` | 7,598 |
 | `abortEarly: true` | `ata2: option abortEarly needs 'ata-validator/features/abortEarly'` | `ata-validator/features/abortEarly` | 151 |
@@ -568,7 +568,7 @@ packed tarball with esbuild 0.28.2, minified, gzip -9:
 
 | Page | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|
-| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 43,367 B |
+| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 43,383 B |
 | `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,002 B |
 | a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,251 B |
 | a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,226 B |
