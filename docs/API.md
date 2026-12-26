@@ -453,7 +453,8 @@ they do not write those errors; `Validator.fromStandalone` refuses both.
 `bundleStandalone` and `bundleCompact` throw for a schema no validator can be
 generated for. With `onMissing: 'null'` they leave `null` in its place, for a
 caller that bundles schemas it may never call; check the place before calling
-it.
+it. In a process that blocks code generation from strings they throw with it
+too, since every place would be `null`.
 
 A schema with `errorMessage` gets its messages in every module that hands
 out errors, as the runtime gives them: the module carries the part of the

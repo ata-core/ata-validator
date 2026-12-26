@@ -53,6 +53,7 @@ for (const label of ['bundleStandalone', 'bundleCompact']) {
   const r = run(`require('./build').${label}([{ type: 'string' }])`)
   assert.notStrictEqual(r.status, 0, label)
   assert.match(r.stderr, new RegExp(`${label}: no validator could be generated for the schema at index 0: this process blocks code generation`))
+  assert.match(run(`require('./build').${label}([{ type: 'string' }], { onMissing: 'null' })`).stderr, /this process blocks code generation/, 'the option is about a schema, not the process')
   const src = build[label]([good])
   const ok = run(`${src}\nif (!module.exports[0]('hello').valid || module.exports[0](1).valid) process.exit(3)`)
   assert.strictEqual(ok.status, 0, `${label}: the bundle runs where code generation is blocked: ${ok.stderr}`)

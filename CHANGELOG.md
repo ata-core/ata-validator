@@ -8,6 +8,11 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migration-2.0.md). Code that runs in Node resolves the entries it resolved in 1.x; the changes there are that a `default` is filled in only under `useDefaults: true`, and that the native engine is not installed by default.
 
+### Since 2.0.0-rc.4
+
+- Fixed: a module written for a schema with a `$ref` to another registered schema reports the errors the `Validator` reports. It refused the right documents, but every refusal was the one "validation failed" error with no place in the document. A schema with such a reference and an `errorMessage` can be written now, where it was refused. With `order: true` errors behind the reference come in the Validator's order, in a module and in `bundleStandalone()`. tests/test_module_cross_schema_errors.js.
+- Changed: `onMissing: 'null'` no longer applies in a process that blocks code generation from strings, where every place of the bundle would be `null`. `bundleStandalone()` and `bundleCompact()` throw there with it too. tests/test_bundle_names_uncompiled.js.
+
 ### Since 2.0.0-rc.3
 
 - Fixed: `bundleStandalone()` and `bundleCompact()` throw when no validator can be generated for a schema, and name its index and `$id`. They wrote `null` in its place: the build passed and the program that loaded the bundle threw a TypeError on the first call. In a process that blocks code generation from strings (`node --disallow-code-generation-from-strings`) that was every schema, and the error says so. The build step needs code generation, the bundle it writes does not. `onMissing: 'null'` keeps the `null`, for a caller that bundles schemas it may never call and checks each place itself. `Validator.bundle()` keeps its `null`, which `loadBundle()` answers with a `Validator`. There `ata compile` gives the same reason in place of "schema is too complex", and `ata build` fails with it, where it skipped every schema and exited 0. tests/test_bundle_names_uncompiled.js (#172).

@@ -166,7 +166,7 @@ const MISTYPED = { type: 'object', properties: { a: { type: 'string', maxLenght:
   assert.ok(typeof src === 'string' && src.length > 0, 'the module still ships');
   assert.strictEqual(seen.length, 1, 'and the degradation is reported once');
   assert.ok(seen[0].includes('error detail could not be generated'));
-  assert.ok(src.includes('NOTE: error detail was requested'), 'the emitted header says it too');
+  assert.ok(src.includes('NOTE: error detail could not be generated'), 'the emitted header says it too');
   // a schema whose error path generates fine must not warn
   const quiet = [];
   toStandaloneModule({ type: 'object', properties: { a: { type: 'string' } }, required: ['a'] }, { abortEarly: false, onWarning: (w) => quiet.push(w) });
