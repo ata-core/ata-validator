@@ -1,7 +1,8 @@
 'use strict';
 
 // Makes the tarball that is published: what `npm pack` packs, with the
-// nonessential comments and redundant whitespace removed from JavaScript.
+// nonessential comments and redundant whitespace removed from JavaScript and
+// the `//` notes from declarations.
 //
 //   node scripts/pack-release.js --out <dir>     writes <dir>/<name>-<version>.tgz
 //
@@ -31,7 +32,9 @@
 //     leading comment had its own lines);
 //   - a comment that should stay and did not, or stands elsewhere;
 //   - another list of files, another mode, or another byte in a file that is
-//     not code (declarations, README, LICENSE);
+//     not code (README, LICENSE);
+//   - a line of a declaration file that went and was not a `//` note, or a
+//     block comment in one that differs;
 //   - another package.json than the packed one without those fields, its
 //     fields compared one by one, the order of the keys included;
 //   - a file package.json names that is not in the tarball.
@@ -133,6 +136,34 @@ function difference(before, after, name) {
   return null;
 }
 
+// Declarations lose the lines that hold a `//` comment and nothing else, which
+// no editor shows. `/** */` stays, and so do `///` and `// @ts-` directives.
+const TYPES = /\.d\.m?ts$/;
+const NOTE = /^\s*\/\/(?!\/|\s*@)/;
+function withoutNotes(text) {
+  let block = false;
+  return text.split('\n').filter((line) => {
+    if (!block && NOTE.test(line)) return false;
+    // Whether the line ends inside a block comment.
+    for (const [m] of line.matchAll(/\/\*|\*\//g)) block = m === '/*';
+    return true;
+  }).join('\n');
+}
+
+// null when <after> is <before> less such lines: no other line went, and
+// every block comment is as it was.
+function typesDifference(before, after) {
+  const y = after.split('\n');
+  let n = 0;
+  for (const line of before.split('\n')) {
+    if (n < y.length && line === y[n]) n++;
+    else if (!NOTE.test(line)) return `a line is gone or differs: ${JSON.stringify(line)}`;
+  }
+  if (n !== y.length) return `a line was added: ${JSON.stringify(y[n])}`;
+  const blocks = (t) => (t.match(/\/\*[^]*?\*\//g) || []).join('\n');
+  return blocks(before) === blocks(after) ? null : 'a block comment differs';
+}
+
 function filesOf(dir) {
   const out = [];
   (function walk(rel) {
@@ -194,6 +225,7 @@ function problems(before, after) {
     const a = fs.readFileSync(path.join(before, f)), b = fs.readFileSync(path.join(after, f));
     if (fs.statSync(path.join(before, f)).mode !== fs.statSync(path.join(after, f)).mode) found.push(`${f} has another mode`);
     if (f === 'package.json') { for (const d of fields(a.toString('utf8'), b.toString('utf8'))) found.push(`${f}: ${d}`); continue; }
+    if (TYPES.test(f)) { const d = typesDifference(a.toString('utf8'), b.toString('utf8')); if (d !== null) found.push(`${f}: ${d}`); continue; }
     if (!CODE.test(f)) { if (!a.equals(b)) found.push(`${f} is not code and its bytes differ`); continue; }
     const d = difference(a.toString('utf8'), b.toString('utf8'), f);
     if (d !== null) found.push(`${f}: ${d}`);
@@ -292,8 +324,9 @@ function packRelease(out, { root = ROOT, change, dense = true } = {}) {
     const before = unpack(path.join(plainDir, plain), path.join(tmp, 'before'));
     const work = unpack(path.join(plainDir, plain), path.join(tmp, 'work'));
     for (const f of filesOf(work)) {
-      if (!CODE.test(f)) continue;
       const p = path.join(work, f);
+      if (TYPES.test(f)) fs.writeFileSync(p, withoutNotes(fs.readFileSync(p, 'utf8')));
+      if (!CODE.test(f)) continue;
       try { fs.writeFileSync(p, fill(compact(withoutComments(fs.readFileSync(p, 'utf8'), f), f), f)); } catch (e) { throw new Error(`${f}: ${e.message}`); }
     }
     const manifest = path.join(work, 'package.json');
@@ -311,7 +344,7 @@ function packRelease(out, { root = ROOT, change, dense = true } = {}) {
   }
 }
 
-module.exports = { packRelease, unpack, withoutComments, difference, filesOf, CODE };
+module.exports = { packRelease, unpack, withoutComments, withoutNotes, typesDifference, difference, filesOf, CODE };
 
 if (require.main === module) {
   const i = process.argv.indexOf('--out');

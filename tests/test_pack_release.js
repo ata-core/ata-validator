@@ -51,7 +51,7 @@ const FILES = {
     scripts: { test: 'node test.js' }, files: ['index.js', 'index.d.ts', 'lib/'], devDependencies: { q: '1.0.0' }, license: 'MIT',
   }),
   'index.js': '// a\nmodule.exports = require("./lib/a"); // b\n',
-  'index.d.ts': '// declarations keep their comments\nexport {}\n',
+  'index.d.ts': '/// <reference types="node" />\n// a note goes\n/** stays\n// in a block\n */\nexport {}\n  // goes\n// @ts-ignore\nexport type A = 1; // stays\n',
   'lib/operators.js': 'function sum(a, b) { return a + +b; }\nconst re = /a b/;\n',
   'lib/indent.js': 'function f() {\r\n  if (false) {\n  }\n  /*! keep\n    legal */\n  return `a\n    b`\n}\n',
   'lib/directive.js': '// @ts-expect-error\n\n  f();\n',
@@ -70,7 +70,7 @@ const small = tree('small', FILES);
   const dir = unpack(r.file, path.join(tmp, 'small-unpacked'));
   assert.deepStrictEqual(filesOf(dir), Object.keys(FILES).sort());
   assert.strictEqual(fs.readFileSync(path.join(dir, 'index.js'), 'utf8'), 'module.exports=require("./lib/a");\n');
-  assert.strictEqual(fs.readFileSync(path.join(dir, 'index.d.ts'), 'utf8'), FILES['index.d.ts']);
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'index.d.ts'), 'utf8'), FILES['index.d.ts'].replace('// a note goes\n', '').replace('  // goes\n', ''));
   assert.strictEqual(fs.readFileSync(path.join(dir, 'lib/operators.js'), 'utf8'),
     'function sum(a,b){return a+ +b;}\nconst re= /a b/;\n');
   assert.strictEqual(fs.readFileSync(path.join(dir, 'lib/indent.js'), 'utf8'),
@@ -107,7 +107,10 @@ for (const [what, opts, message] of [
   ['package.json fields in another order', { root: small, change: field((p) => ({ version: p.version, ...p })) }, /package\.json: its fields are in another order/],
   ['the scripts back in package.json', { root: small, change: field((p) => { p.scripts = { test: 'node test.js' }; }) }, /package\.json: scripts differs/],
   ['the development dependencies back', { root: small, change: field((p) => { p.devDependencies = { q: '1.0.0' }; }) }, /package\.json: devDependencies differs/],
-  ['another declaration', { root: small, change: edit('index.d.ts', (t) => t.replace(/^.*\n/, '')) }, /index\.d\.ts is not code and its bytes differ/],
+  ['another declaration', { root: small, change: edit('index.d.ts', (t) => t.replace('export {}\n', '')) }, /index\.d\.ts: a line is gone or differs/],
+  ['a declaration more', { root: small, change: edit('index.d.ts', (t) => t + '\nexport {}') }, /index\.d\.ts: a line was added/],
+  ['a line of a block comment lost', { root: small, change: edit('index.d.ts', (t) => t.replace('// in a block\n', '')) }, /index\.d\.ts: a block comment differs/],
+  ['a directive lost', { root: small, change: edit('index.d.ts', (t) => t.replace('// @ts-ignore\n', '')) }, /index\.d\.ts: a line is gone or differs/],
   ['other code', { root: small, change: edit('lib/a.js', (t) => t.replace('1', '2')) }, /lib\/a\.js: token \d+ differs/],
   ['code that no longer parses', { root: small, change: edit('lib/a.js', (t) => t + '(') }, /lib\/a\.js: does not parse without its comments/],
 ]) {
