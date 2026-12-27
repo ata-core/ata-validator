@@ -314,7 +314,7 @@ function cmdCompile(args) {
     for (const w of compileWarnings) process.stderr.write(`ata: warning: ${input}: ${term(w)}\n`);
   }
   if (!src) {
-    reportCompileError(input, 'schema is too complex for standalone compilation');
+    reportCompileError(input, aot._generationBlocked() || 'schema is too complex for standalone compilation');
     process.exit(1);
   }
 
@@ -371,6 +371,11 @@ function cmdBuild(args) {
   if (args._.length === 0) {
     process.stderr.write('error: missing <glob>\n\n');
     usage();
+    process.exit(1);
+  }
+  const blocked = !args.opts.check && require('../lib/aot')._generationBlocked();
+  if (blocked) {
+    process.stderr.write(`error: ${blocked}\n`);
     process.exit(1);
   }
   const buildLib = require('../lib/aot-build');
