@@ -43,6 +43,16 @@ bundle, and `ata-validator/v2` refuses the schema at the first call.
 grammars leave out, such as `|` in a template's literal text or a comma in an
 unquoted mailbox ([CHANGELOG.md](../CHANGELOG.md) lists them).
 
+`Validator.bundleStandalone()` and `Validator.bundleCompact()` throw for a
+schema no validator can be generated for, and name its index and `$id`. 1.x
+wrote `null` in its place, so the build passed and the program threw at the
+first call. A build that bundles schemas it may never call passes
+`onMissing: 'null'` to keep the `null`, and checks a place before it calls it.
+Where code generation from strings is blocked they throw with that option too,
+since every place would be `null`: run the build step where it is allowed. The
+bundle it writes needs none. `Validator.bundle()` still writes `null`, and
+`loadBundle()` answers for that place with a `Validator`.
+
 The Node entries keep the 1.x Validator with every option, method and export
 this page lists as gone from the other two. In a server bundle that is
 187.4 kB for `import { Validator } from 'ata-validator'` alone (esbuild,
