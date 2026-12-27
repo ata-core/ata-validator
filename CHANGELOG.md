@@ -8,6 +8,11 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migration-2.0.md). Code that runs in Node resolves the entries it resolved in 1.x; the changes there are that a `default` is filled in only under `useDefaults: true`, and that the native engine is not installed by default.
 
+### Since 2.0.0-rc.5
+
+- Faster: `~standard`, what a form library, a router or tRPC calls, builds its issues where the errors happen once a validator has been asked 64 times. An issue is a message and a path; each was made from a whole error, whose path was put together as text and taken apart again, and the list was sorted by looking its paths up. A product with 16 errors takes 427 ns where it took 1,136, one with a single error 270 where it took 307 (Node 26, Apple M4 Pro). The issues and their order are the same. tests/test_standard_issues.js compares 12,050 answers.
+- Faster: errors read with `richErrors: false` are put in order by the places the generator gave them, as enriched ones already were: 760 to 336 ns for the same 16. Names missing from an object are looked for after its other properties where the schema has `required` after `properties`, so most lists come out in order.
+
 ### Since 2.0.0-rc.4
 
 - Faster: a `Validator` made again from the same schema object takes the generated `validate()` the last one warmed up, where each compiled its own at its 64th call. A component that makes its validator on every render, or a server that makes one per request, paid for that each time. The first 100 calls of a second validator take 93 us where they took 287 (114 on 1.66.3), the first 1,000 take 112 where they took 477 (268 on 1.66.3), medians, Node 24.19.0, Apple M4 Pro. It holds for validators without options or with only `richErrors` and `schemas`. tests/test_remade_validators.js.
