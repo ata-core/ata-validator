@@ -27,6 +27,20 @@ An order form with six fields, an email format, a pattern and a default, its err
 
 Both rows were measured on 2.0.0-rc.4. The sizes are an esbuild build, minified, gzip level 9. The times are Chrome with Lighthouse's mobile throttling (CPU 4x slower, 1.6 Mbps, 150 ms round trip), the files served gzipped, medians of 11 runs; the submit is made as soon as the page has loaded, before the runtime warms itself up in idle time, so a later submit on the runtime takes less than that.
 
+Where the plugin cannot run, a page can take the engine alone, `ata-validator/v2`, and register the pieces its schemas name:
+
+```js
+import { Validator } from 'ata-validator/v2'
+import { formatEmail } from 'ata-validator/features/formatEmail'
+import { pattern } from 'ata-validator/features/pattern'
+
+Validator.use(formatEmail, pattern)
+
+const form = new Validator(schema)
+```
+
+For a form of five fields with an email format and a pattern that is 8,208 B gzipped, against 43,589 B for the same form on `ata-validator`, which carries every piece (2.0.0-rc.7, an esbuild build, minified, gzip level 9). The verdicts and the error messages of that form are the same. A schema that names a piece the page has not registered is refused when it is first used, with the name of the import that covers it; the pieces are listed in [the migration guide](migration-2.0.md#pieces).
+
 What a page's validators add to its first load, gzipped, in applications built the usual way (Vite + React, Next.js 16), forms of six fields reading their errors on submit:
 
 | | ata 1.62.1, plugin 0.11.3 | ata 1.63.0, plugin 0.12.0 |
