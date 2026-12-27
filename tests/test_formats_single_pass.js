@@ -222,7 +222,7 @@ for (const [value, expected] of DATE_TIME_PICKED) {
 
   // The plain scan, which the email check's domain reads, keeps the old
   // answers; the generated `hostname` check answers as the function.
-  const fn = new Function('v', F.hostnameSource('v', true) + ';return true');
+  const fn = new Function('v', F.hostnameRangeSource('v', '0', 'v.length') + ';return true');
   for (const v of PICKED_HOST) assert.strictEqual(fn(v), oldHostname(v), `hostname scan source form: ${JSON.stringify(v)}`);
   const idna = require('../lib/idna').__ataIdna();
   const fi = new Function('_idna', 'v', F.hostnameIdnaSource('v', true, '_idna') + ';return true');

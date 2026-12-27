@@ -31,6 +31,14 @@ for (const width of [0, 1, 8, 9, 32, 33]) {
   schemas.push([`closed object, ${width} properties, nested`, { type: 'object', properties: { inner: { ...body, additionalProperties: false } } }]);
 }
 
+// A union of objects: reading its branches for a tag once threw in the
+// compiler, and a list of such unions ran 60% slower on the plain walk.
+const branch = (k, more) => ({ type: 'object', properties: { [k]: { type: 'string' }, t: more }, required: [k, 't'] });
+for (const kw of ['anyOf', 'oneOf']) {
+  schemas.push([`${kw} of objects`, { [kw]: [branch('a', { type: 'number' }), branch('b', true)] }]);
+  schemas.push([`${kw} of tagged objects`, { [kw]: [branch('a', { const: 'a' }), branch('b', { const: 'b' })] }]);
+}
+
 let compiled = 0;
 let skipped = 0;
 const failed = [];

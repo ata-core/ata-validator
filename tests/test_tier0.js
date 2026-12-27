@@ -16,7 +16,7 @@ test("plan: constraint tuple shape for object", () => {
     properties: { id: { type: "integer" }, name: { type: "string" } },
     required: ["id"],
   });
-  assert(plan.isPrimitive === false);
+  assert(plan.knownKeys !== null);
   assert(plan.constraints.length === 2);
   assert(plan.requiredMask === 0b01, `expected 0b01, got ${plan.requiredMask.toString(2)}`);
   assert(plan.additionalAllowed === true, "additionalProperties default is true");
@@ -84,9 +84,9 @@ test("plan: const value", () => {
   assert(c.constVal === "X");
 });
 
-test("plan: top-level primitive marked isPrimitive", () => {
+test("plan: top-level primitive has no names", () => {
   const plan = buildTier0Plan({ type: "string", minLength: 1 });
-  assert(plan.isPrimitive === true);
+  assert(plan.knownKeys === null);
   assert(plan.constraints.length === 1);
   assert(plan.constraints[0].minLen === 1);
 });
@@ -96,13 +96,14 @@ test("plan: knownKeys set populated", () => {
     type: "object",
     properties: { a: { type: "string" }, b: { type: "integer" } },
   });
-  assert(plan.knownKeys instanceof Set);
+  assert(plan.knownKeys instanceof Map);
   assert(plan.knownKeys.has("a"));
   assert(plan.knownKeys.has("b"));
   assert(plan.knownKeys.size === 2);
 });
 
-const { tier0Validate } = require("../lib/tier0");
+const { tier0Verdict } = require("../lib/tier0");
+const tier0Validate = (plan, data) => tier0Verdict(plan)(data);
 const build = buildTier0Plan;
 
 console.log("\ntier 0 validator tests\n");

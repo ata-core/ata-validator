@@ -21,6 +21,7 @@ const unions = {
   'a $ref branch': { $defs: { b: msg('b') }, anyOf: [msg('a'), { $ref: '#/$defs/b' }] },
   'open branches': { anyOf: [{ type: 'object', properties: { type: { const: 'a' } }, required: ['type'] }, { type: 'object', properties: { type: { const: 'b' }, n: { type: 'integer' } }, required: ['type', 'n'] }] },
 };
+unions['ten branches, past the short list'] = { anyOf: ['ping', 'pong', 'data', 'a', 'b', 'c', 1, '1', true, null].map((t) => msg(t, { id: { type: 'integer' } })) };
 const docs = [
   { type: 'ping', id: 1 }, { type: 'ping' }, { type: 'pong', id: -1 }, { type: 'pong', id: 3 }, { type: 'data' }, { type: 'data', body: 1 },
   { type: 'nope' }, {}, { id: 1 }, { type: undefined }, { type: 1, a: 's' }, { type: 1, a: 2 }, { type: '1' }, { type: true, b: 2 }, { type: true, b: 'x' },
