@@ -4,7 +4,7 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 ## 2.0.0 - unreleased
 
-2.0.0-rc.6 is the seventh release candidate. It is published under the `next` dist-tag, `npm install ata-validator@next`, and `latest` stays on the 1.x line.
+2.0.0-rc.7 is the eighth release candidate. It is published under the `next` dist-tag, `npm install ata-validator@next`, and `latest` stays on the 1.x line.
 
 How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migration-2.0.md). Code that runs in Node resolves the entries it resolved in 1.x; the changes there are that a `default` is filled in only under `useDefaults: true`, and that the native engine is not installed by default.
 

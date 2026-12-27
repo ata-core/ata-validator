@@ -56,7 +56,7 @@ test("plan: enum builds Set", () => {
     properties: { role: { type: "string", enum: ["admin", "user"] } },
   });
   const c = plan.constraints[0];
-  assert(c.hasEnum === true);
+  assert(c.enumSet !== null);
   assert(c.enumSet.has("admin"));
   assert(c.enumSet.has("user"));
   assert(!c.enumSet.has("guest"));
@@ -80,7 +80,7 @@ test("plan: const value", () => {
     properties: { kind: { type: "string", const: "X" } },
   });
   const c = plan.constraints[0];
-  assert(c.hasConst === true);
+  assert(c.constVal !== undefined);
   assert(c.constVal === "X");
 });
 
