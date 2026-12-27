@@ -238,7 +238,9 @@ function split(parse) {
 
 function denseGzip(data, rounds = 3) {
   const matches = findMatches(data);
-  let parse = squeeze(data, matches, 0, data.length, [new Uint32Array(286).fill(1), new Uint32Array(30).fill(1)], 3).parse;
+  // One round: the parse is only where the borders are looked for, and one
+  // fitted to the whole file hides where its parts differ (69 to 200 bytes).
+  let parse = squeeze(data, matches, 0, data.length, [new Uint32Array(286).fill(1), new Uint32Array(30).fill(1)], 1).parse;
   let blocks = null, bits = Infinity;
   for (let pass = 0; pass < 3; pass++) {
     const borders = [0, ...split(parse), parse.count];
