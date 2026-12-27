@@ -45,13 +45,13 @@ for (const [kw, [sub, bad]] of Object.entries(cases)) {
   for (let i = 0; i < 30; i++) assert.strictEqual(interp.isValidObject(doc), false, `${kw}: interpreter call ${i} rejects`);
   assert.strictEqual(interp.validate(doc).valid, false, `${kw}: interpreter validate() rejects`);
   const it = createInterpreter(inner, {});
-  const plan = it.plans.get(inner);
+  const plan = it.rootNode;
   assert.ok(plan && plan.full === true, `${kw}: the node is a full Plan`);
   n++;
 }
 // A plain node is a LeafPlan and reads every rare field as absent.
 const it = createInterpreter({ type: 'string', minLength: 1 }, {});
-const leaf = [...it.plans.values()][0];
+const leaf = it.rootNode;
 assert.strictEqual(leaf.full, false, 'a plain node is a LeafPlan');
 assert.strictEqual(leaf.anyOf, null);
 assert.strictEqual(leaf.contains, undefined);
