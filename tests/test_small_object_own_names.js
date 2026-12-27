@@ -74,4 +74,23 @@ for (const closed of [true, false]) for (const required of [['a'], []]) {
     assert.deepStrictEqual(seen, [], 'a format function was handed an inherited value');
   } finally { delete Object.prototype.a; }
 }
+// The open object of the closure tree walks what is an object to typeof: one
+// without a prototype and one of another realm like any other, and an array, a
+// null or a string as its type says.
+{
+  const other = require('node:vm').runInNewContext('({ a: "x", c: 1 })');
+  const bad = require('node:vm').runInNewContext('({ a: 1 })');
+  for (const type of ['object', undefined, ['object', 'array'], ['object', 'null']]) for (const extra of [{}, { minProperties: 1 }]) {
+    const inner = { properties: { a: str, b: str, c: num }, required: ['a'], ...(type && { type }), ...extra };
+    const s = { type: 'object', properties: { x: inner, deep: { type: 'object', properties: { y: inner } } } };
+    const gen = new Validator(s), walk = new Validator(s, { engine: 'interpreter' });
+    for (const d of [other, bad, Object.assign(Object.create(null), { a: 'x' }), Object.create(null), Object.create({ a: 'x' }), Object.assign(Object.create({ c: 'bad' }), { a: 'x' }), [], Object.assign([], { a: 1 }), null, 'x', 1, () => 1, {}, { a: 'x' }]) {
+      for (const doc of [{ x: d }, { deep: { y: d } }]) {
+        const want = gen.isValidObject(doc);
+        for (let i = 0; i < 20; i++, n++) assert.strictEqual(walk.isValidObject(doc), want, `open object, ${JSON.stringify(inner)}`);
+        assert.strictEqual(walk.validate(doc).valid, want);
+      }
+    }
+  }
+}
 console.log(`test_small_object_own_names: ok, ${n} answers, ${docs.length} documents`);
