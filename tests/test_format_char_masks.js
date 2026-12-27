@@ -11,7 +11,7 @@ const source = require('../lib/formats-source');
 
 const emitted = (src) => new Function('_s', `if(typeof _s!=='string')return false;${src('_s', true)}return true`);
 const email = emitted(source.emailSource);
-const hostname = emitted(source.hostnameSource);
+const hostname = emitted((v) => source.hostnameRangeSource(v, '0', `${v}.length`) + ';');
 
 // RFC 5322 atext plus the dot, and an LDH hostname label character.
 const isLocal = (c) => /[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~.]/.test(String.fromCharCode(c));

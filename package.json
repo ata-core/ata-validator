@@ -156,8 +156,6 @@
     "validation",
     "fast",
     "native",
-    "simdjson",
-    "napi",
     "ajv",
     "ajv-alternative",
     "standard-schema",

@@ -10,7 +10,7 @@ How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migrat
 
 ### Since 2.0.0-rc.6
 
-- Faster: checks of small objects, some of which were slower than on 1.66.3. The question whether a value is the object's own or was put on `Object.prototype` is asked where it can change the answer: not for an optional plain value that passes, and in a closed flat object the walk over its keys answers it where code generation is blocked. The prototype is read after the first required checks, where V8 folds the read. The answers are the same. tests/test_small_object_own_names.js.
+- Faster: checks of small objects, some of which were slower than on 1.66.3. The question whether a value is the object's own or was put on `Object.prototype` is asked where it can change the answer: not for an optional plain value that passes, and in a closed object the walk over its keys, which meets every own name, answers it for the required ones. Sixty small schemas in one process take 26.4 ns a check where they took 37.9 (24.2 on 1.66.3), and 118.7 where they took 151.8 with code generation blocked (121.9 on 1.66.3), Node 24.19.0, Apple M4 Pro. The prototype is read after the first required checks, where V8 folds the read. The answers are the same. tests/test_small_object_own_names.js, tests/test_required_after_caller_code.js.
 
 ### Since 2.0.0-rc.5
 

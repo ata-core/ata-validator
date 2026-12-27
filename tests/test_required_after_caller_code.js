@@ -31,6 +31,10 @@ const forms = {
   'items': [S({ l: { type: 'array', items: part }, size: int }, ['l', 'size']), { l: [{ id: 1, n: 2 }, { id: 3, n: 4 }], size: 3 }],
   'closed, all required': [S({ a: int, part, size: int }, ['a', 'part', 'size'], { additionalProperties: false }), { a: 1, part: { id: 1 }, size: 3 }],
   'closed, one optional': [S({ a: int, part, o: int, size: int }, ['a', 'part', 'size'], { additionalProperties: false }), { a: 1, part: { id: 1 }, o: 1, size: 3 }],
+  // One walk after the reads shows these names are the object's own
+  // (countedWalk in lib/js-compiler.js): others are read in between.
+  'closed, text': [S({ size: { type: 'string' }, a: { type: 'string' }, b: { type: 'string' } }, ['size', 'a'], { additionalProperties: false }), { size: 'x', a: 'y', b: 'z' }],
+  'closed, text before a part': [S({ a: { type: 'string' }, size: { type: 'string' }, part }, ['a', 'size'], { additionalProperties: false }), { a: 'y', size: 'x', part: { id: 1, n: 2 } }],
   'no type': [{ properties: { a: int, part, size: int }, required: ['a', 'part', 'size'] }, { a: 1, part: { id: 1 }, size: 3 }],
   'no type on the name': [S({ a: int, part, size: { minimum: 0 } }, ['a', 'part', 'size']), { a: 1, part: { id: 1 }, size: 3 }],
   'not in properties': [S({ a: int, b: int }, ['a', 'b', 'size']), { a: 1, b: 2, size: 3 }],

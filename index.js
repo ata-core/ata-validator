@@ -44,7 +44,7 @@ Object.defineProperty(core.Validator.prototype, 'stream', {
 // shared name `_hop` is then a variable to V8 and each key became a call, 82
 // against 28 ns from the sixth validator on, so they read hasOwnProperty where
 // it lives. A bundle without `process` keeps the text as it came.
-const ON_V8 = typeof Bun === 'undefined' && typeof process === 'object' && process !== null && !!process.versions && !!process.versions.v8;
+const ON_V8 = typeof Bun === 'undefined' && !!globalThis.process?.versions?.v8;
 const ownFirst = (compileFn) => {
   const { compileFunction } = compileFn;
   const walk = /for\(var _k in ([^()]+)\)if\(((?:_k!=="(?:[^"\\]|\\.)*"&&)+)_hop\.call\(\1,_k\)\)(return false|break _no)/g;
