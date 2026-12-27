@@ -95,6 +95,8 @@ export interface BundleStandaloneOptions {
   verbose?: boolean;
   /** `'reject'` refuses a schema with a pattern outside the linear-time engine; a function throws. */
   patternFallback?: 'platform' | 'reject';
+  /** `'null'`: no warning where the bundle holds `null` for a schema. */
+  onMissing?: 'null';
 }
 
 export interface ToStandaloneModuleOptions {
@@ -164,7 +166,11 @@ export interface ToStandaloneModuleOptions {
   positions?: boolean;
 }
 
-/** Bundle multiple schemas into one self-contained module (no ata-validator runtime). */
+/**
+ * Bundle multiple schemas into one self-contained module (no ata-validator
+ * runtime). A schema the compiler does not support is `null` in it, with a
+ * warning. Throws where the process blocks code generation from strings.
+ */
 export function bundleStandalone(schemas: unknown[], options?: BundleStandaloneOptions): string;
 
 /** Like {@link bundleStandalone} but deduplicates shared bodies for smaller output. */

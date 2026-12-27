@@ -163,7 +163,9 @@ assert.ok(growth < 4, `enriching a document holding 1000 rows costs ${largeCost.
   };
   readErrors(1000);
   for (const [small, large] of [[4000, 8000], [10000, 20000]]) {
-    const a = Math.max(readErrors(small), 1);
+    // 10 ms at least: a base of 2 ms on a fast runner made noise a failure,
+    // and the growth this looks for took seconds.
+    const a = Math.max(readErrors(small), 10);
     const b = readErrors(large);
     assert.ok(b / a < 4, `reading ${large} errors cost ${b.toFixed(0)} ms against ${a.toFixed(0)} ms for ${small}, ${(b / a).toFixed(1)}x for 2x the errors`);
   }
