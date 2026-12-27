@@ -22,7 +22,7 @@ const { Validator } = require('..');
 const { mok, split, multipleOfCheck } = require('../lib/multiple-of');
 const { multipleOfSource } = require('../lib/multiple-of-source');
 const compiler = require('../lib/js-compiler');
-const { buildTier0Plan, checkPrimitive } = require('../lib/tier0');
+const { buildTier0Plan, tier0Verdict } = require('../lib/tier0');
 
 // The reference. toExponential() with no argument writes the shortest digits.
 const read = (v) => { const m = /^-?(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(v.toExponential()); const f = m[2] || ''; return [BigInt(m[1] + f), Number(m[3]) - f.length]; };
@@ -82,7 +82,7 @@ const DIRECT = {
   'codegen': (s) => need(compiler.compileToJSCodegen(s), 'compileToJSCodegen'),
   'codegen with errors': (s) => { const f = need(compiler.compileToJSCodegenWithErrors(s), 'compileToJSCodegenWithErrors'); return (d) => f(d).valid; },
   'combined': (s) => { const f = need(compiler.compileToJSCombined(s, VALID), 'compileToJSCombined'); return (d) => f(d).valid; },
-  'tier 0': (s, shape) => { if (shape !== 'number' && shape !== 'integer' && shape !== 'bounded') return null; const p = buildTier0Plan(s); return (d) => checkPrimitive(p.constraints[0], d); },
+  'tier 0': (s, shape) => { if (shape !== 'number' && shape !== 'integer' && shape !== 'bounded') return null; return tier0Verdict(buildTier0Plan(s)); },
   'first call': (s) => (d) => new Validator(s).isValidObject(d),
   'verdict core': (s) => { const v = new V2(s); return (d) => v.isValidObject(d); },
   'JSON text': (s) => { const v = new Validator(s); return (d) => v.isValidJSON(JSON.stringify(d)); },

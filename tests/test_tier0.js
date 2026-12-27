@@ -16,7 +16,7 @@ test("plan: constraint tuple shape for object", () => {
     properties: { id: { type: "integer" }, name: { type: "string" } },
     required: ["id"],
   });
-  assert(plan.isPrimitive === false);
+  assert(plan.knownKeys !== null);
   assert(plan.constraints.length === 2);
   assert(plan.requiredMask === 0b01, `expected 0b01, got ${plan.requiredMask.toString(2)}`);
   assert(plan.additionalAllowed === true, "additionalProperties default is true");
@@ -84,9 +84,9 @@ test("plan: const value", () => {
   assert(c.constVal === "X");
 });
 
-test("plan: top-level primitive marked isPrimitive", () => {
+test("plan: top-level primitive has no names", () => {
   const plan = buildTier0Plan({ type: "string", minLength: 1 });
-  assert(plan.isPrimitive === true);
+  assert(plan.knownKeys === null);
   assert(plan.constraints.length === 1);
   assert(plan.constraints[0].minLen === 1);
 });
