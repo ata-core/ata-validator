@@ -61,7 +61,7 @@ const shape = (errors) => JSON.stringify(errors.map((e) => [e.keyword, e.instanc
   assert.strictEqual(shape(ordered), shape(want), 'order: true gives the runtime order behind a reference');
   for (const e of ordered) assert.ok(!('_o' in e), 'no ordinal in what the caller gets');
   const plain = compile(schema);
-  assert.doesNotMatch(plain.src, /_ataOrder|_o:/, 'without order the module carries no sort and no ordinals');
+  assert.doesNotMatch(plain.src, /_ataOrder|_o:|_k\b/, 'without order the module carries no sort and no ordinals');
 }
 {
   // Without a reference: the collector reports additionalProperties before properties.
@@ -69,7 +69,7 @@ const shape = (errors) => JSON.stringify(errors.map((e) => [e.keyword, e.instanc
   const data = { a: 'nope', b: 1 };
   const want = new Validator(schema).validate(structuredClone(data)).errors;
   const { src, mod } = compile(schema, { order: true });
-  assert.match(src, /_o:/, 'without a reference the module sorts by the ordinals written in');
+  assert.match(src, /_k\.push\(o\)/, 'without a reference the module sorts by the ordinals written in');
   assert.doesNotMatch(src, /_ataSkeleton = JSON/, 'and carries no skeleton');
   assert.strictEqual(shape(mod.validate(structuredClone(data)).errors), shape(want));
 }

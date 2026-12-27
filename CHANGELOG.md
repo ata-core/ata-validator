@@ -12,6 +12,7 @@ How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migrat
 
 - Faster: `~standard`, what a form library, a router or tRPC calls, builds its issues where the errors happen once a validator has been asked 64 times. An issue is a message and a path; each was made from a whole error, whose path was put together as text and taken apart again, and the list was sorted by looking its paths up. A product with 16 errors takes 427 ns where it took 1,136, one with a single error 270 where it took 307 (Node 26, Apple M4 Pro). The issues and their order are the same. tests/test_standard_issues.js compares 12,050 answers.
 - Faster: errors read with `richErrors: false` are put in order by the places the generator gave them, as enriched ones already were: 760 to 336 ns for the same 16. Names missing from an object are looked for after its other properties where the schema has `required` after `properties`, so most lists come out in order.
+- Faster: a module written with `--order` hands out its errors without copying each one. The place of an error in the schema stood in the error, so every error was copied to leave it out; it now stands beside the list. A product with 15 errors takes 490 ns where it took 1,600, one with a single error 156 where it took 220 (Node 26, Apple M4 Pro), and the module is 20 B larger gzipped. A module past the size of one program, or with a `$ref`, copies as before.
 
 ### Since 2.0.0-rc.4
 
