@@ -96,13 +96,14 @@ test("plan: knownKeys set populated", () => {
     type: "object",
     properties: { a: { type: "string" }, b: { type: "integer" } },
   });
-  assert(plan.knownKeys instanceof Set);
+  assert(plan.knownKeys instanceof Map);
   assert(plan.knownKeys.has("a"));
   assert(plan.knownKeys.has("b"));
   assert(plan.knownKeys.size === 2);
 });
 
-const { tier0Validate } = require("../lib/tier0");
+const { tier0Verdict } = require("../lib/tier0");
+const tier0Validate = (plan, data) => tier0Verdict(plan)(data);
 const build = buildTier0Plan;
 
 console.log("\ntier 0 validator tests\n");

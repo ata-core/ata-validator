@@ -8,6 +8,10 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migration-2.0.md). Code that runs in Node resolves the entries it resolved in 1.x; the changes there are that a `default` is filled in only under `useDefaults: true`, and that the native engine is not installed by default.
 
+### Since 2.0.0-rc.6
+
+- Faster: checks of small objects, some of which were slower than on 1.66.3. The question whether a value is the object's own or was put on `Object.prototype` is asked where it can change the answer: not for an optional plain value that passes, and in a closed flat object the walk over its keys answers it where code generation is blocked. The prototype is read after the first required checks, where V8 folds the read. The answers are the same. tests/test_small_object_own_names.js.
+
 ### Since 2.0.0-rc.5
 
 - Faster: `~standard`, what a form library, a router or tRPC calls, builds its issues where the errors happen once a validator has been asked 64 times. An issue is a message and a path; each was made from a whole error, whose path was put together as text and taken apart again, and the list was sorted by looking its paths up. A product with 16 errors takes 427 ns where it took 1,136, one with a single error 270 where it took 307 (Node 26, Apple M4 Pro). The issues and their order are the same. tests/test_standard_issues.js compares 12,050 answers.
