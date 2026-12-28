@@ -15,6 +15,9 @@ Copy-paste recipes for the common frameworks. Most need 10-20 lines of glue. See
 | Elysia | Standard Schema V1 in the `body` slot | [docs/integrations/elysia.md](integrations/elysia.md) |
 | tRPC | Standard Schema V1 input | [docs/integrations/trpc.md](integrations/trpc.md) |
 | TanStack Form | Standard Schema V1 validator | [docs/integrations/tanstack-form.md](integrations/tanstack-form.md) |
+| Vercel AI SDK | `validate` for `jsonSchema()`, so tool input and structured output are checked | [docs/integrations/ai-sdk.md](integrations/ai-sdk.md) |
+| OpenAI Agents SDK | Standard Schema as `parameters` or `outputType` | [docs/integrations/openai-agents.md](integrations/openai-agents.md) |
+| Anthropic SDK | Standard Schema in the `betaStandardSchema*` helpers | [docs/integrations/anthropic-sdk.md](integrations/anthropic-sdk.md) |
 | React Hook Form | resolver | [`@hookform/resolvers/ata-validator`](https://github.com/react-hook-form/resolvers/tree/master/ata-validator) |
 | Express | sync middleware | [docs/integrations/express.md](integrations/express.md) |
 | Koa | async ctx middleware | [docs/integrations/koa.md](integrations/koa.md) |
