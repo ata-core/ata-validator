@@ -218,6 +218,7 @@ const FILES = [
   "tests/test_verdict_corpus.js",
   "tests/test_fused_remove_additional.js",
   "tests/test_runtime_parse.js",
+  "tests/test_parse_bound.js",
   "tests/test_formats_single_pass.js",
   "tests/test_email_format_cost.js",
   "tests/test_format_single_error.js",
