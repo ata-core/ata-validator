@@ -14,6 +14,9 @@
 | Elysia | direct handler check | [elysia.md](./elysia.md) |
 | tRPC | Standard Schema V1 | [trpc.md](./trpc.md) |
 | TanStack Form | Standard Schema V1 | [tanstack-form.md](./tanstack-form.md) |
+| Vercel AI SDK | `validate` for `jsonSchema()` | [ai-sdk.md](./ai-sdk.md) |
+| OpenAI Agents SDK | Standard Schema, a `Validator` as `parameters` or `outputType` | [openai-agents.md](./openai-agents.md) |
+| Anthropic SDK | Standard Schema, a `Validator` in the `betaStandardSchema*` helpers | [anthropic-sdk.md](./anthropic-sdk.md) |
 | React Hook Form | resolver in `@hookform/resolvers` | [`@hookform/resolvers/ata-validator`](https://github.com/react-hook-form/resolvers/tree/master/ata-validator) |
 | Express | middleware | [express.md](./express.md) |
 | Koa | middleware | [koa.md](./koa.md) |
@@ -28,7 +31,7 @@ For Fastify, use the dedicated [`fastify-ata`](https://github.com/ata-core/fasti
 
 Three main patterns show up across frameworks:
 
-**Standard Schema V1** (tRPC, TanStack Form, Drizzle): pass the Validator instance directly. ata implements the `~standard` contract natively, no adapter needed.
+**Standard Schema V1** (tRPC, TanStack Form, Drizzle, OpenAI Agents SDK, Anthropic SDK): pass the Validator instance directly. ata implements the `~standard` contract natively, no adapter needed.
 
 ```ts
 import { Validator } from 'ata-validator'
