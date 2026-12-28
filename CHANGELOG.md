@@ -4,9 +4,16 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 ## 2.0.0 - unreleased
 
-2.0.0-rc.7 is the eighth release candidate. It is published under the `next` dist-tag, `npm install ata-validator@next`, and `latest` stays on the 1.x line.
+2.0.0-rc.8 is the ninth release candidate. It is published under the `next` dist-tag, `npm install ata-validator@next`, and `latest` stays on the 1.x line.
 
 How to move a browser or worker bundle is in [docs/migration-2.0.md](docs/migration-2.0.md). Code that runs in Node resolves the entries it resolved in 1.x; the changes there are that a `default` is filled in only under `useDefaults: true`, and that the native engine is not installed by default.
+
+### Since 2.0.0-rc.7
+
+- Fixed: `parse()` runs a check added after its first call. A validator that had parsed once and was then given keywords with `withKeywords` kept the copy it had built, and `parse()` went on returning documents that `isValidObject` and `validate()` refused. 1.66.3 does the same. The copy is now built again when a check is added. (`tests/test_parse_bound.js`)
+- Faster: `parse()` is the validator's own function after its first call. Through the method on the prototype, one function for every validator, the engine did not inline the call to each validator's copy: a ten-field document goes from 8.3 to 6.5 ns on Node 24.19.0, and from 10.6 to 6.7 where a second validator parses in the process. A subclass with its own `parse` keeps it.
+- Faster: a schema of `patternProperties`, `additionalProperties` with a schema or `propertyNames` refuses a document sooner. The question whether a refused name is inherited is written in the walk, where V8 answers it from the walk itself: 22.2 to 17.2 ns for a map refused at its third name on Node 24.19.0, and 22.1 to 17.6 on 26.12.1.
+- Faster with code generation blocked: a value under `format` is checked before it is asked whose it is, as other values are, unless the validator was given `formats` of the caller's. An object of six formats, three of them required, goes from 190 to 195 ns down to 177 to 184 on Node 24.19.0; on 26.12.1 it measures the same as before. (`tests/test_tier0.js`)
 
 ### Since 2.0.0-rc.6
 
