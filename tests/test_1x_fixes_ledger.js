@@ -79,6 +79,9 @@ const LEDGER = [
   ['0aec7b3', 'n/a: the 1.x README figures and their benchmark; this tree measures its own', []],
   ['cf70393', 'n/a: 1.x keeps null with a warning; this tree throws and has onMissing. A blocked process throws in both, 6846a4c', ['tests/test_bundle_names_uncompiled.js']],
   ['6e2d3b6', 'brought 36babeb', ['tests/test_enrich_received.js']],
+  ['08bc708', 'present b627f56', []],
+  ['0202f8a', 'present b627f56', []],
+  ['7443a2c', 'present b627f56', []],
 ]
 
 // The test files are there and `npm test` runs them.
