@@ -67,6 +67,7 @@ For an output format the SDK rewrites the schema before it sends it. `minimum: 1
 ## Limitations
 
 - The check must be synchronous, which a `Validator` is.
-- Streaming and the SDK's Zod helpers were not checked.
+- With `toolRunner({ stream: true })`, with and without `runToolsEagerly`, the results are the same: `run` is not called and the model gets the `tool_result` with `is_error: true`. With `client.beta.messages.stream(...)`, `finalMessage()` throws `AnthropicError` for an output that breaks the schema. The text and input deltas are delivered before that, unchecked.
+- The SDK's Zod helpers were not checked.
 
-Checked with `@anthropic-ai/sdk` 1.25.0 and ata-validator 2.0.0-rc.7, also under `node --disallow-code-generation-from-strings`, on a `fetch` that returns fixed messages. No request left the machine.
+Checked with `@anthropic-ai/sdk` 1.25.0 and ata-validator 2.0.0-rc.7, also under `node --disallow-code-generation-from-strings`, on a `fetch` that returns fixed messages, and for streaming a fixed event stream. No request left the machine.

@@ -102,6 +102,6 @@ On Cloudflare Workers, Vercel Edge or a page with a strict CSP the same helper g
 
 - The value is checked, not changed. Filling defaults or coercing types through this helper was not tried.
 - A provider's strict mode accepts a subset of JSON Schema, and the subset differs by provider. The helper does not rewrite the schema for a provider. A keyword outside a provider's subset is still checked here on the way back.
-- Streaming was not checked: `streamText` with partial objects is not covered by this page.
+- While streaming, the check runs on the finished value only. With `streamText` a tool call that breaks the schema does not reach `execute`, and with `Output.object` the `output` promise rejects with `AI_NoObjectGeneratedError`. `partialOutputStream` still yields every partial object unchecked, the complete one that breaks the schema included: `{ "city": "Oslo", "days": 0 }` arrives as a partial before `output` rejects. Read `output`, not the last partial, when the value has to match.
 
-Checked with ai 7.1.21 and ata-validator 2.0.0-rc.7, with the SDK's mock model. No provider was called.
+Checked with ai 7.1.21 and ata-validator 2.0.0-rc.7, with the SDK's mock model, streaming included. No provider was called.

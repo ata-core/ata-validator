@@ -57,6 +57,7 @@ A final answer of `{ "city": "Oslo", "days": 0 }` throws `ModelBehaviorError`. W
 
 - `strict: false` is refused by the SDK for a Standard Schema (`Strict mode is required for Standard Schema parameters`), so a tool with a `Validator` is always strict.
 - The model is not told which field was wrong. The SDK answers a rejected call with `An error occurred while running the tool.`, and an `errorFunction` receives `Invalid JSON input for tool`, not ata's message.
-- Streaming, handoffs and guardrails were not checked.
+- With `run(agent, input, { stream: true })` the results are the same: a call that breaks the schema does not reach `execute`, and a final output that breaks it throws `ModelBehaviorError`. The text deltas of that output are delivered before the error, so a consumer that shows them has shown the whole unchecked text.
+- Handoffs and guardrails were not checked.
 
-Checked with `@openai/agents` 0.25.0 and ata-validator 2.0.0-rc.7, also under `node --disallow-code-generation-from-strings`, on a model object written for the test. No provider was called.
+Checked with `@openai/agents` 0.25.0 and ata-validator 2.0.0-rc.7, also under `node --disallow-code-generation-from-strings`, on a model object written for the test, streaming included. No provider was called.
