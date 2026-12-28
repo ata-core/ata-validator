@@ -235,5 +235,40 @@ test("untyped enum and const: tier 0, answered as the interpreted engine", () =>
   for (const d of ["a", 1, null, true, false, "b", 2, {}, [], -0, NaN, undefined]) assert(root.isValidObject(d) === rootSlow.validate(d).valid, `root enum on ${String(d)}`);
 });
 
+// Whose a format value is. ata's own format functions are handed the value
+// and the question is asked where it decides the answer; a caller's function
+// is asked nothing about a value the object does not own.
+test("format values put on Object.prototype: absent, as in the interpreted engine", () => {
+  const { Validator } = require("..");
+  const names = ["e", "u"];
+  const optional = { type: "object", properties: { e: { type: "string", format: "email" }, u: { type: "string", format: "uuid" } } };
+  const required = { ...optional, required: ["e"] };
+  const seen = [];
+  const formats = { mine: (s) => { seen.push(s); return s === "ok"; } };
+  const callers = { type: "object", properties: { e: { type: "string", format: "mine" } } };
+  const cases = [
+    ["a failing inherited value is absent", optional, undefined, "not an email", {}, true],
+    ["a passing inherited value is taken or absent, valid either way", optional, undefined, "a@b.co", {}, true],
+    ["a required name is not satisfied by a passing inherited value", required, undefined, "a@b.co", {}, false],
+    ["a required name is not satisfied by a failing inherited value", required, undefined, "not an email", {}, false],
+    ["an own failing value is refused", optional, undefined, "a@b.co", { e: "not an email" }, false],
+    ["an own passing value beside an inherited one", required, undefined, "not an email", { e: "a@b.co" }, true],
+    ["a caller's format, failing inherited value", callers, formats, "no", {}, true],
+    ["a caller's format, own failing value", callers, formats, "ok", { e: "no" }, false],
+  ];
+  for (const [label, schema, userFormats, inherited, doc, want] of cases) {
+    const verdict = tier0Verdict(buildTier0Plan(schema, userFormats));
+    const slow = new Validator(schema, { engine: "interpreter", formats: userFormats });
+    seen.length = 0;
+    Object.defineProperty(Object.prototype, "e", { value: inherited, configurable: true, writable: true, enumerable: false });
+    let got, ref;
+    try { got = verdict(doc); ref = slow.isValidObject(doc); } finally { delete Object.prototype.e; }
+    assert(got === want, `${label}: got ${got}`);
+    assert(ref === want, `${label}: the interpreted engine answers ${ref}`);
+    if (userFormats) assert(!seen.includes(inherited) || Object.hasOwn(doc, "e") && doc.e === inherited, `${label}: the caller's function was handed an inherited value`);
+  }
+  assert(names.every((n) => !(n in Object.prototype)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
