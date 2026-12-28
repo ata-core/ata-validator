@@ -537,6 +537,53 @@ are found by a walk in JavaScript. For the buffer path the measurement in
 [installs-and-entries.md](installs-and-entries.md) is 177 ns against 92 for a small document on Node 25; the other
 paths have no measurement in these docs.
 
+## Small schemas in their first calls
+
+A validator of a small object schema is slower than on 1.66.3 for its first
+few thousand calls, and level or faster after that.
+
+After reading each required value, the code 2.0 generates asks whether
+`Object.prototype` has that name. A name put on `Object.prototype` is inherited
+by every plain object, and without the question it passes for the document's
+own: 1.66.3 accepts `{ "a": 1 }` for a schema that requires `a` and `size`
+once `Object.prototype.size` is set, and 2.0 refuses it. V8 answers the
+question from the prototype's shape once a function is fully optimized. Before
+that, in its middle tier, each question is a call of 3 to 4 ns, and a
+validator runs there until it has had between 5,000 and 20,000 calls.
+
+Measured on 2.0.0-rc.7 against 1.66.3, Node 24.19.0 and 26.12.1, an Apple
+Silicon Mac, the pure JavaScript engine: sets of 8, 60 and 300 object schemas
+of one to seven typed properties in one process, a validator for each, the
+median of seven processes run in turn.
+
+| calls each validator has had | valid documents | rejected documents |
+|---|---|---|
+| 100 | 8 to 20% slower on Node 24, 4 to 31% slower on Node 26 | from 30% faster to 18% slower |
+| 20,000, one in four rejected | from 1% slower to 20% faster | 11 to 26% faster |
+
+A server that builds its validators once and keeps them leaves the window
+when each has had that many calls. What stays in it is a process that builds a
+validator, calls it a few hundred times and exits, or one that builds a new
+validator per request. Building the validator once at module scope keeps the
+second kind out of it. A module written by `ata build` asks the same question
+and has the same window.
+
+The question is left out where `Object.prototype` cannot be extended before
+the validators are built, since nothing can add a name to it then
+(`Object.preventExtensions(Object.prototype)`, see [API.md](API.md)). In the
+same measurement that made valid documents 4 to 11% faster than 1.66.3 after
+100 calls. It did not help every row: rejected documents of the 8-schema set
+were 18 to 43% slower than on 1.66.3, and one cell (60 schemas, Node 26, valid
+documents after 20,000 calls) was 40% slower in the one run made. It also
+changes the process for every library in it: code that adds a method to
+`Object.prototype` afterwards fails. Measure your own schemas before relying
+on it.
+
+Replacing the question with a read of `Object.prototype` would close the
+window by default. It is not done: a read also accepts a document when an
+accessor on `Object.prototype` answers differently by receiver or by call,
+which the question refuses.
+
 ## Packages that depend on ata-validator
 
 - `@rjsf/validator-ata` 6.11.1 depends on `ata-validator ^1.56.0`. npm keeps
