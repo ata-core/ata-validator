@@ -663,7 +663,11 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 446500 since the order the search found is kept in scripts/tar-order.json and
 // searched on from there: 448158 to 445595 bytes with the same files (445633 now). Run
 // `node scripts/tar-order.js <tarball>` again when files have changed a lot.
-assert.ok(size <= 446500, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 446600 with parse() bound to the validator after its first call, and
+// built again when a check is added (lib/validator-core.js): 446426 to 446496
+// bytes. parse() of a ten-field document goes from 8.3 to 6.5 ns on Node 24,
+// and from 10.6 to 6.7 where a second validator parses in the process.
+assert.ok(size <= 446600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
