@@ -319,7 +319,7 @@
     "@types/node": "^26.6.5",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "cmake-js": "^8.0.0",
+    "cmake-js": "^9.0.0",
     "esbuild": "^0.28.0",
     "jsonc-parser": "^3.3.1",
     "mitata": "^1.0.34",

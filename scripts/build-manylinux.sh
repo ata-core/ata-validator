@@ -14,7 +14,7 @@ case "$(uname -m)" in
   aarch64) NODE_ARCH=arm64 ;;
   *) echo "unsupported architecture $(uname -m)"; exit 1 ;;
 esac
-NODE_VERSION=v22.20.0
+NODE_VERSION=v22.24.0
 curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz" | tar -xJ -C /opt
 export PATH="/opt/node-$NODE_VERSION-linux-$NODE_ARCH/bin:$PATH"
 
