@@ -269,7 +269,9 @@ if (mode === '') {
 
 // A byte order mark, as each API read it before: validateJSON, isValidJSON,
 // parseJSON and the JS buffer APIs keep it and refuse the text,
-// validateAndParse and the stream drop it. The native buffer APIs accept it.
+// validateAndParse and the stream drop it. The native buffer APIs accepted
+// it, because the native parser skips the mark; they refuse it now, with the
+// rest (tests/test_buffer_bom.js).
 {
   const bom = Buffer.from([0xef, 0xbb, 0xbf, 0x22, 0x61, 0x22]);
   const v = new Validator({ type: 'string' });
@@ -280,7 +282,7 @@ if (mode === '') {
     assert.deepStrictEqual([v.validateAndParse(bom).valid, v.validateAndParse(bom).value], [true, 'a'], 'BOM: validateAndParse');
     const s = streamValidator(v); s.push(bom); assert.strictEqual(s.end().valid, true, 'BOM: stream');
   }
-  if (!nativeLoaded) assert.strictEqual(v.isValid(bom), false, 'BOM: isValid');
+  assert.strictEqual(v.isValid(bom), false, 'BOM: isValid');
 }
 
 // Streams: a sequence split across chunks at every byte offset still decodes;

@@ -32,6 +32,27 @@ const PAD = ' '.repeat(9000)
 let compared = 0
 const disagreements = []
 
+// Bytes that are not JSON, for every schema of the corpus: validate() never
+// sees them, because JSON.parse throws, so the answer to hold the buffer path
+// to is a refusal. A document behind a UTF-8 byte order mark was accepted by
+// the native reader, which skips the mark (tests/test_buffer_bom.js). Counted
+// apart from `compared`, which stays the count of documents validate() answers.
+const BOM = Buffer.from([0xEF, 0xBB, 0xBF])
+const NOT_JSON = []
+let malformed = 0
+function refuses (validator, bytes, where) {
+  let parsed = true
+  try { JSON.parse(bytes.toString()) } catch { parsed = false }
+  if (parsed) throw new Error('the test holds a document that is JSON to a refusal: ' + bytes.toString().slice(0, 60))
+  const text = bytes.toString()
+  for (const [name, got] of [['isValid(buffer)', () => validator.isValid(bytes)], ['validateJSON', () => validator.validateJSON(text).valid], ['isValidJSON', () => validator.isValidJSON(text)], ['validateJSON(bytes)', () => validator.validateJSON(bytes).valid]]) {
+    let answer
+    try { answer = got() } catch { continue }
+    malformed++
+    if (answer !== false) disagreements.push(`${where}\n      JSON.parse throws, ${name}=${answer}  bytes=${bytes.toString('hex').slice(0, 60)}`)
+  }
+}
+
 for (const dialect of DIALECTS) {
   if (!suite.HAVE_SUITE) break
 
@@ -48,8 +69,14 @@ for (const dialect of DIALECTS) {
         continue
       }
 
+      for (const bytes of NOT_JSON) refuses(validator, bytes, `${dialect}/${file} :: ${group.description}`)
+
       for (const test of group.tests) {
         const text = JSON.stringify(test.data)
+        if (text !== undefined) {
+          refuses(validator, Buffer.concat([BOM, Buffer.from(text)]), `${dialect}/${file} :: ${group.description} :: ${test.description}`)
+          refuses(validator, Buffer.concat([BOM, Buffer.from(PAD + text)]), `${dialect}/${file} :: ${group.description} :: ${test.description}`)
+        }
         let viaValue
         let viaBuffer
         try {
@@ -95,6 +122,7 @@ for (const dialect of DIALECTS) {
 const KNOWN_GAP = 0
 
 console.log(`  compared ${compared} cases across ${DIALECTS.length} dialects`)
+console.log(`  held ${malformed} answers for bytes that are not JSON to a refusal`)
 console.log(`  ${disagreements.length} disagreements, known gap is ${KNOWN_GAP}\n`)
 
 if (disagreements.length > KNOWN_GAP) {

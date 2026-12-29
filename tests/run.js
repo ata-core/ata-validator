@@ -40,6 +40,7 @@ const FILES = [
   "tests/test_property_dependencies.js",
   "tests/test_v1_dialect.js",
   "tests/test_buffer_path_parity.js",
+  "tests/test_buffer_bom.js",
   "tests/test_number_text_parity.js",
   "tests/test_multiple_of_exact.js",
   "tests/test_native_exports.js",
