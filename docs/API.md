@@ -1020,7 +1020,7 @@ joining script without reading their exact joining types.
 
 `ata-validator` checks these names with no setup, in a browser or worker bundle
 as on Node, Bun and Deno. A bundle of `ata-validator/v2` or of
-`ata-validator/v1` for a browser leaves the checks out, 2,849 B gzipped beside
+`ata-validator/v1` for a browser leaves the checks out, 2,850 B gzipped beside
 the `formats` piece, and adds them with one import:
 
 ```javascript
