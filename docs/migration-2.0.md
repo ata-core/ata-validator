@@ -55,7 +55,7 @@ bundle it writes needs none. `Validator.bundle()` still writes `null`, and
 
 The Node entries keep the 1.x Validator with every option, method and export
 this page lists as gone from the other two. In a server bundle that is
-187.4 kB for `import { Validator } from 'ata-validator'` alone (esbuild,
+203.6 kB for `import { Validator } from 'ata-validator'` alone (esbuild,
 platform node, minified, gzip level 9), since the code generator is in it;
 `ata-validator/v2` is the 2.0 Validator there, 6.0 kB.
 [server-bundles.md](server-bundles.md) has what each costs at start and once
@@ -97,10 +97,10 @@ one line:
 import { Validator, validate } from 'ata-validator/v1'
 ```
 
-Measured as the table in the next section: 61,435 B first load in a browser
+Measured as the table in the next section: 62,813 B first load in a browser
 bundle (the entry and the chunks it imports statically, in a build with code
 splitting), and in a Workers bundle of `import { Validator } from
-'ata-validator/v1'` alone 68,990 B on esbuild's neutral platform and 69,167 B
+'ata-validator/v1'` alone 70,736 B on esbuild's neutral platform and 70,898 B
 built as wrangler builds it (esbuild's browser platform with the `browser`
 condition). The 1.x edge entry registers IDNA2008
 itself from 2.0, so both builds check `hostname` and `idn-hostname`; a
@@ -149,9 +149,9 @@ and draft-07 spellings. Anything else a schema names is a piece the page
 registers (the table under Pieces below), and a schema that needs one that
 is not registered is refused by name. With `formats`, `uri`, `pattern`,
 `patterns`, `uniqueItems`, `defaults` and `draft7` registered the bundle is
-23,152 B, with `metaschemas` and `resources` as well 27,230 B, and with every
-piece of `ata-validator/features/groups`' `all` 29,358 B.
-`import 'ata-validator/idna'` adds 2,849 B beside `formats`. With every piece
+23,174 B, with `metaschemas` and `resources` as well 27,248 B, and with every
+piece of `ata-validator/features/groups`' `all` 29,384 B.
+`import 'ata-validator/idna'` adds 2,850 B beside `formats`. With every piece
 registered it answers every group of the official suite, in all six
 dialects, as the Node Validator does (`scripts/gate.js`, the `table core`
 paths). The cases that declare a
@@ -170,7 +170,7 @@ beside `Validator` carries no more bytes than one that does not (esbuild,
 minified, gzip level 9), and a module that imports `defineSchema` alone
 carries none of the engine (`tests/test_define_schema_bundle.js`). The
 `require` form carries the whole entry whichever name is read, in a browser
-bundle 45,243 B for `ata-validator` and 6,490 B for `ata-validator/v2`, so
+bundle 44,241 B for `ata-validator` and 6,478 B for `ata-validator/v2`, so
 import it there.
 `ata-validator/v2/verdict-core` exports `Validator` alone. There is no
 default export.
@@ -264,29 +264,30 @@ piece.
 | Needed by | Refusal starts with | Import | Bytes added to the 6,002 B bundle |
 |---|---|---|---:|
 | a `format` the engine asserts | `ata2: format email needs 'ata-validator/features/formats'` | `ata-validator/features/formats` | 2,636 |
-| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri needs 'ata-validator/features/uri'` | `ata-validator/features/uri` | 3,679 |
-| both | | `formats` and `uri` | 3,780 |
-| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,140, uri 1,586, date-time 479, date 217, time 497, uuid 207, hostname 363, ipv4 98, ipv6 461, url 161 |
-| `pattern` or `patternProperties` | `ata2: pattern needs 'ata-validator/features/pattern'` | `ata-validator/features/pattern` | 958 |
-| a pattern the platform RegExp does not run in linear time | `ata2: pattern ^(a+)+$ needs 'ata-validator/features/patterns'` | `ata-validator/features/patterns`; the schema needs `pattern` too | 3,223 |
+| `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri needs 'ata-validator/features/uri'` | `ata-validator/features/uri` | 3,680 |
+| both | | `formats` and `uri` | 3,778 |
+| one format only | the same | `ata-validator/features/formatEmail` and the like | email 1,141, uri 1,586, date-time 480, date 218, time 497, uuid 207, hostname 363, ipv4 98, ipv6 461, url 159 |
+| `pattern` or `patternProperties` | `ata2: pattern needs 'ata-validator/features/pattern'` | `ata-validator/features/pattern` | 959 |
+| a pattern the platform RegExp does not run in linear time | `ata2: pattern ^(a+)+$ needs 'ata-validator/features/patterns'` | `ata-validator/features/patterns`; the schema needs `pattern` too | 3,226 |
 | `uniqueItems: true` | `ata2: uniqueItems needs 'ata-validator/features/uniqueItems'` | `ata-validator/features/uniqueItems` | 1,744 |
 | `const` or `enum` of an object or an array | `ata2: const of an object or an array needs 'ata-validator/features/deepEqual'` | `ata-validator/features/deepEqual` | 171 |
 | `contains`, `propertyNames`, `dependentRequired`, `dependentSchemas` and the rarer keywords | `ata2: dependentRequired needs 'ata-validator/features/more'` | `ata-validator/features/more` | 451 |
 | `unevaluatedProperties`, `unevaluatedItems` | `ata2: unevaluatedProperties needs 'ata-validator/features/unevaluated'` | `ata-validator/features/unevaluated` | 367 |
 | `$dynamicRef`, `$recursiveRef` | `ata2: $dynamicRef needs 'ata-validator/features/dynamic'` | `ata-validator/features/dynamic` | 1,615 |
-| a `$ref` to another document, given by `addSchema()` or the `schemas` option | `ata2: $ref other.json needs 'ata-validator/features/resources'` | `ata-validator/features/resources` | 1,231 |
-| a `$ref` to a json-schema.org meta-schema | `ata2: $ref http://json-schema.org/draft-07/schema# needs 'ata-validator/features/resources'`, then the same for `metaschemas` | `ata-validator/features/metaschemas`, which brings `resources` | 4,050 |
-| `useDefaults: true` | `ata2: option useDefaults needs 'ata-validator/features/defaults'` | `ata-validator/features/defaults` | 6,804 |
-| a keyword of an older spelling (`items` as a list, `nullable`, boolean exclusive bounds), a schema that declares draft-06 or draft-04, or default filling on one | `ata2: items as a list needs 'ata-validator/features/draft7'`, `ata2: this dialect needs 'ata-validator/features/draft7'` | `ata-validator/features/draft7` | 748 |
-| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,849 beside `formats` |
-| the `branchErrors` and `params` of an `anyOf` or `oneOf` error | none: the error is reported without them | `ata-validator/features/branches` | 431 |
-| errors in the order of the schema as written | none: the errors are reported in the engine's order | `ata-validator/features/order` | 686 |
-| a `$ref` that resolves to nothing, failed where it stands | `ata2: cannot resolve $ref X: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources', or 'ata-validator/features/lax' beside it` | `ata-validator/features/lax`, beside `resources` | 520 |
+| a `$ref` to another document, given by `addSchema()` or the `schemas` option | `ata2: $ref other.json needs 'ata-validator/features/resources'` | `ata-validator/features/resources` | 1,232 |
+| a `$ref` to a json-schema.org meta-schema | `ata2: $ref http://json-schema.org/draft-07/schema# needs 'ata-validator/features/resources'`, then the same for `metaschemas` | `ata-validator/features/metaschemas`, which brings `resources` | 4,051 |
+| `useDefaults: true` | `ata2: option useDefaults needs 'ata-validator/features/defaults'` | `ata-validator/features/defaults` | 6,815 |
+| a keyword of an older spelling (`items` as a list, `nullable`, boolean exclusive bounds), a schema that declares draft-06 or draft-04, or default filling on one | `ata2: items as a list needs 'ata-validator/features/draft7'`, `ata2: this dialect needs 'ata-validator/features/draft7'` | `ata-validator/features/draft7` | 749 |
+| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,850 beside `formats` |
+| the `branchErrors` and `params` of an `anyOf` or `oneOf` error | none: the error is reported without them | `ata-validator/features/branches` | 434 |
+| errors in the order of the schema as written | none: the errors are reported in the engine's order | `ata-validator/features/order` | 687 |
+| a `$ref` that resolves to nothing, failed where it stands | `ata2: cannot resolve $ref X: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources', or 'ata-validator/features/lax' beside it` | `ata-validator/features/lax`, beside `resources` | 521 |
 
-Measured on the packed tarball with esbuild 0.28.2, minified, gzip -9, for a
-page that imports the Validator, registers the piece and keeps the class.
+Measured on the packed tarball of 2.0.0-rc.8 with esbuild 0.28.2, minified,
+gzip -9, for a page that imports the piece, then the Validator, registers the
+piece and keeps the class.
 All of `formats`, `uri`, `pattern`, `patterns`, `uniqueItems`, `defaults` and
-`draft7` together add 16,541 B.
+`draft7` together add 17,172 B.
 
 The engine reads the 2020-12, 2019-09 and draft-07 spellings with no piece.
 `draft7` is for a keyword only an older spelling has, for a schema that
@@ -540,7 +541,9 @@ paths have no measurement in these docs.
 ## Small schemas in their first calls
 
 A validator of a small object schema is slower than on 1.66.3 for its first
-few thousand calls, and level or faster after that.
+few thousand calls, and level or faster after that. What stays slower once
+warm is under
+[Where a warm check is slower than on 1.66.3](#where-a-warm-check-is-slower-than-on-1663).
 
 After reading each required value, the code 2.0 generates asks whether
 `Object.prototype` has that name. A name put on `Object.prototype` is inherited
@@ -583,6 +586,84 @@ Replacing the question with a read of `Object.prototype` would close the
 window by default. It is not done: a read also accepts a document when an
 accessor on `Object.prototype` answers differently by receiver or by call,
 which the question refuses.
+
+## Where a warm check is slower than on 1.66.3
+
+Three places are slower than on 1.66.3 however many calls the validator has
+had. In the first two, 2.0 asks on every call something 1.66.3 settled once
+or did not ask, and 1.66.3's answer accepted a document it should have
+refused. Measured on 2.0.0-rc.8 from npm against 1.66.3, the pure JavaScript
+engine, an Apple M4 Pro; each cell is the lowest and the highest of five
+processes run in turn, in ns a call.
+
+**A closed object in which every name is required.** For
+`additionalProperties: false` with every property in `required`, 1.66.3
+counts the keys the object shows and compares the count with the number of
+declared names. A required name that is not enumerable, beside a visible key
+the schema does not declare, gives the right count: for `a`, `b` and `c`
+required, a document with `a`, `b`, an undeclared `extra` and a hidden `c` is
+refused by its first call and accepted once the validator is warm. 2.0 names
+each key, and refuses it. The schema timed has seven required names, one of
+them a closed object of three, and the document is valid.
+
+| `isValidObject`, valid document | 1.66.3 | 2.0.0-rc.8 |
+|---|---:|---:|
+| Node 24.19.0 | 8.9 to 9.3 | 12.2 to 13.3 |
+| Node 26.12.1 | 8.7 to 9.1 | 11.9 to 12.5 |
+
+With code generation blocked the same check is faster on 2.0: 65 to 68 ns
+against 76 to 79 on both Node versions. Rejected documents of this schema
+were not timed. A closed object with optional names is not affected: one of
+four names, two of them required, was faster or within the range of 1.66.3
+in every cell measured, with code generation allowed and blocked.
+
+**A small object, or one of formats, where code generation from strings is
+blocked.** Under
+`--disallow-code-generation-from-strings`, or a Content Security Policy
+without `unsafe-eval`, a check walks closures, and each required value is
+asked whether it is the object's own on every call. It is the question of the
+section above; generated code has V8 answer it from the prototype's shape
+once optimized, and in a closure it stays a call. 1.66.3 does not ask, and
+with code generation blocked it too accepts `{ "a": 1 }` for a schema that
+requires `a` and `size` once `Object.prototype.size` is set. The schema timed is an open
+object of three required properties, an integer, a string and a boolean.
+
+| | Node 24.19.0, 1.66.3 | 2.0.0-rc.8 | Node 26.12.1, 1.66.3 | 2.0.0-rc.8 |
+|---|---:|---:|---:|---:|
+| `isValidObject`, valid | 19.7 to 22.1 | 28.3 to 31.2 | 21.7 to 23.9 | 29.3 to 32.3 |
+| `isValidObject`, rejected | 17.1 to 19.1 | 19.8 to 21.3 | 18.8 to 20.9 | 19.5 to 24.1 |
+| `validate()`, valid | 22.1 to 30.7 | 29.8 to 34.3 | 24.4 to 27.7 | 33.3 to 36.0 |
+| `validate()`, rejected, errors read | 210 to 222 | 224 to 247 | 218 to 228 | 230 to 251 |
+| `~standard`, valid | 21.9 to 24.5 | 32.0 to 40.0 | 25.4 to 27.4 | 31.7 to 35.5 |
+| `~standard`, rejected | 146.5 to 158.1 | 160.7 to 170.7 | 161.6 to 174.3 | 174.5 to 193.4 |
+| `validateJSON()`, valid | 159 to 169 | 137 to 147 | 146 to 162 | 131 to 143 |
+
+Two of these cells overlap (`validate()` of a valid document on Node 24,
+`isValidObject` of a rejected one on Node 26); in the others the ranges are
+apart. `isValidJSON()` and rejected JSON text overlap on both versions. The
+closure engine does not read `Object.preventExtensions(Object.prototype)`;
+only generated code does.
+
+An object of six formats, three of them required, pays for the same question
+on `~standard` of a valid document: 163 to 171 ns against 183 to 204 on Node
+24.19.0, 167 to 182 against 197 to 203 on Node 26.12.1. Four more of its
+cells are slower with the ranges apart, their nearest ends 0.5 to 3% from
+each other.
+
+These two schemas were among twelve shapes timed with code generation
+blocked, nine operations each on the two Node versions, 216 cells. In 110 of
+them 2.0 is faster with the ranges apart, and in 17 slower: the 10 and the 6
+above, and the errors of a union read on Node 26.12.1, by 1% (962 to 987
+against 997 to 1,034).
+
+**A schema that refers to itself, on Node 24.** With code generation allowed,
+the same twelve shapes give 216 cells again: 65 faster with the ranges apart,
+148 that overlap, and 3 slower. Two of the three are `isValidObject` on a
+tree whose nodes hold a list of nodes, on Node 24.19.0: 37.6 to 41.3 ns
+against 43.8 to 48.1 for a valid document, and 35.0 to 39.2 against 41.8 to
+45.7 for a rejected one. On Node 26.12.1 the same cells overlap. The third is
+`validate()` of a valid tuple on Node 24.19.0, 9.6 to 10.0 against 10.1 to
+10.6.
 
 ## Packages that depend on ata-validator
 
@@ -628,7 +709,7 @@ packed tarball with esbuild 0.28.2, minified, gzip -9:
 | `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 43,383 B |
 | `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,002 B |
 | a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,251 B |
-| a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,226 B |
+| a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,224 B |
 
 The last two rows are on `ata-validator/v2`. The root import is larger than on
 rc.1 and rc.2 and smaller than the 58,843 B of the 1.66.0 browser entry: on

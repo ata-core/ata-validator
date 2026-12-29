@@ -174,7 +174,7 @@ piece in the bundle.
 
 A Worker that keeps many validators for a long time can take the Validator
 with the verdict core as a second engine instead,
-`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,529 B,
+`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,908 B,
 several times faster on passing values once warm and about a sixth of the
 memory per schema, for a slower start. [v2-edge.md](v2-edge.md) has the
 measurements.
