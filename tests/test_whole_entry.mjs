@@ -1,7 +1,16 @@
-// The root import of a browser or worker bundle answers every schema and takes
-// the options with nothing registered (all but patternFallback, refused by name), with the errors the Node entry gives,
-// so a page that moves from 1.x keeps working. ata-validator/v2 is the engine
-// alone, and importing it, or defineSchema by itself, brings none of the rest.
+// The root import of a browser or worker bundle registers what most pages
+// need (lib/core/table/whole.mjs). Left out, each refused by name until the
+// page registers it: metaschemas, IDNA2008, coerceTypes, removeAdditional,
+// verbose, errorMessages, richErrors. Held here:
+//   - with those seven imported from their public entries and registered, the
+//     root answers every schema and takes the options (all but
+//     patternFallback, refused by name) with the errors the Node entry gives;
+//   - alone, it refuses by name what needs one of them and never answers in
+//     its place, and answers the rest with Node's verdict, Node's document and
+//     Node's errors in Node's order, each with keyword, instancePath,
+//     schemaPath, params, message and code and no other field.
+// ata-validator/v2 is the engine alone, and importing it, or defineSchema by
+// itself, brings none of the rest.
 import assert from 'node:assert'
 import fs from 'node:fs'
 import vm from 'node:vm'
@@ -42,12 +51,15 @@ const CASES = [
 // are that page's own objects.
 const ASK = '(V, c) => { const [schema, docs, opts] = JSON.parse(c); return JSON.stringify(docs.map((doc) => { const r = new V(schema, opts).validate(doc); return [r.valid, r.errors, doc] })) }'
 const PAGE = "import { Validator } from 'ata-validator'\nglobalThis.V = Validator"
-const TARGETS = {
-  browser: bundle(PAGE),
-  workerd: bundle(PAGE, { conditions: ['workerd', 'worker'], platform: 'neutral' }),
-  'edge-light': bundle(PAGE, { conditions: ['edge-light'], platform: 'neutral' }),
-  require: bundle("globalThis.V = require('ata-validator').Validator"),
-}
+// The seven, as a page takes them.
+const PIECES = ['richErrors', 'coerceTypes', 'removeAdditional', 'verbose', 'errorMessages', 'metaschemas']
+const TAKE = PIECES.map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + "import 'ata-validator/idna'\n"
+const FULL = TAKE + `import { Validator } from 'ata-validator'\nglobalThis.V = Validator.use(${PIECES})`
+// A file that reaches the Validator by require() and the pieces by import:
+// the require() form of a piece is the Node Validators' and is refused here.
+const FULL_REQUIRE = TAKE + `globalThis.V = require('ata-validator').Validator.use(${PIECES})`
+const WORKERD = { conditions: ['workerd', 'worker'], platform: 'neutral' }, EDGE = { conditions: ['edge-light'], platform: 'neutral' }
+const TARGETS = { browser: bundle(FULL), workerd: bundle(FULL, WORKERD), 'edge-light': bundle(FULL, EDGE), require: bundle(FULL_REQUIRE) }
 const here = vm.runInThisContext(ASK)
 for (const [name, bytes] of Object.entries(TARGETS)) {
   const page = run(bytes)
@@ -58,22 +70,78 @@ for (const [name, bytes] of Object.entries(TARGETS)) {
     assert.strictEqual(got, here(Node, JSON.stringify(c)), `${name}: ${JSON.stringify(c[0]).slice(0, 90)} ${JSON.stringify(c[2] || '')}`)
   }
 }
-console.log(`ok: ${CASES.length} schemas answered as in Node, nothing registered: ${Object.keys(TARGETS).join(', ')}`)
+console.log(`ok: ${CASES.length} schemas answered as in Node with the seven pieces registered: ${Object.keys(TARGETS).join(', ')}`)
+
+// The root alone. What each case that needs a left-out piece is refused with,
+// by its place in CASES; a case not named here is answered.
+const REFUSED = new Map([
+  [1, "ata2: format idn-hostname needs 'ata-validator/idna'"],
+  [6, "ata2: $ref https://json-schema.org/draft/2020-12/schema needs 'ata-validator/features/metaschemas'"],
+  [10, "ata2: errorMessage needs 'ata-validator/features/errorMessages'"],
+  [14, "ata2: option coerceTypes needs 'ata-validator/features/coerceTypes'"],
+  [15, "ata2: option removeAdditional needs 'ata-validator/features/removeAdditional'"],
+  [17, "ata2: option verbose needs 'ata-validator/features/verbose'"],
+])
+const FIELDS = ['keyword', 'instancePath', 'schemaPath', 'params', 'message', 'code']
+// A field the root gives is Node's, whatever else Node's error holds. A
+// branch error also has `path` and the closest branch's errors, held the same way.
+const ALLOWED = new Set([...FIELDS, 'path', 'branchErrors'])
+const same = (e, n, what) => {
+  for (const k of Object.keys(e)) {
+    assert.ok(ALLOWED.has(k), `${what}: field ${k}`)
+    if (k !== 'branchErrors') { assert.deepStrictEqual(e[k], n[k], `${what}: ${k}`); continue }
+    assert.strictEqual(e[k].length, n[k].length, `${what}: branchErrors`)
+    e[k].forEach((b, i) => same(b, n[k][i], `${what}: branch error ${i}`))
+  }
+}
+const BARE = { browser: bundle(PAGE), workerd: bundle(PAGE, WORKERD), 'edge-light': bundle(PAGE, EDGE), require: bundle("globalThis.V = require('ata-validator').Validator") }
+let answered = 0
+for (const [name, bytes] of Object.entries(BARE)) {
+  const page = run(bytes)
+  const ask = vm.runInContext(ASK, page)
+  CASES.forEach((c, i) => {
+    const what = `${name}, alone: ${JSON.stringify(c[0]).slice(0, 90)} ${JSON.stringify(c[2] || '')}`
+    let got
+    try { got = ask(page.V, JSON.stringify(c)) } catch (e) { got = e.message }
+    if (REFUSED.has(i)) return assert.strictEqual(got, REFUSED.get(i), what)
+    assert.ok(got[0] === '[', `${what}: ${got}`)
+    const rows = JSON.parse(got), node = JSON.parse(here(Node, JSON.stringify(c)))
+    // richErrors: false gives the same list in Node and here, field for field.
+    const off = c[2] && c[2].richErrors === false
+    rows.forEach(([valid, errors, doc], j) => {
+      assert.strictEqual(valid, node[j][0], `${what}: verdict of document ${j}`)
+      assert.deepStrictEqual(doc, node[j][2], `${what}: document ${j} afterwards`)
+      if (off) return void (assert.deepStrictEqual(errors, node[j][1], `${what}: errors of document ${j}`), answered++)
+      assert.strictEqual(errors.length, node[j][1].length, `${what}: number of errors of document ${j}`)
+      errors.forEach((e, k) => { for (const f of FIELDS) assert.ok(f in e, `${what}: an error without ${f}`); same(e, node[j][1][k], `${what}: error ${k} of document ${j}`) })
+      answered++
+    })
+  })
+  // The option that asks for the rich fields is refused too, and no error has them unasked.
+  assert.throws(() => new page.V({ type: 'string' }, { richErrors: true }).validate(1), (e) => e.message === "ata2: option richErrors needs 'ata-validator/features/richErrors'", `${name}, alone: richErrors: true`)
+}
+console.log(`ok: alone, ${REFUSED.size} of ${CASES.length} schemas refused by name and ${answered / 4} documents answered with Node's verdict, order and code: ${Object.keys(BARE).join(', ')}`)
+
+// The require() form of a piece is the Node Validators' feature: refused by
+// name, not taken half.
+assert.throws(() => run(bundle("require('ata-validator').Validator.use(require('ata-validator/features/richErrors').richErrors)")), /ata2: feature richErrors is the require\(\) form, import it/)
 
 // Both forms and ata-validator/v2 in one bundle hold one Validator.
 const one = run(bundle("import { Validator } from 'ata-validator'\nimport { Validator as W } from 'ata-validator/v2'\nglobalThis.one = Validator === W && Validator === require('ata-validator').Validator"))
 assert.strictEqual(one.one, true, 'one Validator however it is reached')
 
-assert.throws(() => new (run(TARGETS.browser).V)({}, { patternFallback: 'reject' }), /ata2: option patternFallback/)
+for (const b of [TARGETS.browser, BARE.browser]) assert.throws(() => new (run(b).V)({}, { patternFallback: 'reject' }), /ata2: option patternFallback/)
 
 // The engine alone: refuses by name, and holds no piece.
 const alone = bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator")
 assert.throws(() => new (run(alone).V)({ format: 'email' }).validate('x'), /ata2: format email needs 'ata-validator\/features\/formats'/)
 // Budgets are the sizes measured when they were set.
+const ROOT_MAX = 28806, FULL_MAX = 45273
 const gz = (b) => gzipSync(b, { level: 9 }).length
-const sizes = { whole: gz(bundle(PAGE, { format: 'esm', target: 'esnext' })), alone: gz(bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator", { format: 'esm', target: 'esnext' })) }
+const sizes = { root: gz(bundle(PAGE, { format: 'esm', target: 'esnext' })), full: gz(bundle(FULL, { format: 'esm', target: 'esnext' })), alone: gz(bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator", { format: 'esm', target: 'esnext' })) }
 assert.ok(!/keyLength|schemaSource/.test(Buffer.from(bundle(PAGE)).toString()), "the root entry carries source frame code")
-assert.ok(sizes.whole <= 43383, `the root import is ${sizes.whole} bytes gzipped, over 43383`)
+assert.ok(sizes.root <= ROOT_MAX, `the root import is ${sizes.root} bytes gzipped, over ${ROOT_MAX}`)
+assert.ok(sizes.full <= FULL_MAX, `the root import with the seven pieces is ${sizes.full} bytes gzipped, over ${FULL_MAX}`)
 assert.ok(sizes.alone <= 6002, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6002`)
 console.log('ok: bytes gzipped:', sizes)
 
@@ -85,12 +153,15 @@ console.log('ok: bytes gzipped:', sizes)
   const has = (code) => Buffer.from(bundle(code)).includes(text)
   assert.ok(has("import { branchCollapse } from 'ata-validator/features/branchCollapse'\nglobalThis.f = branchCollapse"), 'the piece carries lib/branch-collapse.js')
   assert.ok(!has(PAGE), 'the root import does not carry lib/branch-collapse.js')
-  // One list of verdict pieces: what `all` names is what the root registers.
+  // What the root registers, and what it leaves to the page, by name.
   const { all } = await import('../lib/core/table/pieces/groups.mjs')
   const { registered } = await import('../lib/core/table/entry.mjs')
   await import('../lib/core/table/whole.mjs')
-  for (const f of all) assert.ok(registered[f.name], `the root import registers ${f.name}`)
-  console.log(`ok: the root import registers all ${all.length} verdict pieces, branchCollapse by name`)
+  const OUT = ['metaschemas', 'coerceTypes', 'removeAdditional', 'verbose', 'errorMessage', 'richErrors']
+  for (const f of all) assert.strictEqual(!!registered[f.name], f.name !== 'metaschemas', `the root import and ${f.name}`)
+  for (const n of ['errorCode', 'formatsOff', 'abortEarly', 'order', 'branches', 'lax']) assert.ok(registered[n], `the root import registers ${n}`)
+  for (const n of OUT) assert.ok(!registered[n], `the root import leaves ${n} to the page`)
+  console.log(`ok: the root import registers ${all.length - 1} of the ${all.length} verdict pieces (not metaschemas), branchCollapse by name, and none of ${OUT.join(', ')}`)
 }
 
 // Rspack's minifier puts the table's own literal in place of a spread of it,

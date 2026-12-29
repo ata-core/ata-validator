@@ -14,7 +14,8 @@
 //
 // 2. `idn-hostname` and `idn-email` are refused where IDNA2008 is absent.
 //    None of these bundles carries it unless the page imports
-//    `ata-validator/idna`. Without the import a schema that asserts one of
+//    `ata-validator/idna`. That holds for the root import as for
+//    `ata-validator/v2`: both are run without the import and with it. Without the import a schema that asserts one of
 //    the two formats is refused by name on the validator's first call, where
 //    it was accepted unchecked; with it the format is checked as Node checks
 //    it. `assertFormat: false` makes a format an annotation, so nothing is
@@ -233,15 +234,15 @@ function withIdna (label, ctx, o) {
   try {
     // The root import and ata-validator/v2, every way of building them: one
     // list of files each, and one more file set with the idna import.
-    let base = null; let baseIdna = null; let baseFeatured = null
+    let base = null; let baseIdna = null; let baseFeatured = null; let baseRootIdna = null
     for (const [name, opts] of Object.entries(BUILDS)) {
       const plain = bundle(FULL, opts)
       const bare = bundle(BARE, opts)
       assert.ok(plain.named.includes('index.v2.small.mjs'), name + ': ata-validator/v2')
       assert.ok(bare.named.includes('index.v2.browser.mjs'), `${name}: resolves to the browser entry (${bare.named.filter((f) => /^index\./.test(f)).join(', ')})`)
       // ata-validator/v2 alone is the web engine and the Validator over it.
-      // The root import has every piece, IDNA2008 among them, and answers as
-      // Node with nothing imported.
+      // The root import registers what most pages need and, like
+      // ata-validator/v2, carries no IDNA2008 until the page imports it.
       const alone = bundle(BARE.replace("'ata-validator'", "'ata-validator/v2'"), opts)
       assert.deepStrictEqual(alone.files.filter((f) => /^lib\//.test(f)), ['lib/core/table/engine.mjs', 'lib/core/table/entry.mjs', 'lib/core/table/kw.mjs', 'lib/core/table/table.mjs'], `${name}: the engine alone`)
       // lib/formats.js and lib/idna.js are the 1.x files: the first requires
@@ -252,6 +253,8 @@ function withIdna (label, ctx, o) {
       assert.ok(plain.files.includes('lib/twins/formats.mjs') && plain.files.includes('lib/idna.browser.mjs'), `${name}: the format checks and the stand-in`)
       for (const f of plain.files) assert.ok(!/^lib\/core\/(verdict|feature|engine)|regex-linear|idna-impl|native-message|native-codes|enrich-error|error-codes|suggestions|levenshtein|interpreter|js-compiler|codegen-engine|validator-core|validator-full|engine-full/.test(f), `${name}: ${f} is not in a bundle of ata-validator/v2`)
       for (const f of bare.files) assert.ok(!/^lib\/core\/(verdict|feature|engine)|native-message|native-codes|interpreter|js-compiler|codegen-engine|validator-core|validator-full|engine-full/.test(f), `${name}: ${f} is not in a bundle of the root import`)
+      for (const f of bare.files) assert.ok(!/idna-impl|enrich-error|lib\/error-codes|suggestions|levenshtein/.test(f) && f !== 'lib/formats.js' && f !== 'lib/idna.js', `${name}: ${f} is not in a bundle of the root import`)
+      assert.ok(bare.files.includes('lib/twins/formats.mjs') && bare.files.includes('lib/idna.browser.mjs'), `${name}: the root import has the format checks and the stand-in`)
       if (base === null) base = bare.files
       assert.deepStrictEqual(bare.files, base, `${name}: the same files as the browser build`)
       const idna = bundle(IDNA + FULL, opts)
@@ -266,8 +269,13 @@ function withIdna (label, ctx, o) {
       assert.ok(!featured.files.some((f) => /native-codes|native-message|idna-impl|lib\/core\/(verdict|feature|engine)|validator-full|engine-full/.test(f)), `${name}: no file of the native engine and no second engine with every feature`)
       const a = without(name, load(plain.text), {})
       const b = withIdna(name + ', with the idna import', load(idna.text), {})
-      const c = withIdna(name + ', the root import', load(bare.text), {})
-      console.log(`ok: ${name}: ${bare.files.length} files, the browser entry's, ${c} answers as Node with nothing imported; ata-validator/v2: ${a} answers without the idna import (refused, annotation or the caller's format), ${b} with it as Node`)
+      const rootIdna = bundle(IDNA + BARE, opts)
+      if (baseRootIdna === null) baseRootIdna = rootIdna.files
+      assert.deepStrictEqual(rootIdna.files, baseRootIdna, `${name}: the root import with the idna import, the same files as the browser build`)
+      assert.deepStrictEqual(rootIdna.files.filter((f) => !bare.files.includes(f)), ['idna.js', 'idna.mjs', 'lib/idna-impl.js'], `${name}: on the root import the import adds IDNA2008 and nothing else`)
+      const c = without(name + ', the root import', load(bare.text), {})
+      const d = withIdna(name + ', the root import with the idna import', load(rootIdna.text), {})
+      console.log(`ok: ${name}: ${bare.files.length} files, the browser entry's, ${c} answers without the idna import (refused, annotation or the caller's format), ${d} with it as Node; ata-validator/v2: ${a} answers without the idna import (refused, annotation or the caller's format), ${b} with it as Node`)
     }
 
     // require('ata-validator') under the worker conditions is the same class.
