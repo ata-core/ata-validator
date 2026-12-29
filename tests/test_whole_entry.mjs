@@ -59,11 +59,17 @@ const PAGE = "import { Validator } from 'ata-validator'\nglobalThis.V = Validato
 const PIECES = ['richErrors', 'coerceTypes', 'removeAdditional', 'verbose', 'errorMessages', 'metaschemas', 'formats', 'uri']
 const TAKE = PIECES.map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + "import 'ata-validator/idna'\n"
 const FULL = TAKE + `import { Validator } from 'ata-validator'\nglobalThis.V = Validator.use(${PIECES})`
-// A file that reaches the Validator by require() and the pieces by import:
-// the require() form of a piece is the Node Validators' and is refused here.
+// A file that reaches the Validator by require() and the pieces by import.
 const FULL_REQUIRE = TAKE + `globalThis.V = require('ata-validator').Validator.use(${PIECES})`
+// A page written with require() alone. Where the root resolves to this
+// Validator by require (browser and edge-light bundlers that read the
+// `module` condition, as esbuild and webpack do, and workerd), a left-out
+// feature resolves to the piece it takes (package.json "exports").
+const REQUIRE_ONLY = PIECES.map((n) => `const { ${n} } = require('ata-validator/features/${n}')\n`).join('') + `require('ata-validator/idna')\nglobalThis.V = require('ata-validator').Validator.use(${PIECES})`
+const CJS = { stdin: { contents: REQUIRE_ONLY, resolveDir, sourcefile: 'page.cjs' } }
 const WORKERD = { conditions: ['workerd', 'worker'], platform: 'neutral' }, EDGE = { conditions: ['edge-light'], platform: 'neutral' }
-const TARGETS = { browser: bundle(FULL), workerd: bundle(FULL, WORKERD), 'edge-light': bundle(FULL, EDGE), require: bundle(FULL_REQUIRE) }
+const EDGE_MODULE = { conditions: ['edge-light', 'module'], platform: 'neutral' }
+const TARGETS = { browser: bundle(FULL), workerd: bundle(FULL, WORKERD), 'edge-light': bundle(FULL, EDGE), require: bundle(FULL_REQUIRE), 'require alone, browser': bundle('', CJS), 'require alone, workerd': bundle('', { ...WORKERD, ...CJS }), 'require alone, edge-light with module': bundle('', { ...EDGE_MODULE, ...CJS }) }
 const here = vm.runInThisContext(ASK)
 for (const [name, bytes] of Object.entries(TARGETS)) {
   const page = run(bytes)
@@ -126,9 +132,18 @@ for (const [name, bytes] of Object.entries(BARE)) {
 }
 console.log(`ok: alone, ${REFUSED.size} of ${CASES.length} schemas refused by name and ${answered / 4} documents answered with Node's verdict, order and code: ${Object.keys(BARE).join(', ')}`)
 
-// The require() form of a piece is the Node Validators' feature: refused by
-// name, not taken half.
-assert.throws(() => run(bundle("require('ata-validator').Validator.use(require('ata-validator/features/richErrors').richErrors)")), /ata2: feature richErrors is the require\(\) form, import it/)
+// In such a bundle require() and import of a left-out feature give one object,
+// so a page that mixes the forms registers each piece once.
+const forms = run(bundle(PIECES.map((n) => `import { ${n} as i_${n} } from 'ata-validator/features/${n}'\n`).join('') + `globalThis.same = [${PIECES.map((n) => `i_${n} === require('ata-validator/features/${n}').${n}`)}]`))
+assert.deepStrictEqual([...forms.same], PIECES.map(() => true), 'require() and import of a piece give the same object')
+// ata-validator/v2 by require() takes them the same way.
+const OTHER = ['errorCode', 'draft7', 'defaults', 'uniqueItems', 'patterns', 'branchCollapse', 'formatsOff', 'pattern']
+const small = run(bundle(`const { Validator } = require('ata-validator/v2')\nValidator.use(${[...PIECES, ...OTHER].map((n) => `require('ata-validator/features/${n}').${n}`)})\nglobalThis.r = [new Validator({ type: 'string' }).validate(1).errors[0].docUrl, new Validator({ uniqueItems: true, pattern: '(a+)+b' }).validate([1, 1]).valid, new Validator({ $schema: 'http://json-schema.org/draft-07/schema#', items: [{ type: 'string' }] }).validate([1]).valid, new Validator({ properties: { a: { default: 1 } } }, { useDefaults: true }).validate({}).valid, new Validator({ format: 'email' }, { assertFormat: false }).validate('x').valid]`))
+assert.ok(/ATA1001$/.test(small.r[0]), 'ata-validator/v2 by require() with the richErrors piece: ' + small.r[0])
+assert.deepStrictEqual([...small.r].slice(1), [false, false, true, true], 'ata-validator/v2 by require() with every piece that has a require() form')
+// Without the `module` condition a require() of the root in a browser or
+// edge-light bundle is the 1.x entry (index.js, index.edge.js), which carries
+// everything, and a feature resolves to the Node form as before.
 
 // Both forms and ata-validator/v2 in one bundle hold one Validator.
 const one = run(bundle("import { Validator } from 'ata-validator'\nimport { Validator as W } from 'ata-validator/v2'\nglobalThis.one = Validator === W && Validator === require('ata-validator').Validator"))

@@ -82,7 +82,8 @@ const IDNA = "import 'ata-validator/idna'\n"
 const FULL = "import { Validator } from 'ata-validator/v2'\nimport { formats } from 'ata-validator/features/formats'\nimport { formatsOff } from 'ata-validator/features/formatsOff'\nimport { all } from 'ata-validator/features/groups'\nValidator.use(...all, formats, formatsOff)\n"
 const BARE = "import { Validator } from 'ata-validator'\n"
 const ROOT_GROUP = "import { formats } from 'ata-validator/features/formats'\nValidator.use(formats)\n"
-const FULL_CJS = "const { Validator } = require('ata-validator/v2')\nValidator.use(require('ata-validator/features/formats').formats, require('ata-validator/features/formatsOff').formatsOff)\n"
+// By require() alone, with the pieces the shapes below need beside the formats.
+const FULL_CJS = "const { Validator } = require('ata-validator/v2')\nValidator.use(require('ata-validator/features/formats').formats, require('ata-validator/features/formatsOff').formatsOff" + ['resources', 'more', 'deepEqual', 'unevaluated', 'dynamic', 'pattern', 'uniqueItems', 'branchCollapse', 'defaults', 'draft7'].map((n) => `, require('ata-validator/features/${n}').${n}`).join('') + ")\n"
 // The plugin's core with what featuresFor() names for the schemas below, as
 // the build plugin writes it, and the entry that keeps the verdict core.
 const CORE = "import { Validator } from 'ata-validator/v2/plugin-core'\n" + ['formatIdnHostname', 'formatIdnEmail', 'formatHostname', 'branchCollapse', 'defaults', 'formatsOff', 'resources', 'more', 'deepEqual', 'unevaluated', 'dynamic', 'pattern', 'uniqueItems'].map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + 'Validator.use(formatIdnHostname, formatIdnEmail, formatHostname, branchCollapse, defaults, formatsOff, resources, more, deepEqual, unevaluated, dynamic, pattern, uniqueItems)\n'
@@ -304,14 +305,16 @@ function withIdna (label, ctx, o) {
     }
 
     // require('ata-validator') under the worker conditions is the same class.
-    // The require() form of the formats group is the verdict core's feature,
-    // which the table core refuses by name: a page imports the piece.
+    // Under these conditions the require() form of a feature is the piece
+    // import gives (package.json "exports"), so the page is built, and with
+    // no IDNA2008 the two idn formats are refused by name.
     {
       const opts = BUILDS['workerd, neutral, no browser field']
       const plain = bundle(FULL_CJS, opts, true)
       assert.ok(plain.files.includes('index.v2.small.js') && !plain.files.some((f) => /^lib\/core\/(verdict|feature|engine)|validator-full|engine-full|idna-impl|native-message/.test(f)), 'require under workerd: ata-validator/v2, one engine, no IDNA')
-      assert.throws(() => load(plain.text), { message: 'ata2: feature formats is the require() form, import it' }, 'require under workerd: the formats group by require() is refused by name')
-      console.log('ok: workerd, require of ata-validator/v2, and the require() form of the formats group refused by name')
+      assert.ok(plain.files.includes('lib/core/table/pieces/formats.mjs') && plain.files.includes('lib/core/table/pieces/formatsOff.mjs'), 'require under workerd: the formats group and formatsOff by require() are the pieces')
+      const c = without('require under workerd', load(plain.text), {})
+      console.log(`ok: workerd, require of ata-validator/v2 with the require() form of the formats group: ${c} answers, the idn formats refused for IDNA2008`)
     }
 
     // The plugin's core, with the per-name features and with the group, and
