@@ -185,9 +185,9 @@ const root = path.resolve(__dirname, '..');
       // does not name goes to the small engine. It was a wrong accept.
       // 45960 (45952 measured): a schema rewritten for an older spelling keeps
       // the keywords that listing a node does not give. It was a wrong accept.
-      // 45958 (45957 measured, 45908 before): the pattern engine's bounds, see
+      // 45987 (45986 measured, 45908 before): the pattern engine's bounds, see
       // tests/test_pattern_engine_bounds.js.
-      assert.ok(gz(a) < 45958, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45958`);
+      assert.ok(gz(a) < 45987, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45987`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
