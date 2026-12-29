@@ -155,13 +155,13 @@ for (const b of [TARGETS.browser, BARE.browser]) assert.throws(() => new (run(b)
 const alone = bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator")
 assert.throws(() => new (run(alone).V)({ format: 'email' }).validate('x'), /ata2: format email needs 'ata-validator\/features\/formats'/)
 // Budgets are the sizes measured when they were set.
-const ROOT_MAX = 28207, FULL_MAX = 45594
+const ROOT_MAX = 28265, FULL_MAX = 45667
 const gz = (b) => gzipSync(b, { level: 9 }).length
 const sizes = { root: gz(bundle(PAGE, { format: 'esm', target: 'esnext' })), full: gz(bundle(FULL, { format: 'esm', target: 'esnext' })), alone: gz(bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator", { format: 'esm', target: 'esnext' })) }
 assert.ok(!/keyLength|schemaSource/.test(Buffer.from(bundle(PAGE)).toString()), "the root entry carries source frame code")
 assert.ok(sizes.root <= ROOT_MAX, `the root import is ${sizes.root} bytes gzipped, over ${ROOT_MAX}`)
 assert.ok(sizes.full <= FULL_MAX, `the root import with the left-out pieces is ${sizes.full} bytes gzipped, over ${FULL_MAX}`)
-assert.ok(sizes.alone <= 6002, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6002`)
+assert.ok(sizes.alone <= 6012, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6012`)
 console.log('ok: bytes gzipped:', sizes)
 
 // lib/branch-collapse.js is the Node Validators' code. The table core builds

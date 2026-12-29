@@ -91,6 +91,7 @@ const FILES = [
   "tests/test_validator_small_verbose.js",
   "tests/test_v2_core_features.js",
   "tests/test_v2_idna_refusal.js",
+  "tests/test_hostname_idna_hint.js",
   "tests/test_require_call_statements.js",
   "tests/test_feature_exports.js",
   "tests/test_feature_exports_case.mjs",

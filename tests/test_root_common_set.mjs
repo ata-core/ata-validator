@@ -48,7 +48,8 @@ const dir = mkdtempSync(path.join(tmpdir(), 'ata-root-')), file = path.join(dir,
 let whole
 try { execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--whole', file], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ATA_NO_SMALL_TWIN: '1' } }); whole = JSON.parse(readFileSync(file, 'utf8')) } finally { rmSync(dir, { recursive: true, force: true }) }
 
-let answered = 0, refused = 0, errors = 0, at = 0, hosts = 0
+let answered = 0, refused = 0, errors = 0, at = 0, hosts = 0, hinted = 0
+const HINT = ": an xn-- name needs import 'ata-validator/idna'"
 const named = new Map()
 for (const c of suiteCases()) {
   for (const doc of c.docs) {
@@ -71,7 +72,15 @@ for (const c of suiteCases()) {
       assert.ok(a.valid === false && typeof doc === 'string' && doc.split('.').some((l) => l[2] === '-' && l[3] === '-') && a.errors.every((e) => e[1] === 'format' && /hostname/.test(e[4].format)), `${c.label}: verdict ${a.valid} against ${b.valid} for ${JSON.stringify(doc)}`)
       hosts++; continue
     }
-    assert.strictEqual(text(a), whole[at0], `${c.label}: errors`)
+    // Where both reject such a name the root's message names the import it
+    // lacks, and the whole set, which has IDNA2008, gives the plain one
+    // (tests/test_hostname_idna_hint.js). Nothing else of the error differs.
+    let mine = text(a)
+    if (mine !== whole[at0] && typeof doc === 'string' && doc.split('.').some((l) => l[2] === '-' && l[3] === '-')) {
+      const plain = { valid: a.valid, errors: a.errors.map((e) => e[1] === 'format' && e[4].format === 'hostname' && e[5] === 'must match format "hostname"' + HINT ? [...e.slice(0, 5), 'must match format "hostname"', ...e.slice(6)] : e) }
+      if (text(plain) === whole[at0]) { mine = whole[at0]; hinted++ }
+    }
+    assert.strictEqual(mine, whole[at0], `${c.label}: errors`)
     answered++; errors += a.errors.length
   }
 }
@@ -85,4 +94,4 @@ for (const [o, n] of [[{ coerceTypes: true }, 'coerceTypes'], [{ removeAdditiona
 for (const [schema, n] of [[{ $ref: 'https://json-schema.org/draft/2020-12/schema' }, 'metaschemas'], [{ $ref: 'http://json-schema.org/draft-07/schema#' }, 'metaschemas'], [{ format: 'idn-hostname' }, 'features/formats'], [{ format: 'idn-email' }, 'features/formats'], [{ format: 'json-pointer' }, 'features/formats'], [{ format: 'iri' }, 'features/uri'], [{ type: 'string', errorMessage: 'text' }, 'errorMessages'], [{ properties: { a: { type: 'string', errorMessage: { type: 'text' } } } }, 'errorMessages']]) {
   assert.throws(() => new Root(schema).validate('x'), (e) => e.message.startsWith('ata2: ') && e.message.includes(n), JSON.stringify(schema))
 }
-console.log(`ok: ${answered} documents answered as with every piece (${errors} errors, code and five fields each), ${refused} refused by name, ${hosts} hostnames with an xn-- label rejected without IDNA2008 (${[...named].map(([k, v]) => k + ' ' + v).join(', ')})`)
+console.log(`ok: ${answered} documents answered as with every piece (${errors} errors, code and five fields each), ${refused} refused by name, ${hosts} hostnames with an xn-- label rejected without IDNA2008, ${hinted} more rejected by both where the root's message names the import (${[...named].map(([k, v]) => k + ' ' + v).join(', ')})`)
