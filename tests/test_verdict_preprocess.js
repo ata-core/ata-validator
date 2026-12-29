@@ -42,9 +42,11 @@ const CASES = [
   { label: 'object for a string field', data: () => ({ age: 26, name: {} }), valid: false },
 ]
 
+// Every case expects `active` to be filled from its default, and filling is
+// opt-in, so both groups pass `useDefaults: true`.
 const OPTIONS = [
-  { label: 'coerceTypes + removeAdditional', opts: { coerceTypes: true, removeAdditional: true } },
-  { label: 'coerceTypes alone', opts: { coerceTypes: true, removeAdditional: false } },
+  { label: 'coerceTypes + removeAdditional', opts: { coerceTypes: true, removeAdditional: true, useDefaults: true } },
+  { label: 'coerceTypes alone', opts: { coerceTypes: true, removeAdditional: false, useDefaults: true } },
 ]
 
 // The interpreted engine takes its own route to every entry point, and its
@@ -76,7 +78,7 @@ for (const eng of ENGINES) for (const { label: base, opts: baseOpts } of OPTIONS
 }
 
 ok('a verdict method applies defaults the same way validate does', () => {
-  const v = new Validator(schema, { coerceTypes: true })
+  const v = new Validator(schema, { coerceTypes: true, useDefaults: true })
   const a = { age: 26 }
   const b = { age: 26 }
   assert.strictEqual(v.validate(a).valid, true)
@@ -97,7 +99,7 @@ ok('a verdict method coerces in place, like validate', () => {
 // accepted {} here through 1.34.0.
 for (const eng of ENGINES) {
   ok(`an invalid default rejects on every entry point${eng.engine ? ' (interpreter)' : ''}`, () => {
-    const v = new Validator({ properties: { bar: { type: 'string', minLength: 4, default: 'bad' } } }, eng)
+    const v = new Validator({ properties: { bar: { type: 'string', minLength: 4, default: 'bad' } } }, { ...eng, useDefaults: true })
     assert.strictEqual(v.validate({}).valid, false)
     assert.strictEqual(v.isValidObject({}), false)
     assert.strictEqual(v.validateJSON('{}').valid, false)

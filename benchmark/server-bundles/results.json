@@ -1,0 +1,891 @@
+{
+ "bytes": {
+  "count": 200,
+  "node": "v24.19.0",
+  "esbuild": "0.28.2",
+  "rspack": "2.3.7",
+  "rows": {
+   "root": {
+    "esbuild": {
+     "raw": 791883,
+     "gzip": 209751
+    },
+    "rspack": {
+     "raw": 794255,
+     "gzip": 201401
+    }
+   },
+   "rootAlone": {
+    "esbuild": {
+     "raw": 663174,
+     "gzip": 203599
+    },
+    "rspack": {
+     "raw": 649624,
+     "gzip": 195130
+    }
+   },
+   "v2": {
+    "esbuild": {
+     "raw": 164293,
+     "gzip": 20555
+    },
+    "rspack": {
+     "raw": 179308,
+     "gzip": 20347
+    }
+   },
+   "v2Alone": {
+    "esbuild": {
+     "raw": 12796,
+     "gzip": 6049
+    },
+    "rspack": {
+     "raw": 12568,
+     "gzip": 5787
+    }
+   },
+   "v2Pieces": {
+    "esbuild": {
+     "raw": 35588,
+     "gzip": 14399
+    },
+    "rspack": {
+     "raw": 34678,
+     "gzip": 13593
+    }
+   },
+   "v2cg": {
+    "esbuild": {
+     "raw": 831415,
+     "gzip": 225306
+    },
+    "rspack": {
+     "raw": 833390,
+     "gzip": 216519
+    },
+    "esbuildSplit": {
+     "entry": {
+      "raw": 168215,
+      "gzip": 22390
+     },
+     "small-tier-X6Z22XND.js": {
+      "raw": 656258,
+      "gzip": 201960
+     },
+     "chunk-4IMPAXWM.js": {
+      "raw": 6880,
+      "gzip": 2353
+     }
+    },
+    "rspackSplit": {
+     "370.main.mjs": {
+      "raw": 643531,
+      "gzip": 193595
+     },
+     "entry": {
+      "raw": 190465,
+      "gzip": 24181
+     }
+    }
+   },
+   "v2cgPieces": {
+    "esbuild": {
+     "raw": 702706,
+     "gzip": 219249
+    },
+    "rspack": {
+     "raw": 688764,
+     "gzip": 209819
+    },
+    "esbuildSplit": {
+     "entry": {
+      "raw": 39510,
+      "gzip": 16214
+     },
+     "small-tier-X6Z22XND.js": {
+      "raw": 656258,
+      "gzip": 201960
+     },
+     "chunk-4IMPAXWM.js": {
+      "raw": 6880,
+      "gzip": 2353
+     }
+    },
+    "rspackSplit": {
+     "370.main.mjs": {
+      "raw": 643531,
+      "gzip": 193595
+     },
+     "entry": {
+      "raw": 45839,
+      "gzip": 17332
+     }
+    }
+   },
+   "built": {
+    "esbuild": {
+     "raw": 727340,
+     "gzip": 106238
+    },
+    "rspack": {
+     "raw": 705551,
+     "gzip": 82128
+    }
+   },
+   "builtRuntime": {
+    "esbuild": {
+     "raw": 80951,
+     "gzip": 27094
+    },
+    "rspack": {
+     "raw": 78754,
+     "gzip": 25487
+    }
+   },
+   "literals": {
+    "esbuild": {
+     "raw": 128753,
+     "gzip": 5966
+    },
+    "rspack": {
+     "raw": 144662,
+     "gzip": 6345
+    }
+   }
+  },
+  "builtPerSchema": 396
+ },
+ "time": {
+  "start": {
+   "rounds": 11,
+   "node": "v24.19.0",
+   "load": [
+    4.30859375,
+    4.04345703125
+   ],
+   "cpuOverWall": 1.1164290078048231,
+   "arms": {
+    "empty": {
+     "end": 10.638875
+    },
+    "root": {
+     "end": 42.360667
+    },
+    "root (again)": {
+     "end": 43.006917
+    },
+    "v2": {
+     "end": 24.755125
+    },
+    "v2 (again)": {
+     "end": 24.9675
+    },
+    "v2cg": {
+     "end": 31.289708
+    },
+    "v2cg (again)": {
+     "end": 31.819958
+    },
+    "built": {
+     "end": 27.619917
+    }
+   }
+  },
+  "start-rejected": {
+   "rounds": 11,
+   "node": "v24.19.0",
+   "load": [
+    4.04345703125,
+    3.95947265625
+   ],
+   "cpuOverWall": 1.2830585511233112,
+   "arms": {
+    "empty": {
+     "end": 10.588917
+    },
+    "root": {
+     "end": 129.7065
+    },
+    "root (again)": {
+     "end": 130.970125
+    },
+    "v2": {
+     "end": 25.007167
+    },
+    "v2 (again)": {
+     "end": 25.411625
+    },
+    "v2cg": {
+     "end": 32.80475
+    },
+    "v2cg (again)": {
+     "end": 33.249167
+    },
+    "built": {
+     "end": 39.008916
+    }
+   }
+  },
+  "warm": {
+   "rounds": 5,
+   "node": "v24.19.0",
+   "load": [
+    3.72216796875,
+    3.76416015625
+   ],
+   "cpuOverWall": 1.410014736477385,
+   "arms": {
+    "root": {
+     "end": 584.070625,
+     "warm": {
+      "validate, accepted": 162.395875,
+      "validate, rejected, errors read": 1053.052,
+      "isValid, accepted": 142.2135,
+      "isValid, rejected": 84.796875
+     },
+     "heap": 62492200
+    },
+    "root (again)": {
+     "end": 585.57025,
+     "warm": {
+      "validate, accepted": 164.359375,
+      "validate, rejected, errors read": 1049.229,
+      "isValid, accepted": 144.703125,
+      "isValid, rejected": 83.276
+     },
+     "heap": 62540568
+    },
+    "v2": {
+     "end": 254.997417,
+     "warm": {
+      "validate, accepted": 663.02075,
+      "validate, rejected, errors read": 643.9375,
+      "isValid, accepted": 650.06775,
+      "isValid, rejected": 592.104125
+     },
+     "heap": 12482864
+    },
+    "v2 (again)": {
+     "end": 250.925291,
+     "warm": {
+      "validate, accepted": 651.21875,
+      "validate, rejected, errors read": 634.0625,
+      "isValid, accepted": 648.5885,
+      "isValid, rejected": 574.80725
+     },
+     "heap": 12530768
+    },
+    "v2cg": {
+     "end": 277.564458,
+     "handed": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "warm": {
+      "validate, accepted": 697.15625,
+      "validate, rejected, errors read": 769.58325,
+      "isValid, accepted": 670.59375,
+      "isValid, rejected": 601.760375
+     },
+     "heap": 14017456
+    },
+    "v2cg (again)": {
+     "end": 282.816041,
+     "handed": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "warm": {
+      "validate, accepted": 697.067625,
+      "validate, rejected, errors read": 768.1665,
+      "isValid, accepted": 685.49475,
+      "isValid, rejected": 617.63025
+     },
+     "heap": 14034256
+    },
+    "built": {
+     "end": 212.242208,
+     "warm": {
+      "validate, accepted": 118.38025,
+      "validate, rejected, errors read": 960.8125,
+      "isValid, accepted": 120.97925,
+      "isValid, rejected": 40.97925
+     },
+     "heap": 17886024
+    }
+   }
+  },
+  "hot": {
+   "rounds": 5,
+   "node": "v24.19.0",
+   "load": [
+    3.76416015625,
+    7.056640625
+   ],
+   "cpuOverWall": 1.0171209094323939,
+   "arms": {
+    "root": {
+     "end": 944.208833,
+     "hot": {
+      "small": {
+       "accepted": 4.164585,
+       "rejected": 63.90166,
+       "isValid": 5.199165
+      },
+      "median": {
+       "accepted": 18.187295,
+       "rejected": 51.32666,
+       "isValid": 15.745835
+      },
+      "large": {
+       "accepted": 210.348545,
+       "rejected": 467.4875,
+       "isValid": 211.23104
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "root (again)": {
+     "end": 946.773875,
+     "hot": {
+      "small": {
+       "accepted": 4.044165,
+       "rejected": 67.03666,
+       "isValid": 5.2
+      },
+      "median": {
+       "accepted": 18.022085,
+       "rejected": 50.88584,
+       "isValid": 16.072915
+      },
+      "large": {
+       "accepted": 215.002705,
+       "rejected": 474.04,
+       "isValid": 211.68104
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "v2": {
+     "end": 6758.257042,
+     "hot": {
+      "small": {
+       "accepted": 75.105415,
+       "rejected": 123.46334,
+       "isValid": 63.665415
+      },
+      "median": {
+       "accepted": 229.92604,
+       "rejected": 241.87,
+       "isValid": 211.67896
+      },
+      "large": {
+       "accepted": 1815.06792,
+       "rejected": 1863.31916,
+       "isValid": 1743.97
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "v2 (again)": {
+     "end": 6753.893291,
+     "hot": {
+      "small": {
+       "accepted": 75.567915,
+       "rejected": 121.85166,
+       "isValid": 63.29875
+      },
+      "median": {
+       "accepted": 230.035,
+       "rejected": 242.5175,
+       "isValid": 211.67396
+      },
+      "large": {
+       "accepted": 1820.646875,
+       "rejected": 1857.08084,
+       "isValid": 1752.555625
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "v2cg": {
+     "end": 6807.940208,
+     "handed": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "hot": {
+      "small": {
+       "accepted": 75.632705,
+       "rejected": 140.95416,
+       "isValid": 63.87479
+      },
+      "median": {
+       "accepted": 229.418335,
+       "rejected": 246.50416,
+       "isValid": 214.1275
+      },
+      "large": {
+       "accepted": 1824.5225,
+       "rejected": 1860.06416,
+       "isValid": 1748.141875
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "v2cg (again)": {
+     "end": 6788.891667,
+     "handed": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "hot": {
+      "small": {
+       "accepted": 76.213335,
+       "rejected": 140.02584,
+       "isValid": 64.01146
+      },
+      "median": {
+       "accepted": 230.887915,
+       "rejected": 251.05668,
+       "isValid": 214.978125
+      },
+      "large": {
+       "accepted": 1814.805835,
+       "rejected": 1863.73,
+       "isValid": 1746.23875
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "built": {
+     "end": 2021.428083,
+     "hot": {
+      "small": {
+       "accepted": 6.50042,
+       "rejected": 396.735,
+       "isValid": 5.078335
+      },
+      "median": {
+       "accepted": 17.94,
+       "rejected": 369.81332,
+       "isValid": 16.870205
+      },
+      "large": {
+       "accepted": 243.08625,
+       "rejected": 2571.61918,
+       "isValid": 231.015
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    }
+   }
+  },
+  "warm-turning": {
+   "rounds": 5,
+   "node": "v24.19.0",
+   "load": [
+    7.056640625,
+    5.59619140625
+   ],
+   "cpuOverWall": 1.3596679467124355,
+   "arms": {
+    "root": {
+     "end": 806.573292,
+     "warm": {
+      "validate, accepted": 153.135375,
+      "validate, rejected, errors read": 476.625,
+      "isValid, accepted": 127.81775,
+      "isValid, rejected": 112.010375
+     },
+     "heap": 53463448
+    },
+    "root (again)": {
+     "end": 803.955416,
+     "warm": {
+      "validate, accepted": 149.78125,
+      "validate, rejected, errors read": 471.03125,
+      "isValid, accepted": 128.161375,
+      "isValid, rejected": 116.13025
+     },
+     "heap": 53433416
+    },
+    "v2": {
+     "end": 519.617417,
+     "warm": {
+      "validate, accepted": 680.89575,
+      "validate, rejected, errors read": 668.53125,
+      "isValid, accepted": 669.276125,
+      "isValid, rejected": 603.776125
+     },
+     "heap": 12371712
+    },
+    "v2 (again)": {
+     "end": 518.476292,
+     "warm": {
+      "validate, accepted": 680.4635,
+      "validate, rejected, errors read": 669.85425,
+      "isValid, accepted": 674.276125,
+      "isValid, rejected": 605.55725
+     },
+     "heap": 12063120
+    },
+    "v2cg": {
+     "end": 804.6185,
+     "handed": [
+      200,
+      200,
+      200,
+      200,
+      200
+     ],
+     "warm": {
+      "validate, accepted": 222.026,
+      "validate, rejected, errors read": 511.11475,
+      "isValid, accepted": 156.16675,
+      "isValid, rejected": 106.395875
+     },
+     "heap": 89961912
+    },
+    "v2cg (again)": {
+     "end": 802.250209,
+     "handed": [
+      200,
+      200,
+      200,
+      200,
+      200
+     ],
+     "warm": {
+      "validate, accepted": 220.10425,
+      "validate, rejected, errors read": 519.021,
+      "isValid, accepted": 153.474,
+      "isValid, rejected": 106.114625
+     },
+     "heap": 92159568
+    },
+    "built": {
+     "end": 439.7345,
+     "warm": {
+      "validate, accepted": 124.828125,
+      "validate, rejected, errors read": 969.65625,
+      "isValid, accepted": 115.552125,
+      "isValid, rejected": 41.88025
+     },
+     "heap": 19896952
+    }
+   }
+  },
+  "hot-turning": {
+   "rounds": 5,
+   "node": "v24.19.0",
+   "load": [
+    5.59619140625,
+    3.453125
+   ],
+   "cpuOverWall": 0.9263928070745164,
+   "arms": {
+    "root": {
+     "end": 1311.246291,
+     "hot": {
+      "small": {
+       "accepted": 6.618125,
+       "rejected": 78.37,
+       "isValid": 5.362085
+      },
+      "median": {
+       "accepted": 24.01396,
+       "rejected": 50.81168,
+       "isValid": 16.183335
+      },
+      "large": {
+       "accepted": 217.880625,
+       "rejected": 472.57918,
+       "isValid": 212.996875
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "root (again)": {
+     "end": 1309.197584,
+     "hot": {
+      "small": {
+       "accepted": 6.96729,
+       "rejected": 80.94,
+       "isValid": 5.454165
+      },
+      "median": {
+       "accepted": 22.84479,
+       "rejected": 50.19,
+       "isValid": 16.54417
+      },
+      "large": {
+       "accepted": 214.860625,
+       "rejected": 473.67834,
+       "isValid": 214.798125
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "v2": {
+     "end": 7162.371667,
+     "hot": {
+      "small": {
+       "accepted": 75.052705,
+       "rejected": 121.13418,
+       "isValid": 63.60833
+      },
+      "median": {
+       "accepted": 230.43542,
+       "rejected": 247.36916,
+       "isValid": 213.413125
+      },
+      "large": {
+       "accepted": 1839.95354,
+       "rejected": 1873.14834,
+       "isValid": 1765.36375
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "v2 (again)": {
+     "end": 7160.173167,
+     "hot": {
+      "small": {
+       "accepted": 74.83354,
+       "rejected": 121.28832,
+       "isValid": 63.97396
+      },
+      "median": {
+       "accepted": 231.994165,
+       "rejected": 244.045,
+       "isValid": 212.969165
+      },
+      "large": {
+       "accepted": 1839.11083,
+       "rejected": 1868.88334,
+       "isValid": 1764.10604
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "v2cg": {
+     "end": 1258.511375,
+     "handed": [
+      3,
+      3,
+      3,
+      3,
+      3
+     ],
+     "hot": {
+      "small": {
+       "accepted": 16.506875,
+       "rejected": 36.21918,
+       "isValid": 9.83208
+      },
+      "median": {
+       "accepted": 29.898125,
+       "rejected": 26.8375,
+       "isValid": 21.833125
+      },
+      "large": {
+       "accepted": 229.19979,
+       "rejected": 234.21,
+       "isValid": 221.684375
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "v2cg (again)": {
+     "end": 1263.175208,
+     "handed": [
+      3,
+      3,
+      3,
+      3,
+      3
+     ],
+     "hot": {
+      "small": {
+       "accepted": 16.344585,
+       "rejected": 34.84168,
+       "isValid": 9.919375
+      },
+      "median": {
+       "accepted": 30.844585,
+       "rejected": 27.36082,
+       "isValid": 21.512085
+      },
+      "large": {
+       "accepted": 229.575415,
+       "rejected": 231.24668,
+       "isValid": 224.536455
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    },
+    "built": {
+     "end": 2416.334333,
+     "hot": {
+      "small": {
+       "accepted": 9.436875,
+       "rejected": 448.20584,
+       "isValid": 5.224165
+      },
+      "median": {
+       "accepted": 22.053545,
+       "rejected": 400.85668,
+       "isValid": 16.358335
+      },
+      "large": {
+       "accepted": 238.90417,
+       "rejected": 2603.8675,
+       "isValid": 239.005625
+      }
+     },
+     "sizes": {
+      "small": 22,
+      "median": 70,
+      "large": 523
+     },
+     "names": {
+      "small": "ProductParams",
+      "median": "Shipment",
+      "large": "ReviewList"
+     }
+    }
+   }
+  }
+ }
+}

@@ -9,6 +9,7 @@
 // took 360 ms to build a validator's defaults pass, with no option set.
 
 const assert = require('assert')
+const { targetsOf } = require('../lib/engine-shared.js')
 const defaults = require('../lib/defaults.js')
 const { preprocessSource } = require('../lib/codegen-engine.js')
 
@@ -29,7 +30,7 @@ for (const withDefault of [false, true]) {
   // closure pass below takes the schema.
   assert.strictEqual(src, null)
   t = Date.now()
-  const fill = defaults.buildDefaultsApplier(s)
+  const fill = defaults.buildDefaultsApplier(s, targetsOf(s))
   assert.ok(Date.now() - t < 2000, 'the closure pass builds quickly')
   if (withDefault) {
     const o = {}
@@ -44,10 +45,10 @@ for (const withDefault of [false, true]) {
 {
   const root = { properties: { a: { type: 'string' } } }
   const memo = new Map()
-  assert.strictEqual(defaults.reachesDefault(root, root, memo, null, null), 0)
+  assert.strictEqual(defaults.reachesDefault(root, root, memo, null), false)
   const outside = { properties: { b: { default: 2 } } }
-  assert.strictEqual(defaults.reachesDefault(outside, root, memo, null, null), 1)
-  assert.strictEqual(defaults.reachesDefault(root, root, memo, null, null), 0)
+  assert.strictEqual(defaults.reachesDefault(outside, root, memo, null), true)
+  assert.strictEqual(defaults.reachesDefault(root, root, memo, null), false)
 }
 
 console.log('ok: default reachability is linear in the schema on both passes')

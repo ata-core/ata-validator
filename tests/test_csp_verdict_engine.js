@@ -3,7 +3,7 @@
 // --disallow-code-generation-from-strings), a default Validator's
 // isValidObject() must answer through the interpreted engine, as one built
 // with engine: 'interpreter' does. The verdict-only compile behind its first
-// call fell to the closure compiler there instead, at about twice the time
+// call fell to the closure compiler of 1.x there instead, at about twice the time
 // (670 against 365 ns on a tagged union), which a public benchmark reported
 // as the default being slower than the interpreter. Run in a child process
 // with the flag, across the shapes that take different first-call paths.
@@ -23,18 +23,18 @@ const out = {}
 for (const [name, s] of Object.entries(schemas)) {
   const v = new Validator(s)
   const first = v.isValidObject(docs[name]); const again = v.isValidObject(docs[name])
-  out[name] = { engine: v._engine, closure: typeof v._jsFn === 'function', first, again, invalid: v.isValidObject(42), errors: v.validate(42).errors.length }
+  out[name] = { engine: v._engine, compiled: typeof v._jsFn === 'function', first, again, invalid: v.isValidObject(42), errors: v.validate(42).errors.length }
 }
 console.log(JSON.stringify(out))
 `;
 const res = JSON.parse(execFileSync(process.execPath, ['--disallow-code-generation-from-strings', '-e', child], { encoding: 'utf8' }));
 for (const [name, r] of Object.entries(res)) {
-  // The closure compiler's verdict is a function on _jsFn; the interpreted
+  // A compiled verdict is a function on _jsFn; the interpreted
   // engine's is an object there, or the tier-0 plan leaves it unset.
-  assert.ok(!r.closure && r.engine !== 'closure', `${name}: the default validator answered through the closure compiler with code generation blocked`);
+  assert.ok(!r.compiled && r.engine !== 'codegen', `${name}: the default validator answered through a compiled function with code generation blocked`);
   assert.strictEqual(r.first, true, `${name}: first verdict`);
   assert.strictEqual(r.again, true, `${name}: second verdict`);
   assert.strictEqual(r.invalid, false, `${name}: verdict on an invalid value`);
   assert.ok(r.errors > 0, `${name}: errors on an invalid value`);
 }
-console.log(`ok: with code generation blocked the default verdict avoids the closure compiler (${Object.entries(res).map(([n, r]) => `${n}: ${r.engine || 'tier 0'}`).join(', ')})`);
+console.log(`ok: with code generation blocked the default verdict comes from the interpreted engine (${Object.entries(res).map(([n, r]) => `${n}: ${r.engine || 'tier 0'}`).join(', ')})`);

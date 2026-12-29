@@ -55,6 +55,12 @@ Compile options:
   --order                 Hand errors out in the runtime's order (schema declaration
                           order) rather than the order they were found in; adds a sort,
                           and for a schema with $ref its key skeleton
+  --coerce-types [array]  Convert values to the types the schema asks for before
+                          the check, as coerceTypes: true, or 'array'
+  --remove-additional [m] Delete the keys additionalProperties: false forbids, as
+                          removeAdditional: true; all: every undeclared key; failing:
+                          also the keys whose value additionalProperties rejects
+  --use-defaults          Fill each default before the check, as useDefaults: true
   --source                Embed schema source map (default in development)
   --no-source             Omit source map (default in production, NODE_ENV=production)
   --pattern-fallback <m>  platform (default) | reject. reject fails the compile on a
@@ -80,9 +86,22 @@ Build options:
   --errors <mode>         Where error detail comes from: auto | inline | shared. auto
                           (default) has modules share one error runtime file when that
                           makes the output smaller; production builds only (--no-source)
-  --mode <mode>           code (default) | schema. schema writes each module as its
+  --mode <mode>           code (default) | schema | nodes. schema writes each module as its
                           schema and takes the verdict and errors from one runtime
-                          file: far smaller and quicker to load, slower per check
+                          file: far smaller and quicker to load, slower per check.
+                          nodes writes every input into one module (-o, default
+                          validators.mjs) of the nodes form, its kernel inside: the
+                          smallest output, each error's instancePath and message
+                          only, slower per check than code
+  --coerce-types [array]  Convert values to the types the schema asks for before
+                          the check, as coerceTypes: true, or 'array'
+  --remove-additional [m] Delete the keys additionalProperties: false forbids, as
+                          removeAdditional: true; all: every undeclared key; failing:
+                          also the keys whose value additionalProperties rejects
+  --use-defaults          Fill each default before the check, as useDefaults: true;
+                          the one of the three --mode nodes takes
+  --fast                  With --mode nodes: a closed object's verdict in one walk of
+                          its keys, faster on an accepted document, about 150 B more
   --base-uri <uri>        The URI an input without $id is known by: <uri> plus its
                           file name, for schemas that reference a shared file by URL
                           or relative path
@@ -90,15 +109,23 @@ Build options:
   --cache-file <path>     Cache file for incremental builds (default: cache disabled)
   --max-size <bytes>      Fail build if any compiled module exceeds this gzipped size
   --strict                Treat any AOT-incompatible schema as a build error (default: skip + warn)
+  --target browser        Bundle one schema as ESM. Choose by gzip bytes (needs esbuild).
+  --only <method>         With --target browser: isValid or validate (default both).
   --target bun            Write every module for Bun's ahead-of-time compiler, and beside
                           each a .bun.ts with the schema as a TypeScript type and a typed
                           parse(text); the plain module answers every check
+  --target node           Write every module for V8 (Node, Deno, Workers, Chrome): checks
+                          of closed objects are faster there and slower in Safari and Bun
   --strict-schema         Fail the build on schema authoring mistakes: unknown
                           keywords (with a spelling suggestion), keywords the
                           node's type makes inert, unresolvable local $refs,
                           and required names nothing can satisfy
   --pattern-fallback <m>  platform (default) | reject. reject fails an input whose
                           schema has a pattern outside the linear-time engine
+  --pattern-tables <m>    auto (default) | always | never. A pattern the linear-time
+                          engine runs is written as its automaton, a table and a
+                          small runner, in place of the engine; auto where that
+                          makes the module smaller, never keeps the engine
   --watch                 Re-emit on schema change (Ctrl-C to exit)
   --no-types              Skip .d.mts/.d.cts emission alongside compiled modules
   --source                Embed schema source map (default in development)
@@ -143,11 +170,19 @@ function parseArgs(argv) {
     if (a === '--order') { out.opts.order = true; continue; }
     if (a === '--errors') { out.opts.errors = argv[++i]; continue; }
     if (a === '--mode') { out.opts.mode = argv[++i]; continue; }
+    // The value is optional, so only a word the option takes is read as one:
+    // `ata build --coerce-types schemas/*.json` names files after it.
+    if (a === '--coerce-types') { out.opts.coerceTypes = argv[i + 1] === 'array' ? argv[++i] : true; continue; }
+    if (a === '--remove-additional') { out.opts.removeAdditional = ['all', 'failing'].includes(argv[i + 1]) ? argv[++i] : true; continue; }
+    if (a === '--use-defaults') { out.opts.useDefaults = true; continue; }
+    if (a === '--fast') { out.opts.fast = true; continue; }
     if (a === '--base-uri') { out.opts.baseUri = argv[++i]; continue; }
     if (a === '--check') { out.opts.check = true; continue; }
     if (a === '--strict') { out.opts.strict = true; continue; }
     if (a === '--strict-schema') { out.opts.strictSchema = true; continue; }
     if (a === '--pattern-fallback') { out.opts.patternFallback = argv[++i]; continue; }
+    if (a === '--pattern-tables') { out.opts.patternTables = argv[++i] ?? ''; continue; }
+    if (a === '--only') { out.opts.only = argv[++i] ?? ''; continue; }
     if (a === '--target') { out.opts.target = argv[++i]; continue; }
     if (a === '--generate') { out.opts.generate = Number(argv[++i]); continue; }
     if (a === '--samples') { (out.opts.samples = out.opts.samples || []).push(argv[++i]); continue; }
@@ -200,6 +235,13 @@ function inferOutput(inputPath, format) {
   const base = path.basename(inputPath, path.extname(inputPath));
   const ext = format === 'cjs' ? '.validator.cjs' : '.validator.mjs';
   return path.join(dir, base + ext);
+}
+
+// The Validator options the passes over the data are asked for with.
+function passOptions (opts) {
+  const out = {};
+  for (const k of ['coerceTypes', 'removeAdditional', 'useDefaults']) if (opts[k] !== undefined) out[k] = opts[k];
+  return out;
 }
 
 // Renders a schema-compile failure through the structured error pipeline so
@@ -288,7 +330,7 @@ function cmdCompile(args) {
   try {
     const pf = args.opts.patternFallback;
     if (pf !== undefined && pf !== 'platform' && pf !== 'reject') throw new Error(`--pattern-fallback must be platform or reject (got "${pf}")`);
-    v = new Validator(schema, pf === 'reject' ? { patternFallback: 'reject' } : undefined);
+    v = new Validator(schema, { ...passOptions(args.opts), ...(pf === 'reject' && { patternFallback: 'reject' }) });
   } catch (e) {
     reportCompileError(input, e.message);
     process.exit(1);
@@ -305,7 +347,15 @@ function cmdCompile(args) {
   }
   const schemaFile = path.relative(process.cwd(), input) || input;
   const compileWarnings = [];
-  const src = aot.toStandaloneModule(v, { format, abortEarly, source, sourceMap, schemaFile, onePass: args.opts.onePass === true ? true : undefined, order: args.opts.order === true ? true : undefined, onWarning: (w) => compileWarnings.push(w) });
+  // A schema the module cannot carry is refused by the emitter with an
+  // error that says why: reported as a compile error, not a stack trace.
+  let src;
+  try {
+    src = aot.toStandaloneModule(v, { format, target: args.opts.target, abortEarly, source, sourceMap, schemaFile, onePass: args.opts.onePass === true ? true : undefined, order: args.opts.order === true ? true : undefined, onWarning: (w) => compileWarnings.push(w) });
+  } catch (e) {
+    reportCompileError(input, e.message);
+    process.exit(1);
+  }
   if (compileWarnings.length > 0) {
     if (args.opts.strict) {
       for (const w of compileWarnings) reportCompileError(input, w);
@@ -324,9 +374,9 @@ function cmdCompile(args) {
   const sizeBytes = Buffer.byteLength(src, 'utf8');
   process.stdout.write(`ata: compiled ${input} -> ${output} (${sizeBytes.toLocaleString()} bytes, ${format}${abortEarly ? ', abort-early' : ''})\n`);
 
-  if (args.opts.target !== undefined) {
+  if (args.opts.target !== undefined && args.opts.target !== 'node') {
     if (args.opts.target !== 'bun') {
-      reportCompileError(input, `--target must be bun (got ${JSON.stringify(args.opts.target)})`);
+      reportCompileError(input, `--target must be bun or node (got ${JSON.stringify(args.opts.target)})`);
       process.exit(1);
     }
     const { writeBunTarget, Declined } = require('../lib/bun-target');
@@ -363,9 +413,59 @@ function cmdCompile(args) {
   }
 }
 
+// ata build <glob> --mode nodes [-o file]: one ES module of the nodes form
+// for every input (lib/nodes-build.js).
+function cmdBuildNodes(args) {
+  if (args._.length === 0) {
+    process.stderr.write('error: missing <glob>\n\n');
+    usage();
+    process.exit(1);
+  }
+  for (const o of ['format', 'outDir', 'abortEarly', 'onePass', 'order', 'errors', 'target', 'check', 'cacheFile', 'watch', 'dual', 'coerceTypes', 'removeAdditional']) {
+    if (args.opts[o] !== undefined && args.opts[o] !== false && !(o === 'format' && args.opts[o] === 'esm')) {
+      process.stderr.write(`error: --mode nodes writes one ES module and takes -o, --use-defaults, --fast and --pattern-tables only (got --${o.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())})\n`);
+      process.exit(1);
+    }
+  }
+  const pt = args.opts.patternTables;
+  if (pt !== undefined && pt !== 'auto' && pt !== 'always' && pt !== 'never') {
+    process.stderr.write(`error: --pattern-tables must be auto, always or never (got ${JSON.stringify(pt)})\n`);
+    process.exit(1);
+  }
+  require('../lib/nodes-build').buildNodes({ globs: args._, output: args.opts.output, useDefaults: args.opts.useDefaults === true, fast: args.opts.fast === true, patternTables: pt }).then((r) => {
+    process.stdout.write(`ata: ${r.schemas} schema${r.schemas === 1 ? '' : 's'} -> ${r.output} (${r.bytes.toLocaleString()} bytes, ${r.gzip.toLocaleString()} gzipped; ${r.nodes.length} in the nodes form)\n`);
+    for (const x of r.refused) process.stderr.write(`ata: ${x.input}: on the Validator, not the nodes form: ${term(x.reason)}\n`);
+  }, (e) => { process.stderr.write(`error: ${e.message}\n`); process.exit(1); });
+}
+
+async function cmdBrowser(args) {
+  const opts = args.opts;
+  for (const k of Object.keys(opts)) {
+    if (!['target', 'output', 'only', 'patternTables', 'patternFallback'].includes(k)) throw Error('unsupported browser option: ' + k);
+  }
+  if (args._.length !== 1) throw Error('--target browser needs one schema file');
+  const input = path.resolve(args._[0]);
+  const output = path.resolve(opts.output || inferOutput(input, 'esm'));
+  if (fs.existsSync(output)) {
+    const a = fs.statSync(input), b = fs.statSync(output);
+    if (a.dev === b.dev && a.ino === b.ino) throw Error('output must differ from input');
+  }
+  const { parseSchemaFile } = require('../lib/aot-build');
+  const { browserBuild } = await import('../lib/browser-build.mjs');
+  const r = await browserBuild(parseSchemaFile(input), opts);
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  fs.writeFileSync(output, r.code);
+  process.stdout.write(`ata: ${term(output)} (${r.name}, ${r.gzip} bytes gzip, ${r.sizes.join(' ')})\n`);
+}
+
 function cmdBuild(args) {
-  if (args.opts.target !== undefined && args.opts.target !== 'bun') {
-    process.stderr.write(`error: --target must be bun (got ${JSON.stringify(args.opts.target)})\n`);
+  if (args.opts.target === 'browser') {
+    cmdBrowser(args).catch((e) => { process.stderr.write('error: ' + term(e.message) + '\n'); process.exitCode = 1; });
+    return;
+  }
+  if (args.opts.mode === 'nodes') { cmdBuildNodes(args); return; }
+  if (args.opts.target !== undefined && args.opts.target !== 'bun' && args.opts.target !== 'node') {
+    process.stderr.write(`error: --target must be bun or node (got ${JSON.stringify(args.opts.target)})\n`);
     process.exit(1);
   }
   if (args._.length === 0) {
@@ -373,6 +473,12 @@ function cmdBuild(args) {
     usage();
     process.exit(1);
   }
+  const pt = args.opts.patternTables;
+  if (pt !== undefined && pt !== 'auto' && pt !== 'always' && pt !== 'never') {
+    process.stderr.write(`error: --pattern-tables must be auto, always or never (got ${JSON.stringify(pt)})\n`);
+    process.exit(1);
+  }
+  // Every schema would be skipped, and the build would pass with nothing written.
   const blocked = !args.opts.check && require('../lib/aot')._generationBlocked();
   if (blocked) {
     process.stderr.write(`error: ${blocked}\n`);
@@ -394,6 +500,7 @@ function cmdBuild(args) {
     order: args.opts.order === true ? true : undefined,
     errors: args.opts.errors,
     mode: args.opts.mode,
+    ...passOptions(args.opts),
     baseUri: args.opts.baseUri,
     check: !!args.opts.check,
     maxSize: args.opts.maxSize,
@@ -402,6 +509,7 @@ function cmdBuild(args) {
     types: args.opts.types,
     cacheFile: args.opts.cacheFile,
     patternFallback: args.opts.patternFallback,
+    patternTables: args.opts.patternTables,
     // Forward the explicit user choice (true / false / undefined). The
     // aot-build module applies the NODE_ENV-aware default when undefined.
     source: args.opts.source,
@@ -558,7 +666,9 @@ function cmdValidate (args) {
 
   let data;
   try {
-    data = fs.readFileSync(dataPath, 'utf8');
+    // Bytes, so validateJSON holds them to UTF-8: read as 'utf8', a byte that
+    // is not UTF-8 became U+FFFD and was validated.
+    data = fs.readFileSync(dataPath);
   } catch (e) {
     process.stderr.write(`error: cannot read ${dataPath}: ${e.message}\n`);
     process.exit(2);
@@ -611,6 +721,9 @@ function main() {
   let args;
   try {
     args = parseArgs(rest);
+    if (args.opts.only !== undefined && (cmd !== 'build' || args.opts.target !== 'browser')) {
+      throw Error('--only needs build --target browser');
+    }
   } catch (e) {
     process.stderr.write(`error: ${e.message}\n`);
     process.exit(1);

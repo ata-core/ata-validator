@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <atomic>
 #include <bit>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -443,17 +444,72 @@ static bool is_integer_value(dom::element el) {
   }
 }
 
-// multipleOf as validate() decides it (multipleOfOk in lib/interpreter.js):
-// the quotient is an integer, or within 1e-9 of one. The engine used an
-// absolute remainder test, which disagreed on large values: 1e308 against
-// multipleOf 0.5 has a remainder of 0, but the quotient overflows to infinity
-// and validate() rejects it.
-static bool multiple_of_ok(double d, double m) {
-  if (m == 0) return false;
-  double q = d / m;
-  if (std::isfinite(q) && std::floor(q) == q) return true;
-  return std::abs(q - std::round(q)) < 1e-9;
+// multipleOf as validate() decides it (lib/multiple-of.js): the value is a
+// multiple when dividing by the keyword's value gives a whole number, decided
+// exactly on the two numbers' shortest round-trip decimals and not on a
+// floating point quotient. Two safe integers use the integer remainder. A
+// value that is not finite, or a divisor of 0, is not a multiple. The old test
+// (a quotient within 1e-9 of a whole number) accepted 1e20 for 3 and
+// 0.30000000000000004 for 0.1 and rejected 1e308 for 0.5, whose quotient
+// overflows to infinity.
+//
+// A double is written with std::to_chars in scientific form, which gives at
+// most 17 significant digits as `d.ddde+XX` (or `de+XX`), so the digits fit a
+// uint64_t, and so does `rem * 10` below, because rem < the divisor's digits.
+// Without the format argument a large integer can be written in fixed notation
+// with up to 20 digits, and the accumulator would wrap.
+static bool parse_decimal_double(double v, uint64_t& digits, int& exp10) {
+  char buf[40];
+  auto res = std::to_chars(buf, buf + sizeof(buf), std::abs(v), std::chars_format::scientific);
+  if (res.ec != std::errc{}) return false;
+  const char* p = buf;
+  const char* end = res.ptr;
+  uint64_t d = 0;
+  int frac = 0;
+  bool seen_dot = false;
+  for (; p < end && *p != 'e'; p++) {
+    if (*p == '.') { seen_dot = true; continue; }
+    d = d * 10 + static_cast<uint64_t>(*p - '0');
+    if (seen_dot) frac++;
+  }
+  int e = 0;
+  if (p < end && *p == 'e') {
+    p++;
+    bool neg = false;
+    if (p < end && (*p == '+' || *p == '-')) { neg = (*p == '-'); p++; }
+    for (; p < end; p++) e = e * 10 + (*p - '0');
+    if (neg) e = -e;
+  }
+  digits = d;
+  exp10 = e - frac;
+  return true;
 }
+
+static bool multiple_of_ok(double d, double m) {
+  if (!std::isfinite(d) || !std::isfinite(m) || m == 0.0) return false;
+  constexpr double kMaxSafe = 9007199254740991.0;
+  if (std::abs(d) <= kMaxSafe && std::abs(m) <= kMaxSafe && std::floor(d) == d && std::floor(m) == m) {
+    return static_cast<int64_t>(d) % static_cast<int64_t>(m) == 0;
+  }
+  uint64_t da = 0, db = 0;
+  int ea = 0, eb = 0;
+  if (!parse_decimal_double(d, da, ea) || !parse_decimal_double(m, db, eb) || db == 0) return false;
+  if (da == 0) return true;
+  if (ea >= eb) {
+    // da * 10^(ea - eb) must be divisible by db.
+    uint64_t rem = da % db;
+    for (int i = ea - eb; i > 0 && rem != 0; i--) rem = (rem * 10) % db;
+    return rem == 0;
+  }
+  // da must be divisible by db * 10^(eb - ea): by 10 that many times, then by db.
+  for (int i = eb - ea; i > 0; i--) {
+    if (da % 10 != 0) return false;
+    da /= 10;
+  }
+  return da % db == 0;
+}
+
+bool is_multiple_of(double value, double divisor) { return multiple_of_ok(value, divisor); }
 
 // One spelling per numeric value, so enum, const and uniqueItems compare the
 // way JavaScript's === does: 1 and 1.0 are the same, and so are 0 and -0.
@@ -1704,8 +1760,46 @@ static bool type_matches_mask(dom::element el, uint8_t type_mask) {
 
 
 
-// Count UTF-8 codepoints — branchless: count non-continuation bytes
+#ifdef ATA_SCAN_NEON
+// Code points of UTF-8 on NEON: a byte above -65 as a signed byte is not a
+// continuation byte, so it starts a code point. 64 bytes a step: four compares
+// give -1 per such byte, subtracted into one byte counter (at most 4 a step)
+// and widened into 16-bit lanes; those are summed out every 1,024 steps.
+// Standalone, -O3, Apple M4 Pro, against the scalar loop below: 16 bytes 0.8
+// against 2.5 ns, 64 bytes 1.7 against 9.2, 2,048 bytes 28.7 against 255 (and
+// against simdutf::count_utf8 0.84 to 0.92 from 64 bytes up).
+static uint64_t utf8_length_neon(std::string_view s) {
+  const uint8_t* p = reinterpret_cast<const uint8_t*>(s.data());
+  const size_t n = s.size();
+  size_t i = 0;
+  uint64_t count = 0;
+  const int8x16_t lim = vdupq_n_s8(-65);
+  auto starts = [&](size_t at) { return vcgtq_s8(vreinterpretq_s8_u8(vld1q_u8(p + at)), lim); };
+  while (i + 64 <= n) {
+    uint16x8_t wide = vdupq_n_u16(0);
+    for (size_t steps = 0; i + 64 <= n && steps < 1024; i += 64, steps++) {
+      uint8x16_t c = vsubq_u8(vsubq_u8(vdupq_n_u8(0), starts(i)), starts(i + 16));
+      c = vsubq_u8(vsubq_u8(c, starts(i + 32)), starts(i + 48));
+      wide = vpadalq_u8(wide, c);
+    }
+    count += vaddlvq_u16(wide);
+  }
+  if (i + 16 <= n) {
+    uint8x16_t c = vdupq_n_u8(0);
+    for (; i + 16 <= n; i += 16) c = vsubq_u8(c, starts(i));
+    count += vaddlvq_u8(c);
+  }
+  for (; i < n; i++) count += static_cast<int8_t>(p[i]) > -65;
+  return count;
+}
+#endif
+
+// Count UTF-8 codepoints: the non-continuation bytes. On NEON from 16 bytes
+// up the vector count above; below 16 bytes, and elsewhere, the scalar loop.
 static uint64_t utf8_length(std::string_view s) {
+#ifdef ATA_SCAN_NEON
+  if (s.size() >= 16) return utf8_length_neon(s);
+#endif
   uint64_t count = 0;
   for (size_t i = 0; i < s.size(); ++i) {
     // Continuation bytes are 10xxxxxx (0x80-0xBF)
@@ -3442,6 +3536,9 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
 
 // Fast ASCII check: if all bytes < 0x80, byte length == codepoint length
 static inline uint64_t utf8_length_fast(std::string_view s) {
+#ifdef ATA_SCAN_NEON
+  if (s.size() >= 16) return utf8_length_neon(s);
+#endif
   // Check 8 bytes at a time for non-ASCII
   const uint8_t* p = reinterpret_cast<const uint8_t*>(s.data());
   size_t n = s.size();

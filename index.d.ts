@@ -1,3 +1,9 @@
+/**
+ * Node's Buffer where its types are loaded, else Uint8Array, which it extends:
+ * a project without the Node types checks these declarations too.
+ */
+type NodeBuffer = typeof globalThis extends { Buffer: { isBuffer(value: any): value is infer B } } ? B : Uint8Array;
+
 export interface ValidationError {
   keyword: string;
   instancePath: string;
@@ -388,13 +394,25 @@ export interface KeywordDefinition {
 }
 
 export interface ValidatorOptions {
-  coerceTypes?: boolean;
-  removeAdditional?: boolean;
   /**
-   * When true (default), missing properties are filled in from their `default`
-   * before validation. Set to false to leave the instance untouched, which is
-   * what the specification describes: `default` is an annotation and never
-   * affects whether an instance is valid.
+   * Converts a value to the `type` its schema asks for, in place, where the
+   * document would be rejected as it stands. 'array' also wraps a lone value
+   * for a `type: 'array'` and unwraps an array of one for a scalar type.
+   */
+  coerceTypes?: boolean | 'array';
+  /**
+   * Deletes the keys `additionalProperties: false` forbids. 'all' deletes the
+   * keys not declared in every object whose schema has `properties` or
+   * `additionalProperties`. 'failing' deletes what `true` does, and the keys
+   * whose value the `additionalProperties` schema rejects.
+   */
+  removeAdditional?: boolean | 'all' | 'failing';
+  /**
+   * When true, missing properties are filled in from their `default`, in
+   * place, before validation. Left out or false (the default from 2.0), the
+   * instance is not changed, which is what the specification describes:
+   * `default` is an annotation and never affects whether an instance is
+   * valid. 1.x filled unless this was false.
    */
   useDefaults?: boolean;
   /**
@@ -448,9 +466,11 @@ export interface ValidatorOptions {
    */
   source?: { path: string; content: string };
   /**
-   * When true (default), validate() returns enriched errors with stable codes,
-   * docUrl, expected/received hints. Set to false to opt back into the
-   * v0.14 error shape.
+   * The error shape. True (default on this entry) adds `code`, `docUrl`,
+   * `expected`, `received`, `detail`, `suggestion` and the other rich fields.
+   * False gives five fields, `keyword`, `instancePath`, `schemaPath`,
+   * `params` and `message` (anyOf and oneOf errors keep three more): the
+   * same errors in the same order, cheaper to read.
    */
   richErrors?: boolean;
   /**
@@ -499,12 +519,14 @@ export interface PatternMatcher {
 export type PatternFallbackFunction = (source: string, flags: string) => PatternMatcher;
 
 export interface BundleStandaloneOptions extends Omit<ValidatorOptions, 'patternFallback'> {
+  /** `'null'` in place of a throw where no validator can be generated. */
+  onMissing?: 'null';
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   /** `'reject'` refuses a schema with a pattern outside the linear-time engine; a function throws. */
   patternFallback?: 'platform' | 'reject';
   /** Module format for the emitted bundle. Default: 'cjs'. */
   format?: 'esm' | 'cjs';
-  /** `'null'`: no warning where the bundle holds `null` for a schema. */
-  onMissing?: 'null';
 }
 
 export interface StandardSchemaV1Props<Output = unknown, Input = unknown> {
@@ -550,15 +572,15 @@ export interface Validator<T = unknown> {
   /** Add a schema to the registry for cross-schema $ref resolution */
   addSchema(schema: object): void;
 
-  /** Validate data, returns result with errors. Applies defaults, coerceTypes, removeAdditional. */
+  /** Validate data, returns result with errors. Applies defaults (under `useDefaults: true`), coerceTypes, removeAdditional. */
   validate(data: unknown): ValidationResult<T>;
 
   /** Fast boolean check via JS codegen or tier 0 interpreter. No error collection. */
   isValidObject(data: unknown): data is T;
   /**
    * Which engine answers `validate()` for this schema: 'codegen' (generated
-   * JS), 'closure' (the closure compiler) or 'interpreter'; 'native' is
-   * reserved. The verdict is the same on every engine; the cost is not.
+   * JS) or 'interpreter'. 'native' is reserved, and 'closure' is a fallback of
+   * 1.x; neither is returned. The verdict is the same on every engine; the cost is not.
    * A diagnostic; the `engine` option is the setting.
    */
   engine(): 'codegen' | 'closure' | 'native' | 'interpreter';
@@ -577,11 +599,11 @@ export interface Validator<T = unknown> {
   isValidJSON(jsonString: string): boolean;
 
   /** Parse JSON and validate against the schema. Returns the parsed value and the validation result. Works without the native addon. */
-  validateAndParse(jsonString: string | Buffer): ValidateAndParseResult<T>;
+  validateAndParse(jsonString: string | NodeBuffer): ValidateAndParseResult<T>;
 
   /**
    * Validate, then return a copy holding only the properties the schema declares, with defaults
-   * filled. The input is not modified. Throws an error named `AtaValidationError`, with `errors`,
+   * filled under `useDefaults: true`. The input is not modified. Throws an error named `AtaValidationError`, with `errors`,
    * when the value is invalid, and a `TypeError` where the kept key set cannot be proven from the
    * schema (a $ref it cannot inline, patternProperties, an object that allows unknown keys) or the
    * validator rewrites input (`coerceTypes`, custom keywords). Same result as the `parse` export of
@@ -590,22 +612,22 @@ export interface Validator<T = unknown> {
   parse(data: unknown): T;
 
   /** Ultra-fast buffer validation via native addon */
-  isValid(input: Buffer | Uint8Array | string): boolean;
+  isValid(input: Uint8Array | string): boolean;
 
   /** Count valid documents in an NDJSON buffer. Requires native addon. */
-  countValid(ndjsonBuf: Buffer | Uint8Array | string): number;
+  countValid(ndjsonBuf: Uint8Array | string): number;
 
   /** Validate an array of buffers, returns count of valid ones. Requires native addon. */
-  batchIsValid(buffers: (Buffer | Uint8Array)[]): number;
+  batchIsValid(buffers: (Uint8Array)[]): number;
 
   /** Zero-copy validation with pre-padded buffer. Requires native addon. */
-  isValidPrepadded(paddedBuffer: Buffer, jsonLength: number): boolean;
+  isValidPrepadded(paddedBuffer: NodeBuffer, jsonLength: number): boolean;
 
   /** Multi-core parallel NDJSON validation. Returns boolean per line. Requires native addon. */
-  isValidParallel(ndjsonBuffer: Buffer): boolean[];
+  isValidParallel(ndjsonBuffer: NodeBuffer): boolean[];
 
   /** Single-thread NDJSON batch validation. Requires native addon. */
-  isValidNDJSON(ndjsonBuffer: Buffer): boolean[];
+  isValidNDJSON(ndjsonBuffer: NodeBuffer): boolean[];
 
   /** Standard Schema V1 interface, compatible with Fastify, tRPC, TanStack, etc. */
   readonly "~standard": StandardSchemaV1Props<T>;
@@ -617,6 +639,15 @@ export interface ValidatorConstructor {
   new <const S extends JSONSchema>(schema: S, options?: ValidatorOptions): Validator<Infer<S>>;
   /** Construct from a plain object/string schema, or with an explicit data type. */
   new <T = unknown>(schema: object | string | boolean, options?: ValidatorOptions): Validator<T>;
+
+  /**
+   * Registers features on the 2.0 Validator of a browser or worker bundle
+   * (`ata-validator/features/<name>`). This Validator carries every feature,
+   * so on the Node entries the call does nothing and returns the class: code
+   * that runs on both sides can call it unconditionally. The 1.x browser and
+   * edge entries (`ata-validator/v1` in a bundle) do not have it.
+   */
+  use(...features: import('./features/index.js').Feature[]): ValidatorConstructor;
 
   /** Load a pre-compiled standalone module. Zero schema compilation at startup. */
   fromStandalone<T = unknown>(mod: StandaloneModule, schema: object | string, options?: ValidatorOptions): Validator<T>;
@@ -702,13 +733,13 @@ export function compile<T = unknown>(
 ): (data: unknown) => ValidationResult<T>;
 
 /** Parse JSON using simdjson (native addon) or JSON.parse (fallback). */
-export function parseJSON(jsonString: string | Buffer): unknown;
+export function parseJSON(jsonString: string | NodeBuffer): unknown;
 
 /** Returns ata-validator version string. */
 export function version(): string;
 
 /** Create a simdjson-compatible padded buffer from a JSON string. */
-export function createPaddedBuffer(jsonStr: string): { buffer: Buffer; length: number };
+export function createPaddedBuffer(jsonStr: string): { buffer: NodeBuffer; length: number };
 
 /** Required padding size for simdjson buffers. */
 export const SIMDJSON_PADDING: number;

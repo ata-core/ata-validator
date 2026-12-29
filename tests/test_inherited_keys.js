@@ -49,4 +49,71 @@ for (const dia of ['draft2020-12', 'draft7']) {
 }
 assert.ok(n > 2500, `too few variants: ${n}`)
 assert.deepStrictEqual(bad.slice(0, 5), [], `${bad.length} of ${n} differ`)
+// The checks of a name run before it is asked whether the name is inherited.
+// What the document holds must still count: a name a getter takes off as it is
+// read, a refused own name after refused inherited ones, and the errors of a
+// name before an inherited one.
+{
+  const aot = require('../build')
+  const load = (t) => { const m = { exports: {} }; new Function('module', 'exports', t)(m, m.exports); return m.exports }
+  const leaf = { type: 'integer' }
+  const deep = { type: 'object', properties: { n: leaf }, required: ['n'], additionalProperties: leaf }
+  const schemas = {
+    additional: [{ type: 'object', additionalProperties: leaf }, 1, 'x'],
+    declared: [{ type: 'object', properties: { q: {} }, additionalProperties: leaf }, 1, 'x'],
+    deep: [{ type: 'object', additionalProperties: deep }, { n: 1, m: 2 }, { m: 'x' }],
+    patterns: [{ type: 'object', patternProperties: { '^k': leaf, 1: { minimum: 0 } } }, 1, 'x'],
+    'patterns and names': [{ type: 'object', propertyNames: { maxLength: 3 }, patternProperties: { '^k': leaf }, additionalProperties: false }, 1, 'x'],
+    'patterns and rest': [{ type: 'object', properties: Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['k' + i, {}])), patternProperties: { '^k': leaf }, additionalProperties: leaf }, 1, 'x'],
+    array: [{ type: 'object', additionalProperties: { type: 'array', items: { type: 'object', additionalProperties: leaf } } }, [{ a: 1 }], [{ a: 1 }, { b: 'x' }]]
+  }
+  const own = (o, k, get) => Object.defineProperty(o, k, { enumerable: true, configurable: true, get })
+  for (const [name, [schema, good, bad]] of Object.entries(schemas)) {
+    const docs = {
+      good: [() => ({ k1: good, k2: good }), true],
+      bad: [() => ({ k1: good, k2: bad }), false],
+      'inherited bad': [() => Object.assign(Object.create({ k3: bad, k4: bad }), { k1: good }), true],
+      'own bad, inherited bad': [() => Object.assign(Object.create({ k3: bad }), { k1: bad, k2: good }), false],
+      'own bad under an inherited good': [() => Object.assign(Object.create({ k1: good }), { k1: bad }), false],
+      'taken off as it is read': [() => own({ k2: good }, 'k1', function () { delete this.k1; return bad }), false],
+      'no prototype': [() => Object.assign(Object.create(null), { k1: bad }), false]
+    }
+    const v = new Validator(schema)
+    const m = load(aot.toStandaloneModule(v, { format: 'cjs' }))
+    for (const [what, [make, want]] of Object.entries(docs)) {
+      const got = [v.isValidObject(make()), v.validate(make()).valid, m.isValid(make()), m.validate(make()).valid]
+      assert.deepStrictEqual(got, [want, want, want, want], `${name}: ${what}`)
+      const paths = (r) => r.errors.map((e) => e.keyword + e.instancePath)
+      // The Validator reads a document the getter has changed a second time.
+      if (!want && !what.startsWith('taken off')) assert.deepStrictEqual(paths(m.validate(make())), paths(v.validate(make())), `${name}: ${what}`)
+    }
+  }
+}
+
+// A name put on Object.prototype after the validators are built, enumerable
+// and refused by every schema here: no document holds it, so no path counts it.
+{
+  const aot = require('../build')
+  const load = (t) => { const m = { exports: {} }; new Function('module', 'exports', t)(m, m.exports); return m.exports }
+  const leaf = { type: 'integer' }
+  const map = { type: 'object', additionalProperties: leaf }
+  const schemas = [
+    [map], [{ ...map, properties: { a: leaf } }], [{ type: 'object', patternProperties: { '^z': leaf } }],
+    [{ type: 'object', propertyNames: { maxLength: 2 } }], [{ type: 'object', propertyNames: { not: { const: 'zzz' } } }],
+    [{ type: 'object', additionalProperties: map }, { a: { b: 1 } }],
+    [{ type: 'object', properties: { a: leaf }, additionalProperties: false }],
+    [{ type: 'object', patternProperties: { '^a': leaf }, additionalProperties: false }],
+    [{ not: map }, undefined, false], [{ oneOf: [map, { type: 'object', required: ['q'] }] }]
+  ].map(([schema, doc = { a: 1 }, want = true]) => {
+    const rich = new Validator(schema); const plain = new Validator(schema, { richErrors: false }); const m = load(aot.toStandaloneModule(rich, { format: 'cjs' }))
+    const paths = [(d) => rich.isValidObject(d), (d) => rich.validate(d).valid, (d) => plain.validate(d).valid, (d) => m.isValid(d), (d) => m.validate(d).valid]
+    for (let i = 0; i < 20; i++) for (const v of [rich, plain]) for (const d of [doc, { a: 'x' }, 1]) { const r = v.validate(d); if (!r.valid) void r.errors }
+    return [schema, JSON.stringify(doc), want, paths]
+  })
+  const got = []
+  Object.defineProperty(Object.prototype, 'zzz', { value: 'bad', enumerable: true, configurable: true, writable: true })
+  try { for (const [, doc, , paths] of schemas) got.push(paths.map((f) => f(JSON.parse(doc)))) } finally { delete Object.prototype.zzz }
+  schemas.forEach(([schema, , want], i) => assert.deepStrictEqual(got[i], [want, want, want, want, want], JSON.stringify(schema)))
+}
+
 console.log(`ok: ${n} objects with enumerable prototype keys answer as the interpreter, verdicts and errors`)

@@ -6,6 +6,11 @@
 // lib/codegen-engine.js, so that the edge entry (index.edge.js) and
 // ata-validator/lite can load the core without it.
 const core = require('./lib/validator-core.js');
+// The 2.0 entries of a browser or worker bundle register features with
+// Validator.use(). This Validator carries every one, so code shared with a
+// page calls it here to no effect. Assigned in the Node entries only: on the
+// class it would be bytes in the 1.x edge and lite bundles.
+core.Validator.use = function use () { return this; };
 // What differs by platform, as lib/host.js has it. Written out here so a
 // process that requires the package reads one file less.
 const callable = (m) => (typeof m === 'function' ? m : m.default);
@@ -16,6 +21,7 @@ core._internals.host = {
   interpreter: () => require('./lib/interpreter'),
 };
 const { env } = require('./lib/env');
+const { isV1Dialect } = require('./lib/dialect');
 
 // Validation as the body arrives: `v.stream(opts)` is a record stream over the
 // validator (lib/stream.js), loaded on first use. Defined here, on the Node
@@ -31,12 +37,56 @@ Object.defineProperty(core.Validator.prototype, 'stream', {
 // timer is unref'd, so a script that has finished does not stay to load it.
 // The loader lives here rather than in the core, which the browser build
 // shares and which has no use for it there.
+// On V8 a closed object's walk asks who owns a key before it compares names
+// (lib/v8-forms.js, which has the reasons and does the same for a written
+// module; the expression is here too, so a process reads one file less). The
+// functions of a process are made again for each validator of a schema: the
+// shared name `_hop` is then a variable to V8 and each key became a call, 82
+// against 28 ns from the sixth validator on, so they read hasOwnProperty where
+// it lives. A bundle without `process` keeps the text as it came.
+const ON_V8 = typeof Bun === 'undefined' && !!globalThis.process?.versions?.v8;
+const ownFirst = (compileFn) => {
+  const { compileFunction } = compileFn;
+  const walk = /for\(var _k in ([^()]+)\)if\(((?:_k!=="(?:[^"\\]|\\.)*"&&)+)_hop\.call\(\1,_k\)\)(return false|break _no)/g;
+  compileFn.compileFunction = (...args) => {
+    const last = args.length - 1;
+    if (last >= 0 && args[last].includes('"&&_hop.call(')) args[last] = args[last].replace(walk, (m, v, names, out) => `for(var _k in ${v})if(Object.prototype.hasOwnProperty.call(${v},_k)&&${names.slice(0, -2)})${out}`);
+    return compileFunction(...args);
+  };
+};
 let engine = null;
 const loadCodegen = () => {
-  if (engine === null) core._registerCodegen(engine = require('./lib/codegen-engine.js'));
+  if (engine === null) {
+    if (ON_V8) ownFirst(require('./lib/compile-fn.js'));
+    core._registerCodegen(engine = require('./lib/codegen-engine.js'));
+  }
   return engine;
 };
 core._setCodegenLoader(loadCodegen);
+const { validateOnce } = require('./lib/validate-once.js');
+validateOnce(core.Validator);
+// A flat schema's first isValidObject(), while the generator is not loaded, is
+// answered by its tier-0 plan: loading the generator took about 3 of that
+// call's 5 ms (Node 24), for a verdict the plan gives. The next call goes the
+// usual way and loads it, so a process that checks one document and exits does
+// not. Only for the first validator of the process: the ones after it are
+// counted at their first call (coldTwin in lib/codegen-engine.js), and past
+// sixteen start on an interpreted twin. Here and not in the core, which the
+// lite and edge bundles carry.
+let first = true;
+const coldTwin = core.Validator.prototype._coldTwin;
+core.Validator.prototype._coldTwin = function (verdict) {
+  if (verdict === 1 && first && engine === null && !this._interpretOnly && this._verdictTail === null && this._validateTail === null &&
+      !this._usesKeywords && !this._needsPreprocess() && !env('ATA_FORCE_NAPI')) {
+    first = false;
+    const schema = this._schemaObj;
+    if (require('./lib/shape-classifier').classify(schema).tier === 0) {
+      const { buildTier0Plan, tier0Verdict } = require('./lib/tier0');
+      return { isValidObject: tier0Verdict(buildTier0Plan(schema, this._userFormats, isV1Dialect(schema), false)) };
+    }
+  }
+  return coldTwin.call(this);
+};
 // The patternFallback option, read when a validator asks for it.
 core._internals.pf = () => require('./lib/pattern-fallback.js');
 // Whether a preprocess pass can be left out of a buffer verdict.
@@ -74,7 +124,7 @@ function warmUp () {
   // Untouched: neither compiled for validate() nor a verdict or validate
   // method read off it (the prototype's accessors bind the method on the
   // instance at the first read, a verdict-only compile sets no other mark).
-  const untouched = (v) => !v._initialized && !Object.prototype.hasOwnProperty.call(v, 'isValidObject') && !Object.prototype.hasOwnProperty.call(v, 'validate');
+  const untouched = (v) => !v._initialized && !v._early && !Object.prototype.hasOwnProperty.call(v, 'isValidObject') && !Object.prototype.hasOwnProperty.call(v, 'validate');
   if (!list.some((r) => { const v = r.deref(); return v !== undefined && untouched(v); })) return;
   try {
     const v = new core.Validator({

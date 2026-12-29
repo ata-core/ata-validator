@@ -1,22 +1,22 @@
 'use strict';
 
 // The core tarball must be pure JS: no binaries, no vendored C++ deps, no
-// build system, no install script. Runs `npm pack --dry-run --json` and
-// inspects the manifest. Sibling of the browser-imports guard.
+// build system, no install script. Reads the tarball that is published, the
+// one scripts/pack-release.js makes: the file named on the command line, as the
+// publish job does, or one made here. Sibling of the browser-imports guard.
 
 const assert = require('node:assert');
-const { execSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { packRelease, unpack, filesOf } = require('../scripts/pack-release');
 
 const root = path.join(__dirname, '..');
-// execSync (shell) rather than execFileSync: on Windows npm is npm.cmd,
-// which cannot be spawned directly. The command is a static string.
-const out = execSync('npm pack --dry-run --json', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-// npm <=11 prints an array of manifests, npm 12 an object keyed by package name
-const parsed = JSON.parse(out);
-const manifest = Array.isArray(parsed) ? parsed[0] : parsed[Object.keys(parsed)[0]];
-assert.ok(manifest && manifest.files, `unrecognized npm pack --json output: ${out.slice(0, 200)}`);
-const files = manifest.files.map((f) => f.path);
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-purity-'));
+process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
+const tarball = process.argv[2] || packRelease(tmp).file;
+const files = filesOf(unpack(tarball, path.join(tmp, 'unpacked')));
+const size = fs.statSync(tarball).size;
 
 const forbidden = [
   /\.node$/, /^prebuilds\//, /^deps\//, /^src\//, /^include\//, /^binding\//,
@@ -29,10 +29,14 @@ for (const f of files) {
 const pkg = require(path.join(root, 'package.json'));
 assert.ok(!pkg.scripts.install, 'core must have no install script');
 assert.ok(!pkg.dependencies || !pkg.dependencies['pkg-prebuilds'], 'pkg-prebuilds must be gone');
-assert.ok(pkg.optionalDependencies, 'optionalDependencies must exist');
-for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
-  assert.ok(ver === pkg.version, `${name} must be exact-pinned to the core version (got ${ver})`);
-}
+// From 2.0 the native engine is an opt-in (@ata-validator/native), named as
+// an optional peer at exactly the core version and installed by nothing.
+assert.ok(!pkg.optionalDependencies, 'the core must have no optionalDependencies: the native engine is an opt-in peer');
+assert.ok(!pkg.dependencies || !Object.keys(pkg.dependencies).some((n) => n.startsWith('@ata-validator/native')), 'the core must not depend on a native package');
+assert.strictEqual(pkg.peerDependencies['@ata-validator/native'], pkg.version, '@ata-validator/native must be an exact-pinned peer');
+assert.strictEqual(pkg.peerDependenciesMeta['@ata-validator/native'].optional, true, '@ata-validator/native must be an optional peer');
+// The opt-in package's resolver and generator stay out of the core tarball.
+for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship ${f}`);
 
 // Size ceiling; adjust only with a reviewed reason. It is here to catch weight
 // nobody meant to ship, as the changelog once was (13% of the tarball). 300 KB
@@ -352,6 +356,37 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // members and the values under patternProperties, additionalProperties and
 // dependentSchemas (#116), lib/remove-additional.js and its notes.
 // Measured 664.7 KB.
+// On the 2.0 branch, also lib/mutators.js, which the 1.x Validator and the
+// 2.0 entry share. Measured 665.4 KB.
+// 667 KB on the 2.0 branch after merging 1.65.0 (addSchema id checks, the
+// removal pass loaded only for closed objects, its notes). Master measures
+// 681769 bytes, this branch 682289. Measured 666.3 KB.
+// 668 KB: plainLinear scans characters in one loop instead of a sticky
+// RegExp whose first call cost 100 to 160 microseconds (682678 bytes), and
+// a second scanner takes one level of group, kept apart so a process whose
+// patterns have none never compiles it, and `\uXXXX` with it (683551
+// bytes, 667.5 KB).
+// 669 KB: a lone high surrogate counts as its own code point, length bounds
+// stop scanning for pairs once decided, and a well-formed string is read only
+// at the high half of each pair (684179 bytes, 668.1 KB; 683873 before).
+// 670 KB: modules of ata-validator/ir take formats as calls to the caller's
+// functions, schemas resolved at build time and assertFormat read as the
+// runtime reads it (compiledBuildOptions), and verify takes a module's
+// options (686031 bytes, 670.0 KB; 684179 before).
+// 678.5 KB: ata-validator/ir and ata-validator/kernels give a pattern the
+// engine the Validator gives it, with the linear engine as an ES module for
+// the modules the ir writes (lib/kernels/safe-re.mjs, a copy of
+// lib/safe-regex.js's engine without its comments), the interpreted engine's
+// choice copied for the ir's removeAdditional pass, and the code generator's
+// choice in a file both read (lib/pattern-choice.js) (694152 bytes, 677.9 KB;
+// 686036 before).
+// 681.5 KB: the patternFallback option of ata-validator/ir, which the module
+// writers settle before they write (the scan the 2.0 Validator's
+// patternFallback feature shares, lib/pattern-fallback-scan.js since the
+// 1.66.0 merge, lib/ir/pattern-fallback.mjs
+// and the option in lib/ir/index.d.ts), and the feature's declarations
+// (697197 bytes, 680.9 KB; 694152 before).
+// On the 1.x line from 1.65.0 to 1.66.0:
 // 668 KB for a silent accept fix, +1,476 B: references inside registered
 // documents resolved at their own base before code generation trusts them,
 // and the verdict and combined generators declining a reference they cannot
@@ -394,29 +429,253 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // tests and Bowtie ask (pattern and additional properties, contains,
 // dependentSchemas, $ref and $dynamicRef, unevaluated*, unknown keywords),
 // in lib/output-format.js, which only a toOutput call loads. Measured 694.0 KB.
+// 698 KB: 1.66.0 merged into the 2.0 branch, with the 2.0 scan for
+// patternFallback in lib/pattern-fallback-scan.js beside the 1.x option in
+// lib/pattern-fallback.js (713711 bytes, 697.0 KB; 681.5 KB ceiling on the
+// 2.0 branch, 690 KB on 1.66.0).
+// 679 KB: the table writer of ata-validator/ir takes formats as holes and
+// strictRefs, so a page whose validator has format functions can be a plan
+// (695090 bytes, 678.8 KB; 694152 before).
+// 700 KB: the two above with the 2.0 branch's `assertFormat: false` fix
+// (lib/format-off.js, the formatsOff feature; 714660 bytes, 697.9 KB) in one
+// tree (715554 bytes, 698.8 KB; 698 KB ceiling before).
+// 705 KB with 1.x master merged in: toOutput collecting annotations
+// (lib/output-format.js, loaded only by a toOutput call) and the v1 rules.
+// Measured 703.8 KB.
+// 775 KB at 2.0.0: the 2.0 entries ship. The browser and worker conditions of
+// the root export name them (index.v2.browser.mjs, index.v2.edge.mjs and
+// their require forms), with the small and full Validator, their engines,
+// lib/core/, lib/fmt/, lib/features/ and features/, 102 files that the 1.x
+// tarballs left out (793093 bytes, 774.5 KB, on the 2.0 branch with 1.66.0
+// merged; 764875 bytes on the branch before it). lib/core/engine.js
+// stays out: no entry imports it.
+// 781 KB with 1.x master at 69fff2f merged into that tree (799099 bytes,
+// 780.4 KB): the 705 KB tree above with the 2.0 entries shipped.
+// 784 KB (801676 bytes, 782.9 KB): the refusal of idn-hostname and idn-email
+// where IDNA2008 is absent (lib/need-idna.js and its copies), the `imports`
+// entries, and the README's and declarations' account of both.
 // 697 KB with the core taking its platform files from the entry: lib/host.js,
 // its browser and edge forms, the buffer APIs' validate() path in a file of
 // its own (lib/buffer-slow.js) and lib/native-slot.js, five small files and
 // their notes, with the host written out in index.js, lite.js and
 // index.edge.js to keep their first read as it was, so a Workers bundle holds the same files however it is built.
 // Measured 696.97 KB (713,693 bytes).
-// 698 KB with the require() statements a bundler could drop written as a
-// binding and a call (11 sites). Measured 697.0 KB.
-// 703 KB with the uniqueItems collision settling in lib/unique-items.js and
-// its generated copies (lib/unique-items-source.js, lib/kernels/unique.mjs).
-// Measured 701.9 KB (718,780 bytes); 702.3 KB (719,153 bytes) with
+// 788 KB (806615 bytes, 787.7 KB) on the 2.0 branch with that merged in and
+// the `imports` field gone: the five files above, lib/formats-full.js (the
+// format checks for the 2.0 engines, lib/formats.js without its notes and
+// with the IDNA2008 stand-in named exactly, 4314 bytes gzipped on its own of
+// the 4939 more than the 801676 before), and the
+// Node entries of ata-validator/v2/verdict-core and
+// ata-validator/v2/plugin-core (index.v2.node.js, index.v2.core.node.js).
+// 801 KB (818893 bytes, 799.7 KB) with ata-validator/v2/web merged in: the web
+// engine for the integrations' wrappers (lib/core/web.mjs,
+// lib/core/web-linear.mjs and lib/core/web.d.ts).
+// 811 KB (measured below) with the web engine as the browser and worker
+// entry: the Validator over it (lib/core/entry.mjs), ata-validator/load
+// (lib/core/load.mjs, load.js, load.mjs, load.d.ts), the schema copy and the
+// rejection steps the option features share on it (lib/core/pre.js,
+// lib/core/post.js), each feature's own step there, and the full Validator
+// kept under its own name (index.v2.full.mjs, index.v2.full.js).
+// 821 KB (839493 bytes, 819.8 KB) with the format pieces as ES modules too:
+// lib/features/format<Name>.mjs, formats.mjs, uri.mjs, lib/fmt/*.mjs,
+// lib/uri-core.mjs and lib/idna.browser.mjs, the twins a page's import
+// resolves (scripts/gen-group-copies.js). A bundle holds their declarations
+// without a wrapper each: email adds 1,138 bytes to a page where the CommonJS
+// piece added 1,598, uri 1,581 for 1,963.
+// 822 KB (840989 bytes, 821.3 KB) with the eight common format checks the
+// browser and worker entry carries as expressions (lib/core/web-formats.mjs).
+// 839830 bytes once they left the entry for the formats and uri pieces again.
+// 841282 bytes with the web engine of perf/v2-web-shapes-2 (b469642) merged in.
+// 825 KB with the module writer's page modes (lib/ir/emit.mjs `only`, `fields`,
+// errorMessage written in) and the small format checks generated as literals,
+// which a page that names one check bundles alone, and the gate's 28th path in the correctness report. Measured 843852 bytes.
+// 827 KB with the module writer's parse (lib/ir/emit.mjs parseModule) and the
+// code point count that stops at its bound (cpAtLeast). Measured 846545 bytes.
+// 828 KB with the verdict of one export written to stay inside V8's inlining
+// size (a helper for the required names, module constants, var locals) and its
+// documentation. Measured 847418 bytes.
+// 829 KB with the choice of those forms by the verdict's size and the closed
+// walk test cases. Measured 848108 bytes.
+// 853,872 bytes, the exact size measured, with the 1.x fixes since 1.66.0
+// brought over (848,437 before): the uniqueItems collision settling in
+// lib/unique-items.js and its three generated copies (lib/unique-dup.js,
+// lib/unique-items-source.js, lib/kernels/unique.mjs), 4,360 bytes; the
+// output format's annotation walk in a file of its own
+// (lib/output-format-impl.js) and tier 0's lazy formats, 387;
 // dependentRequired and dependentSchemas reading a key holding undefined as
-// required does.
-// 705 KB for 1.66.2: the evaluated-names walk following `$ref: "#"` and
-// declining a reference it cannot follow, and unevaluatedItems as a schema
-// beside `if` written, in lib/js-compiler.js (issue #161); the numeric
-// keywords held to numbers that are not finite on every engine, and constants
-// holding one declined where they are written as JSON; a validator that called
-// addSchema() kept out of the instance cache (issue #122). Measured 704.7 KB
-// (721,635 bytes), from 719,374.
-// 706 KB after 1.66.2: lib/buffer-gate.js names the places the native walker
-// follows a pointer into, so that a reference to any other goes to validate().
-// Measured 705.1 KB (722,003 bytes), from 721,716 before these fixes.
-assert.ok(manifest.size < 706 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// required does, with DURATION_RE exported once, 435; useDefaults filling
+// such a key, 236; the ledger check in package.json's release:check, 17.
+// 853,932 bytes measured with the closed-object fix merged in: its key walk
+// in lib/js-compiler.js, the closure tree's collecting walk in
+// lib/plan-compiler.js, the per-engine verdict text in lib/aot-impl.js and
+// their documentation. 855,802 with the object-kinds fix (Object.prototype
+// asked for a name at the call in the generated code, the modules and the
+// closure engines, and why) and features/groups.d.ts. 857,177 with the
+// prototype read through Object.getPrototypeOf after a property read in every
+// path, the names asked once per verdict, the closed walk of its own, the
+// parse copy's own test by hasOwnProperty alone and their documentation.
+// 862,291 bytes, the exact size measured on the 2.0.0-rc.1 tree (857,177
+// at rc.0), with what came in since: unevaluatedProperties and
+// unevaluatedItems beside a recursive reference or branches that evaluate
+// different prefixes (issue #161); every `new Validator(schema)` a validator
+// of its own (issue #122); the numeric keywords applied to every number,
+// finite or not, and constants holding a number that is not finite declined
+// where they are written as JSON; the native engine as an opt-in, one
+// optional peer (@ata-validator/native) for the seven optional dependencies
+// and the loader looking for it first; ata-validator/v2 and v2/load in the
+// export map, defineSchema on the 2.0 entry and its declarations; a required
+// reference, allOf or object beside composition read into a local in the
+// generated verdict; and the README, CHANGELOG and documentation of each.
+// 864,044 with the ownership-tiers work: the interpreter's walk, the switches on
+// how generated code asks Object.prototype and their notes, the frozen-prototype
+// verdict form, _ok's own test first and the parse copy's defineProperty.
+// 864,735 with large verdicts split by their references' size and validate()
+// calling a large verdict rather than carrying a rewritten copy of it; 865,032
+// with the exact-keys walk for a count that comes out wrong; 866,006 with a
+// oneOf told apart by a tag running only the branch the tag names; 866,810
+// with the cheap-first property order in the verdict `ata build` writes.
+// 864,303 bytes with the format scanners of a multi-schema build's compact
+// modules written once in its runtime (lib/shared-scanners.js) and its test.
+// 867,379 bytes measured on perf/lemire: the smaller email and uri checks
+// (lib/kernels/formats-small.mjs, the tables built from strings) and the test
+// fixture they are held to are lighter, and the tree adds the generated date
+// check's two-digit helper, the uuid format left out beside a pattern proved
+// to imply it (lib/pattern-implies-format.js), one converter's email pattern as its
+// minimal automaton written as code (lib/pattern-scanners.js), uniqueItems on
+// numbers through a table (lib/unique-items.js and its three copies), the
+// code-point count by hand and the documentation of each. 869,220 with the
+// pair search of uniqueItems on the same table (_uqnp), the scanner a compact
+// build's modules take from their shared runtime (lib/pattern-texts.js and
+// patternScanner in the runtime), and a written uuid check left out of an
+// ata-validator/ir verdict beside its proved pattern.
+// 867,874 bytes with the nodes form (10,697 more): its kernel
+// (lib/kernels/nodes.mjs), the kernel as text for a page's flags
+// (lib/ir/nodes-kernel.mjs, generated), its writer (lib/ir/nodes.mjs), their
+// types in lib/ir/index.d.ts, the `ata-validator/nodes` export and verify's
+// comparison on the fields a module gives (lib/verify.js).
+// 880,937 bytes with the nodes form's coverage (13,063 more): closed objects,
+// references, applicators and the other object keywords in the kernel and
+// its writer, the kernel as text for them, the table loader, the small
+// email and date checks, and ata build --mode nodes (lib/nodes-build.js).
+// 882,453 bytes with the property names as one list, references by $id
+// across a set and the closed object's default of every name required (1,516
+// more).
+// 883,211 bytes with the kernel's own uri check and the date, date-time and
+// uuid checks as one expression each, and each message behind its check's
+// flag (758 more, the kernel in two files).
+// 883,962 bytes with the option fast, a closed object's verdict in one walk
+// of its keys (776 more: the kernel in two files, its writer, the CLI flag,
+// the flag off in the kernel every check imports).
+// 902,072 on the rc.2 candidate: perf/ownership-tiers, perf/build-shared-scanners,
+// perf/lemire and perf/nodes-coverage merged (the nodes form, its kernel in two
+// files, ata build --mode nodes, and their tests and documentation, most of it).
+// 903,355 with the url format: its check, its feature in two module forms, its
+// kernel, types and documentation.
+// 903,998 with an items loop's question asked once for JavaScriptCore (askOnce).
+// 904,086 with the scanner question asked after the inline check, and why.
+// 904,935 with the generators' rare branches in functions of their own.
+// 904,979 with the error generators' map of required names without a prototype.
+// 905,679 with the in-process forms that leave out the question about a closed
+// Object.prototype, and why the written ones keep it.
+// The question of an items loop is asked per item again; askOnce is gone.
+// 546,696 bytes, the tarball made without the comments in its code
+// (scripts/pack-release.js), which is what is published from here on. The same
+// tree with its comments, as every figure above counts it, is 905,040. The
+// ceiling leaves 904 bytes over the figure, measured on macOS arm64: the zlib of
+// another platform may write the same files as a few bytes more.
+// 547,585 on the rc.2 candidate, 889 of those bytes spent on features, which
+// left 15 for another platform's zlib. From here the ceiling is the figure
+// measured on macOS arm64 plus 300 for that, and the growth past 547,585 stays
+// at or under 1,000 bytes. 547,659 with `richErrors: false` described as a
+// choice of error shape, the fields it leaves out named (74 more: README.md and
+// index.d.ts). 547,622 with the unused value-read form of the Object.prototype
+// question taken out of the compiler (37 fewer). 547,903 with the constant
+// helpers of generated code compiled once per process for the functions that
+// stay in it (281 more: the table of their names and the binding in
+// hoistOnce). 547,918 with the format helpers not shared on Bun (15 more).
+// 548,248 with one check for a date or date-time format beside the pattern a
+// schema converter writes for it, in the in-process verdict (330 more: the
+// two pattern texts, the question whether a node has them, and the date-time
+// residual).
+// 548,365 with the generated functions that stay in this process written in
+// parentheses, so V8 compiles each with its factory once (117 more).
+// 548,842 with bytes that are not UTF-8 refused on every entry instead of
+// decoded lossily: +461 for refusing bytes that are not UTF-8 (the strict
+// decode in lib/validator-core.js, the NDJSON lines split as bytes when the
+// input is not UTF-8, the fatal stream decoder, and the decode in the 2.0
+// entries, the verdict core, the compiled wrappers and the positions
+// template). A wrong accept, not a speed trade, so this sits outside the
+// 1,000 bytes the speed changes may add past 547,585.
+// 548,495 with the exports map of package.json taking the ./features/format*
+// and ./features/* patterns again, one condition object per line, and the
+// files no export names moved out of the directories the patterns reach
+// (lib/core/table/helpers, lib/twins): 347 fewer.
+// 550,380 with module writers that carry errorMessage and the Validator
+// options that change a result (lib/aot-impl.js), or refuse them by name:
+// +1,853 from 548,527. Silent loss of the schema author's messages and of
+// those options, wrong accepts among them, not a speed trade.
+// Design 3, one program at a twin's first rejection: +432 B, cold 258-schema start with rejections 0.57-0.85.
+// 550,812 measured; the ceiling is raised by the same 432 bytes.
+// Compact whitespace between JavaScript tokens. With pattern tables and the
+// size-first module option the release pack measured 523931 bytes on Node 24.
+// The browser target, compact kernel text and token gaps measured 522059 bytes.
+// 524999 bytes with the exact multipleOf rule in every engine, the format
+// grammars, the references by the empty name and the cheap checks first.
+// 528936 bytes with the patternFallback option on the browser and worker entry
+// (524983 before): the proof of lib/regex-linear.js as an ES module
+// (lib/core/regex-linear.mjs, 3.2 KB gzipped alone), which keeps a second
+// pattern parser out of every page that registers the piece, and the README's
+// notes; lib/defaults-match.js is gone.
+// 526727 bytes with the closure compiler gone from lib/js-compiler.js (529032
+// before), the verdict core's check for keywords for-in does not name and the
+// ir refusal of them (+277 together).
+// 526920 bytes with three files filled up to the 4,096 from which Bun keeps a
+// file's transpiled text (+116), and the defaults pass's receiver on Bun (+80).
+// 527498 bytes with the uuid and email expressions V8 runs, the bounded length
+// scan, and one table of draft names and the hidden-keyword scan (+578).
+// 528165 bytes with the names a module may import from the kernels written to a
+// file (lib/ir/kernel-names.mjs), which takes 37.8 KB gzipped off a page that
+// bundles ata-validator/ir, the keywords kept through a rewrite, and the walk
+// for unresolved references in a file of its own (+667).
+// 528221 bytes with modules that take a pattern valid only without the u flag
+// (+56).
+// 464896 since the tarball is written again in an order that compresses better
+// and by a denser gzip (scripts/tar-order.js, scripts/dense-gzip.js): 528271 to
+// 463152 bytes with the same files. The room is for another zlib, whose sizes
+// decide the order.
+// 441718 since the README keeps what a new reader needs and links the rest in
+// docs/: 463043 to 439974 bytes, with the same room above the figure.
+// 440770 since package.json is packed without scripts, devDependencies and files:
+// 439974 to 439026 bytes, the room as before.
+// 437727 since a second pass moves files a few places (scripts/tar-order.js):
+// 440385 to 435983 bytes with the same files, the room as before.
+// 433505 since a file is also tried at every place in the list: 437642 to
+// 431761 bytes with the same files (431805 now), the room as before.
+// 441700 with the writer of one-program modules (lib/module-program.js,
+// lib/module-email.js): 432725 to about 440000 bytes. It is read by ata build
+// only, and takes 20% off the validate() pages it writes for SchemaStore.
+// 446300 with the coercion and removal passes that reach what validation does,
+// their options in ata build, and bundles that name what they cannot compile:
+// 439956 to 444545 bytes.
+// 447900 with errors that are written once where they happen: the texts, hints
+// and order of a list worked out from what the schema and the error already
+// say (lib/enrich-site.js). 445338 to 447038 bytes.
+// 446500 since the order the search found is kept in scripts/tar-order.json and
+// searched on from there: 448158 to 445595 bytes with the same files (445633 now). Run
+// `node scripts/tar-order.js <tarball>` again when files have changed a lot.
+// 446600 with parse() bound to the validator after its first call, and
+// built again when a check is added (lib/validator-core.js): 446426 to 446496
+// bytes. parse() of a ten-field document goes from 8.3 to 6.5 ns on Node 24,
+// and from 10.6 to 6.7 where a second validator parses in the process.
+// The same ceiling holds the ownership question asked where it decides the
+// answer (lib/tier0.js, ownLoop in lib/js-compiler.js): 446572 bytes.
+assert.ok(size <= 446600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
-console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
+// Every module the `./features/*` subpath reaches carries its types:
+// ata-validator/features/groups resolved without them.
+{
+  const untyped = fs.readdirSync(path.join(root, 'lib/features')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).filter((n) => !files.includes(`features/${n}.d.ts`));
+  assert.deepStrictEqual(untyped, [], `features without a .d.ts in the pack: ${untyped.join(', ')}`);
+}
+
+console.log(`ok: core tarball is pure JS (${files.length} files, ${size} bytes packed)`);

@@ -1,5 +1,8 @@
 import type { JSONSchema } from './index';
 
+// As in index.d.ts: Uint8Array where the Node types are not loaded.
+type NodeBuffer = typeof globalThis extends { Buffer: { isBuffer(value: any): value is infer B } } ? B : Uint8Array;
+
 declare class Ata {
   constructor(opts?: Ata.Options);
   readonly opts: Ata.Options & { code: object };
@@ -32,7 +35,7 @@ declare class Ata {
    * parsed from. One walk of the text; correct when the same key appears in
    * several sections. Not an Ajv API. Mutates and returns `errors`.
    */
-  static attachDataFrames(errors: Ata.ErrorObject[] | null | undefined, text: string | Buffer): Ata.ErrorObject[] | null | undefined;
+  static attachDataFrames(errors: Ata.ErrorObject[] | null | undefined, text: string | NodeBuffer): Ata.ErrorObject[] | null | undefined;
 }
 
 declare namespace Ata {

@@ -1,4 +1,6 @@
 export interface BuildOptions {
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   /** Glob patterns to expand into input schema files. */
   globs: string[];
   /** Module format for compiled outputs. Default: 'esm'. */
@@ -9,6 +11,12 @@ export interface BuildOptions {
   suffix?: string;
   /** Use stub error functions for the smallest output. Default: false. */
   abortEarly?: boolean;
+  /** Convert values before the check, as the Validator's `coerceTypes`. Self-contained modules only. */
+  coerceTypes?: boolean | 'array';
+  /** Delete keys before the check, as the Validator's `removeAdditional`. Self-contained modules only. */
+  removeAdditional?: boolean | 'all' | 'failing';
+  /** Fill defaults before the check, as the Validator's `useDefaults`. Self-contained modules only. */
+  useDefaults?: boolean;
   /** Path to incremental cache file. Default: cache disabled. */
   cacheFile?: string;
   /** When true, do not write outputs; only report stale count. */
@@ -81,6 +89,8 @@ export function watch(opts: BuildOptions, onReport?: (r: BuildReport) => void): 
 // plugin) don't have to import the full runtime.
 
 export interface BundleStandaloneOptions {
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   format?: 'cjs' | 'esm';
   formats?: Record<string, (value: string) => boolean>;
   /**
@@ -95,11 +105,18 @@ export interface BundleStandaloneOptions {
   verbose?: boolean;
   /** `'reject'` refuses a schema with a pattern outside the linear-time engine; a function throws. */
   patternFallback?: 'platform' | 'reject';
-  /** `'null'`: no warning where the bundle holds `null` for a schema. */
+  /** `'null'` in place of a throw where no validator can be generated. */
   onMissing?: 'null';
 }
 
 export interface ToStandaloneModuleOptions {
+  /**
+   * `'node'` writes the module for V8 alone (Node, Deno, Workers, Chrome): checks of
+   * closed objects are faster there and slower in Safari and Bun. Same answers.
+   */
+  target?: 'node';
+  /** Build tables for eligible linear patterns. Default: 'auto'. */
+  patternTables?: 'auto' | 'always' | 'never';
   /** `'reject'` refuses a schema with a pattern outside the linear-time engine; a function throws. */
   patternFallback?: 'platform' | 'reject';
   /**
@@ -168,8 +185,8 @@ export interface ToStandaloneModuleOptions {
 
 /**
  * Bundle multiple schemas into one self-contained module (no ata-validator
- * runtime). A schema the compiler does not support is `null` in it, with a
- * warning. Throws where the process blocks code generation from strings.
+ * runtime). Throws, naming the index, for a schema no validator can be
+ * generated for.
  */
 export function bundleStandalone(schemas: unknown[], options?: BundleStandaloneOptions): string;
 
@@ -228,6 +245,15 @@ export function compiledModuleFor(schema: unknown, opts?: { format?: 'esm' | 'cj
  * ata-validator 1.37.0, where only calls without options can be.
  */
 export const compiledOptions: readonly string[];
+
+/**
+ * The Validator options a build reproduces in the module that
+ * `ata-validator/ir`'s `specialize()` writes, rather than in the wrapper:
+ * `assertFormat`, `formats` given as functions (each a call in the module,
+ * bound with the module's `setFormats()`), and `schemas` resolved at build
+ * time. `fromCompiled()` still refuses them. Absent before this release.
+ */
+export const compiledBuildOptions: readonly string[];
 
 /**
  * The Bun target, for a build plugin: the schema as a TypeScript type and the

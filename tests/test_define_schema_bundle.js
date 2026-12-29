@@ -62,6 +62,17 @@ for (const [label, file] of ENTRIES) {
   }
 }
 
+// The 2.0 entry (the root import under the browser and worker conditions, and
+// ata-validator/v2 everywhere): a module that imports only defineSchema
+// carries none of the engine, under the export's own name as well.
+for (const [shape, contents] of Object.entries(SOURCES)) {
+  for (const [label, spec, platform] of [['ata-validator, browser', 'ata-validator', 'browser'], ['ata-validator/v2, node', 'ata-validator/v2', 'node']]) {
+    const r = esbuild.buildSync({ stdin: { contents: contents.replace("from 'ata-validator'", `from '${spec}'`), resolveDir: root, loader: 'js' }, bundle: true, minify: true, format: 'esm', platform, write: false, logLevel: 'silent', metafile: true })
+    const engine = Object.entries(r.metafile.outputs[Object.keys(r.metafile.outputs)[0]].inputs).filter(([k, v]) => /lib[\\/]core[\\/]/.test(k) && v.bytesInOutput > 0)
+    check(r.outputFiles[0].text.length < LIMIT && engine.length === 0, `${label}, ${shape}: ${r.outputFiles[0].text.length} bytes, no engine file`)
+  }
+}
+
 // The function every entry hands out is the same, and it still returns its
 // argument.
 const cjs = require(path.join(root, 'index.js'))

@@ -56,7 +56,8 @@ if (MODE === 'gate') process.env.ATA_NO_SMALL_TWIN = '1'
 
 // ---- the rule --------------------------------------------------------------
 
-const mult = (x, m) => Number.isFinite(x) && (Number.isInteger(x / m) || Math.abs(x / m - Math.round(x / m)) < 1e-9)
+// The divisors here are integers, so the remainder is exact.
+const mult = (x, m) => Number.isFinite(x) && x % m === 0
 const KW = {
   minimum: { n: 3, ok: (x) => x >= 3, pass: 4, fail: 2 },
   exclusiveMinimum: { n: 3, ok: (x) => x > 3, pass: 4, fail: 3 },
@@ -281,10 +282,11 @@ async function moduleEntries () {
 }
 
 // Methods that answer from the native addon's reading of the text. Where a
-// type alone decides, the addon reads a number past the double range by its
-// written form, while JSON.parse makes it an infinity, which neither type
-// takes. Counted and printed apart, not held: a known difference, stated in
-// the 1.66.2 CHANGELOG.
+// type alone decides, it answers as it did before: a number past the double
+// range is still a number to it (1e999 read without its value, or a long
+// integer kept whole), while JSON.parse makes it an infinity, which neither
+// type takes. Counted and printed apart, not held: what `type` answers for
+// such a value awaits a ruling.
 const NATIVE_TEXT = new Set(['isValidJSON, long text', 'validateJSON, long text', 'isValid(buffer)', 'isValid(buffer), long text', 'validateAndParse', 'countValid', 'batchIsValid', 'isValidNDJSON', 'isValidNDJSON, long text', 'isValidParallel', 'isValidPrepadded'])
 
 // ---- run -------------------------------------------------------------------
@@ -396,7 +398,7 @@ function main () {
   }
   if (REPORT) {
     console.log(lines.join('\n'))
-    if (known.length) console.log('\nnot held, a known difference (CHANGELOG 1.66.2): `type` alone on text the native addon reads, a number past the double range\n' + known.join('\n'))
+    if (known.length) console.log('\nnot held, awaiting a ruling: `type` alone on text the native addon reads, a number past the double range\n' + known.join('\n'))
     console.log('\ntype rows (keyword takes the value, the type decides):')
     const tr = {}
     for (const { mode, res } of all) for (const [e, r] of Object.entries(res)) for (const [k, c] of Object.entries(r.type)) { const key = k; (tr[key] || (tr[key] = new Set())).add(mode === 'no-eval' ? e + ' (eval blocked)' : e) }
@@ -415,7 +417,7 @@ function main () {
     console.error(`FAIL non-finite numbers: ${wrong} wrong answers, ${typeWrong} on rows the type decides, in ${n}; ${constWrong} const and enum answers unlike the interpreted engine's`)
     process.exit(1)
   }
-  if (known.length) console.log('  not held, a known difference (CHANGELOG 1.66.2): `type` alone on text the native addon reads, a number past the double range:\n' + known.join('\n'))
+  if (known.length) console.log('  not held, awaiting a ruling: `type` alone on text the native addon reads, a number past the double range:\n' + known.join('\n'))
   console.log(`ok non-finite numbers: ${n} answers across ${CASES.length} schemas follow the rule, eval blocked included`)
 }
 

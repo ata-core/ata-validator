@@ -41,7 +41,7 @@ fs.copyFileSync(binary, path.join(dir, 'ata.node'));
 const pkg = {
   name: `@ata-validator/native-${target}`,
   version,
-  description: `ata-validator native engine for ${target}. Installed automatically as an optional dependency; do not depend on this package directly.`,
+  description: `ata-validator native engine for ${target}. Installed by @ata-validator/native, the opt-in package, as an optional dependency; ata-validator also loads it when installed directly.`,
   main: 'ata.node',
   license: 'MIT',
   repository: { type: 'git', url: 'git+https://github.com/ata-core/ata-validator.git' },

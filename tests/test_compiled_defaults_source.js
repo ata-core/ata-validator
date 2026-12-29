@@ -1,5 +1,6 @@
 'use strict'
-// Where the compiled wrappers take their defaults pass from (lib/compiled-common.js):
+// Where the compiled wrappers take their defaults pass from (lib/compiled-common.js),
+// when the caller opts in with `useDefaults: true`:
 // a module stamped 1.58.0 or later fills its own (`applyDefaults`, exported
 // when its schema has a default), so the defaults engine stays out of a bundle
 // that wraps current modules; an older module, or one without the stamp,
@@ -20,24 +21,27 @@ for (const wrap of [fromCompiled, fromCompiledVerdict, fromCompiledObject]) {
   let calls = 0
   const current = { isValid, validate, ataVersion: '1.61.0', applyDefaults: (d) => { calls++; if (d && typeof d === 'object' && d.a === undefined) d.a = 'mod' } }
   const d1 = {}
-  assert.strictEqual(wrap(current, schema).isValidObject(d1), true)
+  assert.strictEqual(wrap(current, schema, { useDefaults: true }).isValidObject(d1), true)
   assert.strictEqual(d1.a, 'mod', `${wrap.name}: the module's own pass fills the document`)
   assert.strictEqual(calls, 1)
   // Current module whose schema has no default: nothing is filled.
   const none = { isValid, validate, ataVersion: '1.58.0' }
   const d2 = { a: 's' }
-  wrap(none, schema).isValidObject(d2)
+  wrap(none, schema, { useDefaults: true }).isValidObject(d2)
   assert.deepStrictEqual(d2, { a: 's' }, `${wrap.name}: a current module without applyDefaults has nothing to fill`)
   // Older or unstamped module: the runtime's pass, as before.
   for (const old of [{ isValid, validate, ataVersion: '1.57.0' }, { isValid, validate }]) {
     const d3 = {}
-    assert.strictEqual(wrap(old, schema).isValidObject(d3), true)
+    assert.strictEqual(wrap(old, schema, { useDefaults: true }).isValidObject(d3), true)
     assert.deepStrictEqual(d3, { a: 'x', n: 3 }, `${wrap.name}: ${old.ataVersion || 'unstamped'} module takes the runtime's pass`)
   }
-  // useDefaults: false leaves the input alone either way.
+  // useDefaults: false, or no option at all, leaves the input alone either way.
   const d4 = {}
   wrap(current, schema, { useDefaults: false }).isValidObject(d4)
   assert.deepStrictEqual(d4, {})
+  const d5 = {}
+  wrap(current, schema).isValidObject(d5)
+  assert.deepStrictEqual(d5, {})
 }
 
 // The browser build refuses an old module with defaults rather than skip them.

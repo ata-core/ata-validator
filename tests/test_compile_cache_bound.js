@@ -12,15 +12,15 @@ const { Validator } = require('..')
 const { _compileCache } = core._internals
 
 const schemaFor = (i) => ({ type: 'object', properties: { ['k' + i]: { type: 'integer', default: i } }, required: ['n'] })
-const first = new Validator(schemaFor(0))
+const first = new Validator(schemaFor(0), { useDefaults: true })
 assert.strictEqual(first.validate({ n: 1, k0: 'x' }).valid, false)
 for (let i = 1; i < 300; i++) {
-  const v = new Validator(schemaFor(i))
+  const v = new Validator(schemaFor(i), { useDefaults: true })
   assert.strictEqual(v.validate({ n: 1 }).valid, true)
   void v.validate({}).errors
 }
 assert.ok(_compileCache.size <= 128, `compile cache holds ${_compileCache.size} entries`)
-const again = new Validator(schemaFor(0))
+const again = new Validator(schemaFor(0), { useDefaults: true })
 const doc = { n: 1 }
 assert.strictEqual(again.validate(doc).valid, true)
 assert.strictEqual(doc.k0, 0, 'defaults still applied after the entry was dropped')

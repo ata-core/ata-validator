@@ -132,7 +132,7 @@ Keyword: `exclusiveMaximum`
 
 Keyword: `multipleOf`
 
-**Cause.** The number is not divisible by `multipleOf`. Floating-point rounding is handled with a small epsilon, so `0.1 + 0.2` against `multipleOf: 0.1` works.
+**Cause.** The number is not divisible by `multipleOf`. The test is exact on the two numbers as decimals, so `0.3` is a multiple of `0.1` and the result of `0.1 + 0.2`, which is `0.30000000000000004`, is not. Round a computed value before it is validated.
 
 **Fix.** Send a multiple of the divisor, or change `multipleOf`.
 

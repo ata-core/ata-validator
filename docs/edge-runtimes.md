@@ -90,16 +90,21 @@ An invalid payload comes back with the same errors you get anywhere else:
 A Worker that validates against schemas it receives at runtime, such as an MCP
 host checking tool arguments against a remote server's schemas, can keep
 patterns the linear-time regex engine cannot run off the platform RegExp with
-the `patternFallback` option (see docs/API.md). The edge entry leaves the
-option out of the bundle, and refuses it, until the Worker imports it once;
-the import adds 3442 bytes gzipped:
+the `patternFallback` option (see docs/API.md). The 2.0 entry a Worker gets
+leaves the option out of the bundle, and refuses it with
+`ata2: option patternFallback`, until the Worker registers its piece once:
 
 ```js
-import 'ata-validator/pattern-fallback'
 import { Validator } from 'ata-validator'
+import { patternFallback } from 'ata-validator/features/patternFallback'
+Validator.use(patternFallback)
 
 const v = new Validator(remoteSchema, { patternFallback: 'reject' })
 ```
+
+The schema is scanned at the validator's first call or `addSchema()`, which
+throws for a pattern that could backtrack, naming it and its place; the
+constructor does not.
 
 ## Compile schemas ahead of time
 
@@ -113,7 +118,7 @@ npx ata build 'schemas/*.json' --out-dir src/schemas --format esm
 ```
 
 ```
-schemas/user.json -> src/schemas/user.compiled.mjs (4,524 bytes)
+schemas/user.json -> src/schemas/user.compiled.mjs (8,186 bytes)
 ```
 
 ```js
@@ -132,12 +137,13 @@ A compiled module exports `validate` and `isValid` as named exports. Its default
 export is an object holding both, not a function, so `import validate from` will
 not work.
 
-What that costs, same schema, same Worker, measured with `wrangler deploy --dry-run`:
+What that costs, same schema, same Worker, measured with
+`wrangler deploy --dry-run` (wrangler 4.69.0, which does not minify by default):
 
 | | upload | gzip |
 |---|---|---|
-| runtime API | 375.27 KiB | 66.94 KiB |
-| compiled ahead of time | 5.13 KiB | 1.31 KiB |
+| runtime API | 34.71 KiB | 10.99 KiB |
+| compiled ahead of time | 9.24 KiB | 2.37 KiB |
 
 Add `--abort-early` if you only need a valid/invalid answer; it drops the error
 detail and shrinks the module further.
@@ -148,23 +154,44 @@ configuration.
 
 ## Without the code generator
 
-Cloudflare Workers and Vercel Edge refuse `new Function`, so the code
-generator in the full package could only fail there and fall back. When a
-bundler builds for one of them it says so through an export condition
-(`workerd`, `edge-light`), and `ata-validator` then resolves to an entry
-without the generator: nothing to change in the code, the same names, the
-same verdicts and errors as the full package gives in those runtimes. A
-Worker with one validated route, bundled by wrangler 4.149.0, went from
-912.8 KiB (179.1 KiB gzipped) to 376.4 KiB (70.4 KiB gzipped). Modules from
-`ata build` load through it; the emitters (`Validator.bundle` and the rest)
-point to `ata-validator/aot`, as they do in a browser bundle.
+Cloudflare Workers and Vercel Edge refuse `new Function`. When a bundler
+builds for one of them it says so through an export condition (`workerd`,
+`edge-light`), and from 2.0 `ata-validator` then resolves to the same entry a
+browser bundle gets: a Validator with one engine that generates no code. A
+Workers bundle whose only import is `import { Validator } from 'ata-validator'`
+(minified, gzip level 9) is 43,383 B, the same bytes built with
+wrangler's defaults (esbuild with the platform unset) and with esbuild's
+neutral platform. On 1.66.0 the neutral build was 68,579 B.
+
+It has every piece, IDNA2008 among them, so a schema a Worker receives at run
+time is answered with nothing to register. A Worker whose schemas are known and
+few can import `ata-validator/v2`, the engine alone (6,002 B), and register what
+they need, each from `ata-validator/features/<name>` with `Validator.use()`. A
+schema that needs a piece that is not registered is refused there on its first
+call, and the refusal names the import. `load()` fetches pieces for a schema
+where the bundler splits chunks; a Worker is one file, so there it puts every
+piece in the bundle.
+
+A Worker that keeps many validators for a long time can take the Validator
+with the verdict core as a second engine instead,
+`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,908 B,
+several times faster on passing values once warm and about a sixth of the
+memory per schema, for a slower start. [v2-edge.md](v2-edge.md) has the
+measurements.
+
+The entry exports `Validator` and `defineSchema`. Its errors have the fields
+Node's have, and `verbose`, `coerceTypes`, `removeAdditional`, the
+`errorMessage` keyword and meta-schema references work with nothing to
+register. An option it does not take is refused by name. What to change in code written for
+1.x, is in [migration-2.0.md](migration-2.0.md). Modules from `ata build`
+load through `ata-validator/compiled` as before. The 1.x edge entry, with
+`Validator.fromStandalone` and the other names, is `ata-validator/v1`.
 
 A page with a Content-Security-Policy that blocks `unsafe-eval`, or a
-browser extension under Manifest V3, needs nothing either. The browser
-build starts every schema on the interpreted engine and loads the code
-generator only for a validator that gets hot; before loading it, it checks
-whether generated code can run, and where it cannot, the generator chunk is
-never fetched. The same `import { Validator } from 'ata-validator'` works.
+browser extension under Manifest V3, needs nothing either. The 2.0 browser
+entry generates no code unless the page registers the `codegen` feature,
+which checks whether generated code can run before it loads the generator.
+The same `import { Validator } from 'ata-validator'` works.
 
 ## Deno and Deno Deploy
 
@@ -184,7 +211,7 @@ infrastructure.
 
 The JSR package re-exports the npm package of the same version, so the two are
 the same engine. CI runs the package under Deno on every change: the official
-suite in its six dialects (1319, 1292, 972, 878, 672 and 1290 cases, all passing), the
+suite in its six dialects (1402, 1372, 1036, 942, 723 and 1369 cases, all passing), the
 suite with `eval` and `new Function` blocked, and a smoke test that refuses
 dynamic code the way Deno Deploy does and checks that the interpreted engine
 answers. On Deno Deploy itself nothing was timed, and with its closing nothing
@@ -214,15 +241,17 @@ happens to allow. `tests/test_no_eval.js` blocks `eval` and `new Function`
 before ata is loaded and runs the entire official test suite through it. It runs
 as part of `npm test`, and the run fails if the result drops.
 
-With code generation blocked, ata passes **1319 of 1319** cases on Draft 2020-12,
-**1292 of 1292** on Draft 2019-09, **972 of 972** on Draft 7, **878 of 878** on
-draft-06, **672 of 672** on draft-04 and **1290 of 1290** on the v1 dialect, the
+With code generation blocked, ata passes **1402 of 1402** cases on Draft 2020-12,
+**1372 of 1372** on Draft 2019-09, **1036 of 1036** on Draft 7, **942 of 942** on
+draft-06, **723 of 723** on draft-04 and **1369 of 1369** on the v1 dialect, the
 same figures the compiled path scores.
 
 ## What needs the native addon
 
 The optional native accelerator does not exist on these runtimes. The APIs
-built on it take bytes:
+built on it take bytes, and from 2.0 they are on the 1.x Validator only
+(`ata-validator/v1`); the Validator the root import resolves to in a Worker
+has no buffer methods:
 
 - `isValid()` on a raw `Buffer` or `Uint8Array`
 - `countValid()` and `batchIsValid()`

@@ -82,7 +82,20 @@ const EXTRA = {
   'ata-validator/compat': { noRegistry: true, oracle: (s) => compatFn(s, true), build: (s) => { const f = compatFn(s, false); return { isValid: (d) => f(d), validate: (d) => f(d) } } },
 }
 const GATE = {}
-if (gate !== null) for (const [name, P] of Object.entries(gate.PATHS)) GATE[name] = { noRegistry: true, async: P.async, build: (s) => { const p = P.async ? P.build(s) : P.build(s); const wrap = (q) => (q === null ? null : { isValid: (d) => q.isValid(d), validate: (d) => q.validate(d).valid }); return P.async ? p.then(wrap) : wrap(p) } }
+// A gate path that runs with options of its own (`ref`: the 2.0 core paths
+// with useDefaults, assertFormat or formats set) is held to the interpreted
+// engine with the same options. One that registers the schema behind a
+// $ref (`refMake`, 'v2 core + featuresFor, schemas map') is held to the
+// reference the gate holds it to, the 2.0 Validator with every feature built
+// the same way: registered under its `$id`, a draft-04 schema's `$id` names
+// it, which the schema given directly does not.
+const viaInterpreter = (P) => (s) => { const v = new Validator(s, { ...P.ref, engine: 'interpreter' }); return (d) => v.validate(d).valid }
+const refOracle = (P) => {
+  const opts = P.ref && Object.keys(P.ref).some((k) => k !== 'richErrors') ? viaInterpreter(P) : null
+  if (!P.refMake) return opts || undefined
+  return (s) => { const v = P.refMake(s); return v === null ? (opts || viaInterpreter({ ref: {} }))(s) : (d) => v.validate(d).valid }
+}
+if (gate !== null) for (const [name, P] of Object.entries(gate.PATHS)) GATE[name] = { noRegistry: true, async: P.async, oracle: refOracle(P), build: (s) => { const p = P.async ? P.build(s) : P.build(s); const wrap = (q) => (q === null ? null : { isValid: (d) => q.isValid(d), validate: (d) => q.validate(d).valid }); return P.async ? p.then(wrap) : wrap(p) } }
 const PATHS = { ...GATE, ...EXTRA }
 
 const stats = {}
@@ -228,7 +241,9 @@ function loadMutant (file, from, to) {
   return m.exports
 }
 // What the Validator hands the generators for a schema.
-const prepared = (s, o) => { const v = new Validator(s, o); v.isValidObject(null); return [v._schemaObj, v._schemaMap && v._schemaMap.size > 0 ? v._schemaMap : null] }
+// Compiled on its own: a validator over a schema object another one compiled
+// answers through that one's methods, and its own registry stays as built.
+const prepared = (s, o) => { const v = new Validator(s, o); v._ensureCompiled(); return [v._schemaObj, v._schemaMap && v._schemaMap.size > 0 ? v._schemaMap : null] }
 
 function mutants () {
   const D7_ID = [{ $ref: D7 }, undefined, { $id: 'a b' }]
@@ -242,9 +257,9 @@ function mutants () {
   const dropAll = loadMutant('js-compiler.js', "if (k === '$id' && node !== root && typeof node[k] === 'string') continue", "if (k === '$id' && node !== root) continue")
   for (const [s, o, d] of ID_CASES) {
     const [n, map] = prepared(s, o)
-    // The verdict generator, and the closure compiler where it declines, as the Validator asks them.
-    const real = realCompiler.compileToJSCodegen(n, map) || realCompiler.compileToJS(n, null, map)
-    const mutant = dropAll.compileToJSCodegen(n, map) || dropAll.compileToJS(n, null, map)
+    // The verdict generator, as the Validator asks it.
+    const real = realCompiler.compileToJSCodegen(n, map)
+    const mutant = dropAll.compileToJSCodegen(n, map)
     assert.strictEqual(typeof real, 'function', `${J(s)}: compiled`)
     assert.strictEqual(real(d), false, `${J(s)}: generated code refuses ${J(d)}`)
     assert.strictEqual(typeof mutant, 'function')
@@ -259,13 +274,16 @@ function mutants () {
   }
 
   const anyKey = loadMutant('js-compiler.js', "if (typeof s.$dynamicRef === 'string') {", 'if (s.$dynamicRef) {')
-  for (const [s, o] of [[{ $schema: D7, $ref: 'https://json-schema.org/draft/2020-12/meta/core' }, undefined], [{ $ref: E + 'reg' }, { schemas: [{ $id: E + 'reg', propertyDependencies: { $dynamicRef: { v: { required: ['zz'] } } } }] }]]) {
+  // `reads`: whether a generator gets as far as the line. The second schema
+  // reached it through the closure compiler of 1.x alone: the generators
+  // decline a registered document with propertyDependencies before it.
+  for (const [s, o, reads] of [[{ $schema: D7, $ref: 'https://json-schema.org/draft/2020-12/meta/core' }, undefined, true], [{ $ref: E + 'reg' }, { schemas: [{ $id: E + 'reg', propertyDependencies: { $dynamicRef: { v: { required: ['zz'] } } } }] }, false]]) {
     const [n, map] = prepared(s, o)
-    // Each entry point as the Validator calls it; their signatures differ.
-    const entries = (c) => [() => c.compileToJSCodegen(n, map), () => c.compileToJS(n, null, map), () => c.compileToJSCombined(n, { valid: true, errors: [] }, map), () => c.compileToJSCodegenWithErrors(n, map)]
+    // Each entry point as the Validator calls it.
+    const entries = (c) => [() => c.compileToJSCodegen(n, map), () => c.compileToJSCombined(n, { valid: true, errors: [] }, map), () => c.compileToJSCodegenWithErrors(n, map)]
     for (const f of entries(realCompiler)) assert.doesNotThrow(f, `${J(s)}: the generator answers or declines`)
     const threw = entries(anyKey).filter((f) => { try { f(); return false } catch (e) { return e instanceof TypeError } }).length
-    assert.ok(threw > 0, `${J(s)}: the mutant throws a TypeError, so this case catches it`)
+    assert.strictEqual(threw > 0, reads, `${J(s)}: the mutant throws a TypeError where a generator reads the line, so this case catches it`)
   }
 
   const skipsNames = loadMutant('buffer-gate.js', 'back = SUBSCHEMA_MAPS.includes(key) ? Object.values(v).some(visit) : visit(v);', 'back = visit(v);')

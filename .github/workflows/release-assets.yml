@@ -1,5 +1,6 @@
 # The tarball of a release, attested: when a release is published, the
-# package is packed from the tag, a build provenance attestation is made for
+# package is packed from the tag by scripts/pack-release.js, as the publish job
+# in prebuild.yml packs it, with the same npm, a build provenance attestation is made for
 # it (Sigstore, signed by this workflow's identity) and both are attached to
 # the release with a checksum file. The npm publish in prebuild.yml carries
 # its own provenance; this is the same statement for the GitHub release, so a
@@ -30,6 +31,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      # The version prebuild.yml pins (tests/test_pack_release.js holds the two
+      # together): another npm may write the same files as other bytes.
+      - name: Install the npm the publish job packs with
+        run: npm install -g npm@12.2.0
       # The same install as the publish job: the lock cannot carry natives that
       # are published after the version bump, so no clean install.
       - name: Install dependencies
@@ -37,7 +42,10 @@ jobs:
       - name: Pack
         id: pack
         run: |
-          FILE=$(npm pack --ignore-scripts 2>/dev/null | tail -1)
+          node scripts/pack-release.js --out .
+          FILE=ata-validator-$(node -p "require('./package.json').version").tgz
+          node tests/test_pack_purity.js "$FILE"
+          node tests/test_packed_package.js "$FILE"
           echo "file=$FILE" >> "$GITHUB_OUTPUT"
           sha256sum "$FILE" > SHA256SUMS
       - name: Attest build provenance

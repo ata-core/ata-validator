@@ -31,8 +31,11 @@ const check = (name, cond) => {
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-parse-'))
 let n = 0
-const compile = (schema) => {
-  const src = toStandaloneModule(new Validator(schema), { format: 'cjs', parse: true })
+// The Validator a module is built from decides whether its parse() fills
+// defaults: only under useDefaults: true, so the cases about filling pass it.
+const UD = { useDefaults: true }
+const compile = (schema, opts) => {
+  const src = toStandaloneModule(new Validator(schema, opts), { format: 'cjs', parse: true })
   if (!src) return null
   const file = path.join(dir, 'm' + n++ + '.cjs')
   fs.writeFileSync(file, src)
@@ -175,7 +178,7 @@ const compile = (schema) => {
       limits: { type: 'object', properties: { cpu: { type: 'number', default: 1.5 }, mem: { type: 'integer' } } },
     },
     required: ['b'],
-  })
+  }, UD)
   check('defaults module emitted', m && typeof m.parse === 'function')
   const r = m.parse({ b: 'x' })
   check('absent optional takes its default', r.rollout === 0 && r.opts.x === 1)
@@ -191,12 +194,12 @@ const compile = (schema) => {
 // schema rejects (the runtime catches it at validation, parse would ship it)
 {
   const rd = toStandaloneModule(
-    new Validator({ type: 'object', properties: { a: { type: 'integer', default: 3 } }, required: ['a'] }),
+    new Validator({ type: 'object', properties: { a: { type: 'integer', default: 3 } }, required: ['a'] }, UD),
     { format: 'cjs', parse: true },
   )
   check('required with default gets no parse', !/_ataParse/.test(rd))
   const bad = toStandaloneModule(
-    new Validator({ type: 'object', properties: { a: { type: 'integer', default: 'nope' }, b: { type: 'string' } }, required: ['b'] }),
+    new Validator({ type: 'object', properties: { a: { type: 'integer', default: 'nope' }, b: { type: 'string' } }, required: ['b'] }, UD),
     { format: 'cjs', parse: true },
   )
   check('an invalid default gets no parse', !/_ataParse/.test(bad))
@@ -213,7 +216,7 @@ const compile = (schema) => {
     if: { properties: { on: { const: true } }, required: ['on'] },
     then: { required: ['why'] },
     unevaluatedProperties: false,
-  })
+  }, UD)
   check('composed config shape gets parse', m && typeof m.parse === 'function')
   check('defaults still fill there', m.parse({ on: false }).tag === 'none')
   let threw = false
@@ -267,14 +270,14 @@ const compile = (schema) => {
     },
     required: ['name'],
   }
-  const m = compile(schema)
+  const m = compile(schema, UD)
   check('local $ref gets parse', m && typeof m.parse === 'function')
   if (m && typeof m.parse === 'function') {
     const input = { name: 'a', extra: 1, home: { city: 'x', junk: 2 } }
     const out = m.parse(input)
     check('ref target strips unknown keys', out.home && out.home.city === 'x' && !('junk' in out.home) && !('extra' in out))
     check('inner default fills, as the runtime fills it behind a $ref', out.home.country === 'TR')
-    const r = new Validator(schema).validate({ name: 'a', home: { city: 'x' } })
+    const r = new Validator(schema, UD).validate({ name: 'a', home: { city: 'x' } })
     const p = m.parse({ name: 'a', home: { city: 'x' } })
     check('parse output equals runtime validate().data', JSON.stringify(p) === JSON.stringify(r.data))
   }
@@ -372,7 +375,7 @@ const compile = (schema) => {
       required: ['include'],
     },
   }
-  const m = compile(schema)
+  const m = compile(schema, UD)
   check('record gets parse', m && typeof m.parse === 'function')
   if (m && typeof m.parse === 'function') {
     const input = { us: { include: ['a'], junk: 1 }, eu: { include: [] } }
@@ -383,7 +386,7 @@ const compile = (schema) => {
     // parse() mirrors the runtime exactly.
     check('record fills value defaults, as the runtime does', out.us.note === 'none' && out.eu.note === 'none')
     check('record leaves the input alone', input.us.junk === 1)
-    const r = new Validator(schema).validate({ us: { include: ['a'] } })
+    const r = new Validator(schema, UD).validate({ us: { include: ['a'] } })
     check('record parse equals runtime validate().data', JSON.stringify(m.parse({ us: { include: ['a'] } })) === JSON.stringify(r.data))
   }
 }
@@ -536,7 +539,7 @@ const compile = (schema) => {
   declined({ type: 'object', properties: { arr: { type: 'array', prefixItems: [{ type: 'object', properties: { a: { type: 'number' } } }], items: { type: 'number' } } }, required: ['arr'] }, 'prefixItems next to items')
 
   // a default that fails the schema's own conditional once filled
-  const cond = compile({ type: 'object', properties: { a: { type: 'string', default: 'x' }, b: { type: 'number' } }, if: { required: ['a'] }, then: { required: ['b'] } })
+  const cond = compile({ type: 'object', properties: { a: { type: 'string', default: 'x' }, b: { type: 'number' } }, if: { required: ['a'] }, then: { required: ['b'] } }, UD)
   if (cond && typeof cond.parse === 'function') {
     let thrown = null
     try { cond.parse({}) } catch (e) { thrown = e }
@@ -545,7 +548,7 @@ const compile = (schema) => {
   }
 
   // a default with an own __proto__ key stays an own key
-  const proto = compile({ type: 'object', properties: { a: { type: 'object', properties: { x: { type: 'number' } }, default: JSON.parse('{"__proto__":{"x":1}}') } } })
+  const proto = compile({ type: 'object', properties: { a: { type: 'object', properties: { x: { type: 'number' } }, default: JSON.parse('{"__proto__":{"x":1}}') } } }, UD)
   if (proto && typeof proto.parse === 'function') {
     const out = proto.parse({})
     check('a default with an own __proto__ key keeps it', Object.keys(out.a).join() === '__proto__' && Object.getPrototypeOf(out.a) === Object.prototype)
@@ -556,7 +559,7 @@ const compile = (schema) => {
     type: 'object',
     $defs: { x: { type: 'object', properties: { a: { type: 'string', default: 'outer' } } } },
     properties: { inner: { $id: 'http://e/', type: 'object', $defs: { x: { type: 'object', properties: { b: { type: 'string', default: 'inner' } } } }, properties: { p: { $ref: '#/$defs/x' } } } },
-  })
+  }, UD)
   if (embedded && typeof embedded.parse === 'function') {
     const out = embedded.parse({ inner: { p: {} } })
     check('a $ref under an embedded $id resolves in that resource', JSON.stringify(out) === JSON.stringify({ inner: { p: { b: 'inner' } } }))
@@ -566,7 +569,7 @@ const compile = (schema) => {
   const big = { blob: 'x'.repeat(50 * 1024) }
   const props = {}
   for (let i = 0; i < 200; i++) props['p' + i] = { $ref: '#/$defs/D' }
-  const src = toStandaloneModule(new Validator({ type: 'object', properties: props, $defs: { D: { type: 'object', properties: { v: { type: 'object', properties: { s: { type: 'string' } }, default: big } } } } }), { format: 'cjs', parse: true })
+  const src = toStandaloneModule(new Validator({ type: 'object', properties: props, $defs: { D: { type: 'object', properties: { v: { type: 'object', properties: { s: { type: 'string' } }, default: big } } } } }, UD), { format: 'cjs', parse: true })
   check('a shared default is written once into the module', src && src.length < 4 * big.blob.length)
 }
 

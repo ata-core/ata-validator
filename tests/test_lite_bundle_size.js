@@ -288,6 +288,16 @@ const esbuild = require('esbuild')
 // 63040 (63032 measured): the removal pass and the defaults module load only
 // for a schema with a closed object in its text, which kept 0.25 ms off a
 // server's first validated request; 56 bytes.
+// 63180 (63166 measured): plainLinear scans characters in one loop in place
+// of a sticky RegExp whose first call cost 100 to 160 microseconds (62823 on
+// the 2.0 branch, 62768 before), and a second scanner, compiled only when a
+// pattern has a group or `\uXXXX`, takes one level of group and that escape,
+// so such a pattern gets the platform RegExp instead of the linear engine's
+// first compile; 343 bytes.
+// 63250 (63241 measured): a lone high surrogate counts as its own code
+// point, length bounds stop scanning for pairs once decided, and a
+// well-formed string is read only at the high half of each pair; 78 bytes.
+// On the 1.x line from 1.65.0 to 1.66.0:
 // 63064 (63059 measured): deep equality (enum, const, uniqueItems) reads the
 // enumerable own keys of both sides, so an object with a non-enumerable key no
 // longer compares differently by argument order; 27 bytes.
@@ -328,20 +338,68 @@ const esbuild = require('esbuild')
 // name is read as that fragment (lib/interpreter-core.js dynamicRefUri), as
 // the suite at e2a68a1 writes it, and the buffer APIs route that spelling
 // through validate(); 48 bytes.
+// 63690 (63677 measured): 1.66.0 merged into the 2.0 branch, the character
+// scan with its group scanner and the code point counters above with 1.66.0's
+// fixes in one tree (63250 on the 2.0 branch, 63500 on 1.66.0).
+// 63270 (63252 measured): `assertFormat: false` leaves a custom keyword's
+// parameters whole and removes formats as the schema is copied
+// (lib/validator-core.js, lib/keywords.js); 11 bytes.
+// 63680 (63669 measured): 1.66.0's tree above and the `assertFormat: false`
+// fix together (63677 on the 2.0 branch with 1.66.0, 63252 on the fix's base);
+// the copy without formats replaces stripFormatAssertions, 8 bytes less.
+// 63710 (63696 measured): 1.x master merged in, whose v1 `$dynamicRef` rule
+// and buffer-gate routing master measured at 48 bytes on its own tree; 46.
 // 63380 (63372 measured): the native error table is registered by the
 // addon's loader, so its stand-in is gone, and the core takes its platform
 // files from this entry instead of requiring them; 162 bytes less.
-// 64030 (64010 measured): uniqueItems under hash collisions settles a
-// bucket past 64 after the loop, pairwise up to 80 and by a sort over a total
-// order past that (lib/unique-items.js), 617 bytes; dependentRequired and
-// dependentSchemas read a key holding undefined as required does, one more
-// read at each place the interpreter and the plans test the trigger or a
-// required name, 38 bytes on top.
-// 64060 (64053 measured, 1.66.2): 39 bytes over 64014, for a validator that
-// called addSchema() kept out of the instance cache (issue #122), the numeric
-// keywords applied to numbers that are not finite, and NaN left out of tier
-// 0's enum set.
-const BUDGET = 64060
+// 63890 (63884 measured) on the 2.0 branch with that merged in, 183 over the
+// 63701 this tree measured before it. The change is the same minified bytes
+// here as on master (268 more against 276: the host written out in lite.js
+// and lib/host.browser.js, less the native stand-in and the gate's twin), and
+// gzip made 162 less of it there and 146 more here; the other 37 are the
+// IDNA2008 stand-in looking for its registration again until it is there
+// (lib/idna.browser.js).
+// 63930 (63918 measured): the hostname walk on a class table and the email
+// local part read to 65 characters at most (lib/formats.js).
+// 64530 (64513 measured): the 1.x fixes since 1.66.0 brought over, which
+// master measures at 64010 on its own tree: uniqueItems under hash collisions
+// settles a bucket past 64 after the loop, pairwise up to 80 and by a sort
+// over a total order past that (lib/unique-items.js), 565 bytes;
+// dependentRequired and dependentSchemas read a key holding undefined as
+// required does, 20; useDefaults fills such a key, 4; the three 1.66.1
+// fixes brought before them (tier 0, toOutput), 5.
+// 64508 measured with the closed object's key walk merged in.
+// 64790 (64776 measured): every `new Validator(schema)` a validator of its
+// own, answering through the cached one's methods, and taken off them when
+// either is extended (issue #122).
+// 64795 measured on the 2.0.0-rc.1 tree (64796 before the schema copy's
+// defineProperty for names Object.prototype carries): the numeric keywords applied to
+// every number, finite or not, and constants holding a number that is not
+// finite declined, beside the change above.
+// 64948 (64942 measured): the same ownership-tiers changes.
+// 64935 measured with uniqueItems on an array of numbers checked through an
+// open-addressing table of indices (_uqn in lib/unique-items.js, 0.14 to 0.33
+// of the Set it replaces on Node 24, 26 and Bun). 65041 with the same table
+// for the duplicate pair an error reports (_uqnp).
+// 65185 (65184 measured) on the rc.2 candidate: the same branches merged.
+// 65331 (65330 measured) with the url format check.
+// 65339 (65339 measured): the error path's compiles say that their functions
+// stay in the process (closedFor in lib/js-compiler.js).
+// 65342 (65342 measured): an error's params are a copy per schema node, not
+// the schema's own value (the error params fix), and format url asks the URL
+// constructor again after a false from URL.canParse.
+// 65407 (65407 measured): +65 for refusing bytes that are not UTF-8.
+// 65782 (65782 measured): the exact multipleOf rule and the format grammars of
+// uri-template, idn-email and iri, wrong accepts all.
+// 65700 (65699 measured) with the defaults pass asking the interpreter what a `$ref`
+// names instead of carrying a reading of its own (targetsOf in
+// lib/interpreter-core.js), and leaving out a default that needs itself.
+// 65800 (65798 measured) with the defaults pass in one file for every entry.
+// 67800 (67753 measured) with coerceTypes behind references, allOf and settled
+// branches, and removeAdditional 'all' and 'failing', both read as true before.
+// 67904 (67904 measured): the typo hints leave out names too far off before
+// computing their distance.
+const BUDGET = 67904
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

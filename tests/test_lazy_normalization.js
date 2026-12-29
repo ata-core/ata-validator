@@ -65,12 +65,18 @@ const shape = {
   // the rest of the constructor, for instances that may never validate.
   assert.notStrictEqual(new Validator(plain), a, 'construction alone does not register the instance');
   a.validate({ a: 1 });
-  assert.strictEqual(new Validator(plain), a, 'identity cache after the first compile');
+  // A later validator over the object is its own (issue #122) and answers
+  // through the first one's methods.
+  const a2 = new Validator(plain);
+  assert.notStrictEqual(a2, a);
+  assert.strictEqual(a2.validate({ a: 1 }).valid, a.validate({ a: 1 }).valid);
+  assert.ok(a2._borrowed && !a2._initialized && a2._jsFn === null, 'identity cache after the first compile');
   const b = { type: 'object', properties: { n: { type: 'number' } } };
   const vb = new Validator(b);
   vb.isValidObject({ n: 1 });
   vb.isValidObject({ n: 2 });
-  assert.strictEqual(new Validator(b), vb, 'identity cache after the verdict-only compile');
+  const vb2 = new Validator(b);
+  assert.ok(vb2 !== vb && vb2.isValidObject({ n: 1 }) && vb2._borrowed && vb2._jsFn === null, 'identity cache after the verdict-only compile');
   const k = new Validator(plain, { keywords: { even: (s, d) => !s || d % 2 === 0 } });
   assert.strictEqual(k.validate({ a: 3 }).valid, false);
   // Custom keywords compile into the verdict function now; the plain

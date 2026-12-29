@@ -10,13 +10,13 @@
 #include <variant>
 #include <vector>
 
-#define ATA_VERSION "1.66.3"
+#define ATA_VERSION "2.0.0-rc.8"
 
 namespace ata {
 
-inline constexpr uint32_t VERSION_MAJOR = 1;
-inline constexpr uint32_t VERSION_MINOR = 66;
-inline constexpr uint32_t VERSION_REVISION = 3;
+inline constexpr uint32_t VERSION_MAJOR = 2;
+inline constexpr uint32_t VERSION_MINOR = 0;
+inline constexpr uint32_t VERSION_REVISION = 0;
 
 inline constexpr std::string_view version() noexcept {
   return ATA_VERSION;

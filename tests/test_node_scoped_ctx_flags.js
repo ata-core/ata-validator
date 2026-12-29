@@ -143,8 +143,20 @@ function bothEngines (schema, cases, label) {
 // listed as allowed.
 {
   const ALLOWED = new Set([
+    // Object.prototype could not be extended when the verdict compiled (opLacks).
+    'opFrozen',
+    // The verdict's last pass sizes a reference by its definition (refTargetSize).
+    'refSized',
+    // The verdict `ata build` writes checks cheap properties first (cheapFirst).
+    'cheapFirst',
+    // A program that stays in this process takes the constant helpers from one
+    // compile per process (hoistOnce, LIVE_RT): whether it does, the names and
+    // values bound so far, and the size of the text they stand for.
+    'live', 'ln', 'lv', 'lc',
     // Closure name to caller format name, one map per program like closureVars (bindUserFormat).
     'formatNames',
+    // Pattern text to the name of its table scanner, one per program like regExpMap (lib/pattern-scanners.js).
+    'scanMap',
     // The error sites of one program and their keys in the reader's order (apOrd, assignOrdKeys).
     'ordSites',
     // A standalone module's one-pass program is written without counting copies (compileToJSCombined noCounting).
@@ -169,6 +181,9 @@ function bothEngines (schema, cases, label) {
     // Value expression to its prototype-flag local; withPlain sets an entry
     // for one node and restores the previous one in a finally.
     'plainOf',
+    // Value expression to the property its prototype test reads first; set
+    // and restored by withPlain beside plainOf.
+    'firstKeyOf',
     // The removeAdditional node set, fixed for the whole compile.
     'removeNodes',
     // The combined generator's subtree guards: how much verdict source they
@@ -185,6 +200,9 @@ function bothEngines (schema, cases, label) {
     // schema nodes whose keyword checks were written, read once at the end to
     // decline a schema where any node was missed.
     'keywords', 'kwEmitted',
+    // What an extension writes into the verdict, handed to the compile, and the
+    // nodes it was written for, all of them looked up at the end.
+    'woven', 'wovenDone',
     // Whether the combined generator builds errors enriched (fixed for the
     // compile), and whether it has bound makeRich as a closure value yet.
     'rich', 'richMk',
@@ -257,6 +275,8 @@ function bothEngines (schema, cases, label) {
     // How much source the key loops added over the whole compile, held to
     // KEY_LOOP_BUDGET.
     'keyLoopChars',
+    // Which of the root's objects are functions of their own, chosen once.
+    'inlineParts',
   ])
 
   const src = require('node:fs').readFileSync(require.resolve('../lib/js-compiler.js'), 'utf8')

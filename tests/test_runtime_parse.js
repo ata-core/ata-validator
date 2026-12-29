@@ -102,7 +102,7 @@ for (let i = 0; i < 600; i++) {
 // The error carries the validator's errors; the input is left alone even
 // when the validator fills defaults.
 {
-  const v = new Validator({ type: 'object', properties: { a: { type: 'number' }, b: { type: 'string', default: 'x' } }, required: ['a'], additionalProperties: false });
+  const v = new Validator({ type: 'object', properties: { a: { type: 'number' }, b: { type: 'string', default: 'x' } }, required: ['a'], additionalProperties: false }, { useDefaults: true });
   const input = { a: 'no' };
   let e = null;
   try { v.parse(input); } catch (err) { e = err; }
@@ -196,7 +196,7 @@ for (let i = 0; i < 600; i++) {
   // verdict on the raw input and handed back the filled copy validate()
   // refuses.
   const cond = { type: 'object', properties: { a: { type: 'string', default: 'x' }, b: { type: 'number' } }, if: { required: ['a'] }, then: { required: ['b'] } };
-  const cv = new Validator(cond);
+  const cv = new Validator(cond, { useDefaults: true });
   assert.strictEqual(cv.validate({}).valid, false, 'validate fills the default and refuses');
   let thrown = null;
   try { cv.parse({}); } catch (e) { thrown = e; }
@@ -206,7 +206,7 @@ for (let i = 0; i < 600; i++) {
   // A default with an own __proto__ key, as JSON gives it: emitted as an
   // object literal it set the prototype of the filled value instead.
   const proto = { type: 'object', properties: { a: { type: 'object', properties: { x: { type: 'number' } }, default: JSON.parse('{"__proto__":{"x":1}}') } } };
-  const out = new Validator(proto).parse({});
+  const out = new Validator(proto, { useDefaults: true }).parse({});
   assert.deepStrictEqual(Object.keys(out.a), ['__proto__'], 'the default keeps its own __proto__ key');
   assert.strictEqual(Object.getPrototypeOf(out.a), Object.prototype, 'and the filled value is a plain object');
 
@@ -217,7 +217,7 @@ for (let i = 0; i < 600; i++) {
     $defs: { x: { type: 'object', properties: { a: { type: 'string', default: 'outer' } } } },
     properties: { inner: { $id: 'http://e/', type: 'object', $defs: { x: { type: 'object', properties: { b: { type: 'string', default: 'inner' } } } }, properties: { p: { $ref: '#/$defs/x' } } } },
   };
-  const ev = new Validator(embedded);
+  const ev = new Validator(embedded, { useDefaults: true });
   let got = null, err = null;
   try { got = ev.parse({ inner: { p: {} } }); } catch (e) { err = e; }
   if (err) assert.strictEqual(err.name, 'TypeError', 'declining is acceptable, a wrong resolution is not');
@@ -234,10 +234,10 @@ for (let i = 0; i < 600; i++) {
   const props = {};
   for (let i = 0; i < 200; i++) props['p' + i] = { $ref: '#/$defs/D' };
   const shared = { type: 'object', properties: props, $defs: { D: { type: 'object', properties: { v: { type: 'object', properties: { s: { type: 'string' } }, default: big } } } } };
-  const src = cloneExprFor(shared);
+  const src = cloneExprFor(shared, true);
   assert.ok(src === null || src.length < 3 * big.blob.length, `the copier source is ${src ? src.length : 0} bytes for a 50 KB default referenced 200 times`);
   if (src !== null) {
-    const sv = new Validator(shared);
+    const sv = new Validator(shared, { useDefaults: true });
     const filled = sv.parse({ p0: {}, p1: {} });
     assert.strictEqual(filled.p0.v.blob, big.blob);
     assert.notStrictEqual(filled.p0.v, filled.p1.v, 'each fill is a fresh value');

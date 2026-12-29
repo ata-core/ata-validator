@@ -53,7 +53,7 @@ for (const v of [auto, interp]) {
 {
   const withDefaults = new Validator(
     { type: 'object', properties: { role: { type: 'string', default: 'user' }, n: { type: 'integer' } } },
-    { engine: 'interpreter', coerceTypes: true },
+    { engine: 'interpreter', coerceTypes: true, useDefaults: true },
   )
   const data = { n: '3' }
   assert.strictEqual(withDefaults.validate(data).valid, true, 'defaults + coercion on the interpreter')
@@ -95,7 +95,7 @@ try {
     },
     required: ['code'],
   }
-  const untrusted = new Validator(fresh, { engine: 'interpreter' })
+  const untrusted = new Validator(fresh, { engine: 'interpreter', useDefaults: true })
   assert.strictEqual(untrusted.engine(), 'interpreter')
   const doc = { code: 'abc', nested: { flag: true } }
   assert.strictEqual(untrusted.validate(doc).valid, true, 'interpreter validate under the guard')

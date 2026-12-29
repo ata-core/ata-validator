@@ -157,7 +157,7 @@ test("defaults applied without native", () => {
       role: { type: "string", default: "user" },
     },
     required: ["name"],
-  });
+  }, { useDefaults: true });
   const data = { name: "test" };
   v.validate(data);
   assert(data.role === "user", "expected default applied");

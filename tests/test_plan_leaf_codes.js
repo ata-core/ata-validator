@@ -38,6 +38,17 @@ const leaves = [
   { const: false },
   { const: [1] },
   { type: 'string', enum: ['a', 'bb'] },
+  { type: 'string', minLength: -1 },
+  { type: 'string', maxLength: -1 },
+  { type: 'string', minLength: 1.5, maxLength: 2.5 },
+  // Values alone are one set of values. NaN is in a Set and equals no const.
+  { anyOf: [{ const: 'a' }, { const: 1 }, { const: null }] },
+  { anyOf: [{ const: 0 }, { const: false }] },
+  { anyOf: [{ const: NaN }, { const: 'a' }] },
+  { anyOf: [{ const: 'a' }, { type: 'integer' }] },
+  { type: 'string', anyOf: [{ const: 'a' }, { const: 1 }] },
+  { type: 'array', items: { type: 'string' }, maxItems: 1 },
+  { items: { type: 'integer' } },
 ];
 const values = [
   '', 'a', 'ab', 'abc', 'abcd', 'abcde', 'b', 'bb', 'x', 'd', '\u{1F600}', '\u{1F600}\u{1F600}', 'a\u{1F600}', '\u{1F600}a\u{1F600}', '\ud800', '\ud800\ud800\ud800',

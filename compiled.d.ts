@@ -20,7 +20,7 @@ export interface CompiledValidator<T = unknown> {
 export const COMPILED_OPTIONS: readonly ['useDefaults'];
 
 export interface CompiledOptions {
-  /** `false` leaves the input unchanged, as `new Validator(schema, { useDefaults: false })` does. */
+  /** `true` fills each missing `default` before the check, as `new Validator(schema, { useDefaults: true })` does. Left out, the input is not changed. */
   useDefaults?: boolean;
 }
 

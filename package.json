@@ -1,6 +1,6 @@
 {
   "name": "ata-validator",
-  "version": "1.66.3",
+  "version": "2.0.0-rc.8",
   "description": "JSON Schema validator that compiles to plain JavaScript, still runs where code generation is blocked, and can be compiled away at build time. Passes the full official test suite.",
   "type": "commonjs",
   "main": "index.js",
@@ -8,142 +8,85 @@
   "types": "index.d.ts",
   "exports": {
     ".": {
-      "aot": {
-        "types": "./index.d.ts",
-        "import": "./index.aot.mjs",
-        "require": "./index.aot.js"
-      },
-      "workerd": {
-        "types": "./index.d.ts",
-        "import": "./index.edge.mjs",
-        "require": "./index.edge.js"
-      },
-      "edge-light": {
-        "types": "./index.d.ts",
-        "import": "./index.edge.mjs",
-        "require": "./index.edge.js"
-      },
+      "aot": {"types":"./index.d.ts","import":"./index.aot.mjs","require":"./index.aot.js"},
+      "workerd": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","require":"./index.v2.browser.js"},
+      "edge-light": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","module":"./index.v2.browser.js","require":"./index.edge.js"},
+      "browser": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","module":"./index.v2.browser.js","require":"./index.js"},
       "types": "./index.d.ts",
-      "browser": {
-        "import": "./index.browser.mjs",
-        "require": "./index.js"
-      },
-      "import": {
-        "module": "./index.bundle.mjs",
-        "module-sync": "./index.node.mjs",
-        "default": "./index.mjs"
-      },
+      "import": {"module":"./index.bundle.mjs","module-sync":"./index.node.mjs","default":"./index.mjs"},
       "require": "./index.js"
     },
-    "./compat": {
-      "types": "./compat.d.ts",
-      "import": "./compat.mjs",
-      "require": "./compat.js"
+    "./v1": {
+      "workerd": {"types":"./index.d.ts","import":"./index.edge.mjs","require":"./index.edge.js"},
+      "edge-light": {"types":"./index.d.ts","import":"./index.edge.mjs","require":"./index.edge.js"},
+      "types": "./index.d.ts",
+      "browser": {"import":"./index.browser.mjs","require":"./index.js"},
+      "import": {"module":"./index.bundle.mjs","module-sync":"./index.node.mjs","default":"./index.mjs"},
+      "require": "./index.js"
     },
-    "./aot": {
-      "types": "./aot.d.ts",
-      "import": "./aot.mjs",
-      "require": "./aot.js"
+    "./v2": {"types":"./index.v2.d.ts","import":"./index.v2.small.mjs","require":"./index.v2.small.js"},
+    "./v2/load": {"types":"./load.d.ts","default":"./lib/core/load.mjs"},
+    "./compat": {"types":"./compat.d.ts","import":"./compat.mjs","require":"./compat.js"},
+    "./aot": {"types":"./aot.d.ts","import":"./aot.mjs","require":"./aot.js"},
+    "./build": {"types":"./build.d.ts","import":"./build.mjs","require":"./build.js"},
+    "./t": {"types":"./t.d.ts","import":"./t.mjs","require":"./t.js"},
+    "./compiled": {"types":"./compiled.d.ts","import":"./compiled.mjs","require":"./compiled.js"},
+    "./compiled-verdict": {"types":"./compiled-verdict.d.ts","import":"./compiled-verdict.mjs","require":"./compiled-verdict.js"},
+    "./compiled-object": {"types":"./compiled-object.d.ts","import":"./compiled-object.mjs","require":"./compiled-object.js"},
+    "./compiled-plain": {"types":"./compiled-plain.d.ts","import":"./compiled-plain.mjs","require":"./compiled-plain.js"},
+    "./compiled-bare": {"types":"./compiled-bare.d.ts","import":"./compiled-bare.mjs","require":"./compiled-bare.js"},
+    "./compiled-bare-rich": {"types":"./compiled-bare-rich.d.ts","default":"./lib/compiled-bare-rich.js"},
+    "./compiled-standard": {"types":"./compiled-standard.d.ts","import":"./compiled-standard.mjs","default":"./lib/compiled-standard.js"},
+    "./features": {"types":"./features/index.d.ts","import":"./features/index.mjs"},
+    "./features/format*": {"types":"./features/format*.d.ts","import":"./lib/features/format*.mjs","default":"./lib/features/format*.js"},
+    "./features/*": {"types":"./features/*.d.ts","import":"./lib/core/table/pieces/*.mjs","default":"./lib/features/*.js"},
+    "./features/index": null,
+    "./features/abortEarly": {"types":"./features/abortEarly.d.ts","import":"./lib/core/table/pieces/abortEarly.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/branches": {"types":"./features/branches.d.ts","import":"./lib/core/table/pieces/branches.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/deepEqual": {"types":"./features/deepEqual.d.ts","import":"./lib/core/table/pieces/deepEqual.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/dynamic": {"types":"./features/dynamic.d.ts","import":"./lib/core/table/pieces/dynamic.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/formatIdnEmail": {"types":"./features/formatIdnEmail.d.ts","import":"./lib/core/table/pieces/formatIdnEmail.mjs","default":"./lib/features/formatIdnEmail.js"},
+    "./features/formatIdnHostname": {"types":"./features/formatIdnHostname.d.ts","import":"./lib/core/table/pieces/formatIdnHostname.mjs","default":"./lib/features/formatIdnHostname.js"},
+    "./features/formats": {"types":"./features/formats.d.ts","import":"./lib/core/table/pieces/formats.mjs","default":"./lib/features/formats.js"},
+    "./features/formatsOff": {"types":"./features/formatsOff.d.ts","import":"./lib/core/table/pieces/formatsOff.mjs","default":"./lib/features/formatsOff.js"},
+    "./features/lax": {"types":"./features/lax.d.ts","import":"./lib/core/table/pieces/lax.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/more": {"types":"./features/more.d.ts","import":"./lib/core/table/pieces/more.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/order": {"types":"./features/order.d.ts","import":"./lib/core/table/pieces/order.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/pattern": {"types":"./features/pattern.d.ts","import":"./lib/core/table/pieces/pattern.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/resources": {"types":"./features/resources.d.ts","import":"./lib/core/table/pieces/resources.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/unevaluated": {"types":"./features/unevaluated.d.ts","import":"./lib/core/table/pieces/unevaluated.mjs","default":"./lib/core/table/pieces/require.js"},
+    "./features/uri": {"types":"./features/uri.d.ts","import":"./lib/features/uri.mjs","default":"./lib/features/uri.js"},
+    "./load": {"types":"./load.d.ts","workerd":"./lib/core/load.mjs","edge-light":"./lib/core/load.mjs","browser":"./lib/core/load.mjs","import":"./load.mjs","require":"./load.js"},
+    "./v2/plugin-core": {"types":"./index.v2.d.ts","workerd":"./index.v2.core.mjs","edge-light":"./index.v2.core.mjs","browser":"./index.v2.core.mjs","default":"./index.v2.core.node.js"},
+    "./v2/web": {"types":"./lib/core/web.d.ts","import":"./lib/core/table/web.mjs"},
+    "./v2/verdict-core": {
+      "workerd": {"types":"./index.v2.edge.d.ts","import":"./index.v2.edge.mjs","require":"./index.v2.edge.js"},
+      "edge-light": {"types":"./index.v2.edge.d.ts","import":"./index.v2.edge.mjs","require":"./index.v2.edge.js"},
+      "browser": {"types":"./index.v2.edge.d.ts","import":"./index.v2.edge.mjs","require":"./index.v2.edge.js"},
+      "types": "./index.v2.edge.d.ts",
+      "default": "./index.v2.node.js"
     },
-    "./build": {
-      "types": "./build.d.ts",
-      "import": "./build.mjs",
-      "require": "./build.js"
-    },
-    "./t": {
-      "types": "./t.d.ts",
-      "import": "./t.mjs",
-      "require": "./t.js"
-    },
-    "./compiled": {
-      "types": "./compiled.d.ts",
-      "import": "./compiled.mjs",
-      "require": "./compiled.js"
-    },
-    "./compiled-verdict": {
-      "types": "./compiled-verdict.d.ts",
-      "import": "./compiled-verdict.mjs",
-      "require": "./compiled-verdict.js"
-    },
-    "./compiled-object": {
-      "types": "./compiled-object.d.ts",
-      "import": "./compiled-object.mjs",
-      "require": "./compiled-object.js"
-    },
-    "./compiled-plain": {
-      "types": "./compiled-plain.d.ts",
-      "import": "./compiled-plain.mjs",
-      "require": "./compiled-plain.js"
-    },
-    "./compiled-bare": {
-      "types": "./compiled-bare.d.ts",
-      "import": "./compiled-bare.mjs",
-      "require": "./compiled-bare.js"
-    },
-    "./compiled-bare-rich": {
-      "types": "./compiled-bare-rich.d.ts",
-      "default": "./lib/compiled-bare-rich.js"
-    },
-    "./compiled-standard": {
-      "types": "./compiled-standard.d.ts",
-      "import": "./compiled-standard.mjs",
-      "default": "./lib/compiled-standard.js"
-    },
-    "./stream": {
-      "types": "./stream.d.ts",
-      "import": "./stream.mjs",
-      "default": "./stream.js"
-    },
+    "./stream": {"types":"./stream.d.ts","import":"./stream.mjs","default":"./stream.js"},
     "./lite": {
-      "types": "./lite.d.ts",
-      "import": "./lite.mjs",
-      "require": "./lite.js"
+      "workerd": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","require":"./index.v2.browser.js"},
+      "edge-light": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","module":"./index.v2.browser.js","require":"./index.edge.js"},
+      "browser": {"types":"./index.v2.d.ts","import":"./index.v2.browser.mjs","module":"./index.v2.browser.js","require":"./index.js"},
+      "types": "./index.d.ts",
+      "import": {"module":"./index.bundle.mjs","module-sync":"./index.node.mjs","default":"./index.mjs"},
+      "require": "./index.js"
     },
-    "./idna": {
-      "types": "./idna.d.ts",
-      "import": "./idna.mjs",
-      "require": "./idna.js"
-    },
-    "./order": {
-      "types": "./order.d.ts",
-      "import": "./order.mjs",
-      "require": "./order.js"
-    },
-    "./error-runtime": {
-      "types": "./error-runtime.d.ts",
-      "import": "./error-runtime.mjs",
-      "require": "./error-runtime.js"
-    },
+    "./idna": {"types":"./idna.d.ts","import":"./idna.mjs","require":"./idna.js"},
+    "./order": {"types":"./order.d.ts","import":"./order.mjs","require":"./order.js"},
+    "./error-runtime": {"types":"./error-runtime.d.ts","import":"./error-runtime.mjs","require":"./error-runtime.js"},
     "./package.json": "./package.json",
-    "./codegen": {
-      "types": "./codegen.d.ts",
-      "import": "./codegen.mjs",
-      "require": "./codegen.js"
-    },
-    "./pattern-fallback": {
-      "types": "./pattern-fallback.d.ts",
-      "import": "./pattern-fallback.mjs",
-      "require": "./pattern-fallback.js"
-    },
-    "./kernels": {
-      "import": "./lib/kernels/index.mjs"
-    },
-    "./plan": {
-      "types": "./lib/kernels/plan.d.ts",
-      "import": "./lib/kernels/plan.mjs"
-    },
-    "./plan-rich": {
-      "types": "./lib/kernels/plan.d.ts",
-      "import": "./lib/kernels/plan-rich.mjs"
-    },
-    "./openapi": {
-      "types": "./lib/openapi.d.ts",
-      "default": "./lib/openapi.js"
-    },
-    "./ir": {
-      "types": "./lib/ir/index.d.ts",
-      "import": "./lib/ir/index.mjs"
-    }
+    "./codegen": {"types":"./codegen.d.ts","import":"./codegen.mjs","require":"./codegen.js"},
+    "./pattern-fallback": {"types":"./pattern-fallback.d.ts","import":"./pattern-fallback.mjs","require":"./pattern-fallback.js"},
+    "./kernels": {"import":"./lib/kernels/index.mjs"},
+    "./nodes": {"import":"./lib/kernels/nodes.mjs"},
+    "./plan": {"types":"./lib/kernels/plan.d.ts","import":"./lib/kernels/plan.mjs"},
+    "./plan-rich": {"types":"./lib/kernels/plan.d.ts","import":"./lib/kernels/plan-rich.mjs"},
+    "./openapi": {"types":"./lib/openapi.d.ts","default":"./lib/openapi.js"},
+    "./ir": {"types":"./lib/ir/index.d.ts","import":"./lib/ir/index.mjs"}
   },
   "sideEffects": [
     "./codegen.js",
@@ -154,7 +97,9 @@
     "./index.aot.js",
     "./index.aot.mjs",
     "./idna.js",
-    "./idna.mjs"
+    "./idna.mjs",
+    "./index.v2.node.js",
+    "./index.v2.core.node.js"
   ],
   "bin": {
     "ata": "bin/ata.js"
@@ -176,8 +121,10 @@
     "./lib/defaults-safety.js": false
   },
   "scripts": {
-    "prepublishOnly": "node tests/test_pack_purity.js && ATA_ALLOW_DOC_PLACEHOLDERS=1 node scripts/check-doc-coverage.js && node tests/test_error_codes_lock.js && node tests/test_safe_regex_embed.js && node tests/test_version_sync.js",
-    "release:check": "node tests/test_pack_purity.js && node scripts/check-doc-coverage.js && node tests/test_error_codes_lock.js && node tests/test_safe_regex_embed.js && node tests/test_version_sync.js",
+    "prepublishOnly": "node scripts/refuse-publish.js",
+    "publish:check": "ATA_ALLOW_DOC_PLACEHOLDERS=1 node scripts/check-doc-coverage.js && node tests/test_error_codes_lock.js && node tests/test_safe_regex_embed.js && node tests/test_version_sync.js",
+    "pack:release": "node scripts/pack-release.js --out release",
+    "release:check": "node tests/test_pack_purity.js && node scripts/check-doc-coverage.js && node tests/test_error_codes_lock.js && node tests/test_safe_regex_embed.js && node tests/test_version_sync.js && node tests/test_1x_fixes_ledger.js",
     "build": "cmake-js build --target ata",
     "rebuild": "cmake-js rebuild --target ata",
     "test": "node tests/run.js",
@@ -209,8 +156,6 @@
     "validation",
     "fast",
     "native",
-    "simdjson",
-    "napi",
     "ajv",
     "ajv-alternative",
     "standard-schema",
@@ -239,12 +184,31 @@
     "index.browser.mjs",
     "index.edge.js",
     "index.edge.mjs",
+    "index.v2.browser.mjs",
+    "index.v2.small.mjs",
+    "index.v2.browser.js",
+    "index.v2.small.js",
+    "load.js",
+    "load.mjs",
+    "load.d.ts",
+    "index.v2.edge.mjs",
+    "index.v2.edge.js",
+    "index.v2.core.mjs",
+    "index.v2.node.js",
+    "index.v2.core.node.js",
+    "index.v2.d.ts",
+    "index.v2.edge.d.ts",
+    "features/",
     "index.d.ts",
     "aot.js",
     "aot.mjs",
     "aot.d.ts",
     "lib/",
-    "!lib/plan-source.js",
+    "!lib/validator-small.js",
+    "!lib/engine-small.js",
+    "!lib/gates.js",
+    "!lib/engine-shared-core.js",
+    "!lib/core/small-features.mjs",
     "compat.js",
     "compat.mjs",
     "compat.d.ts",
@@ -278,8 +242,6 @@
     "stream.js",
     "stream.mjs",
     "stream.d.ts",
-    "lite.js",
-    "lite.mjs",
     "lite.d.ts",
     "idna.js",
     "idna.mjs",
@@ -297,19 +259,14 @@
     "pattern-fallback.mjs",
     "pattern-fallback.d.ts"
   ],
-  "optionalDependencies": {
-    "@ata-validator/native-darwin-arm64": "1.66.3",
-    "@ata-validator/native-darwin-x64": "1.66.3",
-    "@ata-validator/native-linux-arm64-gnu": "1.66.3",
-    "@ata-validator/native-linux-arm64-musl": "1.66.3",
-    "@ata-validator/native-linux-x64-gnu": "1.66.3",
-    "@ata-validator/native-linux-x64-musl": "1.66.3",
-    "@ata-validator/native-win32-x64": "1.66.3"
-  },
   "peerDependencies": {
+    "@ata-validator/native": "2.0.0-rc.8",
     "yaml": "^2.0.0"
   },
   "peerDependenciesMeta": {
+    "@ata-validator/native": {
+      "optional": true
+    },
     "yaml": {
       "optional": true
     }
@@ -317,6 +274,7 @@
   "devDependencies": {
     "@sinclair/typebox": "^0.34.52",
     "@types/node": "^26.6.5",
+    "acorn": "8.17.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "cmake-js": "^9.0.0",

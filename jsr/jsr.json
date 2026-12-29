@@ -1,15 +1,17 @@
 {
   "name": "@ata/validator",
-  "version": "1.66.3",
+  "version": "2.0.0-rc.8",
   "license": "MIT",
   "exports": {
     ".": "./mod.ts",
-    "./build": "./build.ts"
+    "./build": "./build.ts",
+    "./v2": "./v2.ts"
   },
   "publish": {
     "include": [
       "mod.ts",
       "build.ts",
+      "v2.ts",
       "README.md",
       "jsr.json"
     ]

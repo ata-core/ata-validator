@@ -16,7 +16,7 @@ test("plan: constraint tuple shape for object", () => {
     properties: { id: { type: "integer" }, name: { type: "string" } },
     required: ["id"],
   });
-  assert(plan.isPrimitive === false);
+  assert(plan.knownKeys !== null);
   assert(plan.constraints.length === 2);
   assert(plan.requiredMask === 0b01, `expected 0b01, got ${plan.requiredMask.toString(2)}`);
   assert(plan.additionalAllowed === true, "additionalProperties default is true");
@@ -56,7 +56,7 @@ test("plan: enum builds Set", () => {
     properties: { role: { type: "string", enum: ["admin", "user"] } },
   });
   const c = plan.constraints[0];
-  assert(c.hasEnum === true);
+  assert(c.enumSet !== null);
   assert(c.enumSet.has("admin"));
   assert(c.enumSet.has("user"));
   assert(!c.enumSet.has("guest"));
@@ -80,13 +80,13 @@ test("plan: const value", () => {
     properties: { kind: { type: "string", const: "X" } },
   });
   const c = plan.constraints[0];
-  assert(c.hasConst === true);
+  assert(c.constVal !== undefined);
   assert(c.constVal === "X");
 });
 
-test("plan: top-level primitive marked isPrimitive", () => {
+test("plan: top-level primitive has no names", () => {
   const plan = buildTier0Plan({ type: "string", minLength: 1 });
-  assert(plan.isPrimitive === true);
+  assert(plan.knownKeys === null);
   assert(plan.constraints.length === 1);
   assert(plan.constraints[0].minLen === 1);
 });
@@ -96,13 +96,14 @@ test("plan: knownKeys set populated", () => {
     type: "object",
     properties: { a: { type: "string" }, b: { type: "integer" } },
   });
-  assert(plan.knownKeys instanceof Set);
+  assert(plan.knownKeys instanceof Map);
   assert(plan.knownKeys.has("a"));
   assert(plan.knownKeys.has("b"));
   assert(plan.knownKeys.size === 2);
 });
 
-const { tier0Validate } = require("../lib/tier0");
+const { tier0Verdict } = require("../lib/tier0");
+const tier0Validate = (plan, data) => tier0Verdict(plan)(data);
 const build = buildTier0Plan;
 
 console.log("\ntier 0 validator tests\n");
@@ -232,6 +233,41 @@ test("untyped enum and const: tier 0, answered as the interpreted engine", () =>
   }
   const root = new Validator({ enum: ["a", 1, null, true] }), rootSlow = new Validator({ enum: ["a", 1, null, true] }, { engine: "interpreter" });
   for (const d of ["a", 1, null, true, false, "b", 2, {}, [], -0, NaN, undefined]) assert(root.isValidObject(d) === rootSlow.validate(d).valid, `root enum on ${String(d)}`);
+});
+
+// Whose a format value is. ata's own format functions are handed the value
+// and the question is asked where it decides the answer; a caller's function
+// is asked nothing about a value the object does not own.
+test("format values put on Object.prototype: absent, as in the interpreted engine", () => {
+  const { Validator } = require("..");
+  const names = ["e", "u"];
+  const optional = { type: "object", properties: { e: { type: "string", format: "email" }, u: { type: "string", format: "uuid" } } };
+  const required = { ...optional, required: ["e"] };
+  const seen = [];
+  const formats = { mine: (s) => { seen.push(s); return s === "ok"; } };
+  const callers = { type: "object", properties: { e: { type: "string", format: "mine" } } };
+  const cases = [
+    ["a failing inherited value is absent", optional, undefined, "not an email", {}, true],
+    ["a passing inherited value is taken or absent, valid either way", optional, undefined, "a@b.co", {}, true],
+    ["a required name is not satisfied by a passing inherited value", required, undefined, "a@b.co", {}, false],
+    ["a required name is not satisfied by a failing inherited value", required, undefined, "not an email", {}, false],
+    ["an own failing value is refused", optional, undefined, "a@b.co", { e: "not an email" }, false],
+    ["an own passing value beside an inherited one", required, undefined, "not an email", { e: "a@b.co" }, true],
+    ["a caller's format, failing inherited value", callers, formats, "no", {}, true],
+    ["a caller's format, own failing value", callers, formats, "ok", { e: "no" }, false],
+  ];
+  for (const [label, schema, userFormats, inherited, doc, want] of cases) {
+    const verdict = tier0Verdict(buildTier0Plan(schema, userFormats));
+    const slow = new Validator(schema, { engine: "interpreter", formats: userFormats });
+    seen.length = 0;
+    Object.defineProperty(Object.prototype, "e", { value: inherited, configurable: true, writable: true, enumerable: false });
+    let got, ref;
+    try { got = verdict(doc); ref = slow.isValidObject(doc); } finally { delete Object.prototype.e; }
+    assert(got === want, `${label}: got ${got}`);
+    assert(ref === want, `${label}: the interpreted engine answers ${ref}`);
+    if (userFormats) assert(!seen.includes(inherited) || Object.hasOwn(doc, "e") && doc.e === inherited, `${label}: the caller's function was handed an inherited value`);
+  }
+  assert(names.every((n) => !(n in Object.prototype)));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

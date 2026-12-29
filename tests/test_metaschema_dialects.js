@@ -35,7 +35,7 @@ const cases = {
 
 let checked = 0
 for (const [meta, list] of Object.entries(cases)) {
-  for (const options of [{}, { useDefaults: false }, { engine: 'interpreter' }, { engine: 'interpreter', useDefaults: false }]) {
+  for (const options of [{}, { useDefaults: true }, { useDefaults: false }, { engine: 'interpreter' }, { engine: 'interpreter', useDefaults: true }, { engine: 'interpreter', useDefaults: false }]) {
     for (const schema of [{ $schema: meta, $ref: meta }, { $ref: meta }]) {
       const v = new Validator(schema, options)
       for (const [doc, want] of list) {
@@ -51,7 +51,7 @@ for (const [meta, list] of Object.entries(cases)) {
 // With defaults on, a draft-04 schema without bounds is still a valid one:
 // the two defaults that contradict the meta-schema's own rule are not filled.
 const d = { type: 'string' }
-assert.strictEqual(new Validator({ $schema: D4, $ref: D4 }).validate(d).valid, true)
+assert.strictEqual(new Validator({ $schema: D4, $ref: D4 }, { useDefaults: true }).validate(d).valid, true)
 assert.ok(!('exclusiveMaximum' in d) && !('exclusiveMinimum' in d))
 assert.deepStrictEqual(d.definitions, {})
 

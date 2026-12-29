@@ -18,7 +18,7 @@ If your codebase relies on ajv-specific features like custom keywords, custom fo
 npm install ata-validator
 ```
 
-The native addon is optional. Pure JS codegen works without it, and so do the buffer APIs (`isValid(buffer)`, `countValid(ndjson)`), which answer through the JS engine when no addon is loaded. The platform-specific `@ata-validator/native-*` package makes them faster with simdjson. It is listed as an optional dependency and npm installs the correct one automatically on supported platforms; on others, ata uses the JS engine.
+The native addon is optional. Pure JS codegen works without it, and so do the buffer APIs (`isValid(buffer)`, `countValid(ndjson)`), which answer through the JS engine when no addon is loaded. The native engine makes them faster with simdjson. From 2.0 it is an opt-in, `npm install @ata-validator/native`, which installs the platform package for the machine it runs on; without it, and on platforms with no prebuild, ata uses the JS engine. On 1.x npm installed the platform package automatically as an optional dependency.
 
 ## One command first
 
@@ -162,11 +162,12 @@ ata:
 ```js
 const v = new Validator(schema, {
   coerceTypes: true,
+  useDefaults: true,
   removeAdditional: true,
 })
 ```
 
-Default values declared via `default` in a schema are applied automatically by `validate(data)` when they are absent.
+With `useDefaults: true`, a `default` declared in the schema is filled in by `validate(data)` where the property is absent. Without it the input is left as it came, as with the reference's own default.
 
 ### Multiple schemas and `$ref`
 
@@ -254,6 +255,8 @@ Messages match ajv's wording for the common keywords. If your tests snapshot mes
 
 `params` carries the same names, so code that branches on them keeps working: `missingProperty` for `required`, `additionalProperty` for `additionalProperties`, `unevaluatedProperty` for `unevaluatedProperties`, `limit` for the bounds and for `unevaluatedItems`.
 
+A list or an object in `params` (`allowedValues`, an object `allowedValue`, a list `type`) is never the schema's own value, and writing to it changes neither the schema nor an answer. It is shared, though: between the errors of one validator, and in generated code between validators with an equal schema, so a write shows in later errors. Copy it (`structuredClone(e.params)`) before changing it.
+
 Under `verbose: true` an error also carries `parentSchema`, `schema` and `data`, the same three the default class attaches: the schema object owning the failing keyword, that keyword's own value, and the value the error points at. Without the option none of the three is present, so a consumer that tests `'data' in err` can tell the two modes apart.
 
 ## Error UX
@@ -316,7 +319,7 @@ npx ata compile schemas/user.json -o src/user.validator.mjs --name User
 
 Output:
 
-- `src/user.validator.mjs`, a few KB gzipped: 2.6 KB for the ten-field user schema in `tests/fixtures/error-dx/user.schema.json`
+- `src/user.validator.mjs`, 2,519 B gzipped for the ten-field user schema in `tests/fixtures/error-dx/user.schema.json`
 - `src/user.validator.d.mts` - TypeScript declarations, `isValid` is a type predicate
 
 Usage:
@@ -352,19 +355,21 @@ Things that work slightly differently or are not yet supported:
 
 - **Custom keywords**: `new Validator(schema, { keywords })` on the runtime API, `addKeyword` on the shim. The `validate`, `compile` and `macro` forms are supported; `code` (a code generator hook) is not, and a schema that uses a custom keyword runs on the interpreted engine and cannot be compiled ahead of time. See [custom-keywords.md](custom-keywords.md).
 - **Custom formats**: `formats: { name: fn }` on the runtime API, `addFormat` on the shim (a function, a RegExp, a pattern string or `{ validate }`). The formats plugin is not needed, since the formats it carries are built in; its `addFormats()` is accepted and registers them as the reference does.
+- **The `url` format**: the formats plugin takes http, https and ftp addresses only and refuses private IPv4 addresses. Here `url` is what the platform's `URL` parses with no base, so `mailto:a@b.co` and `http://10.0.0.1` pass as well. Add a `pattern` to narrow the scheme.
 - **Strict mode**: `strict` and `strictSchema` are enforced for the two checks that fail open: an unknown keyword (`maxLenght` would otherwise compile with the constraint simply absent) and a dangling local `$ref`. The unknown-keyword error suggests the intended spelling, a keyword the node's own `type` makes inert is reported (`minimum` on a string), and a `required` name nothing can satisfy is reported. `ata compile --strict-schema` runs the same checks at build time and refuses to emit a module from a schema that fails them, which is where a generated-schema pipeline wants them. `strictTypes`, `strictTuples` and `strictRequired` are accepted for API compatibility and not enforced as separate dials; their two useful checks live under `strict`/`strictSchema`.
 - **`$data` references**: not supported. The shim throws at construction.
+- **`removeAdditional` inside `anyOf` and `oneOf`**: keys are removed where the value leaves one branch, by its type or by a property with a `const` or an `enum`, and nothing is removed where several are left. The reference removes for each branch it tries, in order, so a branch that fails first can take a declared key of the branch that applies: `{ t: 'b', y: 1 }` loses `y` to the branch of `t: 'a'`, and passes with `y` gone even where its value was wrong. Here `y` stays, and a wrong value is rejected.
 - **`coerceTypes: 'array'` with failing branches**: verdicts match the reference, but where a branch unwraps a one-element array and then fails, the reference goes on checking the unwrapped value in the next branches without writing it back, and the shim reads the value where it sits. On generated schemas mixing `anyOf`, `allOf` and arrays, the coerced data differed in 21 of 2400 documents, the verdict in none. With `coerceTypes: true` the same corpus gives no difference.
 - **Error order under `allErrors: true`**: after a `type` failure the reference keeps evaluating the node's other keywords and reports those too; ata stops at the type error. The shim does not add the extra errors.
 - **`uniqueItems` with objects**: supported, uses `JSON.stringify` for content comparison.
-- **`unevaluatedProperties` / `unevaluatedItems`**: supported, with no known spec gaps: all six dialects run clean, Draft 2020-12 1319 of 1319, 2019-09 1292 of 1292, draft 7 972 of 972, draft-06 878 of 878, draft-04 672 of 672, the v1 dialect 1290 of 1290. The verdict is generated code; errors for a schema using these keywords come from the interpreted engine, which is the one thing to know if you measure the rejection path on such a schema.
+- **`unevaluatedProperties` / `unevaluatedItems`**: supported, with no known spec gaps: all six dialects run clean, Draft 2020-12 1402 of 1402, 2019-09 1372 of 1372, draft 7 1036 of 1036, draft-06 942 of 942, draft-04 723 of 723, the v1 dialect 1369 of 1369. The verdict is generated code; errors for a schema using these keywords come from the interpreted engine, which is the one thing to know if you measure the rejection path on such a schema.
 
 If you rely on any of the unsupported items, file an issue at [github.com/ata-core/ata-validator](https://github.com/ata-core/ata-validator/issues) with a minimal schema.
 
 ## FAQ
 
 **Do I need the native addon?**
-No. Everything works without native code, the buffer APIs (`isValid(buffer)`, `countValid`) included. The addon, shipped as `@ata-validator/native-<platform>` optional packages installed automatically by npm on supported platforms, makes those buffer APIs faster.
+No. Everything works without native code, the buffer APIs (`isValid(buffer)`, `countValid`) included. The addon makes those buffer APIs faster. From 2.0 it is installed only on request, with `npm install @ata-validator/native`; 1.x installed it automatically as an optional dependency.
 
 **Can I run both validators side by side during migration?**
 Yes. `ata-validator/compat` is an ajv-shaped subpath that coexists with the real `ajv` package if you need parallel verification.

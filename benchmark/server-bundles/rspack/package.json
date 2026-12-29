@@ -1,0 +1,9 @@
+{
+  "name": "ata-server-bundles-measure",
+  "private": true,
+  "description": "Rspack for the second column of docs/server-bundles.md: npm install here. esbuild is the repository devDependency.",
+  "type": "module",
+  "devDependencies": {
+    "@rspack/core": "2.3.7"
+  }
+}

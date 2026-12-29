@@ -3,7 +3,7 @@
 // Every code generation entry point must either decline a schema or be right
 // about it. Nothing in between.
 //
-// The compiler has four entry points and each builds its own context and runs
+// The compiler has three entry points and each builds its own context and runs
 // its own safety bails. Three times now a bail present in one has been missing
 // from another, and the failure mode is always the same: the generator emits no
 // code for something it cannot represent, the empty program is returned as
@@ -22,7 +22,6 @@
 // a schema must agree about every instance of it.
 
 const {
-  compileToJS,
   compileToJSCodegen,
   compileToJSCombined,
   compileToJSCodegenWithErrors,
@@ -37,14 +36,6 @@ const VALID_RESULT = { valid: true, errors: [] }
 // or null when the call declined or could not answer on its own.
 const ENTRY_POINTS = [
   {
-    name: 'compileToJS',
-    build: (schema, map) => compileToJS(schema, null, map),
-    verdict: (fn, data) => {
-      const r = fn(data)
-      return typeof r === 'boolean' ? r : null
-    },
-  },
-  {
     name: 'compileToJSCodegen',
     build: (schema, map) => compileToJSCodegen(schema, map),
     verdict: (fn, data) => {
@@ -53,7 +44,18 @@ const ENTRY_POINTS = [
     },
   },
   {
+    // The shape every caller builds (validator-core, codegen-engine, aot-impl).
     name: 'compileToJSCombined',
+    build: (schema, map) => compileToJSCombined(schema, VALID_RESULT, map, null, { runtimeShape: true }),
+    verdict: (fn, data) => {
+      const r = fn(data)
+      return r && typeof r === 'object' && typeof r.valid === 'boolean' ? r.valid : null
+    },
+  },
+  {
+    // The default shape no caller builds, held too: it accepted a required
+    // key holding undefined while the shape above refused it.
+    name: 'compileToJSCombined, default shape',
     build: (schema, map) => compileToJSCombined(schema, VALID_RESULT, map),
     verdict: (fn, data) => {
       const r = fn(data)

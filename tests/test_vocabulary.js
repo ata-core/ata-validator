@@ -139,7 +139,7 @@ check('a subschema naming its own $schema keeps its own dialect', () => {
 })
 
 check('a referenced document keeps its own keywords', () => {
-  // Stated in the README rather than fixed. Only the document which names the
+  // Stated in docs/supported-keywords.md rather than fixed. Only the document which names the
   // meta-schema is filtered; a separate one reached by $ref is not assumed to
   // be under the same dialect just because it declares no $schema of its own.
   const other = { $id: 'http://example.com/other', minimum: 10 }

@@ -76,9 +76,9 @@ let groups = 0, onCodegen = 0, compared = 0, dynamicGroups = 0, dynamicOnCodegen
     if (file === META) assert.strictEqual(gen.engine(), 'codegen', 'validation against the 2020-12 meta-schema runs on generated code')
   }
 }
-// 119 of 127 at e2a68a1. The suite before it had 150 groups here, 142 on
-// generated code: the same 8 stay off it, the rest were merged upstream.
-assert.ok(onCodegen >= 119, `expected at least 119 of the ${groups} groups on generated code, got ${onCodegen}`)
+// 124 of 136 at 5010d02, 119 of 127 at e2a68a1. A schema that holds a `$ref`
+// beside its `$dynamicRef` stays off generated code (expandDynamicScopes).
+assert.ok(onCodegen >= 124, `expected at least 124 of the ${groups} groups on generated code, got ${onCodegen}`)
 assert.ok(dynamicOnCodegen >= dynamicGroups - 1, `expected every dynamic group but the boolean-target one on generated code, got ${dynamicOnCodegen} of ${dynamicGroups}`)
 
 // The unrolled schema: no dynamic keyword, no nested identifier, and nothing

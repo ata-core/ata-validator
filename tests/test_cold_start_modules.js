@@ -40,6 +40,8 @@ const EXPECTED = [
   'lib/schema-order.js',
   'lib/schema-scan.js',
   'lib/suggestions.js',
+  // Written once, validate() is put into its caller: 2.8 against 7.1 ns.
+  'lib/validate-once.js',
   'lib/validator-core.js',
 ]
 
@@ -65,10 +67,28 @@ const plain = loadedBy(`
 assert.deepStrictEqual(plain.filter((f) => !EXPECTED.includes(f)), [], 'modules joined the cold path')
 assert.deepStrictEqual(EXPECTED.filter((f) => !plain.includes(f)), [], 'modules left the cold path; update the list')
 
-// With defaults the closure pass loads, where the generated pass is not
-// available, and still fills them in.
+// A pattern the generator writes inline asks neither which engine runs a
+// pattern nor whether it has a scanner: the modules that answer (pattern-choice,
+// regex-linear, safe-regex, pattern-scanners) cost 1.2 ms of a first validate().
+const withPattern = loadedBy(`
+  const v = new Validator({ type: 'object', properties: { zip: { type: 'string', pattern: '^[0-9]{5}$' }, code: { type: 'string', pattern: '^[A-Z]+$' } }, required: ['zip'] })
+  if (!v.validate({ zip: '34000', code: 'AB' }).valid) throw new Error('accept')
+  if (v.validate({ zip: '3400' }).valid || v.validate({ zip: '34000', code: 'a' }).valid) throw new Error('refuse')
+  if (!v.isValidObject({ zip: '34000' })) throw new Error('verdict')
+`)
+assert.deepStrictEqual(withPattern.filter((f) => !EXPECTED.includes(f)), [], 'modules joined the cold path of an inline pattern')
+
+// One that runs as an expression asks for the engine, not for a scanner.
+const withExpression = loadedBy(`
+  const v = new Validator({ type: 'object', properties: { p: { type: 'string', pattern: '^(a|b)+c?$' } } })
+  if (!v.validate({ p: 'abc' }).valid || v.validate({ p: 'x' }).valid) throw new Error('pattern')
+`)
+assert.ok(withExpression.includes('lib/pattern-choice.js') && !withExpression.includes('lib/pattern-scanners.js'), 'a pattern with no scanner does not load the scanners')
+
+// With defaults filled (useDefaults: true) the closure pass loads, where the
+// generated pass is not available, and still fills them in.
 const withDefaults = loadedBy(`
-  const v = new Validator({ type: 'object', properties: { page: { type: 'integer', default: 1 } } }, { engine: 'interpreter' })
+  const v = new Validator({ type: 'object', properties: { page: { type: 'integer', default: 1 } } }, { engine: 'interpreter', useDefaults: true })
   const d = {}
   v.validate(d)
   if (d.page !== 1) throw new Error('default not applied: ' + JSON.stringify(d))
@@ -102,5 +122,12 @@ const liteNoFormat = liteLoaded({ type: 'object', properties: { id: { type: 'int
 assert.ok(!liteNoFormat.includes('lib/formats.js'), 'lite on a schema without a format loads lib/formats.js')
 const liteFormat = liteLoaded({ type: 'object', properties: { id: { type: 'integer', minimum: 1 }, name: { type: 'string', minLength: 1 }, mail: { type: 'string', format: 'email' } }, required: ['id', 'name'] })
 assert.ok(liteFormat.includes('lib/formats.js'), 'lite on a schema with a format loads lib/formats.js')
+
+// V8 reads an expression literal while it parses the file, and the table
+// behind \p{...} costs more than the rest of the file: 0.15 ms of a process.
+{
+  const text = require('node:fs').readFileSync(require('node:path').join(__dirname, '../lib/formats.js'), 'utf8')
+  assert.ok(!/= \/.*\\p\{/.test(text), 'lib/formats.js holds a \\p{...} expression as a literal; compile it at the first use')
+}
 
 console.log(`ok: an ordinary schema's first answers load the ${EXPECTED.length} expected modules and no others`)

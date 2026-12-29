@@ -20,7 +20,7 @@
 
 const assert = require('assert')
 const { Validator } = require('..')
-const { compileToJSCodegen, compileToJS } = require('../lib/js-compiler')
+const { compileToJSCodegen, compileToJSCombined, compileToJSCodegenWithErrors } = require('../lib/js-compiler')
 const suite = require('./suite-loader')
 
 let passed = 0
@@ -95,19 +95,24 @@ check('genuinely unknown property still rejected', uneval.validate({ type: 'cust
 check('non-object keyword value', new Validator({ propertyDependencies: 'nonsense' }).validate({ a: 1 }).valid, true)
 check('non-object branch map', new Validator({ propertyDependencies: { a: 'nonsense' } }).validate({ a: 'x' }).valid, true)
 
-// Neither JS path may claim a schema using the keyword.
+// No generator may claim a schema using the keyword.
 assert.strictEqual(
   compileToJSCodegen({ propertyDependencies: { a: { b: { required: ['c'] } } } }, new Map(), null),
   null,
   'codegen must decline propertyDependencies rather than ignore it',
 )
 assert.strictEqual(
-  compileToJS({ propertyDependencies: { a: { b: { required: ['c'] } } } }, null, new Map()),
+  compileToJSCombined({ propertyDependencies: { a: { b: { required: ['c'] } } } }, { valid: true, errors: [] }, new Map()),
   null,
-  'the closure path must decline propertyDependencies rather than ignore it',
+  'the one-pass generator must decline propertyDependencies rather than ignore it',
 )
-passed += 2
-console.log('  PASS  both JS compiler paths decline the keyword')
+assert.strictEqual(
+  compileToJSCodegenWithErrors({ propertyDependencies: { a: { b: { required: ['c'] } } } }, new Map()),
+  null,
+  'the error generator must decline propertyDependencies rather than ignore it',
+)
+passed += 3
+console.log('  PASS  the three generators decline the keyword')
 
 // Official test files for the proposal, run under v1.
 const PROPOSAL = 'proposals/propertyDependencies'

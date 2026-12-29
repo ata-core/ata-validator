@@ -47,7 +47,7 @@ const SCHEMAS = [
   { type: 'string', minLength: 1, maxLength: 5 },
   { type: 'string', pattern: '^[a-z]+$' },
   ...['email', 'date', 'date-time', 'time', 'duration', 'uri', 'uri-reference',
-    'uri-template', 'iri', 'iri-reference', 'idn-email', 'hostname', 'ipv4',
+    'uri-template', 'url', 'iri', 'iri-reference', 'idn-email', 'hostname', 'ipv4',
     'ipv6', 'uuid', 'json-pointer', 'relative-json-pointer', 'regex',
   ].map((format) => ({ type: 'string', format })),
   // objects, where the options act

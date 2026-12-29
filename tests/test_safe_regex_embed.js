@@ -15,7 +15,9 @@ const patterns = ['^(\\w+\\s?)+$', '^[\\w ]+$', '^(a|aa)+$', '^[a-z]{0,1000}$', 
 const inputs = ['', 'a', 'aa', 'ab c', 'a　b', 'a\rb', '123-4567', 'ababc', 'x'.repeat(40) + '!', 'é', 'aab', '1-2-3']
 let embedded = 0, compared = 0
 for (const p of patterns) {
-  const src = toStandaloneModule({ type: 'string', pattern: p }, { format: 'cjs' })
+  // patternTables: 'never' keeps the engine where a table would do; the
+  // tables are held by tests/test_pattern_table_modules.mjs.
+  const src = toStandaloneModule({ type: 'string', pattern: p }, { format: 'cjs', patternTables: 'never' })
   assert.ok(!/require\(|\bimport /.test(src), 'the module for ' + p + ' imports nothing')
   if (src.includes('__ataSafeRe')) embedded++
   const m = { exports: {} }

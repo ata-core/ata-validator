@@ -100,9 +100,26 @@ for (const t of LEAP) {
   // A caller's own `time` wins over the built-in one.
   expect('v1 user format', { $schema: V1, format: 'time' }, t, true, { formats: { time: () => true } })
   // date-time keeps the leap second in v1.
-  expect('v1 date-time', { $schema: V1, format: 'date-time' }, '1998-12-31T' + t, true)
+  expect('v1 date-time', { $schema: V1, format: 'date-time' }, '1998-12-31T' + t, t !== '01:29:60+01:30')
 }
 for (const t of PLAIN) for (const [where, schema, doc] of shapes(V1, t)) expect(`v1 ${where}`, schema, doc, true)
+
+// The suite before 96b6c1f asked for these RFC 9557 suffixes to pass. Upstream
+// corrected the expectation and kept three of them; all eight stay rejected.
+for (const data of [
+  '2022-07-08T00:14:07Z[Europe/London]',
+  '2022-07-08T00:14:07+01:00[Europe/Paris]',
+  '2022-07-08T00:14:07Z[!Europe/London]',
+  '2022-07-08T00:14:07Z[u-ca=chinese]',
+  '2022-07-08T00:14:07+01:00[+01:00]',
+  '2022-07-08T00:14:07Z[!u-ca=chinese]',
+  '2022-07-08T00:14:07Z[Europe/London][u-ca=chinese][x-foo=bar-baz]',
+  '2022-07-08T00:14:07Z[America/Argentina/ComodRivadavia]',
+]) expect('RFC 9557', { $schema: V1, format: 'date-time' }, data, false)
+for (const [value, valid] of [['2017-01-01T05:29:60.123+05:30', true], ['2016-06-30T23:59:60Z', false], ['2016-12-30T23:59:60Z', false]]) {
+  expect('published leap', { $schema: V1, format: 'date-time' }, value, valid)
+  expect('custom date-time', { $schema: V1, format: 'date-time' }, value, true, { formats: { 'date-time': () => true } })
+}
 
 ;(async () => {
   // ata-validator/ir either answers as v1 does or declines the schema.

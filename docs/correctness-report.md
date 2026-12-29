@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 1.66.3 at commit `a14b92e`. Node v24.19.0 on darwin-arm64.
-- Gate: 17 paths, each held to the Validator on the same documents. Official suite: 2140 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
-- Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
-- With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
-- Native engine: loaded from local build, version 1.66.3.
+- Tree: ata-validator 2.0.0-rc.8 at commit `70fea29`. Node v24.19.0 on darwin-arm64.
+- Gate: 47 paths, each held to the Validator on the same documents. Official suite: 2312 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Official JSON Schema Test Suite at `5010d02`: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
+- With `eval` and `new Function` blocked: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
+- Native engine: loaded from local build, version 2.0.0-rc.8.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -16,7 +16,7 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 `scripts/gate.js` builds each schema through every path the package answers by and compares each path with `new Validator(schema)`, default options, or the options a path is the counterpart of (plain errors, no default filling). For every document it compares:
 
 - the verdict of `validate()` and of the boolean check;
-- the error fields the path promises, in order where it promises order (`rich`: every field of a Validator error; `module`: code, keyword, instancePath, schemaPath, params, message, docUrl; `plain`: keyword, instancePath, schemaPath, params, message, and no other keys);
+- the error fields the path promises, in order where it promises order (`rich`: every field of a Validator error; `module`: code, keyword, instancePath, schemaPath, params, message, docUrl; `plain`: keyword, instancePath, schemaPath, params, message, and no other keys; `nodes`: instancePath and message, which is all the nodes form gives);
 - the document afterwards, where the path fills defaults itself.
 
 A path may decline a schema. A declined schema is counted and not compared: that path refuses to build it, and the Validator answers it instead. Two differences are allowed and counted apart. A module that cannot build error detail reports the single error ATA9000 ("allowed as ATA9000"). A path that promises the errors but not their order is compared without order ("other order, none promised"). An entry under "known" is listed in `scripts/gate.js` with its reason, below.
@@ -27,34 +27,64 @@ The documents are the official suite's test data; for SchemaStore, each schema's
 
 | corpus | commit | date | subject | read by the gate |
 |---|---|---|---|---|
-| JSON Schema Test Suite (`tests/suite`) | `e2a68a15cd490750fd6b95e604e4054d7d978d1f` | 2026-11-16 | test(email): limit RFC 5321-only rejections to 2020-12 and later (#1271) | draft2020-12, draft2019-09, draft7, draft6, draft4, v1: every case at the top level of `validation/tests` that applies to the dialect, format-assertion cases included, the format-assertion cases of `optional` and `optional/non-bmp-regex.json` |
+| JSON Schema Test Suite (`tests/suite`) | `5010d028b8ad1ae1cce4ee85e495730cd38f374a` | 2026-12-21 | test(format): use the advertised format in color and ip-address annotation tests (#1298) | draft2020-12, draft2019-09, draft7, draft6, draft4, v1: every case at the top level of `validation/tests` that applies to the dialect, format-assertion cases included, the format-assertion cases of `optional` and `optional/non-bmp-regex.json` |
 | SchemaStore | `ce64da2a95a2bd40740c2d608206f8a36024d30b` | 2026-10-08 | fix(claude-code-settings): accept skills-dir marketplace source (#6469) | 990 schema files in `src/schemas/json`; those with sample documents the Validator builds are checked |
 
 The suite checkout is at the commit this tree pins.
 
 ## Paths, official suite
 
-2140 schemas the Validator builds. Gate exit status 0.
+2312 schemas the Validator builds. Gate exit status 0.
 
 | path | error fields compared | order compared | schemas taken | declined | documents | differ | threw | allowed as ATA9000 | other order, none promised | known |
 |---|---|---|---|---|---|---|---|---|---|---|
-| interpreted engine | rich | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| generated code, warm | rich | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 0 |
-| closure tree | rich | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| JSON text | rich | yes | 2140 | 0 | 27939 | 0 | 0 | 0 | 0 | 0 |
-| plain errors | plain | yes | 2140 | 0 | 32220 | 0 | 0 | 0 | 0 | 1 |
-| module | module | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 0 |
-| module, one pass | module | no | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 0 |
-| module, plain errors | plain | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 0 |
-| compact module | module | yes | 2005 | 135 | 30589 | 0 | 0 | 0 | 0 | 1 |
-| schema module | module | yes | 2121 | 19 | 31956 | 0 | 0 | 0 | 0 | 1 |
-| ir module | rich | yes | 2133 | 7 | 32112 | 0 | 0 | 0 | 0 | 2 |
-| ir module, plain errors | plain | yes | 2133 | 7 | 32112 | 0 | 0 | 0 | 0 | 2 |
-| ir closures | rich | yes | 2135 | 5 | 32132 | 0 | 0 | 0 | 0 | 2 |
-| ir table | rich | yes | 1880 | 260 | 29048 | 0 | 0 | 0 | 0 | 0 |
-| ir table, plain errors | plain | yes | 1880 | 260 | 29048 | 0 | 0 | 0 | 0 | 0 |
-| ir plan as JSON | rich | yes | 1839 | 301 | 28479 | 0 | 0 | 0 | 0 | 0 |
-| ir closure module | plain | yes | 798 | 1342 | 13956 | 0 | 0 | 0 | 0 | 0 |
+| interpreted engine | rich | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| generated code, warm | rich | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 0 |
+| interpreted engine, defaults | rich | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| generated code, defaults | rich | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 0 |
+| small engine | rich | yes | 2119 | 193 | 32212 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, defaults | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, formats off | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, formats given | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| v2 core + featuresFor, schemas map | plain | yes | 2297 | 15 | 34639 | 0 | 0 | 0 | 0 | 0 |
+| table core | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| table core, defaults | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| table core, formats off | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| table core, formats given | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| table core, schemas map | plain | yes | 2297 | 15 | 34639 | 0 | 0 | 0 | 0 | 0 |
+| table web engine | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 0 |
+| table web engine, schemas map | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 0 |
+| table web engine, formats given | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 0 |
+| closure tree | rich | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| JSON text | rich | yes | 2312 | 0 | 30358 | 0 | 0 | 0 | 0 | 0 |
+| plain errors | plain | yes | 2312 | 0 | 34849 | 0 | 0 | 0 | 0 | 1 |
+| module | module | yes | 2161 | 151 | 32987 | 0 | 0 | 0 | 0 | 0 |
+| module, one pass | module | no | 2161 | 151 | 32987 | 0 | 0 | 0 | 0 | 0 |
+| module, pattern tables | module | yes | 2161 | 151 | 32987 | 0 | 0 | 0 | 0 | 0 |
+| module, pattern engine | module | yes | 2161 | 151 | 32987 | 0 | 0 | 0 | 0 | 0 |
+| module, plain errors | plain | yes | 2161 | 151 | 32987 | 0 | 0 | 0 | 0 | 0 |
+| compact module | module | yes | 2161 | 151 | 32987 | 0 | 0 | 0 | 0 | 1 |
+| compact module, scanners from the runtime | module | yes | 2161 | 151 | 32987 | 0 | 0 | 0 | 0 | 1 |
+| schema module | module | yes | 2292 | 20 | 34569 | 0 | 0 | 0 | 0 | 1 |
+| ir module | rich | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
+| ir module, plain errors | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
+| ir module, pattern tables | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
+| ir module, pattern engine | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
+| ir module, page build | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
+| ir module, one export | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
+| ir module, one export, size | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
+| ir closures | rich | yes | 2303 | 9 | 34671 | 0 | 0 | 0 | 0 | 2 |
+| ir table | rich | yes | 2026 | 286 | 31343 | 0 | 0 | 0 | 0 | 0 |
+| ir table, plain errors | plain | yes | 2026 | 286 | 31343 | 0 | 0 | 0 | 0 | 0 |
+| ir plan as JSON | rich | yes | 1985 | 327 | 30774 | 0 | 0 | 0 | 0 | 0 |
+| ir closure module | plain | yes | 847 | 1465 | 15061 | 0 | 0 | 0 | 0 | 0 |
+| nodes | nodes | yes | 1537 | 775 | 25063 | 0 | 0 | 0 | 0 | 0 |
+| nodes, kernel for the schema's checks | nodes | yes | 1537 | 775 | 25063 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 1543 | 769 | 25147 | 0 | 0 | 0 | 0 | 0 |
+| nodes, one table | nodes | yes | 1501 | 811 | 24559 | 0 | 0 | 0 | 0 | 0 |
+| nodes, fast | nodes | yes | 1537 | 775 | 25063 | 0 | 0 | 0 | 0 | 0 |
+| nodes, verdict | nodes | yes | 1537 | 775 | 25063 | 0 | 0 | 0 | 0 | 0 |
 
 ## Paths, SchemaStore
 
@@ -64,21 +94,51 @@ The suite checkout is at the commit this tree pins.
 |---|---|---|---|---|---|---|---|---|---|---|
 | interpreted engine | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
 | generated code, warm | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
+| interpreted engine, defaults | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
+| generated code, defaults | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
+| small engine | rich | yes | 477 | 15 | 15855 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor, defaults | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor, formats off | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor, formats given | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| v2 core + featuresFor, schemas map | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table core | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table core, defaults | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table core, formats off | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table core, formats given | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table core, schemas map | plain | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
+| table web engine | plain | yes | 482 | 10 | 15917 | 0 | 0 | 0 | 0 | 0 |
+| table web engine, schemas map | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
+| table web engine, formats given | plain | yes | 482 | 10 | 15917 | 0 | 0 | 0 | 0 | 0 |
 | closure tree | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
 | JSON text | rich | yes | 492 | 0 | 13028 | 0 | 0 | 0 | 0 | 0 |
 | plain errors | plain | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
 | module | module | yes | 445 | 47 | 14493 | 0 | 0 | 182 | 0 | 0 |
 | module, one pass | module | no | 445 | 47 | 14493 | 0 | 0 | 182 | 243 | 0 |
+| module, pattern tables | module | yes | 445 | 47 | 14493 | 0 | 0 | 182 | 0 | 0 |
+| module, pattern engine | module | yes | 445 | 47 | 14493 | 0 | 0 | 182 | 0 | 0 |
 | module, plain errors | plain | yes | 438 | 54 | 14065 | 0 | 0 | 0 | 0 | 0 |
 | compact module | module | yes | 445 | 47 | 14493 | 0 | 0 | 0 | 0 | 0 |
+| compact module, scanners from the runtime | module | yes | 445 | 47 | 14493 | 0 | 0 | 0 | 0 | 0 |
 | schema module | module | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
 | ir module | rich | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir module, plain errors | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
+| ir module, pattern tables | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
+| ir module, pattern engine | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
+| ir module, page build | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
+| ir module, one export | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
+| ir module, one export, size | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir closures | rich | yes | 484 | 8 | 15989 | 0 | 0 | 0 | 0 | 0 |
 | ir table | rich | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
 | ir table, plain errors | plain | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
 | ir plan as JSON | rich | yes | 358 | 134 | 11318 | 0 | 0 | 0 | 0 | 0 |
 | ir closure module | plain | yes | 34 | 458 | 775 | 0 | 0 | 0 | 0 | 0 |
+| nodes | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
+| nodes, kernel for the schema's checks | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 397 | 95 | 12662 | 0 | 0 | 0 | 0 | 0 |
+| nodes, one table | nodes | yes | 237 | 255 | 6323 | 0 | 0 | 0 | 0 | 0 |
+| nodes, fast | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
+| nodes, verdict | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
 
 ## Differences
 
@@ -88,30 +148,51 @@ None. No path gave an answer that differs from the Validator's, and no path thre
 
 - Error order, for a suite group whose description ends in "unevaluatedItems with $dynamicRef (2020-12)". A `$ref` to an embedded resource that holds a `$dynamicRef`: the errors name paths in two resources and neither engine ranks them, so generated code and the interpreted walk list the same errors in a different order. The verdict and the set of errors agree. Open, not decided.
   - interpreted engine, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - interpreted engine, defaults, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - small engine, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - v2 core + featuresFor, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - v2 core + featuresFor, defaults, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - v2 core + featuresFor, formats off, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - v2 core + featuresFor, formats given, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - table core, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - table core, defaults, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - table core, formats off, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - table core, formats given, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - closure tree, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - plain errors, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - compact module, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - compact module, scanners from the runtime, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - schema module, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir module, plain errors, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - ir module, pattern tables, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - ir module, pattern engine, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - ir module, page build, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - ir module, one export, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
+  - ir module, one export, size, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir closures, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
 - Error order, for a suite group whose description ends in "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef". A `$ref` to an embedded resource that holds a `$dynamicRef`: the errors name paths in two resources and neither engine ranks them, so generated code and the interpreted walk list the same errors in a different order. The verdict and the set of errors agree. Open, not decided.
   - ir module, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir module, plain errors, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
+  - ir module, pattern tables, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
+  - ir module, pattern engine, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
+  - ir module, page build, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
+  - ir module, one export, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
+  - ir module, one export, size, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
   - ir closures, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
 
 ## Official test suite
 
-`node tests/run_suite.js <dialect>`, suite at `e2a68a1`. Every case at the top level of `validation/tests` that applies to the dialect runs, the cases tagged format-assertion aside; a schema that does not compile counts as failed. `format` is an annotation, as the suite expects, and each case's external documents (`externalSchemas`) are registered for that case alone. The cases tagged format-assertion run after them with `assertFormat: true` and have columns of their own; the listed known failures count both runs. The optional tests are not in these figures.
+`node tests/run_suite.js <dialect>`, suite at `5010d02`. Every case at the top level of `validation/tests` that applies to the dialect runs, the cases tagged format-assertion aside; a schema that does not compile counts as failed. `format` is an annotation, as the suite expects, and each case's external documents (`externalSchemas`) are registered for that case alone. The cases tagged format-assertion run after them with `assertFormat: true` and have columns of their own; the listed known failures count both runs. The optional tests are not in these figures.
 
 | dialect | passed | cases | format assertion passed | format assertion cases | listed known failures | regressions | exit status |
 |---|---|---|---|---|---|---|---|
-| draft2020-12 | 1319 | 1319 | 763 | 763 | 0 | 0 | 0 |
-| draft2019-09 | 1292 | 1292 | 751 | 751 | 0 | 0 | 0 |
-| draft7 | 972 | 972 | 683 | 683 | 0 | 0 | 0 |
-| draft6 | 878 | 878 | 340 | 340 | 0 | 0 | 0 |
-| draft4 | 672 | 672 | 239 | 239 | 0 | 0 | 0 |
-| v1 | 1290 | 1290 | 737 | 745 | 8 | 0 | 0 |
+| draft2020-12 | 1402 | 1402 | 815 | 815 | 0 | 0 | 0 |
+| draft2019-09 | 1372 | 1372 | 803 | 803 | 0 | 0 | 0 |
+| draft7 | 1036 | 1036 | 735 | 735 | 0 | 0 | 0 |
+| draft6 | 942 | 942 | 358 | 358 | 0 | 0 | 0 |
+| draft4 | 723 | 723 | 247 | 247 | 0 | 0 | 0 |
+| v1 | 1369 | 1369 | 787 | 787 | 0 | 0 | 0 |
 
 ## With code generation blocked
 
@@ -119,12 +200,12 @@ None. No path gave an answer that differs from the Validator's, and no path thre
 
 | dialect | passed | cases | failed | errored |
 |---|---|---|---|---|
-| draft2020-12 | 1319 | 1319 | 0 | 0 |
-| draft2019-09 | 1292 | 1292 | 0 | 0 |
-| draft7 | 972 | 972 | 0 | 0 |
-| draft6 | 878 | 878 | 0 | 0 |
-| draft4 | 672 | 672 | 0 | 0 |
-| v1 | 1290 | 1290 | 0 | 0 |
+| draft2020-12 | 1402 | 1402 | 0 | 0 |
+| draft2019-09 | 1372 | 1372 | 0 | 0 |
+| draft7 | 1036 | 1036 | 0 | 0 |
+| draft6 | 942 | 942 | 0 | 0 |
+| draft4 | 723 | 723 | 0 | 0 |
+| v1 | 1369 | 1369 | 0 | 0 |
 
 Code generation attempts blocked: 1. Standard Schema check with code generation blocked: passed. Exit status 0.
 
@@ -176,7 +257,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `a14b92e`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `70fea29`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -195,16 +276,16 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "a14b92e5a2c51e0176c4be4f6d0879d2bd020635",
-  "version": "1.66.3",
+  "commit": "70fea29f36db119104a813b4c0b1ef94e7bbf618",
+  "version": "2.0.0-rc.8",
   "uncommitted": []
  },
  "corpora": {
   "suite": {
-   "commit": "e2a68a15cd490750fd6b95e604e4054d7d978d1f",
-   "date": "2026-11-16",
-   "subject": "test(email): limit RFC 5321-only rejections to 2020-12 and later (#1271)",
-   "pinned": "e2a68a15cd490750fd6b95e604e4054d7d978d1f",
+   "commit": "5010d028b8ad1ae1cce4ee85e495730cd38f374a",
+   "date": "2026-12-21",
+   "subject": "test(format): use the advertised format in color and ip-address annotation tests (#1298)",
+   "pinned": "5010d028b8ad1ae1cce4ee85e495730cd38f374a",
    "atPin": true
   },
   "schemastore": {
@@ -218,7 +299,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
  "gate": {
   "suite": {
    "format": "ata-gate/1",
-   "ata": "1.66.3",
+   "ata": "2.0.0-rc.8",
    "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
@@ -228,8 +309,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "source": "local build",
     "found": [
      {
+      "source": "@ata-validator/native-darwin-arm64",
+      "version": "1.65.0"
+     },
+     {
       "source": "local build",
-      "version": "1.66.3"
+      "version": "2.0.0-rc.8"
      }
     ]
    },
@@ -239,7 +324,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "paths": null,
     "every": 1
    },
-   "schemas": 2140,
+   "schemas": 2312,
    "paths": [
     {
      "name": "interpreted engine",
@@ -248,9 +333,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2312,
      "declined": 0,
-     "docs": 32220,
+     "docs": 34849,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -264,9 +349,265 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2312,
      "declined": 0,
-     "docs": 32220,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "interpreted engine, defaults",
+     "fields": "rich",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "generated code, defaults",
+     "fields": "rich",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "small engine",
+     "fields": "rich",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2119,
+     "declined": 193,
+     "docs": 32212,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, defaults",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, formats off",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2297,
+     "declined": 15,
+     "docs": 34639,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "table core, defaults",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "table core, formats off",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "table core, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "table core, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2297,
+     "declined": 15,
+     "docs": 34639,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2312,
+     "declined": 0,
+     "docs": 34849,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -280,9 +621,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2312,
      "declined": 0,
-     "docs": 32220,
+     "docs": 34849,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -296,9 +637,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": true,
      "fills": false,
-     "taken": 2140,
+     "taken": 2312,
      "declined": 0,
-     "docs": 27939,
+     "docs": 30358,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -312,9 +653,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2140,
+     "taken": 2312,
      "declined": 0,
-     "docs": 32220,
+     "docs": 34849,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -328,9 +669,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": true,
      "json": false,
      "fills": false,
-     "taken": 2005,
-     "declined": 135,
-     "docs": 30589,
+     "taken": 2161,
+     "declined": 151,
+     "docs": 32987,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -344,9 +685,41 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": true,
      "json": false,
      "fills": false,
-     "taken": 2005,
-     "declined": 135,
-     "docs": 30589,
+     "taken": 2161,
+     "declined": 151,
+     "docs": 32987,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "module, pattern tables",
+     "fields": "module",
+     "ordered": true,
+     "abortAllowed": true,
+     "json": false,
+     "fills": false,
+     "taken": 2161,
+     "declined": 151,
+     "docs": 32987,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "module, pattern engine",
+     "fields": "module",
+     "ordered": true,
+     "abortAllowed": true,
+     "json": false,
+     "fills": false,
+     "taken": 2161,
+     "declined": 151,
+     "docs": 32987,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -360,9 +733,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2005,
-     "declined": 135,
-     "docs": 30589,
+     "taken": 2161,
+     "declined": 151,
+     "docs": 32987,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -376,9 +749,25 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": true,
      "json": false,
      "fills": false,
-     "taken": 2005,
-     "declined": 135,
-     "docs": 30589,
+     "taken": 2161,
+     "declined": 151,
+     "docs": 32987,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 1,
+     "unordered": 0
+    },
+    {
+     "name": "compact module, scanners from the runtime",
+     "fields": "module",
+     "ordered": true,
+     "abortAllowed": true,
+     "json": false,
+     "fills": false,
+     "taken": 2161,
+     "declined": 151,
+     "docs": 32987,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -392,9 +781,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": true,
      "json": false,
      "fills": false,
-     "taken": 2121,
-     "declined": 19,
-     "docs": 31956,
+     "taken": 2292,
+     "declined": 20,
+     "docs": 34569,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -408,9 +797,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2133,
-     "declined": 7,
-     "docs": 32112,
+     "taken": 2301,
+     "declined": 11,
+     "docs": 34651,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -424,9 +813,89 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2133,
-     "declined": 7,
-     "docs": 32112,
+     "taken": 2301,
+     "declined": 11,
+     "docs": 34651,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 2,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, pattern tables",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2301,
+     "declined": 11,
+     "docs": 34651,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 2,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, pattern engine",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2301,
+     "declined": 11,
+     "docs": 34651,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 2,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, page build",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2301,
+     "declined": 11,
+     "docs": 34651,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 2,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, one export",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2301,
+     "declined": 11,
+     "docs": 34651,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 2,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, one export, size",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 2301,
+     "declined": 11,
+     "docs": 34651,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -440,9 +909,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2135,
-     "declined": 5,
-     "docs": 32132,
+     "taken": 2303,
+     "declined": 9,
+     "docs": 34671,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -456,9 +925,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1880,
-     "declined": 260,
-     "docs": 29048,
+     "taken": 2026,
+     "declined": 286,
+     "docs": 31343,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -472,9 +941,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1880,
-     "declined": 260,
-     "docs": 29048,
+     "taken": 2026,
+     "declined": 286,
+     "docs": 31343,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -488,9 +957,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 1839,
-     "declined": 301,
-     "docs": 28479,
+     "taken": 1985,
+     "declined": 327,
+     "docs": 30774,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -504,9 +973,105 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": false,
-     "taken": 798,
-     "declined": 1342,
-     "docs": 13956,
+     "taken": 847,
+     "declined": 1465,
+     "docs": 15061,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1537,
+     "declined": 775,
+     "docs": 25063,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, kernel for the schema's checks",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1537,
+     "declined": 775,
+     "docs": 25063,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, no defaults",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1543,
+     "declined": 769,
+     "docs": 25147,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, one table",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1501,
+     "declined": 811,
+     "docs": 24559,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, fast",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1537,
+     "declined": 775,
+     "docs": 25063,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, verdict",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 1537,
+     "declined": 775,
+     "docs": 25063,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -524,6 +1089,66 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "knownSeen": [
     {
      "path": "interpreted engine",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "interpreted engine, defaults",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "small engine",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "v2 core + featuresFor",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "v2 core + featuresFor, defaults",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "v2 core + featuresFor, formats off",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "v2 core + featuresFor, formats given",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "table core",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "table core, defaults",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "table core, formats off",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "table core, formats given",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
      "what": "errors"
@@ -547,6 +1172,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "compact module, scanners from the runtime",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "schema module",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
@@ -565,6 +1196,36 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "ir module, pattern tables",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, pattern engine",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, page build",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, one export",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, one export, size",
+     "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "ir closures",
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
@@ -583,6 +1244,36 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "what": "errors"
     },
     {
+     "path": "ir module, pattern tables",
+     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, pattern engine",
+     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, page build",
+     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, one export",
+     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
+     "path": "ir module, one export, size",
+     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
+     "tag": "array",
+     "what": "errors"
+    },
+    {
      "path": "ir closures",
      "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
      "tag": "array",
@@ -593,7 +1284,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
   },
   "schemastore": {
    "format": "ata-gate/1",
-   "ata": "1.66.3",
+   "ata": "2.0.0-rc.8",
    "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
@@ -603,8 +1294,12 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "source": "local build",
     "found": [
      {
+      "source": "@ata-validator/native-darwin-arm64",
+      "version": "1.65.0"
+     },
+     {
       "source": "local build",
-      "version": "1.66.3"
+      "version": "2.0.0-rc.8"
      }
     ]
    },
@@ -642,6 +1337,262 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "taken": 492,
      "declined": 0,
      "docs": 16190,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "interpreted engine, defaults",
+     "fields": "rich",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 492,
+     "declined": 0,
+     "docs": 16190,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "generated code, defaults",
+     "fields": "rich",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 492,
+     "declined": 0,
+     "docs": 16190,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "small engine",
+     "fields": "rich",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 477,
+     "declined": 15,
+     "docs": 15855,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, defaults",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, formats off",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "v2 core + featuresFor, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core, defaults",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core, formats off",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table core, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 447,
+     "declined": 45,
+     "docs": 14614,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 482,
+     "declined": 10,
+     "docs": 15917,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine, schemas map",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 483,
+     "declined": 9,
+     "docs": 15973,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "table web engine, formats given",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 482,
+     "declined": 10,
+     "docs": 15917,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -729,6 +1680,38 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "unordered": 243
     },
     {
+     "name": "module, pattern tables",
+     "fields": "module",
+     "ordered": true,
+     "abortAllowed": true,
+     "json": false,
+     "fills": false,
+     "taken": 445,
+     "declined": 47,
+     "docs": 14493,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 182,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "module, pattern engine",
+     "fields": "module",
+     "ordered": true,
+     "abortAllowed": true,
+     "json": false,
+     "fills": false,
+     "taken": 445,
+     "declined": 47,
+     "docs": 14493,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 182,
+     "known": 0,
+     "unordered": 0
+    },
+    {
      "name": "module, plain errors",
      "fields": "plain",
      "ordered": true,
@@ -746,6 +1729,22 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "compact module",
+     "fields": "module",
+     "ordered": true,
+     "abortAllowed": true,
+     "json": false,
+     "fills": false,
+     "taken": 445,
+     "declined": 47,
+     "docs": 14493,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "compact module, scanners from the runtime",
      "fields": "module",
      "ordered": true,
      "abortAllowed": true,
@@ -794,6 +1793,86 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     },
     {
      "name": "ir module, plain errors",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 483,
+     "declined": 9,
+     "docs": 15973,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, pattern tables",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 483,
+     "declined": 9,
+     "docs": 15973,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, pattern engine",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 483,
+     "declined": 9,
+     "docs": 15973,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, page build",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 483,
+     "declined": 9,
+     "docs": 15973,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, one export",
+     "fields": "plain",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 483,
+     "declined": 9,
+     "docs": 15973,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "ir module, one export, size",
      "fields": "plain",
      "ordered": true,
      "abortAllowed": false,
@@ -887,6 +1966,102 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abort": 0,
      "known": 0,
      "unordered": 0
+    },
+    {
+     "name": "nodes",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 253,
+     "declined": 239,
+     "docs": 6858,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, kernel for the schema's checks",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 253,
+     "declined": 239,
+     "docs": 6858,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, no defaults",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 397,
+     "declined": 95,
+     "docs": 12662,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, one table",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 237,
+     "declined": 255,
+     "docs": 6323,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, fast",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 253,
+     "declined": 239,
+     "docs": 6858,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
+    },
+    {
+     "name": "nodes, verdict",
+     "fields": "nodes",
+     "ordered": true,
+     "abortAllowed": false,
+     "json": false,
+     "fills": true,
+     "taken": 253,
+     "declined": 239,
+     "docs": 6858,
+     "diffs": 0,
+     "threw": 0,
+     "abort": 0,
+     "known": 0,
+     "unordered": 0
     }
    ],
    "kinds": [],
@@ -903,61 +2078,61 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
  "dialects": [
   {
    "dialect": "draft2020-12",
-   "passed": 1319,
-   "total": 1319,
-   "formatPassed": 763,
-   "formatTotal": 763,
+   "passed": 1402,
+   "total": 1402,
+   "formatPassed": 815,
+   "formatTotal": 815,
    "knownFailures": 0,
    "regressions": 0,
    "exit": 0
   },
   {
    "dialect": "draft2019-09",
-   "passed": 1292,
-   "total": 1292,
-   "formatPassed": 751,
-   "formatTotal": 751,
+   "passed": 1372,
+   "total": 1372,
+   "formatPassed": 803,
+   "formatTotal": 803,
    "knownFailures": 0,
    "regressions": 0,
    "exit": 0
   },
   {
    "dialect": "draft7",
-   "passed": 972,
-   "total": 972,
-   "formatPassed": 683,
-   "formatTotal": 683,
+   "passed": 1036,
+   "total": 1036,
+   "formatPassed": 735,
+   "formatTotal": 735,
    "knownFailures": 0,
    "regressions": 0,
    "exit": 0
   },
   {
    "dialect": "draft6",
-   "passed": 878,
-   "total": 878,
-   "formatPassed": 340,
-   "formatTotal": 340,
+   "passed": 942,
+   "total": 942,
+   "formatPassed": 358,
+   "formatTotal": 358,
    "knownFailures": 0,
    "regressions": 0,
    "exit": 0
   },
   {
    "dialect": "draft4",
-   "passed": 672,
-   "total": 672,
-   "formatPassed": 239,
-   "formatTotal": 239,
+   "passed": 723,
+   "total": 723,
+   "formatPassed": 247,
+   "formatTotal": 247,
    "knownFailures": 0,
    "regressions": 0,
    "exit": 0
   },
   {
    "dialect": "v1",
-   "passed": 1290,
-   "total": 1290,
-   "formatPassed": 737,
-   "formatTotal": 745,
-   "knownFailures": 8,
+   "passed": 1369,
+   "total": 1369,
+   "formatPassed": 787,
+   "formatTotal": 787,
+   "knownFailures": 0,
    "regressions": 0,
    "exit": 0
   }
@@ -966,43 +2141,43 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
   "dialects": [
    {
     "dialect": "draft2020-12",
-    "passed": 1319,
-    "total": 1319,
+    "passed": 1402,
+    "total": 1402,
     "failed": 0,
     "errored": 0
    },
    {
     "dialect": "draft2019-09",
-    "passed": 1292,
-    "total": 1292,
+    "passed": 1372,
+    "total": 1372,
     "failed": 0,
     "errored": 0
    },
    {
     "dialect": "draft7",
-    "passed": 972,
-    "total": 972,
+    "passed": 1036,
+    "total": 1036,
     "failed": 0,
     "errored": 0
    },
    {
     "dialect": "draft6",
-    "passed": 878,
-    "total": 878,
+    "passed": 942,
+    "total": 942,
     "failed": 0,
     "errored": 0
    },
    {
     "dialect": "draft4",
-    "passed": 672,
-    "total": 672,
+    "passed": 723,
+    "total": 723,
     "failed": 0,
     "errored": 0
    },
    {
     "dialect": "v1",
-    "passed": 1290,
-    "total": 1290,
+    "passed": 1369,
+    "total": 1369,
     "failed": 0,
     "errored": 0
    }

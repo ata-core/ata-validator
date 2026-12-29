@@ -43,7 +43,7 @@ const shape = (errors) => JSON.stringify(errors.map((e) => [e.keyword, e.instanc
   const filled = structuredClone(data);
   mod.applyDefaults(filled);
   const runtime = structuredClone(data);
-  const r = new Validator(schema).validate(runtime);
+  const r = new Validator(schema, { useDefaults: true }).validate(runtime);
   assert.deepStrictEqual(filled, runtime, 'applyDefaults fills what the runtime fills');
   assert.strictEqual(mod.validate(filled).valid, r.valid);
   assert.match(toTypeScript(schema, { name: 'S', applyDefaults: /\nfunction applyDefaults\(/.test(src) }), /export declare function applyDefaults\(data: unknown\): void;/);
@@ -61,7 +61,7 @@ const shape = (errors) => JSON.stringify(errors.map((e) => [e.keyword, e.instanc
   assert.strictEqual(shape(ordered), shape(want), 'order: true gives the runtime order behind a reference');
   for (const e of ordered) assert.ok(!('_o' in e), 'no ordinal in what the caller gets');
   const plain = compile(schema);
-  assert.doesNotMatch(plain.src, /_ataOrder|_o:/, 'without order the module carries no sort and no ordinals');
+  assert.doesNotMatch(plain.src, /_ataOrder|_o:|_k\b/, 'without order the module carries no sort and no ordinals');
 }
 {
   // Without a reference: the collector reports additionalProperties before properties.
@@ -69,7 +69,7 @@ const shape = (errors) => JSON.stringify(errors.map((e) => [e.keyword, e.instanc
   const data = { a: 'nope', b: 1 };
   const want = new Validator(schema).validate(structuredClone(data)).errors;
   const { src, mod } = compile(schema, { order: true });
-  assert.match(src, /_o:/, 'without a reference the module sorts by the ordinals written in');
+  assert.match(src, /_k\.push\(o\)/, 'without a reference the module sorts by the ordinals written in');
   assert.doesNotMatch(src, /_ataSkeleton = JSON/, 'and carries no skeleton');
   assert.strictEqual(shape(mod.validate(structuredClone(data)).errors), shape(want));
 }
@@ -98,7 +98,7 @@ for (const dialect of ['draft2020-12', 'draft7']) {
       let c; try { c = compile(g.schema, { order: true }); } catch { c = null; }
       if (!c) continue;
       groups++;
-      const v = new Validator(g.schema);
+      const v = new Validator(g.schema, { useDefaults: true });
       for (const t of g.tests) {
         const d1 = structuredClone(t.data), d2 = structuredClone(t.data);
         const a = v.validate(d1);

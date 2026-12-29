@@ -18,7 +18,7 @@ const schema = {
   properties: { a: { type: 'integer', default: 5 }, b: { type: 'string' }, c: { anyOf: [{ type: 'string' }, { type: 'number' }] } },
   required: ['b'],
 }
-const v = new Validator(schema, { engine: 'interpreter' })
+const v = new Validator(schema, { engine: 'interpreter', useDefaults: true })
 v.isValidObject({ b: 'warm' })
 assert.ok(built, 'the interpreted engine was built')
 let collected = 0

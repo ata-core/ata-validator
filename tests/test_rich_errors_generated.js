@@ -16,6 +16,8 @@ const { Validator } = require('..')
 const suite = require('./suite-loader')
 const jc = require('../lib/js-compiler')
 const { enrich } = require('../lib/enrich-error')
+const { sr } = require('../lib/combined-runtime')
+const { sortErrorsBySchemaOrder } = require('../lib/rejections')
 
 const json = (x) => JSON.stringify(x)
 
@@ -35,8 +37,11 @@ function compareDirect (schema, docs, where) {
     direct++
     // A collapsed oneOf or anyOf comes out of the rich function plain and is
     // enriched when presented (richBuilder in index.js); the same here.
-    const got = b.errors.map((e) => (e.docUrl === undefined ? enrich(e, { data: d }) : e))
-    assert.strictEqual(json(got), json(a.errors.map((e) => enrich(e, { data: d }))), `${where}: ${json(schema)} on ${json(d)}`)
+    // Both in the reader's order: the rich program puts an error in its place as
+    // it comes, the plain one lists them as they came.
+    const order = (e) => sortErrorsBySchemaOrder(schema, e)
+    const got = (b.mo ? b.errors : sr(b.ks, b.errors, order)).map((e) => (e.docUrl === undefined ? enrich(e, { data: d }) : e))
+    assert.strictEqual(json(got), json(order(a.errors).map((e) => enrich(e, { data: d }))), `${where}: ${json(schema)} on ${json(d)}`)
   }
 }
 

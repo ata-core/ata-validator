@@ -1,9 +1,12 @@
 'use strict';
 
-// A Workers bundle of `ata-validator` built two ways: with the package.json
-// `browser` field applied (wrangler bundles for esbuild's browser platform)
-// and without it (esbuild's neutral platform). The edge entry must not depend
-// on which: the two bundles hold the same files and give the same answers.
+// A Workers bundle of `ata-validator/v1`, the 1.x edge entry (from 2.0 the
+// root import resolves to the 2.0 browser entry under the worker conditions,
+// which tests/test_v2_idna_refusal.js holds to one list of files), built two
+// ways: with the package.json `browser` field applied (wrangler bundles for
+// esbuild's browser platform) and without it (esbuild's neutral platform).
+// The edge entry must not depend on which: the two bundles hold the same
+// files and give the same answers.
 //
 // Before lib/host.edge.js they did not. Without the field a bundle carried the
 // addon's loader, its attachment, the buffer gate and the native error words,
@@ -36,7 +39,14 @@ const root = path.resolve(__dirname, '..');
   const pkg = require(path.join(root, 'package.json'));
   const targets = new Set();
   (function walk (node, underImport) {
-    if (typeof node === 'string') { if (!underImport && node.endsWith('.js')) targets.add(node); return; }
+    if (typeof node === 'string') {
+      if (underImport || !node.endsWith('.js')) return;
+      // A pattern (./features/* of 2.0) is every file it matches.
+      if (!node.includes('*')) { targets.add(node); return; }
+      const [pre, post] = node.split('*');
+      for (const f of fs.readdirSync(path.join(root, path.dirname(pre + 'x')))) if (f.endsWith(post) && (path.dirname(pre + 'x') + '/' + f).startsWith(pre)) targets.add(path.dirname(pre + 'x') + '/' + f);
+      return;
+    }
     if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) if (k !== 'types') walk(v, underImport || k === 'import');
   })(pkg.exports, false);
   const ADDONS = new Set(['./codegen.js', './pattern-fallback.js']);
@@ -89,7 +99,7 @@ try { esbuild = require('esbuild'); } catch { console.log('skip: esbuild is not 
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-edge-paths-'));
 const entry = path.join(root, 'tests', '.edge-paths-probe.mjs');
-fs.writeFileSync(entry, "export { Validator, validate, version } from 'ata-validator'\n");
+fs.writeFileSync(entry, "export { Validator, validate, version } from 'ata-validator/v1'\n");
 
 // The bundle runs as a Worker would run it: code generation refused, and
 // nothing registered for it beforehand. Verdicts and errors over the 2020-12
@@ -179,8 +189,8 @@ try {
   // last: with the browser field applied, lite's host would install buffer
   // APIs that throw.
   const both = path.join(root, 'tests', '.edge-and-lite-probe.mjs');
-  for (const order of [['ata-validator', 'ata-validator/lite'], ['ata-validator/lite', 'ata-validator']]) {
-    fs.writeFileSync(both, `import * as a from '${order[0]}'\nimport * as b from '${order[1]}'\nconst E = '${order[0]}' === 'ata-validator' ? a : b\nconst v = new E.Validator({ type: 'array' })\nconsole.log(JSON.stringify([v.isValid(Buffer.from('[1]')), v.isValid(Buffer.from('1'))]))\n`);
+  for (const order of [['ata-validator/v1', 'ata-validator/lite'], ['ata-validator/lite', 'ata-validator/v1']]) {
+    fs.writeFileSync(both, `import * as a from '${order[0]}'\nimport * as b from '${order[1]}'\nconst E = '${order[0]}' === 'ata-validator/v1' ? a : b\nconst v = new E.Validator({ type: 'array' })\nconsole.log(JSON.stringify([v.isValid(Buffer.from('[1]')), v.isValid(Buffer.from('1'))]))\n`);
     try {
       const r = esbuild.buildSync({ entryPoints: [both], bundle: true, format: 'esm', write: false, logLevel: 'silent', conditions: ['workerd', 'worker', 'browser'], platform: 'browser' });
       const file = path.join(dir, 'edge-and-lite.mjs');

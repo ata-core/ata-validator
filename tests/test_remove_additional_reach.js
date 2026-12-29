@@ -7,7 +7,8 @@
 // `patternProperties` and `additionalProperties`, and `dependentSchemas`.
 // The pass used to follow `properties` only, so the same extra key was
 // removed at the top and left in an array element, and the document was
-// rejected. `anyOf`, `oneOf`, `not` and `if` are not followed: removing for a
+// rejected. `anyOf` and `oneOf` are followed where the value leaves one branch,
+// `not` and `if` are not: removing for a
 // branch that does not apply would delete data the one that does accepts.
 // Every path gives the same document and verdict: generated code (cold and
 // hot), the interpreted engine, the closure tree, lite, ata-validator/ir, and
@@ -33,7 +34,7 @@ const cases = [
   ['under a pattern', { type: 'object', patternProperties: { '^x-': item } }, { 'x-a': { id: 1, extra: 2 } }, { 'x-a': { id: 1 } }],
   ['additionalProperties map', { type: 'object', additionalProperties: item }, { a: { id: 1, extra: 2 } }, { a: { id: 1 } }],
   ['dependentSchemas', { type: 'object', properties: { a: {} }, dependentSchemas: { a: { properties: { b: item } } } }, { a: 1, b: { id: 1, extra: 1 } }, { a: 1, b: { id: 1 } }],
-  ['anyOf is not followed', { anyOf: [item, { type: 'object' }] }, { id: 1, extra: 1 }, { id: 1, extra: 1 }],
+  ['anyOf with two branches left is not followed', { anyOf: [item, { type: 'object' }] }, { id: 1, extra: 1 }, { id: 1, extra: 1 }],
   ['oneOf is not followed', { oneOf: [item, { required: ['extra'] }] }, { id: 1, extra: 1 }, { id: 1, extra: 1 }],
 ]
 
@@ -47,20 +48,12 @@ const paths = {
   'bundleStandalone': (s) => { const m = { exports: {} }; new Function('module', 'require', bundleStandalone([s], { removeAdditional: true }))(m, require); return (d) => m.exports[0](d) },
 }
 
-// A module carries the generated pass, which follows properties, array
-// elements, references and allOf without recursion and without patterns. For
-// the rest bundleStandalone refuses, rather than write a module that keeps
-// the keys.
-const MODULE_REFUSES = new Set(['recursive', 'patternProperties only', 'under a pattern', 'additionalProperties map', 'dependentSchemas'])
+// A module carries the generated pass, or the closure pass's own text for what
+// that one declines: recursion, and keys matched by patterns.
 
 let checked = 0
 for (const [name, schema, input, want] of cases) {
   for (const [p, make] of Object.entries(paths)) {
-    if (p === 'bundleStandalone' && MODULE_REFUSES.has(name)) {
-      assert.throws(() => make(schema, input), /removeAdditional cannot be compiled into a standalone module/, `${name}: bundleStandalone refuses`)
-      checked++
-      continue
-    }
     const run = make(schema, input)
     const d = structuredClone(input)
     const r = run(d)
@@ -103,7 +96,8 @@ for (const [name, schema, input, want] of cases) {
   assert.strictEqual(src, null, 'the generated pass declines')
   assert.ok(Date.now() - t < 2000, 'and decides quickly')
   const d = { id: 1, extra: 1 }
-  require('../lib/remove-additional.js').buildRemover({ $defs: defs, $ref: '#/$defs/n39' }, (x) => new RegExp(x, 'u'))(d)
+  const schema = { $defs: defs, $ref: '#/$defs/n39' }
+  require('../lib/remove-additional.js').buildRemover(schema, require('../lib/engine-shared.js').targetsOf(schema), (x) => new RegExp(x, 'u'))(d)
   assert.deepStrictEqual(d, { id: 1 }, 'the closure pass applies each shared schema once per value')
 }
 

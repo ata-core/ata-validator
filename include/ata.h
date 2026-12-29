@@ -8,13 +8,13 @@
 #include <variant>
 #include <vector>
 
-#define ATA_VERSION "1.66.3"
+#define ATA_VERSION "2.0.0-rc.8"
 
 namespace ata {
 
-inline constexpr uint32_t VERSION_MAJOR = 1;
-inline constexpr uint32_t VERSION_MINOR = 66;
-inline constexpr uint32_t VERSION_REVISION = 3;
+inline constexpr uint32_t VERSION_MAJOR = 2;
+inline constexpr uint32_t VERSION_MINOR = 0;
+inline constexpr uint32_t VERSION_REVISION = 0;
 
 inline constexpr std::string_view version() noexcept {
   return ATA_VERSION;
@@ -108,6 +108,10 @@ bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length);
 
 // Required padding size for is_valid_prepadded
 inline constexpr size_t REQUIRED_PADDING = 64;
+
+// multipleOf as every engine decides it, on the two numbers' shortest
+// decimals. For the binding's own value walker.
+bool is_multiple_of(double value, double divisor);
 
 // sizeof the internal schema node, for the binding's layout check.
 size_t schema_node_layout_size();

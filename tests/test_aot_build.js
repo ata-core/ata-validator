@@ -110,6 +110,29 @@ console.log('\nata aot build tests\n');
       assert(Date.now() - t0 < 1000, 'ends');
     }],
 
+    ['watch: a directory over the OS limit still sees new inputs and stops on close', async () => {
+      const { watch } = require('../lib/aot-build');
+      const dir = tmpDir();
+      const schema = path.join(__dirname, 'fixtures/aot-build/simple.schema.json');
+      fs.copyFileSync(schema, path.join(dir, 'a.schema.json'));
+      const original = fs.watch;
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      let handle, builds = 0;
+      try {
+        fs.watch = () => { throw Object.assign(new Error('watch limit'), { code: 'ENOSPC' }); };
+        handle = await watch({ globs: [path.join(dir, '*.schema.json')] }, () => builds++);
+      } finally { fs.watch = original; }
+      try {
+        fs.copyFileSync(schema, path.join(dir, 'b.schema.json'));
+        const end = Date.now() + 10000;
+        while (builds < 2 && Date.now() < end) await wait(50);
+        assert(fs.existsSync(path.join(dir, 'b.compiled.mjs')), 'new input compiled');
+      } finally { handle.close(); }
+      fs.copyFileSync(schema, path.join(dir, 'c.schema.json'));
+      await wait(900);
+      assert(builds === 2, 'no build after close');
+    }],
+
     ['watch: writing its own cache file does not start another build', async () => {
       // The cache file is JSON and usually sits beside the schemas, so each
       // build's cache write woke the watcher and the builds never stopped.
@@ -119,11 +142,18 @@ console.log('\nata aot build tests\n');
       let builds = 0;
       const w = await watch({ globs: [path.join(dir, '*.schema.json')], cacheFile: path.join(dir, '.ata-cache.json') }, () => { builds++; });
       try {
-        await new Promise((r) => setTimeout(r, 300));
+        // As in the CLI test, put the edit in a separate filesystem tick.
+        // Wait for delivery before observing whether cache writes loop.
+        await new Promise((r) => setTimeout(r, 1200));
         const before = builds;
-        const altered = JSON.parse(fs.readFileSync(path.join(dir, 'w.schema.json'), 'utf8'));
+        const input = path.join(dir, 'w.schema.json');
+        const altered = JSON.parse(fs.readFileSync(input, 'utf8'));
         altered.properties.id.minimum = 5;
-        fs.writeFileSync(path.join(dir, 'w.schema.json'), JSON.stringify(altered));
+        fs.writeFileSync(input, JSON.stringify(altered));
+        const later = new Date(Date.now() + 2000);
+        fs.utimesSync(input, later, later);
+        const deadline = Date.now() + 15000;
+        while (builds === before && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
         await new Promise((r) => setTimeout(r, 1500));
         const after = builds - before;
         assert(after >= 1 && after <= 2, `builds after one edit: ${after}`);

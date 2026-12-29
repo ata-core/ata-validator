@@ -9,7 +9,8 @@ const assert = require('assert')
 const { Validator } = require('..')
 const suite = require('./suite-loader')
 const { classify } = require('../lib/shape-classifier')
-const { buildTier0Plan, tier0Validate } = require('../lib/tier0')
+const { buildTier0Plan, tier0Verdict } = require('../lib/tier0')
+const tier0Validate = (plan, data) => tier0Verdict(plan)(data);
 
 let compared = 0
 const diffs = []

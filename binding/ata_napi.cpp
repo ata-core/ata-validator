@@ -513,9 +513,7 @@ static void validate_napi(const schema_node_ptr& node,
                             std::to_string(node->exclusive_maximum.value())});
     }
     if (node->multiple_of.has_value()) {
-      double divisor = node->multiple_of.value();
-      double rem = std::fmod(v, divisor);
-      if (std::abs(rem) > 1e-8 && std::abs(rem - divisor) > 1e-8) {
+      if (!ata::is_multiple_of(v, node->multiple_of.value())) {
         errors.push_back({ata::error_code::multiple_of_violation, path,
                           "value not a multiple of " +
                               std::to_string(node->multiple_of.value())});

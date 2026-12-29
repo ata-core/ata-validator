@@ -124,7 +124,6 @@ function cases() {
 
 // What each entry point answers for one document, or null when it declined.
 const ENTRY = {
-  compileToJS: (s, m) => { const f = jc.compileToJS(s, null, m); return f && ((d) => f(d)) },
   compileToJSCodegen: (s, m) => { const f = jc.compileToJSCodegen(s, m); return f && ((d) => f(d)) },
   compileToJSCodegenWithErrors: (s, m) => { const f = jc.compileToJSCodegenWithErrors(s, m); return f && ((d) => f(d, true).valid) },
   compileToJSCombined: (s, m) => { const f = jc.compileToJSCombined(s, VALID_RESULT, m); return f && ((d) => f(d).valid) },
@@ -262,7 +261,8 @@ cases().forEach(([name, c, docs, resolves], i) => check(name, c, docs, resolves,
   for (const root of roots) for (const engine of ['auto', 'interpreter']) for (const [opts, data, want] of expect) {
     checks++
     const d = JSON.parse(JSON.stringify(data))
-    const r = new Validator(root, { schemas: [other, real, root2], engine, ...opts }).validate(d)
+    // The filled default shows which document was read, so every row fills.
+    const r = new Validator(root, { schemas: [other, real, root2], engine, useDefaults: true, ...opts }).validate(d)
     if (!r.valid || JSON.stringify(d) !== JSON.stringify(want)) fail(`preprocess ${engine} ${JSON.stringify(opts)} on ${JSON.stringify(data)} gave ${JSON.stringify(d)} valid=${r.valid}, expected ${JSON.stringify(want)} from https://example.com/pp/b.json`)
   }
 }

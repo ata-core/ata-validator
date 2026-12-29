@@ -11,8 +11,6 @@ const assert = require('node:assert');
 const gate = require('../scripts/gate.js');
 const compiler = require('../lib/js-compiler');
 
-// The ir table, its plan and its closure module write no $dynamicRef, so 13 of the
-// 17 paths take these schemas.
 const DEFS = { integer: { type: 'integer' }, atLeastFive: { $dynamicAnchor: 'atLeastFive', minimum: 5 }, short: { maxLength: 2 } };
 const site = { $ref: '#/$defs/integer', $dynamicRef: '#atLeastFive' };
 const swapped = { $dynamicRef: '#atLeastFive', $ref: '#/$defs/integer' };
@@ -42,7 +40,7 @@ for (const s of [site, swapped, { ...site, $dynamicRef: '#/$defs/atLeastFive' },
     }
     for (const [name, p] of Object.entries(gate.PATHS)) {
       let e = null;
-      try { e = await p.build(JSON.parse(JSON.stringify(schema)), undefined, name); } catch (err) { if (!/^ata: /.test(err.message)) throw err; }
+      try { e = await p.build(JSON.parse(JSON.stringify(schema)), undefined, name); } catch (err) { if (!/^ata2?: /.test(err.message) && !/not supported|cannot/.test(err.message)) throw err; }
       if (e) { engines[name] = e; used.add(name); }
     }
     for (const [name, e] of Object.entries(engines)) for (const v of VALUES) {
@@ -52,7 +50,7 @@ for (const s of [site, swapped, { ...site, $dynamicRef: '#/$defs/atLeastFive' },
       if (e.isValid) assert.strictEqual(e.isValid(d), want(v), `${name}, isValid: ${JSON.stringify(schema)} on ${JSON.stringify(d)}`);
     }
   }
-  assert.ok(used.size >= 13, `${used.size} paths took the schemas`);
+  assert.ok(used.size > 20, `${used.size} paths took the schemas`);
   gate.cleanup();
   console.log(`ok: $ref and $dynamicRef in one schema both apply, ${n} answers over ${used.size} paths`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

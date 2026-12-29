@@ -6,6 +6,23 @@
 const { Validator } = require('ata-validator');
 ```
 
+This page describes the Validator of the Node entries. From 2.0 a browser bundle
+(the `browser` export condition) and a Workers or Vercel Edge bundle (`workerd`,
+`edge-light`) resolve `ata-validator` to the 2.0 entries, which export
+`Validator` and `defineSchema`, the Validator with `validate`, `isValidObject`, `validateJSON`,
+`isValidJSON`, `addSchema`, `~standard` and `Validator.use()`. What they take
+and what they refuse is in [migration-2.0.md](migration-2.0.md). Everything on this
+page is also `ata-validator/v1`, under every condition, and the 2.0 Validator
+is `ata-validator/v2` under every condition ([server-bundles.md](server-bundles.md)).
+
+### Validator.use(...features)
+
+On `ata-validator/v2`, registers features (`ata-validator/features/<name>`) for
+every Validator of the bundle: `richErrors`, `verbose`, `coerceTypes`,
+`removeAdditional`, `errorMessages`, `metaschemas`. The root import
+carries all of them on every platform, so there the call changes nothing, with one
+exception in a browser or worker bundle: `patternFallback`.
+
 ### new Validator(schema, options?)
 
 Creates a validator instance. Does not compile anything until first use (lazy compilation).
@@ -23,8 +40,10 @@ const v = new Validator({
 
 Treat the schema object as read-only once a validator has been built from it. A
 `Validator` built with no options is cached by its schema object, so a second
-`new Validator(sameObject)` returns the first instance, compiled from what the
-object held then. Parts of the schema are also compiled on later calls, not all
+`new Validator(sameObject)` takes the compiled code of the first, compiled from
+what the object held then. It is still a validator of its own: `addSchema()` on
+it works before its first check, and then it compiles against its own registry.
+Parts of the schema are also compiled on later calls, not all
 at once, so changing the object after the first call can leave one instance
 answering partly by the old schema and partly by the new one. To validate
 against a changed schema, build the validator from a new object, for example
@@ -42,9 +61,9 @@ new Validator(false).isValidObject(anything); // false
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `coerceTypes` | boolean | false | Convert types in-place. `"42"` becomes `42` for integer fields. |
-| `removeAdditional` | boolean | false | In every object a schema with `additionalProperties: false` applies to, remove the keys it does not declare in `properties` or match with `patternProperties`. It reaches nested `properties`, array `items` and `prefixItems`, a `$ref` into the same document, `allOf` members, and the values under `patternProperties`, `additionalProperties` and `dependentSchemas`. It does not remove inside `anyOf`, `oneOf`, `not` or `if`/`then`/`else`, where the branch that applies is known only after the check. |
-| `useDefaults` | boolean | true | Fill in `default` values on absent properties, in place, before validating, in every schema applied to the value: `properties`, a `$ref` into the same document, `allOf`, `items` and `prefixItems`, `additionalProperties`, `patternProperties` and `dependentSchemas`. `anyOf`, `oneOf`, `not` and `if`/`then`/`else` fill nothing. Set `false` to leave the input untouched. |
+| `coerceTypes` | boolean \| `'array'` | false | Convert a value in place to the `type` its schema asks for, where the document would be rejected as it stands: `"42"` becomes `42` for an integer, `true` becomes `1`, `null` becomes `""`. It reaches a `$ref`, `allOf` members, lists of types, and `anyOf` or `oneOf` where the value leaves one branch; `not`, `if` and `contains` are not followed. `'array'` also wraps a lone value for `type: 'array'` and unwraps an array of one for a scalar type. |
+| `removeAdditional` | boolean \| `'all'` \| `'failing'` | false | In every object a schema with `additionalProperties: false` applies to, remove the keys it does not declare in `properties` or match with `patternProperties`. It reaches nested `properties`, array `items` and `prefixItems`, a `$ref` into the same document written as `#` or a JSON pointer, `allOf` members, and the values under `patternProperties`, `additionalProperties` and `dependentSchemas`. A `$ref` written as a URI or an anchor is not followed, so nothing is removed behind one. It removes inside `anyOf` and `oneOf` where the value leaves one branch: by its type, or by a `const` or `enum` of the branch or of one of its properties. With several branches left it removes nothing there, and it never goes into `not` or `if`/`then`/`else`, since which one applies is known only after the check. `'all'` does so in every object whose schema has `properties` or `additionalProperties`. `'failing'` does what `true` does and also removes a key whose value the `additionalProperties` schema rejects, after coercion and defaults. |
+| `useDefaults` | boolean | false | Fill in `default` values on absent properties, in place, before validating, in every schema applied to the value: `properties`, a `$ref` into the same document (a pointer, a URI or an anchor), `allOf`, `items` and `prefixItems`, `additionalProperties`, `patternProperties` and `dependentSchemas`. `anyOf`, `oneOf`, `not` and `if`/`then`/`else` fill nothing. A default whose own filling would need the same default again, without end (a `child` defaulting to `{}` where every child is that same schema), is left out. The schemas applied to a value run in turn, `properties` before `$ref` and `allOf`: under `{ properties: { a: { properties: { b: { default: 1 } } } }, allOf: [{ properties: { a: { default: {} } } }] }`, `{}` becomes `{ a: {} }`, and `b` is filled when the document is checked again. Left out or `false`, the input is not changed. Before 2.0 this was on unless set to `false`. |
 | `engine` | `'auto'` \| `'interpreter'` | `'auto'` | `'interpreter'` keeps the schema off code generation: no `new Function`, no shared compile cache; the eval-free interpreted engine answers `validate()`, `isValidObject()` and `validateJSON()`. For a schema that arrives from outside the trust boundary. Any other value throws. Where the process runs code compiled ahead of time (under `bun build --compile --aot` and `bun run --aot`, Bun resolves the package's `"aot"` export condition to an entry that marks it; `ATA_ENGINE=interpreter` in the environment says the same for any host), a validator built without `engine` takes the interpreter: there the generated code is interpreted and the interpreted engine is compiled, 78 against 487 ns a document on Bun's compiler. `engine: 'auto'` by name keeps the generated code. |
 | `baseURI` | string | none | The URI the schema was retrieved from. Relative `$ref`s resolve against it when the schema declares no `$id` of its own, including a draft-07 root whose `$id` sits beside a `$ref` and is therefore ignored. An editor or loader that knows where a schema came from passes it here. |
 | `assertFormat` | boolean | true | Assert `format`. Set `false` to treat it as an annotation. |
@@ -54,6 +73,28 @@ new Validator(false).isValidObject(anything); // false
 | `verbose` | boolean | false | Put `parentSchema`, `schema` and `data` on every error: the schema object that owns the failing keyword, that keyword's own value, and the value the error points at. Off by default, and the default error shape does not carry the three keys at all. |
 | `patternFallback` | `'platform'` \| `'reject'` \| function | `'platform'` | What a pattern ata cannot show to run in linear time gets, in `pattern`, `patternProperties` and `propertyNames`: one the linear-time engine cannot represent (a backreference, a lookaround, `\B`, `\c`, `\k`, a Unicode property escape, counted repeats past its budget of 65,536 instructions) and that lib/regex-linear.js, the proof the code generator uses, does not show linear on the platform RegExp. `^\p{L}+$` and `^a{70000}$` are proven and unaffected; `^(\p{L}+)+$` is not. `'platform'` runs it on the platform RegExp, which can backtrack. `'reject'` throws at construction and in `addSchema()`, naming the pattern and its location (`#/properties/a/pattern`). A function `(source, flags) => ({ test(input) })` is called once per such pattern at construction, with the flags the RegExp would use (`'u'` where the pattern is valid with it, else `''`); its `test` answers for that pattern on every entry point, the buffer methods and the `removeAdditional` and defaults passes included, and must return a boolean or the call throws a `TypeError`. A validator holding one runs on the interpreted engine. The scan reads every object in every document, `default`, `const` and `enum` values included, because a `$ref` can point anywhere; a pattern a custom keyword's `macro` writes is refused or handed to the function when the schema compiles. Available on Node; a bundle for a page or a Worker needs `import 'ata-validator/pattern-fallback'` once. `ata build` takes `'reject'` (`--pattern-fallback reject`); a function cannot be written into a module, and the bundle methods and `Validator.fromStandalone()` throw for one. Any other value throws. |
 | `strictSchema` | boolean \| 'log' | false | Authoring-time checks at construction: an unknown keyword (with a spelling suggestion), a dangling local `$ref`, a keyword the node's own `type` makes inert, and a `required` name nothing can satisfy throw, or warn under `'log'`. `ata compile --strict-schema` runs the same checks at build time. An unknown keyword is the one schema mistake that fails open, so this is the loud version of what silence would hide. `x-` prefixed names and keywords registered through `keywords` pass. |
+
+### Required names and code that runs during a check
+
+Generated code (the default engine, and the modules `ata build` writes) reads a required name and then asks whether Object.prototype holds that name. That refuses a document whose required name is only on Object.prototype, whether it was put there as data before the call or during it, and an accessor there that is still in place after the read. It is not an own-property test. A required name can still pass on a value the document does not own in these cases, each of which needs code of the caller's that runs while the document is read:
+
+- an accessor on Object.prototype that takes itself off, or gives the document its own copy, as it is read, or a getter read earlier that puts such an accessor there
+- a getter read earlier that swaps the document's prototype for one that has the name
+- a getter of a class instance that deletes a later name the class's prototype also holds
+- a `Proxy` that answers for a name it does not own
+- a getter that deletes a declared name already read and adds an undeclared one, on an object closed with `additionalProperties: false` over more than eight names, which is counted before it is walked
+
+A walk over an object's names (`additionalProperties`, `patternProperties`) reads the value of an enumerable name before it asks whether the object owns it, so an enumerable getter on the prototype runs. Its value is not counted.
+
+Under `not` and in an `if` the same reading turns the answer around: an object that should fail the subschema passes it, so a valid document can be rejected. The interpreter answers the first calls of a validator and generated code the later ones, and `isValid` and `validate` of a module read in a different order, so for such an object two calls can differ.
+
+Data from `JSON.parse`, `structuredClone` or a plain object literal has no getters and no traps, so it cannot meet any of them. tests/test_prototype_ask_matrix.js lists each case by code generation entry point and position, and fails if one is added.
+
+For such a `Proxy` the default engine's answer can also change with the number of calls. A validator's first calls may run on an engine that asks the document itself, and refuse it, and generated code takes over after them and accepts it. tests/test_one_answer.js counts the rows where that happens. Where a document can be a `Proxy` whose `get` trap makes values up, build the validator with `engine: 'interpreter'`, or check a copy, `{ ...doc }`, which holds the names the document owns at its first level.
+
+`engine: 'interpreter'` tests each required name with an own-property test on the document when it reaches the name, and refuses all of these cases but two, where the document's own names change while it is read (the copy the accessor gives, the name the getter deletes): there it answers from what the document owned when it tested the name, so the answer depends on the order of the reads.
+
+Where Object.prototype is frozen or cannot be extended (`Object.preventExtensions(Object.prototype)`) before the validators are built, the functions compiled in the process leave the question out for the names Object.prototype lacks, since nothing can add them. Modules written by `ata build` and `ata-validator/ir` always ask, because they may load where Object.prototype is open.
 
 ### v.validate(data)
 
@@ -88,14 +129,29 @@ const result = v.validate({ name: 'Mert', age: 26 });
 - `additional_property` - property not defined in schema
 - `min_items_violation` / `max_items_violation` - array length out of range
 
-**Additional fields under `richErrors` (the default):**
+**Some of the fields of the rich shape (see [Error shape](#error-shape)):**
 
 - `detail` - the observation, for example `expected integer, found string`. `message` keeps its existing wording, so `detail` is opt-in.
 - `related` - indices of other errors in the same array that are part of the same mistake. A key typed `nmae` where `name` was required produces two errors that point at each other. Nothing is removed; the array length is unchanged.
 - `anchor` - `{ line, col, length }` of the failing value, plus `keyLine`, `keyCol`, `keyLength` when the error names a property. Present only on the text path (`validateJSON`), where positions exist.
 - `rank` - ordering hint, lower first: 0 key shape, 1 type, 2 value content, 3 composition.
 
-Under `richErrors: false` none of these appear and the error shape is exactly the v0.14 one.
+### Error shape
+
+`richErrors` chooses between two shapes of the same errors. The default depends on the entry, and only there: `ata-validator` gives the rich shape on every platform, and `ata-validator/v2` gives the five fields until `Validator.use(richErrors)` registers the feature.
+
+With `richErrors: false` each error has five fields, `keyword`, `instancePath`, `schemaPath`, `params` and `message`. The list holds the same errors in the same order as the rich list, and those five fields have the same values. Left out, beside the four fields above:
+
+- `code`, `docUrl`, `expected`, `received`, `suggestion`, `path` and `dataPath`
+- `parentSchema`, which the rich shape carries as a key even when its value is undefined
+- `schemaSource`, given when the `source` option is set
+- `dataFrame`, beside `anchor`, on the text path
+
+One kind of error keeps three more fields under both settings, as on 1.x: an `anyOf` or `oneOf` error reported as one error for the whole keyword has `code` and `path`, and `branchErrors` where the branches are reported, each branch error following the same rule.
+
+`verbose: true` adds `parentSchema`, `schema` and `data` under either setting. The `~standard` issues are the same under both.
+
+Most of the cost of reading a rejection's errors is the rich fields. On the product schema of schemabenchmarks.dev, reading the 16 errors of the rejected document took 4,979 to 5,004 ns with rich errors and 963 ns with `richErrors: false` on Node 24.19.0, and 4,377 to 4,473 ns against 802 ns on Bun 1.4.6 (Apple M4 Pro, 2.0.0-rc.1 at 196004b1, medians of interleaved processes). Keep the rich shape where the codes, the hints and the positions are read; choose the five fields where many rejections are read for a message and a path.
 
 ### Rendering errors
 
@@ -159,7 +215,7 @@ dropped without being enumerated, which makes this faster than
 `TypeError` on its first call instead of answering when the keys to keep
 cannot be proven from the schema (a recursive or non-local `$ref`,
 `patternProperties`, or an applicator that names an undeclared property), when `coerceTypes`,
-`removeAdditional: 'all'` or custom keywords are in use, or when code
+`removeAdditional: 'all'` or `'failing'`, or custom keywords are in use, or when code
 generation is blocked. Use `validate()` with `removeAdditional` there.
 
 Checks added to the validator, such as `withKeywords` from
@@ -171,10 +227,10 @@ it is carried over into the copy as it is rather than copied key by key.
 ### v.engine()
 
 Which engine answers `validate()` for this schema: `'codegen'` (generated JS,
-the common case), `'closure'` (the closure compiler, the boolean fallback when
-the generator declines), `'interpreter'` (schemas the generator cannot
-represent, and every schema where `new Function` is blocked) or `'native'`
-(reserved; object validation no longer routes to the C++ engine). The verdict is
+the common case) or `'interpreter'` (schemas the generator cannot represent,
+and every schema where `new Function` is blocked). The type also lists
+`'native'`, which is reserved, and `'closure'`, a fallback that 1.x had and 2.0
+does not; neither is returned. The verdict is
 the same on every engine; the cost is not. A diagnostic for startup logs and
 benchmarks; the `engine` constructor option is the setting
 (`new Validator(schema, { engine: 'interpreter' })` answers `'interpreter'`).
@@ -248,7 +304,7 @@ failure: a Readable is destroyed, a Web stream's reader cancelled, an iterator r
 http request is the exception: it is left open and the rest of its body is read and dropped, so
 the response the handler writes next reaches the client instead of a closed socket (which Node's
 `fetch` reports as `write EPIPE` and Chrome as "Failed to fetch"). Memory does not grow with the
-body; see the README for the measured figures.
+body; see [streaming.md](streaming.md) for the measured figures.
 
 ## Plans: ata-validator/ir and ata-validator/plan
 
@@ -262,8 +318,9 @@ serve it from your own server.
 ### tablePlan(schema, options?), ata-validator/ir
 
 Returns a `Plan` object, or `null` where the table backend does not cover the schema. Options:
-`richErrors` (default `true`), `useDefaults` (default `true`), `assertFormat` (default `true`);
-any other option makes it return `null`. On 1.63.1 a plan takes types, properties, required,
+`richErrors` (default `true`), `useDefaults` (default `true`), `assertFormat` (default `true`),
+and `strictRefs`, which returns `null` for a `$ref` that resolves to nothing; any other option
+makes it return `null`, and so does a format given as a function. On 1.63.1 a plan takes types, properties, required,
 additionalProperties, enum, const, the string, number and array bounds, format, pattern, nested
 objects and arrays, allOf, `$ref` within the document, not, if, dependentRequired and defaults;
 a `$ref` to another document, the unevaluated keywords, dynamic references, `anyOf`, `oneOf`,
@@ -302,7 +359,13 @@ v.validate(data)
 
 The same plan as JavaScript module source (a string), or `null` where `tablePlan` would return
 `null`, for a build that writes the module to disk; it imports the interpreter and the handlers
-it names from `ata-validator/kernels`. Takes the same options as `tablePlan`.
+it names from `ata-validator/kernels`. Takes the same options as `tablePlan`, and `formats`
+with `holes: true`, which takes a format given as a function, as `specialize` does: the module exports
+`formatHoles` (the names) and `setFormats(formats)`, which takes each function by name from the
+object's own properties, throws for a name with no function, and builds the plan. Until
+`setFormats()` has run, `isValid` and `validate` throw on every document. Without `holes` a
+function format returns `null`, and `tablePlan` returns `null` for one in every case, since a
+plan sent as data cannot carry a function. The table backend does not take `schemas`.
 
 ### closureModule(schema, options), ata-validator/ir
 
@@ -310,6 +373,17 @@ The schema as calls that build one closure per node, for a browser bundle of
 several forms: smaller than their plans and faster to check. Plain errors only
 (`richErrors: false`), and the keywords forms are made of; `null` for anything
 else. See [docs/ir.md](ir.md).
+
+### nodeModule(schema, options?), ata-validator/ir
+
+The nodes form: the schema as a line of calls to one kernel, `ata-validator/nodes`,
+that a page loads once. Returns `{ source, flags, uses, formats }`, or
+`{ source: null, refused }` with the reason where the form does not cover the schema
+or an option. The module's `validate` gives `valid`, `data` and each error's
+`instancePath` and `message` as the Validator with plain errors does, and no other
+field of an error; `fields` naming another field refuses the schema.
+`nodesKernel(flags)` writes the kernel with only the checks `flags` names, and
+`nodeChunk(schemas, options)` several schemas in one text. See [docs/ir.md](ir.md).
 
 ### pickModules(schemas, options, size), ata-validator/ir
 
@@ -324,7 +398,7 @@ its helpers from `ata-validator/kernels` by name; those names are a contract onl
 version that wrote the module, so write it again after an upgrade. `compileClosures` builds
 `{ isValid, validate }` in memory with no `eval` or `new Function`. Both take `richErrors`,
 `useDefaults`, `assertFormat`, `schemas` (other documents a `$ref` may name, by `$id`) and
-`baseURI`; `specialize` also takes `fillSource` and `smallFormats`, and `compileClosures` takes what a module
+`baseURI`; `specialize` also takes `fillSource`, `smallFormats`, `prefer` and `patternTables` (see [browser modules](ir.md#choosing-a-smaller-browser-module)). `compileClosures` takes what a module
 cannot carry: `coerceTypes`, `removeAdditional`, `verbose`, `abortEarly`, `keywords` and
 `formats`.
 
@@ -363,12 +437,32 @@ the module ranks each error's path with the functions of
 `lib/schema-order.js`, embedded as their text, over the schema's key skeleton.
 A module of a schema that declares a `default` also exports
 `applyDefaults(data)`, the runtime's defaults pass (in a `bundleStandalone`
-bundle, a property of each validator), which `validate()` does not
-call: the runtime fills defaults before it checks unless `useDefaults` is off,
-and a module cannot see that option. `bundleStandalone` takes `coerceTypes`,
-`removeAdditional` and `useDefaults: true` and runs the runtime's pass for
-them before each check; where that pass cannot be written into the module it
-throws rather than leave the option out.
+bundle, a property of each validator). `validate()` calls it before the
+check only when the module is written from a validator with
+`useDefaults: true`, as the runtime fills defaults only then.
+`toStandaloneModule`, `bundleStandalone` and `bundleCompact` take
+`coerceTypes`, `removeAdditional` and `useDefaults: true` and run the
+runtime's pass for them before each check; where that pass cannot be
+written into the module they throw rather than leave the option out. Under
+`abortEarly` a module hands out the runtime's stub, and under
+`richErrors: false` `toStandaloneModule` writes the plain errors.
+`bundleStandalone` and `bundleCompact` refuse `richErrors: false`, and
+`toStandaloneModule` and `bundleCompact` refuse `verbose`, by name, since
+they do not write those errors; `Validator.fromStandalone` refuses both.
+
+`bundleStandalone` and `bundleCompact` throw for a schema no validator can be
+generated for. With `onMissing: 'null'` they leave `null` in its place, for a
+caller that bundles schemas it may never call; check the place before calling
+it. In a process that blocks code generation from strings they throw with it
+too, since every place would be `null`.
+
+A schema with `errorMessage` gets its messages in every module that hands
+out errors, as the runtime gives them: the module carries the part of the
+schema that holds the messages and the runtime's functions that pick them.
+A schema without the keyword gets the module it got before. Where the module
+could report only the single ATA9000 error (the error generators declined
+the schema), the writer refuses a schema with `errorMessage` rather than
+drop its messages.
 
 Error detail comes from one of two generators. The default is the collector
 modules have always carried. `toStandaloneModule(schema, { onePass: true })`
@@ -392,8 +486,8 @@ document fails, the module hands it to `ata-errors.mjs` (or `.cjs`), one file
 the build writes beside the modules and every one of them imports, which walks
 the schema with the interpreted engine. The errors are the ones the runtime
 `Validator` reports with `richErrors: false`, in the order it reports them,
-with the codes and `docUrl` a module adds. Like the self-contained module, a
-compact module does not apply `errorMessage`. The build chooses per module, and writes the runtime only when the
+with the codes and `docUrl` a module adds, and the schema's `errorMessage`
+text where it has one. The build chooses per module, and writes the runtime only when the
 modules that use it save more than it weighs, so one small schema keeps its
 self-contained module. `--errors inline` keeps every module self-contained,
 `--errors shared` uses the runtime wherever a module can. A validator that
@@ -402,11 +496,21 @@ registered beside it, any option but the defaults) always gets the
 self-contained module. `toCompactModule(validator, { errorRuntime })` and
 `errorRuntimeSource(format)` in `ata-validator/aot` do the same by hand.
 
+`ata build --target node` writes every module for V8 alone: Node, Deno,
+Workers, Chrome. The check that a closed object of up to eight names, all
+required, has no other key is written in the order V8 is faster with (14.4 to
+12.6 ns for ten names in two objects on Node 24) and JavaScriptCore slower
+(12.7 to 14.5 ns on Bun 1.4), so leave it out for modules that Safari or Bun
+may load. The answers are the same. `toStandaloneModule` in
+`ata-validator/build` and `ata-validator/aot` takes `target: 'node'`. A
+`Validator` in Node or Deno takes that form by itself.
+
 `ata build --target bun` writes every module for executables built with
 `bun build --compile --aot`, and beside each a `.bun.ts`. The module takes
 the form for JavaScriptCore compiled ahead of time: a closed object's keys
 are read once with `Object.keys` and compared with the declared list in
-order, where a module written on Node for V8 uses for...in. The runtime
+order, where a module written on Node for V8 walks them with for...in (up
+to eight names; above that it counts the object's own names). The runtime
 compiler writes for the engine it runs on, and `setTargetEngine('v8' | 'jsc'
 | 'jsc-aot' | null)` from `ata-validator/lib/js-compiler` (also
 `bunTarget.setTargetEngine` in `ata-validator/build`) changes that for a
@@ -473,7 +577,7 @@ shipped matter more than the time per check: every module that can be is
 its schema and a few lines, and the verdict comes from the same runtime as
 the errors, the interpreted engine walking the schema (with its closure tree
 for a schema used more than 1000 times). On forty SchemaStore schemas in one
-app, minified, that is 101.6 KB gzipped against 212.6 for compact modules and
+app, minified, on ata 1.50.0, that is 101.6 KB gzipped against 212.6 for compact modules and
 513.8 for self-contained ones, and loading them and checking each once takes
 23.0 ms against 35.5 for compact modules; a check once warm costs about five
 times what generated code costs (3289 against 590 ns a document on
@@ -487,7 +591,7 @@ it would be alone. In schema mode such a module names its schema by `$id`, and
 the schemas are written once to `ata-registry.mjs` beside the runtime. On 64
 schemas that reference each other 1124 times, the 19 one application builds
 browser validators for come to 63.6 KB gzipped, minified, with the registry and
-the runtime, against 273.6 KB for self-contained modules, each of which
+the runtime (ata 1.51.0), against 273.6 KB for self-contained modules, each of which
 carries what it references. Most of those self-contained modules have no error
 detail, because the error generator declines their shape; `ata build` says so
 for each and points to `--mode schema`.
@@ -501,7 +605,7 @@ registry keeps only the definitions the modules reach, and checks that every
 reference still resolves before it drops one: for eight Kubernetes kinds whose
 schemas share one 1.1 MB definitions file, the registry is 68.5 KB rather than
 242.3 KB, and the eight modules, the registry and the runtime come to 32.6 KB
-gzipped, minified, against 68.6 KB for self-contained modules. On the 275
+gzipped, minified, against 68.6 KB for self-contained modules (ata 1.51.0). On the 275
 manifests of those kinds in the Kubernetes documentation, each with six broken
 copies, both answer as another validator does.
 
@@ -591,8 +695,9 @@ text once. The mapping goes through the error's `instancePath`, so when the
 same key appears in several sections each error points at its own
 occurrence, which a string search for the first occurrence does not. A
 syntax error comes back as the single ATA9001 error with a frame on the
-document. Off by default because the embedded walker adds about 5 KB
-to the module, 1.7 KB gzipped.
+document. Off by default because the embedded walker makes
+the module larger: 7,095 B on the ten-field user schema in
+`tests/fixtures/error-dx/user.schema.json`, 2,114 B gzipped.
 
 ```javascript
 const src = toStandaloneModule(schema, { positions: true, abortEarly: false });
@@ -635,14 +740,8 @@ Deduplicated bundle. Identical function bodies are shared.
 
 ```javascript
 const bundle = Validator.bundleCompact(schemas);
-// 5 schema types across 500 routes -> 17KB vs 3.6MB without dedup
+// a function body several schemas share is written once
 ```
-
-A schema the compiler does not support has `null` in its place in this bundle
-and in that of `bundleStandalone()`, and the build prints a warning with its
-index and `$id` (`ATA_BUNDLE_MISSING`). `onMissing: 'null'` says the `null` is
-expected and prints none. Both throw in a process that blocks code generation
-from strings, where nothing can be compiled.
 
 ### Validator.loadBundle(modules, schemas, options?)
 
@@ -693,17 +792,17 @@ v.validate(data); v.isValidObject(data); v.validateJSON(text); v.isValidJSON(tex
   defaults, error order and diagnostics follow the same document.
 
 `fromCompiled` answers the four methods as a `Validator` with default
-options does, errors and filled-in defaults included. It also takes
-`{ useDefaults: false }` as a third argument, for
-`new Validator(schema, { useDefaults: false })`: the input is then left as it
-is. Any other option throws, so a call that uses one stays on the runtime.
+options does, errors included, and leaves the input as it is. It also takes
+`{ useDefaults: true }` as a third argument, for
+`new Validator(schema, { useDefaults: true })`: each missing `default` is
+then filled in before the check, with the module's own `applyDefaults`. Any other option throws, so a call that uses one stays on the runtime.
 `compiledOptions` from `ata-validator/build` lists the options it takes; it is
 absent before 1.37.0, where only calls without options can be replaced. Two tests hold the
 equivalence: `tests/test_compiled_parity.js` over the official suite and
 seeded schemas with defaults (15180 checks over 814 schemas), and
 `npm run test:schemastore` over SchemaStore's sample documents, where 725
-of the 977 schemas can be compiled away. The wrapper is 9.9 KB gzipped in
-a browser bundle.
+of the 977 schemas can be compiled away. The wrapper is 13,369 B
+gzipped in a browser bundle (esbuild, minified, gzip level 9).
 
 ## Standard Schema V1
 
@@ -871,6 +970,7 @@ Hand-written parsers, no regex:
 | `time` | `12:00:00Z` |
 | `duration` | `P4DT12H30M5S` |
 | `uri` | `https://example.com` |
+| `url` | `https://example.com/münchen` |
 | `uri-reference` | `/path/to/resource` |
 | `uri-template` | `https://example.com/{id}` |
 | `iri` | `https://example.com/ünïcode` |
@@ -887,6 +987,13 @@ Hand-written parsers, no regex:
 `time` and `date-time` require the offset RFC 3339 asks for, so `12:00:00`
 without one is not a time, and they accept second 60 only where it is the leap
 second, 23:59:60 in UTC.
+
+**`url` and `uri`.** `url` is not a JSON Schema format. It takes a string the
+platform's `URL` parses with no base, so `https://example.com/münchen`,
+`mailto:user@example.com` and an address with a space around it pass, and
+`www.example.com` does not. `uri` is RFC 3986: ASCII, with every other character
+escaped. Neither looks at what the scheme does: `javascript:alert(1)` is valid
+under both, so add a `pattern` such as `^https?:` where the address is linked to.
 
 **Internationalised names.** `idn-hostname` and the `xn--` labels of a
 `hostname` are held to IDNA2008: an A-label must decode as Punycode, encode
@@ -911,24 +1018,48 @@ newer than the engine's Unicode data is refused as unassigned, and a zero width
 non-joiner that does not follow a virama is allowed between letters of a
 joining script without reading their exact joining types.
 
-Node, Bun, Deno and Cloudflare Workers check these names with no setup. A
-browser bundle leaves the checks out, 2.75 KB gzipped, and a page that
-validates internationalised names adds them with one import before building
-validators:
+`ata-validator` checks these names with no setup, in a browser or worker bundle
+as on Node, Bun and Deno. A bundle of `ata-validator/v2` or of
+`ata-validator/v1` for a browser leaves the checks out, 2,850 B gzipped beside
+the `formats` piece, and adds them with one import:
 
 ```javascript
 import 'ata-validator/idna';
 ```
 
-Without it a browser bundle checks a `hostname` for letters, digits and
-hyphens only and treats `idn-hostname` as an annotation, as releases before
-1.64.0 did everywhere.
+Without it such a bundle never answers for a name it cannot check.
+`ata-validator/v2` refuses a schema that asserts `idn-hostname` or `idn-email`, with
+`ata2: format idn-hostname needs 'ata-validator/idna'`, on the validator's
+first call; `assertFormat: false` and a function of the caller's for the
+name in `formats` are not refused. A `hostname` is checked for letters,
+digits and hyphens, and one with an `xn--` label is rejected, valid or not.
+`ata-validator/v1` in a browser bundle rejects every `idn-hostname` value
+and the same hostnames. Before 2.0 a browser bundle accepted all of these
+unchecked. The 1.x edge entry (`ata-validator/v1` in a Workers bundle)
+carries IDNA2008 and checks with no setup.
 
-The `patternFallback` option works the same way. Node has it with no setup; a
-bundle for a page or a Worker leaves it out, and refuses the option, until the
-application imports it once (3393 bytes gzipped in a browser bundle, 3442 in a
-Workers bundle, most of it the linearity proof):
+The `patternFallback` option is left out of browser and Workers bundles too. Node
+has it with no setup. The 2.0 entry that such a bundle gets refuses the option
+with `ata2: option patternFallback` until the application registers its piece
+once:
 
 ```javascript
-import 'ata-validator/pattern-fallback';
+import { Validator } from 'ata-validator';
+import { patternFallback } from 'ata-validator/features/patternFallback';
+Validator.use(patternFallback);
 ```
+
+Or `load(schema, { patternFallback })` of `ata-validator/load` registers them
+for a schema that arrives at run time. On that entry the option means what the
+options table says, with two differences. The schema and its documents are
+scanned at the validator's first use and not in the constructor, so
+`'reject'` throws from the first `validate()`, `isValidObject()`,
+`validateJSON()`, `isValidJSON()` or `addSchema()`, and at every call after
+it, and a function is asked then. And on `ata-validator/v2` without the `patterns` piece a pattern
+only the linear engine can judge is refused with `ata2: pattern <source> needs
+'ata-validator/features/patterns'`: it is not handed to the function, and it
+does not reach the RegExp.
+[migration-2.0.md](migration-2.0.md#features) has the sizes.
+
+`ata-validator/v1` in such a bundle takes the option after
+`import 'ata-validator/pattern-fallback'`.

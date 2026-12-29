@@ -105,7 +105,10 @@ console.log('ok: verdicts, errors and frames hold on the text path')
     let calls = 0
     native.rawFastValidate = function () { calls++; return real.apply(this, arguments) }
     try {
-      const w = new Validator(schema)
+      // Options make it a validator that compiles on its own: without them,
+      // over a schema object compiled above, it would answer through that
+      // validator's methods (issue #122) and hold no scanner of its own.
+      const w = new Validator(schema, {})
       assert.ok(badTexts[0].length >= 8192, 'the document is past the native threshold')
       w.validateJSON(badTexts[2])
       assert.strictEqual(calls, 1, 'before the scanner is built, a large document goes to the native validator')

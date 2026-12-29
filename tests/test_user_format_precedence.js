@@ -13,7 +13,8 @@
 const assert = require('assert')
 const { Validator } = require('..')
 const { compileToJSCodegen, compileToJSCodegenWithErrors, compileToJSCombined } = require('../lib/js-compiler')
-const { buildTier0Plan, tier0Validate } = require('../lib/tier0')
+const { buildTier0Plan, tier0Verdict } = require('../lib/tier0')
+const tier0Validate = (plan, data) => tier0Verdict(plan)(data);
 const { toStandaloneModule } = require('../build')
 
 const VALID = { valid: true, errors: [] }

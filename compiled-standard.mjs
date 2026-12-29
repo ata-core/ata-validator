@@ -39,7 +39,7 @@ function jsonSchemaOf(schema) {
 }
 
 export function bareStandard(mod, schema, useDefaults) {
-  const fill = useDefaults !== false && typeof mod.applyDefaults === 'function' ? mod.applyDefaults : null;
+  const fill = useDefaults === true && typeof mod.applyDefaults === 'function' ? mod.applyDefaults : null;
   const isValid = mod.isValid;
   const errFn = mod.validate;
   return {

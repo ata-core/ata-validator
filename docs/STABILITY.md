@@ -14,7 +14,7 @@ ata-validator follows semantic versioning. From 1.0.0 on:
 
 - The root export (`ata-validator`): `Validator` and its documented instance and static methods, `defineSchema`, `Infer`, `JSONSchema`, `validate`, `validateAsync`, `parseAsync`, `compile`, `parseJSON`, `createPaddedBuffer`, `toTypeScript`, `version`, `SIMDJSON_PADDING`, the renderers (`renderPretty`, `renderCompact`, `renderJSON`), and the Standard Schema V1 surface (`~standard`).
 - The subpath exports: `ata-validator/t`, `ata-validator/build`, `ata-validator/compat`, `ata-validator/stream` (`RecordStream`, `streamValidator`, `validateStream`; since 1.62.0), `ata-validator/plan` and `ata-validator/plan-rich` (`fromPlan`; since 1.63.0) and `ata-validator/ir` (`tablePlan`, `tableModule`, `specialize`, `compileClosures`; since 1.63.0, experimental within 1.x, see below).
-- The `ata` CLI commands and flags documented in the README.
+- The `ata` CLI commands and flags documented in the README, [build-cli.md](build-cli.md), [error-messages.md](error-messages.md), [choosing-a-path.md](choosing-a-path.md), [usage.md](usage.md) and [bun-aot.md](bun-aot.md).
 - The error result shape and the error code registry (below).
 
 Anything under `lib/`, `src/`, `include/`, or `deps/` is internal. Reaching into internals is not covered by semver.
@@ -34,7 +34,7 @@ Example: the instance methods `toStandalone()`/`toStandaloneModule()` were depre
 
 ## Spec coverage
 
-ata-validator targets JSON Schema Draft 2020-12, and reads Draft 2019-09, draft-07, draft-06 and draft-04 by rewriting them to it. Against the full official suite with nothing excluded it passes 1319 of 1319 Draft 2020-12 cases, 1292 of 1292 Draft 2019-09 cases, 972 of 972 Draft 7 cases, 878 of 878 draft-06 cases, 672 of 672 draft-04 cases and 1290 of 1290 cases of the v1 dialect, the same with code generation blocked; `npm run test:suite` reproduces all six and would name any failure. Known limitations are documented in the README's "Known limitations" section and are considered scope decisions, not bugs, for the 1.x line.
+ata-validator targets JSON Schema Draft 2020-12, and reads Draft 2019-09, draft-07, draft-06 and draft-04 by rewriting them to it. Against the full official suite with nothing excluded it passes 1402 of 1402 Draft 2020-12 cases, 1372 of 1372 Draft 2019-09 cases, 1036 of 1036 Draft 7 cases, 942 of 942 draft-06 cases, 723 of 723 draft-04 cases and 1369 of 1369 cases of the v1 dialect, the same with code generation blocked; `npm run test:suite` reproduces all six and would name any failure. Known limitations are documented in [supported-keywords.md](supported-keywords.md#known-limitations) and are considered scope decisions, not bugs, for the 1.x line.
 
 ## Compiled output
 
@@ -57,7 +57,10 @@ and `tablePlan()` on `ata-validator/ir`, and `fromPlan()` on
 `ata-validator/plan`, are the documented entry points (see
 [docs/ir.md](ir.md) and [docs/API.md](API.md)), and what they accept, the
 options they take and the schemas they refuse may change in a minor
-release. A plan carries its own version (`v: 1`) and the ata-validator that
+release. `nodeModule()`, `nodeChunk()` and `nodesKernel()` on `ata-validator/ir` and
+the kernel `ata-validator/nodes` are new in 2.0 and experimental in the same way; the
+names a nodes module imports from the kernel are a contract only with the version that
+wrote it. A plan carries its own version (`v: 1`) and the ata-validator that
 wrote it, and `fromPlan` refuses a plan of another version. The intermediate representation itself (`front()`, `emitIR()`) is
 internal.
 
@@ -75,6 +78,6 @@ listed in docs/ir.md.
 
 ## Platform support
 
-Native prebuilds ship as `@ata-validator/native-*` optional packages for linux x64/arm64 (glibc and musl), macOS arm64, and windows x64. Every other platform runs the pure-JS engine. The core package contains no binaries.
+Native prebuilds ship as `@ata-validator/native-*` packages for linux x64/arm64 (glibc and musl), macOS arm64 and x64, and windows x64. From 2.0 they are an opt-in: `npm install @ata-validator/native` installs the one for the platform, and nothing installs them by default. Every other platform, and every install without the opt-in, runs the pure-JS engine. The core package contains no binaries.
 
 Node.js 20 or newer is required as of 1.0.0.
