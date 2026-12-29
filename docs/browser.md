@@ -22,10 +22,10 @@ An order form with six fields, an email format, a pattern and a default, its err
 
 | | gzipped | ready, phone profile | first submit |
 |---|---|---|---|
-| without the plugin | 43,772 B | 562 ms | 7.9 ms |
-| with the plugin | 1,545 B | 344 ms | 0.8 ms |
+| without the plugin | 43,626 B | 563 ms | 7.8 ms |
+| with the plugin | 1,545 B | 344 ms | 0.6 ms |
 
-Both rows were measured on 2.0.0-rc.4. The sizes are an esbuild build, minified, gzip level 9. The times are Chrome with Lighthouse's mobile throttling (CPU 4x slower, 1.6 Mbps, 150 ms round trip), the files served gzipped, medians of 11 runs; the submit is made as soon as the page has loaded, before the runtime warms itself up in idle time, so a later submit on the runtime takes less than that.
+Both rows were measured on 2.0.0-rc.8, the second with `@ata-project/unplugin` 0.21.0-rc.4. The sizes are an esbuild build, minified, gzip level 9. The times are Chrome with Lighthouse's mobile throttling (CPU 4x slower, 1.6 Mbps, 150 ms round trip), the files served gzipped, medians of 11 runs, each figure the middle one of three such rounds (the submit with the plugin was 0.3, 0.6 and 0.9 ms); the submit is made as soon as the page has loaded, before the runtime warms itself up in idle time, so a later submit on the runtime takes less than that.
 
 Where the plugin cannot run, a page can take the engine alone, `ata-validator/v2`, and register the pieces its schemas name:
 
