@@ -21,7 +21,8 @@ import { Validator as Root } from '../index.v2.browser.mjs'
 import { suiteCases, clone } from './_web_corpus.mjs'
 
 const OUT = ['metaschemas', 'idna', 'coerceTypes', 'removeAdditional', 'verbose', 'errorMessages', 'richErrors']
-const shared = (e) => [e.code, e.keyword, e.instancePath, e.schemaPath, e.params, e.message]
+// The errors of the branches an anyOf or oneOf tried are held to the same, at every depth.
+const shared = (e) => e === null || typeof e !== 'object' ? e : [e.code, e.keyword, e.instancePath, e.schemaPath, e.params, e.message, ...(e.branchErrors ? [e.branchErrors.map(shared)] : [])]
 const run = (V, schema, schemas, doc) => { try { const r = new V(schema, schemas ? { schemas } : undefined).validate(clone(doc)); return { valid: r.valid, errors: r.valid ? [] : r.errors.map(shared) } } catch (e) { return { threw: String(e && e.message) } } }
 // JSON cannot hold undefined, NaN or a function: an answer is compared as text both sides wrote the same way.
 const text = (a) => JSON.stringify(a, (k, v) => v === undefined ? '\u0000undefined' : typeof v === 'number' && !Number.isFinite(v) ? '\u0000' + v : typeof v === 'bigint' || typeof v === 'function' || typeof v === 'symbol' ? '\u0000' + typeof v : v)
@@ -76,7 +77,7 @@ for (const [o, n] of [[{ coerceTypes: true }, 'coerceTypes'], [{ removeAdditiona
   assert.throws(() => new Root({ type: 'object' }, o).validate({}), (e) => e.message.startsWith('ata2: ') && e.message.includes(n), JSON.stringify(o))
 }
 // A reference to a metaschema the caller did not hand over, and an idn format.
-for (const [schema, n] of [[{ $ref: 'https://json-schema.org/draft/2020-12/schema' }, 'metaschemas'], [{ $ref: 'http://json-schema.org/draft-07/schema#' }, 'metaschemas'], [{ format: 'idn-hostname' }, 'idna'], [{ format: 'idn-email' }, 'idna']]) {
+for (const [schema, n] of [[{ $ref: 'https://json-schema.org/draft/2020-12/schema' }, 'metaschemas'], [{ $ref: 'http://json-schema.org/draft-07/schema#' }, 'metaschemas'], [{ format: 'idn-hostname' }, 'idna'], [{ format: 'idn-email' }, 'idna'], [{ type: 'string', errorMessage: 'text' }, 'errorMessages'], [{ properties: { a: { type: 'string', errorMessage: { type: 'text' } } } }, 'errorMessages']]) {
   assert.throws(() => new Root(schema).validate('x'), (e) => e.message.startsWith('ata2: ') && e.message.includes(n), JSON.stringify(schema))
 }
 console.log(`ok: ${answered} documents answered as with every piece (${errors} errors, code and five fields each), ${refused} refused by name, ${hosts} hostnames with an xn-- label rejected without IDNA2008 (${[...named].map(([k, v]) => k + ' ' + v).join(', ')})`)
