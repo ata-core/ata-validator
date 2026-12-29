@@ -308,6 +308,7 @@ const FILES = [
   "tests/test_ir_table.mjs",
   "tests/test_ir_closures.mjs",
   "tests/test_ir_nodes.mjs",
+  "tests/test_nodes_message_list.mjs",
   "tests/test_ir_nodes_kernel_sync.js",
   "tests/test_nodes_formats.js",
   "tests/test_build_nodes.mjs",
