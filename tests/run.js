@@ -171,6 +171,7 @@ const FILES = [
   "tests/test_t_builder.js",
   "tests/test_async_refine.js",
   "tests/test_safe_regex.js",
+  "tests/test_pattern_engine_bounds.js",
   "tests/test_safe_regex_integration.js",
   "tests/test_pattern_fallback.js",
   "tests/test_regex_ecma_whitespace.js",
