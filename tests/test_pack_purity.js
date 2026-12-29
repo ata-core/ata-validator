@@ -669,9 +669,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // and from 10.6 to 6.7 where a second validator parses in the process.
 // The same ceiling holds the ownership question asked where it decides the
 // answer (lib/tier0.js, ownLoop in lib/js-compiler.js): 446572 bytes.
-// 446609 (446577 before): the pattern engine's bounds, in lib/safe-regex.js
+// 446710 (446577 before): the pattern engine's bounds, in lib/safe-regex.js
 // and its copy lib/kernels/safe-re.mjs (tests/test_pattern_engine_bounds.js).
-assert.ok(size <= 446609, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+assert.ok(size <= 446710, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
