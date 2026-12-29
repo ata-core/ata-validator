@@ -64,6 +64,7 @@ const FILES = [
   "tests/test_web_page_bytes.mjs",
   "tests/test_whole_entry.mjs",
   "tests/test_root_common_set.mjs",
+  "tests/test_root_format_set.mjs",
   "tests/test_browser_errors_on_read.mjs",
   "tests/test_root_error_order.mjs",
   "tests/test_v2_schema_field.mjs",

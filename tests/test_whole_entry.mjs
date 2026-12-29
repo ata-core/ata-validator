@@ -1,8 +1,11 @@
 // The root import of a browser or worker bundle registers what most pages
 // need (lib/core/table/whole.mjs). Left out, each refused by name until the
 // page registers it: metaschemas, IDNA2008, coerceTypes, removeAdditional,
-// verbose, errorMessages, richErrors. Held here:
-//   - with those seven imported from their public entries and registered, the
+// verbose, errorMessages, richErrors, and the formats outside the thirteen the
+// root has a piece for (the `formats` and `uri` groups: json-pointer,
+// relative-json-pointer, uri-template, iri, iri-reference, and the two idn
+// formats, which need IDNA2008 as well). Held here:
+//   - with those imported from their public entries and registered, the
 //     root answers every schema and takes the options (all but
 //     patternFallback, refused by name) with the errors the Node entry gives;
 //   - alone, it refuses by name what needs one of them and never answers in
@@ -51,8 +54,9 @@ const CASES = [
 // are that page's own objects.
 const ASK = '(V, c) => { const [schema, docs, opts] = JSON.parse(c); return JSON.stringify(docs.map((doc) => { const r = new V(schema, opts).validate(doc); return [r.valid, r.errors, doc] })) }'
 const PAGE = "import { Validator } from 'ata-validator'\nglobalThis.V = Validator"
-// The seven, as a page takes them.
-const PIECES = ['richErrors', 'coerceTypes', 'removeAdditional', 'verbose', 'errorMessages', 'metaschemas']
+// The left-out pieces, as a page takes them. `formats` and `uri` are the
+// groups that hold the formats outside the root's thirteen.
+const PIECES = ['richErrors', 'coerceTypes', 'removeAdditional', 'verbose', 'errorMessages', 'metaschemas', 'formats', 'uri']
 const TAKE = PIECES.map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + "import 'ata-validator/idna'\n"
 const FULL = TAKE + `import { Validator } from 'ata-validator'\nglobalThis.V = Validator.use(${PIECES})`
 // A file that reaches the Validator by require() and the pieces by import:
@@ -70,12 +74,12 @@ for (const [name, bytes] of Object.entries(TARGETS)) {
     assert.strictEqual(got, here(Node, JSON.stringify(c)), `${name}: ${JSON.stringify(c[0]).slice(0, 90)} ${JSON.stringify(c[2] || '')}`)
   }
 }
-console.log(`ok: ${CASES.length} schemas answered as in Node with the seven pieces registered: ${Object.keys(TARGETS).join(', ')}`)
+console.log(`ok: ${CASES.length} schemas answered as in Node with the left-out pieces registered: ${Object.keys(TARGETS).join(', ')}`)
 
 // The root alone. What each case that needs a left-out piece is refused with,
 // by its place in CASES; a case not named here is answered.
 const REFUSED = new Map([
-  [1, "ata2: format idn-hostname needs 'ata-validator/idna'"],
+  [1, "ata2: format idn-hostname needs 'ata-validator/features/formats'"],
   [6, "ata2: $ref https://json-schema.org/draft/2020-12/schema needs 'ata-validator/features/metaschemas'"],
   [10, "ata2: errorMessage needs 'ata-validator/features/errorMessages'"],
   [14, "ata2: option coerceTypes needs 'ata-validator/features/coerceTypes'"],
@@ -136,12 +140,12 @@ for (const b of [TARGETS.browser, BARE.browser]) assert.throws(() => new (run(b)
 const alone = bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator")
 assert.throws(() => new (run(alone).V)({ format: 'email' }).validate('x'), /ata2: format email needs 'ata-validator\/features\/formats'/)
 // Budgets are the sizes measured when they were set.
-const ROOT_MAX = 28853, FULL_MAX = 45320
+const ROOT_MAX = 28291, FULL_MAX = 45680
 const gz = (b) => gzipSync(b, { level: 9 }).length
 const sizes = { root: gz(bundle(PAGE, { format: 'esm', target: 'esnext' })), full: gz(bundle(FULL, { format: 'esm', target: 'esnext' })), alone: gz(bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator", { format: 'esm', target: 'esnext' })) }
 assert.ok(!/keyLength|schemaSource/.test(Buffer.from(bundle(PAGE)).toString()), "the root entry carries source frame code")
 assert.ok(sizes.root <= ROOT_MAX, `the root import is ${sizes.root} bytes gzipped, over ${ROOT_MAX}`)
-assert.ok(sizes.full <= FULL_MAX, `the root import with the seven pieces is ${sizes.full} bytes gzipped, over ${FULL_MAX}`)
+assert.ok(sizes.full <= FULL_MAX, `the root import with the left-out pieces is ${sizes.full} bytes gzipped, over ${FULL_MAX}`)
 assert.ok(sizes.alone <= 6002, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6002`)
 console.log('ok: bytes gzipped:', sizes)
 
