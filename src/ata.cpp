@@ -555,8 +555,23 @@ ATA_NOINLINE static bool needs_js_now() { return tl_needs_js; }
 // string with a surrogate escape outside a pair (STRING_ERROR), and a number
 // past the double range (NUMBER_ERROR), which JSON.parse reads. Other parse errors are errors
 // to JSON.parse too, and a malformed number that lands here is refused there.
+// So does a document nested past the parser's depth (DEPTH_ERROR, 1024
+// levels), which JSON.parse reads: the verdict-only reader accepted one where
+// the plan did not descend, and the parse that now confirms its acceptances
+// would refuse it.
 static void mark_if_js_reads(simdjson::error_code e) {
-  if (e == simdjson::STRING_ERROR || e == simdjson::NUMBER_ERROR) mark_needs_js();
+  if (e == simdjson::STRING_ERROR || e == simdjson::NUMBER_ERROR || e == simdjson::DEPTH_ERROR) mark_needs_js();
+}
+
+// A document that starts with the UTF-8 byte order mark is not JSON
+// (RFC 8259, 8.1: a text must not begin with one) and JSON.parse refuses it.
+// simdjson skips the mark and reads what follows, so both functions that hand
+// a document to it ask this first: every verdict of the buffer paths comes
+// through one of the two.
+static inline bool starts_with_bom(const char* data, size_t length) {
+  return length >= 3 && static_cast<unsigned char>(data[0]) == 0xEF &&
+         static_cast<unsigned char>(data[1]) == 0xBB &&
+         static_cast<unsigned char>(data[2]) == 0xBF;
 }
 
 // Read once per verdict by the binding (declared there, not in ata.h), and
@@ -3783,7 +3798,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
                 auto _e = fv.get(iv);
                 if (_e == SUCCESS) {
                   v = static_cast<double>(iv);
-                } else if (_e == simdjson::INCORRECT_TYPE && fv.get(v) == SUCCESS) {
+                } else if (_e == simdjson::INCORRECT_TYPE && fv.get_double().get(v) == SUCCESS) {
                   // "1.0" is an integer; "1.5" is not.
                   if (!is_integral(v)) return od_fail(obj, e.key, raw_key.raw(), io_err);
                   got_int = false;
@@ -4183,21 +4198,28 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
     return {false, {{error_code::invalid_schema, "", "schema not compiled"}}};
   }
 
+  if (starts_with_bom(json.data(), json.size())) {
+    return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
+  }
+
   // The document belongs to the caller, so it is copied into a padded buffer
   // rather than read past. See get_free_padded_view for why.
   auto psv = padded_copy(json.data(), json.size());
 
-  // Ultra-fast path: On Demand (no DOM materialization)
+  // On Demand first: it refuses a document the schema refuses without
+  // reading all of it.
   static constexpr size_t OD_THRESHOLD = 32;
+  bool od_accepted = false;
   if (schema.impl->use_ondemand && !schema.impl->gen_plan.code.empty() &&
       json.size() >= OD_THRESHOLD) {
     auto od_result = tl_od_parser().iterate(psv);
     if (!od_result.error()) {
       simdjson::ondemand::value root_val;
       if (od_result.get_value().get(root_val) == SUCCESS) {
-        if (od_exec(schema.impl->gen_plan, schema.impl->gen_plan.code, root_val)) {
-          return {true, {}};
-        }
+        // An acceptance here is the schema's answer for the values the plan
+        // read, and says nothing of the rest: the parse below reads every
+        // byte and decides whether this is a document at all (od_accepted).
+        od_accepted = od_exec(schema.impl->gen_plan, schema.impl->gen_plan.code, root_val);
       }
     }
     // Need fresh view for DOM parse (On Demand consumed it). The copy is
@@ -4211,6 +4233,7 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
     mark_if_js_reads(result.error());
     return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
   }
+  if (od_accepted) return {true, {}};
 
   // Fast path: codegen bytecode execution (DOM)
   if (!schema.impl->use_ondemand && !schema.impl->gen_plan.code.empty()) {
@@ -4258,12 +4281,21 @@ validation_result validate(std::string_view schema_json,
 
 bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t length) {
   if (!schema.impl || !schema.impl->root) return false;
+  if (starts_with_bom(data, length)) return false;
 
   simdjson::padded_string fallback;
   auto psv = get_free_padded_view(data, length, fallback);
 
-  // On-Demand fast path: skip DOM parse entirely
-  // Minimum 32 bytes — On-Demand doesn't fully validate small malformed docs
+  // The On Demand reader looks only at what the plan asks about. A value the
+  // plan passes over is skipped by its brackets, and one it asks the type of
+  // is judged by its first character, so `{"a":"...","b":12x}` read as
+  // accepted under {} and under {properties:{b:{type:'number'}}}, as did a
+  // misspelt literal, a missing or trailing comma and text after the
+  // document. Its refusals stand: text that is not JSON is refused either
+  // way. Its acceptances are held to the parse below, which reads every byte,
+  // as documents under 32 bytes always were. (The length limit is older than
+  // this rule and is kept: for so short a document one parse is the cheaper.)
+  bool od_accepted = false;
   if (schema.impl->od && schema.impl->od->supported && length >= 32) {
     auto od_result = tl_od_parser().iterate(psv);
     if (!od_result.error()) {
@@ -4272,16 +4304,14 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
         od_io io;
         io.end = psv.data() + psv.length();
         bool& od_err = io.err;
-        if (od_exec_plan(*schema.impl->od, root_val, std::nullopt, &io.err)) {
-          return true;
-        }
+        od_accepted = od_exec_plan(*schema.impl->od, root_val, std::nullopt, &io.err);
         // A plan built with `supported` covers the whole schema, so a failure
         // it reached on its own is the answer. Only fall through when the
         // document could not be read, where the false means "did not get far
         // enough to tell". Without this a rejected document was parsed twice
         // and walked again by the DOM walker, which cost several times more
         // than accepting the same document.
-        if (!od_err) return false;
+        if (!od_accepted && !od_err) return false;
       }
     }
     psv = get_free_padded_view(data, length, fallback);
@@ -4294,6 +4324,7 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
     mark_if_js_reads(result.error());
     return false;
   }
+  if (od_accepted) return true;
 
   // A false from cg_exec is ambiguous: the document is invalid, or the plan hit
   // a COMPOSITION opcode it cannot decide (allOf, anyOf, oneOf, $ref) and wants
