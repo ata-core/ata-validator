@@ -341,7 +341,8 @@ const esbuild = require('esbuild')
 // called addSchema() kept out of the instance cache (issue #122), the numeric
 // keywords applied to numbers that are not finite, and NaN left out of tier
 // 0's enum set.
-const BUDGET = 64060
+// 64069 measured: the pattern engine stops a counted repeat at the first pass that emits nothing.
+const BUDGET = 64069
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

@@ -200,7 +200,8 @@ const root = path.resolve(__dirname, '..');
     // validator that called addSchema() kept out of the instance cache (issue
     // #122), the numeric keywords applied to numbers that are not finite, and
     // NaN left out of tier 0's enum set.
-    assert.ok(size < 67220, `the Workers bundle is ${size} bytes gzipped, over 67220`);
+    // 67232 (67231 measured): the pattern engine stops a counted repeat at the first pass that emits nothing.
+    assert.ok(size < 67232, `the Workers bundle is ${size} bytes gzipped, over 67232`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

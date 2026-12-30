@@ -87,6 +87,7 @@ const FILES = [
   "tests/test_buffer_apis_without_native.js",
   "tests/test_cold_start_modules.js",
   "tests/test_safe_regex_embed.js",
+  "tests/test_pattern_engine_bounds.js",
   "tests/test_t_builder.js",
   "tests/test_async_refine.js",
   "tests/test_safe_regex.js",
