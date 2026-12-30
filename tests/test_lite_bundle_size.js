@@ -343,7 +343,8 @@ const esbuild = require('esbuild')
 // 0's enum set.
 // 64069 measured: the pattern engine stops a counted repeat at the first pass that emits nothing.
 // 64099 measured: the pattern engine resets its step counter before it could pass 2^31.
-const BUDGET = 64099
+// 64131 measured: a class escape after a dash in a class is read as the platform reads it.
+const BUDGET = 64131
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

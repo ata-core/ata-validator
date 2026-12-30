@@ -1,6 +1,6 @@
 'use strict'
 
-// Two bounds of the linear-time pattern engine (lib/safe-regex.js and its
+// Three bounds of the linear-time pattern engine (lib/safe-regex.js and its
 // copy lib/kernels/safe-re.mjs).
 //
 // 1. Compiling a pattern takes work bounded by the instruction budget and the
@@ -16,6 +16,7 @@
 //    wrapped and `(a*)*b$` answered false for a string it matches. The counter
 //    cannot be driven that far in a test, so the engine's own text is loaded
 //    with the counter starting just below the limit.
+// 3. `[a-\d]`, valid only without the u flag, is `a`, `-` and the digits.
 
 const assert = require('node:assert')
 const fs = require('node:fs')
@@ -150,5 +151,23 @@ const WRAP = [['(a*)*b$', '😀' + 'ab'.repeat(40) + 'b'], ['(a|)*b$', '😀' + 
     }
   }
 
-  console.log(`ok: ${SAME.length} patterns with an empty counted repeat answer on 6 paths within ${LIMIT} ms each (${Object.entries(counts).map(([k, v]) => k + ' ' + v + ' ms').join(', ')}), ${REFUSED.length + DEEP.length} refused at once; ${asked} answers of matchers whose step counter crosses 2^31`)
+  // 3. A class escape where a range would end, without the u flag.
+  const { compileSafe } = require('../lib/safe-regex')
+  let classes = 0
+  for (const p of ['[a-\\d]', '^[a-\\d]+$', '[^a-\\d]', '[+-\\w]', '[\\d-a]', '[a-\\s]x']) {
+    assert.throws(() => new RegExp(p, 'u'), SyntaxError, p + ' is valid only without the u flag')
+    const m = compileSafe(p), re = new RegExp(p)
+    for (const d of ['a', '-', '5', 'b', 'c', '', 'a-5', 'ab', '+', '_', ' x', 'ax', '\n']) { assert.strictEqual(m.test(d), re.test(d), `${p} on ${JSON.stringify(d)}`); classes++ }
+  }
+
+  // Through the Validator, for a pattern the engine takes: the class used to
+  // match nothing and its negation everything, a wrong accept.
+  process.env.ATA_NO_SMALL_TWIN = '1'
+  const { Validator } = require('../index.js')
+  for (const [p, docs] of [['^([^a-\\d]+)+$', ['a5', '-', 'xy', 'x5', '']], ['^([a-\\d]+)+$', ['a5-', 'b', 'a', '']], ['^([^a-\\s]|[^a-\\s])*$', ['a a', 'bc', '-', 'b c']]]) {
+    const v = new Validator({ type: 'string', pattern: p }), re = new RegExp(p)
+    for (const d of docs) { assert.strictEqual(v.validate(d).valid, re.test(d), `Validator, ${p} on ${JSON.stringify(d)}`); assert.strictEqual(v.isValidObject(d), re.test(d), `Validator isValidObject, ${p} on ${JSON.stringify(d)}`); classes++ }
+  }
+
+  console.log(`ok: ${SAME.length} patterns with an empty counted repeat answer on 6 paths within ${LIMIT} ms each (${Object.entries(counts).map(([k, v]) => k + ' ' + v + ' ms').join(', ')}), ${REFUSED.length + DEEP.length} refused at once; ${asked} answers of matchers whose step counter crosses 2^31; ${classes} answers of classes that end a range with a class escape`)
 })().catch((e) => { console.error(e); process.exit(1) })

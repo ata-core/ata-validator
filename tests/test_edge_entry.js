@@ -202,7 +202,8 @@ const root = path.resolve(__dirname, '..');
     // NaN left out of tier 0's enum set.
     // 67232 (67231 measured): the pattern engine stops a counted repeat at the first pass that emits nothing.
     // 67243 (67242 measured): the pattern engine resets its step counter before it could pass 2^31.
-    assert.ok(size < 67243, `the Workers bundle is ${size} bytes gzipped, over 67243`);
+    // 67264 (67263 measured): a class escape after a dash in a class is read as the platform reads it.
+    assert.ok(size < 67264, `the Workers bundle is ${size} bytes gzipped, over 67264`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and
