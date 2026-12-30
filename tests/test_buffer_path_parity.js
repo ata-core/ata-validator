@@ -41,7 +41,12 @@ const BOM = Buffer.from([0xEF, 0xBB, 0xBF])
 // A letter after a number of twenty digits or more: simdjson 4 read the digits
 // as a big integer and stopped (tests/test_buffer_trailing_garbage.js). Under
 // 32 bytes, where the tree reader answers.
-const NOT_JSON = ['123456789123456789123x', '[123456789123456789123x]', '{"a":123456789123456789123x}', '18446744073709551616e'].map((t) => Buffer.from(t))
+// The last six are past 32 bytes, where the verdict-only reader answers: it
+// read only what the schema asked about, and accepted these under a schema
+// that did not ask about the broken place.
+const LONG = 'x'.repeat(40)
+const NOT_JSON = ['123456789123456789123x', '[123456789123456789123x]', '{"a":123456789123456789123x}', '18446744073709551616e',
+  `{"pad":"${LONG}","b":12x}`, `{"pad":"${LONG}","b":tru}`, `{"pad":"${LONG}",}`, `["${LONG}",]`, `{"pad":"${LONG}"}}`, `["${LONG}" 1]`].map((t) => Buffer.from(t))
 let malformed = 0
 function refuses (validator, bytes, where) {
   let parsed = true
