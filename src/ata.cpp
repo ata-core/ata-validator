@@ -4095,6 +4095,10 @@ static bool od_exec_plan(const od_plan& plan, simdjson::ondemand::value value,
 }
 
 static bool od_walk_covers(const od_plan& plan);
+// The fewest digits before a point that can be past the largest double. A
+// shorter text is not handed to has_long_digit_run at all.
+static constexpr size_t LONG_DIGIT_RUN = 309;
+static bool has_long_digit_run(const char* data, size_t length);
 static schema_ref compile_unguarded(std::string_view schema_json) {
   auto ctx = std::make_shared<compiled_schema>();
   ctx->raw_schema = std::string(schema_json);
@@ -4149,6 +4153,12 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
     return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
   }
 
+  // A number that may be past the largest double is the JS path's to type
+  // (has_long_digit_run).
+  if (simdjson_unlikely(json.size() >= LONG_DIGIT_RUN) && has_long_digit_run(json.data(), json.size())) {
+    mark_needs_js();
+    return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
+  }
   // The document belongs to the caller, so it is copied into a padded buffer
   // rather than read past. See get_free_padded_view for why.
   auto psv = padded_copy(json.data(), json.size());
@@ -4916,6 +4926,13 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
         io.end = psv.data() + psv.length();
         bool& od_err = io.err;
         od_accepted = od_exec_plan(*schema.impl->od, root_val, std::nullopt, &io.err);
+        // od_exec_plan types a number by its token (has_long_digit_run), so
+        // neither of its answers stands for a document with such a run. The
+        // walks above read the number themselves and are not asked; the
+        // question comes after the plan has run, and once more before the
+        // DOM walker below, because asked before the plan it cost the rows
+        // that never hold such a number more than the look itself takes.
+        if (simdjson_unlikely(length >= LONG_DIGIT_RUN) && has_long_digit_run(psv.data(), length)) { mark_needs_js(); return false; }
         if (od_accepted) return od_whole_document(od_result);
         // A plan built with `supported` covers the whole schema, so a failure
         // it reached on its own is the answer. Only fall through when the
@@ -4937,6 +4954,8 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
     return false;
   }
   if (od_accepted) return true;
+  // The DOM walker types a number by its token too (has_long_digit_run).
+  if (simdjson_unlikely(length >= LONG_DIGIT_RUN) && has_long_digit_run(psv.data(), length)) { mark_needs_js(); return false; }
 
   // A false from cg_exec is ambiguous: the document is invalid, or the plan hit
   // a COMPOSITION opcode it cannot decide (allOf, anyOf, oneOf, $ref) and wants
@@ -5003,6 +5022,37 @@ bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length) 
   std::memset(tl_buf.data() + length, 0, REQUIRED_PADDING);
 
   return is_valid_prepadded(schema, tl_buf.data(), length);
+}
+
+// Whether the text may hold a number with 309 digits or more before any
+// point or exponent. A number is a double to JSON.parse, and an integer
+// written with that many digits may be past the largest one: Infinity, which
+// validate() does not take for a number, while simdjson keeps the digits and
+// calls them an integer. The older readers and the DOM walker type a value
+// by its token, so a document with such a run is left to the JS path
+// (od_walk_tokens reads the number itself and does not ask this). A run counts when it begins where a
+// number can: at the start, or after a space, a bracket, a comma or a colon,
+// with or without a minus sign. That leaves out the digits of a fraction and
+// most digits inside a string; a string that holds such a run after a space
+// or a colon goes to the JS path too, which answers it. A run that long
+// covers a byte whose place is a multiple of 256, so one byte in 256 is
+// looked at, and none of a text under 309 bytes.
+ATA_NOINLINE static bool has_long_digit_run(const char* data, size_t length) {
+  constexpr size_t RUN = LONG_DIGIT_RUN, STEP = 256;
+  const auto digit = [](char c) ATA_LAMBDA_INLINE { return static_cast<unsigned char>(c - '0') < 10; };
+  for (size_t i = STEP; i < length; i += STEP) {
+    if (!digit(data[i])) continue;
+    size_t a = i, b = i + 1;
+    while (a > 0 && digit(data[a - 1])) --a;
+    while (b < length && digit(data[b])) ++b;
+    if (b - a < RUN) { i = b - (b % STEP); continue; }
+    if (a > 0 && data[a - 1] == '-') --a;
+    if (a == 0) return true;
+    const char before = data[a - 1];
+    if (before == ' ' || before == '\n' || before == '\r' || before == '\t' || before == '[' || before == ',' || before == ':') return true;
+    i = b - (b % STEP);
+  }
+  return false;
 }
 
 // compile() and validate() are a boundary for exceptions: the Node binding
