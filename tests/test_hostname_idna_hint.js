@@ -32,7 +32,7 @@ try { esbuild = require('esbuild') } catch { console.log('skip: esbuild is not i
 
 const resolveDir = path.join(__dirname, '..')
 const PLAIN = 'must match format "hostname"'
-const HINT = PLAIN + ": an xn-- name needs import 'ata-validator/idna'"
+const HINT = PLAIN + ": this name needs import 'ata-validator/idna'"
 const BUILDS = { browser: { platform: 'browser' }, workerd: { conditions: ['workerd', 'worker', 'browser'] } }
 const bundle = (contents, o) => esbuild.buildSync({ stdin: { contents, resolveDir, sourcefile: 'page.mjs' }, bundle: true, minify: true, format: 'iife', write: false, logLevel: 'silent', ...o }).outputFiles[0].text
 const realm = (code) => { const g = {}; vm.runInContext(code, vm.createContext(g)); return g }

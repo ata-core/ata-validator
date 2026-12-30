@@ -65,7 +65,7 @@ function needIdnaText () {
 // email check shares, so a page without the hostname format carries none of it.
 // Where IDNA2008 is loaded, which is every Node entry, the message is the
 // plain one.
-const HOST_WHY = `hostname.why = (s, msg) => idna().none && hostname(s, 0) ? msg + ": an xn-- name needs import 'ata-validator/idna'" : msg;\n`;
+const HOST_WHY = `hostname.why = (s, msg) => idna().none && hostname(s, 0) ? msg + ": this name needs import 'ata-validator/idna'" : msg;\n`;
 // The export name of the feature that checks format `name`, as lib/groups.js
 // derives it: date-time is formatDateTime.
 const { featureOf } = require('../lib/groups.js');

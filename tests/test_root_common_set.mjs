@@ -49,7 +49,7 @@ let whole
 try { execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--whole', file], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ATA_NO_SMALL_TWIN: '1' } }); whole = JSON.parse(readFileSync(file, 'utf8')) } finally { rmSync(dir, { recursive: true, force: true }) }
 
 let answered = 0, refused = 0, errors = 0, at = 0, hosts = 0, hinted = 0
-const HINT = ": an xn-- name needs import 'ata-validator/idna'"
+const HINT = ": this name needs import 'ata-validator/idna'"
 const named = new Map()
 for (const c of suiteCases()) {
   for (const doc of c.docs) {
