@@ -1050,6 +1050,10 @@ struct od_plan {
     uint64_t kw[2] = {0, 0};
     uint64_t km[2] = {0, 0};
     bool short_key = false;
+    // short, and with no backslash in it: text between two quotes in the
+    // document that equals it byte for byte is this name, with no escape to
+    // undo (od_walk_tokens).
+    bool raw_key = false;
   };
   struct obj_plan {
     std::vector<prop_entry> entries;  // merged required + properties — single scan
@@ -3367,6 +3371,7 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
       std::memcpy(e.kw, bytes, 16);
       std::memcpy(e.km, mask, 16);
       e.short_key = true;
+      e.raw_key = e.key.find('\\') == std::string::npos;
     }
     for (auto& e : op->entries) {
       if (!e.sub) continue;
@@ -4419,12 +4424,17 @@ struct od_walk {
       if (f.op->no_additional) return fail(sp - 1);
       return SUCCESS;
     }
+    matched(f, hit, in_document ? key.data() : nullptr);
+    return SUCCESS;
+  }
+  // The member being read is the plan's `hit`; `at` is where its name stands
+  // in the document, nullptr for a name written with an escape.
+  simdjson_inline void matched(od_walk_frame& f, const od_plan::prop_entry* hit, const char* at) {
     f.hint++;
     if (hit->required_idx >= 0) f.required_found |= (1ULL << hit->required_idx);
     f.cur = hit;
-    f.key_at = in_document ? key.data() : nullptr;
+    f.key_at = at;
     next = hit->sub.get();
-    return SUCCESS;
   }
 
   simdjson_inline simdjson::error_code on_string(std::string_view sv) {
@@ -4523,6 +4533,14 @@ struct od_walk {
     after_value();
     return SUCCESS;
   }
+  // An integer past 64 bits, as the double JSON.parse makes of it.
+  simdjson_inline simdjson::error_code on_long_integer(double v) {
+    const od_plan* p = next;
+    if (!p || simdjson_unlikely(looking)) return SUCCESS;
+    if (!number_ok(*p, v, false, 0, true)) return fail(sp);
+    after_value();
+    return SUCCESS;
+  }
   simdjson_inline simdjson::error_code on_bool(bool b) {
     const od_plan* p = next;
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
@@ -4590,6 +4608,234 @@ static simdjson_inline int od_walk_document(const od_plan& plan, R& od_result, c
   }
 }
 
+// Whether [p, p + n) holds a backslash. Eight bytes at a time; the load of
+// the last word may pass the end, into the document or its padding.
+static simdjson_inline bool od_has_backslash(const char* p, size_t n) {
+  if (std::endian::native != std::endian::little) return n && std::memchr(p, '\\', n) != nullptr;
+  constexpr uint64_t ones = 0x0101010101010101ULL, highs = 0x8080808080808080ULL, slash = ones * 0x5C;
+  uint64_t any = 0;
+  size_t i = 0;
+  for (; i + 8 <= n; i += 8) {
+    uint64_t x;
+    std::memcpy(&x, p + i, 8);
+    x ^= slash;
+    any |= (x - ones) & ~x & highs;
+  }
+  if (i < n) {
+    uint64_t x;
+    std::memcpy(&x, p + i, 8);
+    x ^= slash;
+    x |= ~uint64_t(0) << (8 * (n - i));
+    any |= (x - ones) & ~x & highs;
+  }
+  return any != 0;
+}
+
+// What simdjson's number parser found, kept until its verdict is known: it
+// hands a decimal over before it has looked at what follows it.
+struct od_walk_number {
+  enum : uint8_t { NONE, S64, U64, DOUBLE } kind = NONE;
+  int64_t s = 0;
+  uint64_t u = 0;
+  double d = 0;
+  simdjson_inline void append_s64(int64_t v) noexcept { kind = S64; s = v; }
+  simdjson_inline void append_u64(uint64_t v) noexcept { kind = U64; u = v; }
+  simdjson_inline void append_double(double v) noexcept { kind = DOUBLE; d = v; }
+};
+
+static std::string& tl_unescaped() {
+  thread_local std::string b;
+  return b;
+}
+
+// The walk over the token positions stage 1 leaves (od_walk carries the
+// schema's checks): the grammar of a document, each of its numbers, literals
+// and escapes, and the plan's checks, in one pass. It differs from handing
+// od_walk to simdjson's visit() in what it does not do. A name is not
+// searched for its closing quote: the colon after it says where that is, and
+// a name that is the one the plan expects next is compared as two words and
+// never looked at for an escape. A string's end comes the same way from the
+// token after it, and its bytes are looked at only for a backslash. An
+// integer past 64 bits is read here, as the double JSON.parse makes of it,
+// where visit() gives the document up.
+//
+// `buf` is the document with its padding, `tokens` the positions of its
+// structural characters and of the first byte of each string and scalar, as
+// dom_parser_implementation::stage1 writes them; stage 1 has refused text
+// that is not UTF-8, a string that does not close and a raw control
+// character in a string. The first token is `{` or `[`.
+// 1: valid. 0: not valid, or left to the JS path (marked). -1: not answered
+// (nesting past what od_walk follows).
+static ATA_NOINLINE int od_walk_tokens(const od_plan& plan, simdjson::internal::dom_parser_implementation& impl,
+                                       const char* buf, size_t length) {
+  const uint32_t* pos = impl.structural_indexes.get();
+  const uint32_t* const end = pos + impl.n_structural_indexes;
+  od_walk w;
+  w.next = &plan;
+  w.begin = buf;
+  w.end = buf + length;
+  // The members or elements so far of each open container, by its depth.
+  uint32_t count[od_walk::MAX_OPEN + 1];
+  uint32_t idx;
+  char c;
+  const auto space = [](char ch) ATA_LAMBDA_INLINE { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; };
+  // What may follow a number or a literal.
+  const auto closes = [&](char ch) ATA_LAMBDA_INLINE {
+    return space(ch) || ch == ',' || ch == '}' || ch == ']' || ch == ':' || ch == '{' || ch == '[';
+  };
+  const auto unescape = [&](const char* text, std::string_view& out) ATA_LAMBDA_INLINE {
+    std::string& b = tl_unescaped();
+    if (b.size() < length + REQUIRED_PADDING) b.resize(length + REQUIRED_PADDING);
+    auto* dst = reinterpret_cast<uint8_t*>(b.data());
+    const uint8_t* stop = impl.parse_string(reinterpret_cast<const uint8_t*>(text), dst, false);
+    if (!stop) return false;
+    out = std::string_view(b.data(), static_cast<size_t>(stop - dst));
+    return true;
+  };
+#define ATA_WALK_NEXT() do { if (pos == end) return 0; idx = *pos++; c = buf[idx]; } while (0)
+#define ATA_WALK_TRY(call) do { if (simdjson_unlikely((call) != SUCCESS)) return w.deep ? -1 : 0; } while (0)
+
+  ATA_WALK_NEXT();
+
+container:
+  if (c == '{') {
+    ATA_WALK_TRY(w.on_object_start());
+    ATA_WALK_NEXT();
+    if (c == '}') {
+      ATA_WALK_TRY(w.on_object_end(0));
+      goto value_end;
+    }
+    count[w.sp] = 1;
+    goto key;
+  }
+  ATA_WALK_TRY(w.on_array_start());
+  ATA_WALK_NEXT();
+  if (c == ']') {
+    ATA_WALK_TRY(w.on_array_end(0));
+    goto value_end;
+  }
+  count[w.sp] = 1;
+  goto value;
+
+key: {
+  if (c != '"') return 0;
+  const uint32_t opens = idx;
+  ATA_WALK_NEXT();
+  if (c != ':') return 0;
+  // Between a string and the token after it there is only white space, so
+  // the name's closing quote is the last byte before the colon that is not.
+  uint32_t q = idx - 1;
+  while (space(buf[q])) --q;
+  if (simdjson_unlikely(q <= opens || buf[q] != '"')) return -1;
+  const char* const name = buf + opens + 1;
+  const size_t len = q - opens - 1;
+  od_walk_frame& f = w.st[w.sp - 1];
+  bool taken = false;
+  if (f.op && !w.looking && f.hint < f.op->entries.size()) {
+    const od_plan::prop_entry& e = f.op->entries[f.hint];
+    if (e.raw_key && e.key.size() == len) {
+      uint64_t w0, w1;
+      std::memcpy(&w0, name, 8);
+      std::memcpy(&w1, name + 8, 8);
+      if ((((w0 ^ e.kw[0]) & e.km[0]) | ((w1 ^ e.kw[1]) & e.km[1])) == 0) {
+        w.matched(f, &e, name);
+        taken = true;
+      }
+    }
+  }
+  if (!taken) {
+    std::string_view text(name, len);
+    if (od_has_backslash(name, len) && !unescape(name, text)) { mark_needs_js(); return 0; }
+    ATA_WALK_TRY(w.on_key(text));
+  }
+  ATA_WALK_NEXT();
+}
+
+value:
+  switch (c) {
+    case '{': case '[':
+      if (simdjson_unlikely(w.sp == od_walk::MAX_OPEN)) return -1;
+      goto container;
+    case '"': {
+      // A string is not the last token of a document that closes.
+      if (pos == end) return 0;
+      uint32_t q = *pos - 1;
+      while (space(buf[q])) --q;
+      if (simdjson_unlikely(q <= idx || buf[q] != '"')) return -1;
+      const char* const chars = buf + idx + 1;
+      std::string_view text(chars, q - idx - 1);
+      if (od_has_backslash(chars, text.size()) && !unescape(chars, text)) { mark_needs_js(); return 0; }
+      ATA_WALK_TRY(w.on_string(text));
+      break;
+    }
+    case 't':
+      if (pos == end || std::memcmp(buf + idx, "true", 4) != 0 || !closes(buf[idx + 4])) return 0;
+      ATA_WALK_TRY(w.on_bool(true));
+      break;
+    case 'f':
+      if (pos == end || std::memcmp(buf + idx, "false", 5) != 0 || !closes(buf[idx + 5])) return 0;
+      ATA_WALK_TRY(w.on_bool(false));
+      break;
+    case 'n':
+      if (pos == end || std::memcmp(buf + idx, "null", 4) != 0 || !closes(buf[idx + 4])) return 0;
+      ATA_WALK_TRY(w.on_null());
+      break;
+    case '-': case '0': case '1': case '2': case '3': case '4':
+    case '5': case '6': case '7': case '8': case '9': {
+      // Not the last token either, so the number ends inside the document.
+      if (pos == end) return 0;
+      const auto* src = reinterpret_cast<const uint8_t*>(buf + idx);
+      od_walk_number n;
+      const simdjson::error_code e = simdjson::SIMDJSON_BUILTIN_IMPLEMENTATION::numberparsing::parse_number(src, n);
+      if (simdjson_likely(e == SUCCESS)) {
+        if (n.kind == od_walk_number::S64) ATA_WALK_TRY(w.on_int64(n.s, nullptr));
+        else if (n.kind == od_walk_number::DOUBLE) ATA_WALK_TRY(w.on_double(n.d, nullptr));
+        else ATA_WALK_TRY(w.on_uint64(n.u, nullptr));
+        break;
+      }
+      // What JSON.parse reads and simdjson does not is the JS path's.
+      if (e != simdjson::BIGINT_ERROR) { mark_needs_js(); return 0; }
+      // An integer past 64 bits: digits, which the parser has seen do not
+      // start with a needless zero, and then the end of a number.
+      const char* d = buf + idx + (c == '-');
+      while (*d >= '0' && *d <= '9') ++d;
+      if (!closes(*d)) { mark_needs_js(); return 0; }
+      if (w.next && !w.looking) {
+        const double v = std::strtod(std::string(buf + idx, static_cast<size_t>(d - (buf + idx))).c_str(), nullptr);
+        if (!std::isfinite(v)) { mark_needs_js(); return 0; }
+        ATA_WALK_TRY(w.on_long_integer(v));
+      }
+      break;
+    }
+    default:
+      return 0;
+  }
+
+value_end:
+  if (w.sp == 0) goto document_end;
+  ATA_WALK_NEXT();
+  if (c == ',') {
+    count[w.sp]++;
+    ATA_WALK_NEXT();
+    if (w.st[w.sp - 1].object) goto key;
+    goto value;
+  }
+  if (w.st[w.sp - 1].object) {
+    if (c != '}') return 0;
+    ATA_WALK_TRY(w.on_object_end(count[w.sp]));
+  } else {
+    if (c != ']') return 0;
+    ATA_WALK_TRY(w.on_array_end(count[w.sp]));
+  }
+  goto value_end;
+
+document_end:
+#undef ATA_WALK_NEXT
+#undef ATA_WALK_TRY
+  if (pos != end) return 0;
+  return w.failed ? 0 : 1;
+}
+
 bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t length) {
   if (!schema.impl || !schema.impl->root) return false;
   if (starts_with_bom(data, length)) return false;
@@ -4613,6 +4859,35 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
     waited = schema.impl->od_walk_wait.load(std::memory_order_relaxed);
     if (simdjson_unlikely(waited & 0xFFFFFFu)) {
       schema.impl->od_walk_wait.store(waited - 1, std::memory_order_relaxed);
+      walk = false;
+    }
+  }
+  if (walk) {
+    // A document that is an object or an array is walked over the tokens of
+    // stage 1 alone (od_walk_tokens). One that does not end with the bracket
+    // it opens with is not JSON, which is said before any of it is read.
+    const auto space = [](char ch) ATA_LAMBDA_INLINE { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; };
+    const char* a = psv.data();
+    const char* z = a + length;
+    while (a < z && space(*a)) ++a;
+    if (a < z && (*a == '{' || *a == '[')) {
+      while (z - 1 > a && space(z[-1])) --z;
+      if (z[-1] != *a + 2) return false;
+      dom::parser& dp = tl_dom_parser();
+      if ((dp.capacity() >= length || dp.allocate(length) == SUCCESS) &&
+          dp.implementation->stage1(reinterpret_cast<const uint8_t*>(psv.data()), length, simdjson::stage1_mode::regular) == SUCCESS) {
+        const int r = od_walk_tokens(*schema.impl->od, *dp.implementation, psv.data(), length);
+        if (r >= 0) {
+          if (simdjson_unlikely(waited)) schema.impl->od_walk_wait.store(0, std::memory_order_relaxed);
+          return r == 1;
+        }
+        // Not answered (nesting deeper than the walk follows): od_exec_plan
+        // reads the document, or the DOM parser a short one, and so it does
+        // the next calls without a walk first (od_walk_wait).
+        const uint32_t wasted = std::min<uint32_t>((waited >> 24) + 1, 20);
+        schema.impl->od_walk_wait.store((wasted << 24) | (1u << wasted), std::memory_order_relaxed);
+      }
+      // Stage 1 refused the text: the parse below says how.
       walk = false;
     }
   }

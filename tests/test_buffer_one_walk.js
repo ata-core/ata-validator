@@ -16,7 +16,8 @@
 //    the name comes again with a good value, a number that is not whole
 //    under "type": ["integer", "number"], and a value that is not an object
 //    or an array under a property whose schema names no type;
-//  - documents under 32 bytes, which the walk now answers too;
+//  - documents under 32 bytes, which the walk now answers too, and integers
+//    past 64 bits, which it reads as the double JSON.parse makes of them;
 //  - names of each length around the 16 bytes the walk compares as two words,
 //    and documents that do not end with the bracket they opened with;
 //  - the y_ and n_ files of JSONTestSuite, where the submodule is checked out.
@@ -263,21 +264,20 @@ made(60000, '')
 }
 
 // 6. The same after each validator has been given, 131,087 times over, a
-// document its schema accepts and the walk does not answer (one with an
-// integer past 64 bits, or nested 60 deep). A walk that does not answer is
+// document its schema accepts and the walk does not answer (one nested 60
+// deep, past the 48 levels it follows). A walk that does not answer is
 // wasted, so the engine stops walking first under that schema for twice as
 // many calls each time (od_walk_wait in src/ata.cpp): by then the next
 // 131,072 documents are read by the older reader alone, and they answer the
-// same.
+// same. Not every schema here has room for such a document.
 if (loaded) {
-  const LONG = '184467440737095516150'
   const DEEP = '['.repeat(60) + ']'.repeat(60)
   let held = 0
   for (const v of V) {
     let doc = null
     for (let k = 0; k < 4000 && !doc; k++) {
       const t = text(shaped(v.s, 0))
-      for (const c of [t.replace(/-?\d+(\.\d+)?([eE][-+]?\d+)?/, LONG), t.replace('{', `{"zz":${LONG},`), t.replace('{', `{"zz":${DEEP},`), t.replace('[', `[${LONG},`), t.replace('[', `[${DEEP},`)]) {
+      for (const c of [t.replace('{', `{"zz":${DEEP},`), t.replace('[', `[${DEEP},`), t.replace(/:(?!\s*")[^,}\]]+/, `:${DEEP}`)]) {
         const b = Buffer.from(c)
         if (c !== t && b.length >= 32 && reference(v.n, b)) { doc = b; break }
       }
@@ -286,6 +286,6 @@ if (loaded) {
     for (let k = 0; k < 131087; k++) assert.strictEqual(v.n.isValid(doc), true)
     held++
   }
-  assert.ok(held >= V.length - 3, `a document the walk does not answer was found for ${held} of ${V.length} schemas`)
+  assert.ok(held >= 12, `a document the walk does not answer was found for ${held} of ${V.length} schemas`)
   made(40000, `, ${held} of the schemas read without the walk`)
 }
