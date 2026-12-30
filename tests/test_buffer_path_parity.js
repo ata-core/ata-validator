@@ -38,7 +38,10 @@ const disagreements = []
 // the native reader, which skips the mark (tests/test_buffer_bom.js). Counted
 // apart from `compared`, which stays the count of documents validate() answers.
 const BOM = Buffer.from([0xEF, 0xBB, 0xBF])
-const NOT_JSON = []
+// A letter after a number of twenty digits or more: simdjson 4 read the digits
+// as a big integer and stopped (tests/test_buffer_trailing_garbage.js). Under
+// 32 bytes, where the tree reader answers.
+const NOT_JSON = ['123456789123456789123x', '[123456789123456789123x]', '{"a":123456789123456789123x}', '18446744073709551616e'].map((t) => Buffer.from(t))
 let malformed = 0
 function refuses (validator, bytes, where) {
   let parsed = true

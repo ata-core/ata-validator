@@ -26,6 +26,7 @@ const FILES = [
   "tests/test_buffer_path_parity.js",
   "tests/test_buffer_bom.js",
   "tests/test_ndjson_blank_lines.js",
+  "tests/test_buffer_trailing_garbage.js",
   "tests/test_number_text_parity.js",
   "tests/test_native_exports.js",
   "tests/test_ref_beside_dynamic_ref.js",

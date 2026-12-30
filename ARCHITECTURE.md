@@ -158,7 +158,8 @@ flowchart TD
   node; `macro` output is applied in place like an `allOf` branch and adds the
   keyword's own error when it fails. The AOT emitters refuse such schemas: a
   standalone module cannot carry a function.
-- **Native C++** (`src/ata.cpp`, `binding/ata_napi.cpp`, `deps/simdjson`): powers
+- **Native C++** (`src/ata.cpp`, `binding/ata_napi.cpp`, with simdjson fetched
+  by CMake at the tag `CMakeLists.txt` pins): powers
   `isValid(Buffer)`, `countValid`, `isValidParallel` and `validateAndParse`.
   `lib/buffer-gate.js` routes the shapes the native walker gets wrong back
   through `validate()`.
@@ -383,7 +384,7 @@ flowchart TD
   PKG --> ADDON["native addon (.node)"]
   ADDON --> NAPI["binding/ata_napi.cpp"]
   NAPI --> CORE["src/ata.cpp + src/ata_c.cpp"]
-  CORE --> SIMD["deps/simdjson"]
+  CORE --> SIMD["simdjson, fetched by CMake at a pinned tag"]
 ```
 
 The native addon is optional and only required for the buffer and batch APIs.
@@ -419,5 +420,5 @@ runs the JS path.
 | `lib/suggestions.js`, `lib/levenshtein.js` | Typo and format suggestions. |
 | `lib/render-pretty.js`, `lib/render-compact.js`, `lib/render-json.js`, `lib/render-shared.js` | Error renderers. |
 | `src/ata.cpp`, `src/ata_c.cpp`, `binding/ata_napi.cpp` | Native engine and N-API bindings. |
-| `deps/simdjson` | Vendored simdjson for the native fast path. |
+| `CMakeLists.txt` | Builds the addon. Fetches simdjson at a pinned tag (`FetchContent`). The copy under `deps/simdjson` is older and no build file reads it. |
 ```
