@@ -4,10 +4,28 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 ## Unreleased
 
+2.0.0-rc.8 and the release candidates before it have the same defects; the next 2.0 release candidate carries these fixes.
+
+### Security
+
+- The buffer calls refuse bytes that are not JSON whatever their length. With the native addon installed, `isValid(buffer)`, `isValidPrepadded()`, `isValidJSON(bytes)`, `validateJSON(bytes)`, `isValidNDJSON()`, `isValidParallel()`, `countValid()` and `batchIsValid()` gave a document of 32 bytes or more to a reader that looks only at what the schema asks about, and returned its acceptance as the verdict. A value the schema does not constrain was skipped by its brackets and a value tested for its type was judged by its first character, so `{"pad":"<40 characters>","b":12x}` was accepted under `{}`, `{"type":"object"}` and `{"properties":{"b":{"type":"number"}}}`, as were a misspelt literal, a missing value, a bad escape and a trailing, doubled or missing comma. An acceptance by that reader now also has to pass a full parse. `validate()`, the text calls and installs without the addon were not affected. An accepted document of 32 bytes or more costs more on these calls: on macOS arm64 under Node 24.19, 191 ns against 132 for a six-field object, 52.3 against 32.1 microseconds for 500 objects in 40 KB, 40.0 against 30.8 for 2,000 floats. Rejected documents and documents under 32 bytes cost the same. tests/test_buffer_not_json.js holds 125,741 broken documents to a refusal on every entry point.
+- The buffer calls refuse a letter after a long integer. `isValid(Buffer.from('123456789123456789123x'))` was `true` at any length, for an integer of 20 digits or more: the parser the addon is built on read the digits and stopped. The addon is now built on simdjson 5.6.0, which refuses it. tests/test_buffer_trailing_garbage.js.
+- The buffer calls refuse a document that starts with a byte order mark, as `JSON.parse` and the text calls do. The bytes `EF BB BF` before `1` or `{}` were accepted. `validateAndParse()` and `ata-validator/stream` strip a leading mark on purpose and are unchanged. tests/test_buffer_bom.js.
+- A `pattern` whose counted repeat holds a group that matches nothing no longer keeps the first validation from answering. The linear-time engine checked its 65,536 instruction limit only when it wrote an instruction, so `^(a|a)*(){99999999999999999999}$` looped as many times as the count says: the validator was built, and the first call that used the pattern did not return. The repeat now stops at the first pass that writes nothing. This matters to an application that compiles schemas from parties it does not trust. tests/test_pattern_engine_bounds.js.
+- A class escape after a dash in a class is read as the platform reads it. The linear-time engine took `[a-\d]` as a range with no end, so the class matched nothing and `[^a-\d]` matched every character: `{"type":"string","pattern":"^([^a-\\d]+)+$"}` accepted `"a5"`. Only patterns ata runs through its own engine were affected, the ones with nested or ambiguous repetition.
+
 ### Fixed
 
 - `bundleStandalone()` and `bundleCompact()` throw in a process that blocks code generation from strings (`node --disallow-code-generation-from-strings`). They wrote `null` for every schema: the build passed and the program that loaded the bundle threw a TypeError on the first call. The build step needs code generation, the bundle it writes does not. `ata compile` gives the same reason in place of "schema is too complex", and `ata build` fails with it, where it skipped every schema and exited 0. tests/test_bundle_names_uncompiled.js (#172).
 - A schema the compiler does not support still leaves `null` in its place in such a bundle, and the build now prints a warning (`ATA_BUNDLE_MISSING`) with its index and `$id`. `onMissing: 'null'` says the `null` is expected and prints none. In 2.0 the build fails for such a schema unless that option is given.
+- `isValidNDJSON()` gives one answer per line that has bytes, as `isValidParallel()` and `countValid()` count them. A blank line left an empty place in the array: `"1\n\n2\n"` gave `[true, true, <empty>]`. tests/test_ndjson_blank_lines.js.
+- A pattern matcher answers the same after two billion steps. The engine's step counter is a 32-bit integer that wrapped, after which `(a*)*b$` answered false for a string it matches. The counter is reset before it can.
+- A document nested more than 1,024 levels is answered by the buffer calls as `validate()` answers it. Under `{"uniqueItems":true}` such a document was refused as text that does not parse.
+
+### Changed
+
+- The native addon is built on simdjson 5.6.0, from 4.5.0. On macOS arm64 the addon is 1,417,944 bytes, from 1,307,448.
+- The Workers bundle budget is 67,264 bytes gzipped, from 67,220, and the `ata-validator/lite` budget 64,131, from 64,060, for the three pattern engine fixes.
 
 ## 1.66.3 - 2026-12-22
 
