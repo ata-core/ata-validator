@@ -41,5 +41,6 @@ globalThis.V = Validator`
 // passed 8.75000000000001 for 0.25: a wrong accept, not a speed trade.
 // +10 and +12 for reading a format check's `why` where an error is written (the
 // hostname check's, lib/features/formatHostname.js); any schema, which holds
-// that check, is 20205 with it.
-check('ata-validator/v2', "import { Validator } from './index.v2.small.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 6012, 'login form': 7263, 'any schema': 20205 })
+// that check, is 20205 with it, and 20287 with the pattern engine's bounds
+// (tests/test_pattern_engine_bounds.js).
+check('ata-validator/v2', "import { Validator } from './index.v2.small.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 6012, 'login form': 7263, 'any schema': 20287 })

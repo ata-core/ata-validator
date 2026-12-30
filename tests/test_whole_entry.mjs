@@ -155,7 +155,9 @@ for (const b of [TARGETS.browser, BARE.browser]) assert.throws(() => new (run(b)
 const alone = bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator")
 assert.throws(() => new (run(alone).V)({ format: 'email' }).validate('x'), /ata2: format email needs 'ata-validator\/features\/formats'/)
 // Budgets are the sizes measured when they were set.
-const ROOT_MAX = 27947, FULL_MAX = 45441
+// 28012 and 45520 (27947 and 45441 before): the pattern engine's bounds, see
+// tests/test_pattern_engine_bounds.js.
+const ROOT_MAX = 28012, FULL_MAX = 45520
 const gz = (b) => gzipSync(b, { level: 9 }).length
 const sizes = { root: gz(bundle(PAGE, { format: 'esm', target: 'esnext' })), full: gz(bundle(FULL, { format: 'esm', target: 'esnext' })), alone: gz(bundle("import { Validator } from 'ata-validator/v2'\nglobalThis.V = Validator", { format: 'esm', target: 'esnext' })) }
 assert.ok(!/keyLength|schemaSource/.test(Buffer.from(bundle(PAGE)).toString()), "the root entry carries source frame code")
