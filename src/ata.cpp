@@ -503,6 +503,17 @@ static void mark_if_js_reads(simdjson::error_code e) {
   if (e == simdjson::STRING_ERROR || e == simdjson::NUMBER_ERROR) mark_needs_js();
 }
 
+// A document that starts with the UTF-8 byte order mark is not JSON
+// (RFC 8259, 8.1: a text must not begin with one) and JSON.parse refuses it.
+// simdjson skips the mark and reads what follows, so both functions that hand
+// a document to it ask this first: every verdict of the buffer paths comes
+// through one of the two.
+static inline bool starts_with_bom(const char* data, size_t length) {
+  return length >= 3 && static_cast<unsigned char>(data[0]) == 0xEF &&
+         static_cast<unsigned char>(data[1]) == 0xBB &&
+         static_cast<unsigned char>(data[2]) == 0xBF;
+}
+
 // Read once per verdict by the binding (declared there, not in ata.h), and
 // cleared as it is read.
 bool take_needs_js() {
@@ -4086,6 +4097,10 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
     return {false, {{error_code::invalid_schema, "", "schema not compiled"}}};
   }
 
+  if (starts_with_bom(json.data(), json.size())) {
+    return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
+  }
+
   // The document belongs to the caller, so it is copied into a padded buffer
   // rather than read past. See get_free_padded_view for why.
   auto psv = padded_copy(json.data(), json.size());
@@ -4161,6 +4176,7 @@ validation_result validate(std::string_view schema_json,
 
 bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t length) {
   if (!schema.impl || !schema.impl->root) return false;
+  if (starts_with_bom(data, length)) return false;
 
   simdjson::padded_string fallback;
   auto psv = get_free_padded_view(data, length, fallback);
