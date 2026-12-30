@@ -2,7 +2,7 @@
 
 All notable changes to ata-validator are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/), and this project adheres to semantic versioning.
 
-## Unreleased
+## 1.66.4 - 2026-12-30
 
 2.0.0-rc.8 and the release candidates before it have the same defects, apart from the bytes that are not UTF-8; the next 2.0 release candidate carries these fixes.
 

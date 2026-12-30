@@ -1,6 +1,6 @@
 {
   "name": "@ata/validator",
-  "version": "1.66.3",
+  "version": "1.66.4",
   "license": "MIT",
   "exports": {
     ".": "./mod.ts",
