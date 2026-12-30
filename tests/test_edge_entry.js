@@ -205,7 +205,9 @@ const root = path.resolve(__dirname, '..');
     // nothing (18 bytes), the step counter is reset before it can pass 2^31
     // (11), and a class escape after a dash in a class is read as the
     // platform reads it (21).
-    assert.ok(size < 67272, `the Workers bundle is ${size} bytes gzipped, over 67272`);
+    // 67395 (67394 measured): 131 bytes for refusing bytes that are not UTF-8
+    // instead of decoding them lossily (tests/test_strict_utf8.js).
+    assert.ok(size < 67395, `the Workers bundle is ${size} bytes gzipped, over 67395`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

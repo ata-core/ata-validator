@@ -345,7 +345,9 @@ const esbuild = require('esbuild')
 // pattern engine. A counted repeat stops at the first pass that emits nothing (14
 // bytes), the step counter is reset before it can pass 2^31 (30), and a class
 // escape after a dash in a class is read as the platform reads it (32).
-const BUDGET = 64138
+// 64197 (64197 measured): 66 bytes for refusing bytes that are not UTF-8
+// instead of decoding them lossily (tests/test_strict_utf8.js).
+const BUDGET = 64197
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

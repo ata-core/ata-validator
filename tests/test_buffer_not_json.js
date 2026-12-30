@@ -21,7 +21,6 @@
 const assert = require('assert')
 const { Validator } = require('..')
 const { notRefused, nativeLoaded } = require('./_buffer_refusal')
-const { bufferNeedsSlowPath } = require('../lib/buffer-gate.js')
 
 const loaded = nativeLoaded(Validator)
 if (loaded !== true) { console.log(`skipped: ${loaded}`); process.exit(0) }
@@ -130,9 +129,6 @@ const CASES = [
 
 let held = 0, pairs = 0, skipped = 0
 const wrong = new Map()
-let lossy = 0
-// Without the addon 1.x decodes the bytes for every schema.
-const nativeReads = new Validator({}).isValid(Buffer.from([0x22, 0xff, 0x22])) === false
 const started = Date.now()
 for (const { docs, schemas } of CASES) {
   for (const schema of schemas) {
@@ -142,7 +138,6 @@ for (const { docs, schemas } of CASES) {
       const written = write(value)
       assert.deepStrictEqual(JSON.parse(written.text), value)
       const good = Buffer.from(written.text)
-      const decoded = !nativeReads || schema === true || schema === false || bufferNeedsSlowPath(schema)
       // The document itself must be one the schema accepts, or a refusal of
       // the broken one would say nothing.
       if (!validator.isValid(good)) { skipped++; continue }
@@ -156,14 +151,8 @@ for (const { docs, schemas } of CASES) {
         const key = bytes.toString('latin1')
         if (seen.has(key)) continue
         seen.add(key)
-        // Bytes that are not UTF-8 are held only where the native walker reads
-        // them. A schema it does not take (`true`, propertyNames and the other
-        // shapes of lib/buffer-gate.js) has its bytes decoded to text on 1.x,
-        // where such a byte becomes U+FFFD and the document is validated with
-        // it. 2.0 refuses them on every entry (its tests/test_strict_utf8.js).
-        if (decoded && !Buffer.from(bytes.toString()).equals(bytes)) { lossy++; continue }
         // Only what JSON.parse refuses. Bytes that are not UTF-8 are refused
-        // by the entry points that read bytes as bytes (tests/_buffer_refusal.js).
+        // on every byte entry point (tests/_buffer_refusal.js).
         if (bytes.toString() === bytes.toString('latin1') || Buffer.from(bytes.toString()).equals(bytes)) {
           let parses = true
           try { JSON.parse(bytes.toString()) } catch { parses = false }
@@ -210,6 +199,5 @@ if (wrong.size) {
   assert.fail(`${[...wrong.values()].reduce((n, r) => n + r.n, 0)} of ${held} broken documents were not refused on every entry point, by what was broken:\n${lines.join('\n')}`)
 }
 assert.ok(pairs > 300 && held > 100000, `held ${held} documents over ${pairs} pairs`)
-console.log(`note: ${lossy} documents with bytes that are not UTF-8 were not held, under schemas whose bytes 1.x decodes to text before validating`)
 console.log(`ok: ${held} documents that JSON.parse refuses are refused on every byte and text entry point, ${pairs} pairs of a schema and a document it accepts (${skipped} pairs the schema does not accept were left out), ${seconds} s`)
 console.log(`ok: ${deep} documents nested 1,023 to 50,000 levels answer as validate() on the byte entry points`)

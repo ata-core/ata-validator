@@ -22,14 +22,10 @@ function notRefused (validator, good, bad) {
   one('isValid(Buffer)', validator.isValid(bad), false)
   one('isValid(Uint8Array)', validator.isValid(new Uint8Array(bad)), false)
   one('isValidPrepadded', validator.isValidPrepadded(padded(bad), bad.length), false)
-  // On 1.x isValidJSON() and validateJSON() decode bytes to text first, and a
-  // byte that is not UTF-8 becomes U+FFFD there: they answer for the decoded
-  // text. Bytes that are not UTF-8 are held to the entry points that read
-  // bytes as bytes. 2.0 refuses them on every entry.
-  if (Buffer.from(bad.toString()).equals(bad)) {
-    one('isValidJSON(bytes)', validator.isValidJSON(bad), false)
-    one('validateJSON(bytes)', codes(validator.validateJSON(bad)), codes(validator.validateJSON(NOT_JSON)))
-  }
+  // Bytes that are not UTF-8 are text that does not parse on these two as on
+  // the rest (tests/test_strict_utf8.js).
+  one('isValidJSON(bytes)', validator.isValidJSON(bad), false)
+  one('validateJSON(bytes)', codes(validator.validateJSON(bad)), codes(validator.validateJSON(NOT_JSON)))
   if (text !== null) {
     one('isValidJSON(text)', validator.isValidJSON(text), false)
     one('validateJSON(text)', codes(validator.validateJSON(text)), codes(validator.validateJSON('@')))
