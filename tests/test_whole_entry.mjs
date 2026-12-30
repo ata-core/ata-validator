@@ -75,8 +75,12 @@ const sizes = { whole: gz(bundle(PAGE, { format: 'esm', target: 'esnext' })), al
 assert.ok(!/keyLength|schemaSource/.test(Buffer.from(bundle(PAGE)).toString()), "the root entry carries source frame code")
 // 43447 (43383 before): the pattern engine's bounds, see
 // tests/test_pattern_engine_bounds.js.
-assert.ok(sizes.whole <= 43447, `the root import is ${sizes.whole} bytes gzipped, over 43447`)
-assert.ok(sizes.alone <= 6002, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6002`)
+// 43848 and 6137 (43447 and 6002 before): the object walk's shortcuts
+// (tests/test_table_walk_shortcuts.mjs), and in the root the uniqueItems
+// verdict that stops at the first duplicate and the paths `verbose` walks once
+// for a schema.
+assert.ok(sizes.whole <= 43848, `the root import is ${sizes.whole} bytes gzipped, over 43848`)
+assert.ok(sizes.alone <= 6137, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6137`)
 console.log('ok: bytes gzipped:', sizes)
 
 // lib/branch-collapse.js is the Node Validators' code. The table core builds
