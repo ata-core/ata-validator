@@ -1623,10 +1623,17 @@ static napi_value RawNDJSONValidate(napi_env env, napi_callback_info info) {
     napi_value r; napi_create_array_with_length(env, 0, &r); return r;
   }
 
-  // Count lines first for array allocation
+  // Count the lines first, for the array's length: the ones the loop below
+  // answers, which leaves out a line of no bytes. Counting every newline made
+  // the array one element longer for each blank line, and the caller read
+  // those as lines that had no answer.
   uint32_t count = 0;
-  for (size_t i = 0; i < total_len; i++) if (data[i] == '\n') count++;
-  if (total_len > 0 && data[total_len-1] != '\n') count++;
+  for (const char* p = data, *e = data + total_len; p < e;) {
+    const char* nl = static_cast<const char*>(memchr(p, '\n', e - p));
+    size_t len = nl ? (size_t)(nl - p) : (size_t)(e - p);
+    if (len > 0) count++;
+    p += len + 1;
+  }
 
   napi_value result_arr;
   napi_create_array_with_length(env, count, &result_arr);
