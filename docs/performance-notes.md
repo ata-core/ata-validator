@@ -275,6 +275,31 @@ generalized past it.
 The changelog entry has been narrowed to the shapes it was measured on. Making the
 small-object reject path as cheap as accept is still open.
 
+### Remeasured on 2026-12-30, with the 1.66.4 fixes
+
+1.66.4 makes the buffer path check that the whole input is one JSON document in
+UTF-8 before it answers yes. On the shapes below, the accepted documents of 41 bytes
+and more pay for that check; the rejected ones and the 19 byte one do not. The
+documents and schemas of the table above were not recorded, so these are new ones:
+`isValid(Buffer)` with the addon, the same buffer on every call, Node 25.2.1, darwin
+arm64, medians of nine interleaved rounds.
+
+| shape | 1.66.3 | 1.66.4 |
+|---|---|---|
+| object, 2 fields, 19 bytes, accept | 134 ns | 128 ns |
+| object, 2 fields, 21 bytes, reject | 132 ns | 127 ns |
+| object, 2 fields, 41 bytes, accept | 68 ns | 93 ns |
+| object, 2 fields, 42 bytes, reject | 65 ns | 61 ns |
+| 1000 objects, 67 KB, accept | 42.2 µs | 69.8 µs |
+| 1000 objects, 67 KB, bad element first | 11.8 µs | 10.9 µs |
+| 1000 objects, 67 KB, bad element last | 42.3 µs | 42.3 µs |
+
+The 1.66.3 column measured against itself in the same runs stayed within 1.6%. On
+the 19 byte object rejecting costs the same as accepting, on 1.66.3 as well, so the
+open item above is closed for that shape. Accepting is 1.36x dearer than on 1.66.3
+for the 41 byte object and 1.66x for the 67 KB array. That is the price of not
+answering yes to input that is not JSON.
+
 ## 7. ata's defaults do more work than its peers' defaults
 
 Not waste, but it distorts every comparison, so it belongs on the list.
