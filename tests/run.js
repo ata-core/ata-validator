@@ -46,6 +46,7 @@ const FILES = [
   "tests/test_ndjson_blank_lines.js",
   "tests/test_line_calls_nested_counts.js",
   "tests/test_advisory_table.js",
+  "tests/test_buffer_one_walk.js",
   "tests/test_number_text_parity.js",
   "tests/test_multiple_of_exact.js",
   "tests/test_native_exports.js",

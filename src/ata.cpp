@@ -548,6 +548,13 @@ std::atomic<uint64_t> g_needs_js_marks{0};
 #define ATA_NOINLINE __attribute__((noinline))
 #define ATA_ALWAYS_INLINE inline __attribute__((always_inline))
 #endif
+// A lambda kept in its caller: the name search's steps were put out of line
+// once they had more than one call site, a call for every sixteen bytes.
+#if defined(__GNUC__) || defined(__clang__)
+#define ATA_LAMBDA_INLINE __attribute__((always_inline))
+#else
+#define ATA_LAMBDA_INLINE
+#endif
 ATA_NOINLINE static void mark_needs_js() { tl_needs_js = true; g_needs_js_marks.fetch_add(1, std::memory_order_relaxed); }
 ATA_NOINLINE static bool needs_js_now() { return tl_needs_js; }
 
@@ -1037,6 +1044,12 @@ struct od_plan {
     // Named by `properties`. An entry that is here only because `required`
     // names it is not declared, and additionalProperties: false refuses it.
     bool declared = false;
+    // The name as two 8-byte words with the bytes past its end masked off,
+    // for names of 16 bytes or fewer (short): od_walk compares a name in the
+    // document against these without a call.
+    uint64_t kw[2] = {0, 0};
+    uint64_t km[2] = {0, 0};
+    bool short_key = false;
   };
   struct obj_plan {
     std::vector<prop_entry> entries;  // merged required + properties — single scan
@@ -1086,6 +1099,15 @@ struct compiled_schema {
   cg::plan gen_plan;           // codegen validation plan
   bool use_ondemand = false;   // false: the text entry tries the codegen plan on the parsed tree
   od_plan_ptr od;              // On-Demand execution plan
+  bool od_one_walk = false;    // the plan can be answered by od_walk (one pass over the tokens)
+  // Set while documents under this schema are ones the walk does not answer
+  // (an integer past 64 bits, nesting past what it follows): such a walk is
+  // wasted, and the document is read again by od_exec_plan. The low 24 bits
+  // count the calls that go straight to od_exec_plan, the bits above them
+  // how many walks in a row were wasted; each one doubles the count, and a
+  // walk that answers clears both. Either route gives the same answer, so a
+  // count lost between threads costs nothing but a walk.
+  std::atomic<uint32_t> od_walk_wait{0};
 
   // anchor resolution
   std::unordered_map<std::string, schema_node_ptr> anchors;
@@ -3338,14 +3360,25 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
     // for primitive properties, and also skip type detection for nested
     // objects / primitive arrays.
     for (auto& e : op->entries) {
+      if (e.key.size() > 16) continue;
+      uint8_t bytes[16] = {0}, mask[16] = {0};
+      std::memcpy(bytes, e.key.data(), e.key.size());
+      std::memset(mask, 0xFF, e.key.size());
+      std::memcpy(e.kw, bytes, 16);
+      std::memcpy(e.km, mask, 16);
+      e.short_key = true;
+    }
+    for (auto& e : op->entries) {
       if (!e.sub) continue;
       // Nested object: dispatch directly to value.get(obj) + iteration helper.
-      if (e.sub->object && !e.sub->array) {
+      // Only under "type": "object" (or "array" below): the direct read
+      // refuses any other value, which a sub-schema without that type takes.
+      if (e.sub->object && !e.sub->array && e.sub->type_mask == json_type_bit(json_type::object)) {
         e.fk = od_plan::fast_kind::OBJECT;
         continue;
       }
       // Array: dispatch directly to value.get(arr) + element iteration helper.
-      if (e.sub->array && !e.sub->object) {
+      if (e.sub->array && !e.sub->object && e.sub->type_mask == json_type_bit(json_type::array)) {
         e.fk = od_plan::fast_kind::ARRAY;
         continue;
       }
@@ -3356,7 +3389,10 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
       uint8_t n_bit = json_type_bit(json_type::number);
       uint8_t b_bit = json_type_bit(json_type::boolean);
       if (m == s_bit) e.fk = od_plan::fast_kind::STRING;
-      else if (m == i_bit || m == (i_bit | n_bit)) e.fk = od_plan::fast_kind::INTEGER;
+      // "integer" alone. With "number" beside it a value that is not whole
+      // passes too, which the integer read below refuses: that one is left
+      // to od_exec_plan.
+      else if (m == i_bit) e.fk = od_plan::fast_kind::INTEGER;
       else if (m == b_bit) e.fk = od_plan::fast_kind::BOOLEAN;
       else if (m == 0 && e.sub->enum_check) {
         // Untyped enum: infer from enum value shapes
@@ -3507,22 +3543,62 @@ static bool od_name_after(const char* from, const char* end, const std::string& 
     const uint8x16_t vf = vdupq_n_u8(static_cast<uint8_t>(key[0])), vq = vdupq_n_u8('"'), vb = vdupq_n_u8('\\');
     // Sixty-four bytes asked at once; a block that answers is looked at in
     // its sixteen-byte steps.
-    auto hit = [&](size_t k) {
-      const uint8x16_t a = vld1q_u8(u + k + 1), b = vld1q_u8(u + k + L - 1);
-      return vorrq_u8(vandq_u8(vceqq_u8(a, vf), vceqq_u8(b, vq)), vceqq_u8(a, vb));
+    // A place is one where the opening quote, the name's first byte and the
+    // closing quote all stand: without the opening quote any text that ends
+    // as the name does, before a quote, was a place ("email" for "id" is
+    // one: i, l, quote), and each sent the step through its sixteen bytes.
+    auto places = [&](size_t k, uint8x16_t a) ATA_LAMBDA_INLINE {
+      return vandq_u8(vandq_u8(vceqq_u8(a, vf), vceqq_u8(vld1q_u8(u + k + L - 1), vq)), vceqq_u8(vld1q_u8(u + k), vq));
     };
-    auto step = [&](size_t k) {
+    auto hit = [&](size_t k) ATA_LAMBDA_INLINE {
+      const uint8x16_t a = vld1q_u8(u + k + 1);
+      return vorrq_u8(places(k, a), vceqq_u8(a, vb));
+    };
+    auto step = [&](size_t k) ATA_LAMBDA_INLINE {
       const uint8x16_t a = vld1q_u8(u + k + 1);
       if (vmaxvq_u8(vceqq_u8(a, vb))) return true;
-      if (!vmaxvq_u8(vandq_u8(vceqq_u8(a, vf), vceqq_u8(vld1q_u8(u + k + L - 1), vq)))) return false;
-      for (size_t j = 0; j < 16; ++j) if (at(k + j)) return true;
+      // Four bits a byte, so the places are read off one by one.
+      uint64_t m = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(places(k, a)), 4)), 0);
+      while (m) {
+        const size_t j = static_cast<size_t>(std::countr_zero(m)) >> 2;
+        if (at(k + j)) return true;
+        m &= ~(0xFULL << (j * 4));
+      }
       return false;
     };
     for (; i + L + 63 <= n; i += 64) {
       if (vmaxvq_u8(vorrq_u8(vorrq_u8(hit(i), hit(i + 16)), vorrq_u8(hit(i + 32), hit(i + 48)))))
         if (step(i) || step(i + 16) || step(i + 32) || step(i + 48)) return true;
     }
+    // What is left is under sixty-four bytes, most often all there is after
+    // a name in a small document: its steps are asked together, with the one
+    // that ends where the last name could, and with nothing found among them
+    // only the bytes no step reads are left to look at.
+    {
+      uint8x16_t any = vdupq_n_u8(0);
+      size_t j = i;
+      for (; j + L + 15 <= n; j += 16) any = vorrq_u8(any, hit(j));
+      const bool last = j + L <= n;
+      if (last) any = vorrq_u8(any, hit(n - L - 15));
+      if (!vmaxvq_u8(any)) {
+        if (from[0] == '\\') return true;
+        if (!last) return std::memchr(from + j + 1, '\\', n - j - 1) != nullptr;
+        for (size_t t = n - L + 2; t < n; ++t) if (from[t] == '\\') return true;
+        return false;
+      }
+    }
     for (; i + L + 15 <= n; i += 16) if (step(i)) return true;
+    // The places the steps did not reach, in one more step that ends where
+    // the last name could: it overlaps the one before it. The bytes after
+    // it, fewer than the name has, are looked at for a backslash one by one.
+    if (from[0] == '\\') return true;
+    if (i + L <= n) {
+      const size_t k = n - L - 15;
+      if (step(k)) return true;
+      for (size_t j = k + 17; j < n; ++j) if (from[j] == '\\') return true;
+      return false;
+    }
+    return std::memchr(from + i + 1, '\\', n - i - 1) != nullptr;
 #elif defined(ATA_SCAN_SSE2)
     const __m128i vf = _mm_set1_epi8(key[0]), vq = _mm_set1_epi8('"'), vb = _mm_set1_epi8('\\');
     for (; i + L + 15 <= n; i += 16) {
@@ -3672,7 +3748,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
             }
             case od_plan::fast_kind::STRING: {
               std::string_view sv;
-              { auto _e = field.value().get(sv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(sv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               auto& sub = *e.sub;
               if (sub.min_length || sub.max_length) {
                 uint64_t len = utf8_length_fast(sv);
@@ -3710,7 +3786,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
             }
             case od_plan::fast_kind::BOOLEAN: {
               bool bv;
-              { auto _e = field.value().get(bv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(bv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               if (e.sub->enum_check) {
                 if (bv ? !e.sub->enum_check->has_true : !e.sub->enum_check->has_false) return od_fail(obj, e.key, raw_key.raw(), io_err);
               }
@@ -3718,14 +3794,14 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
             }
             case od_plan::fast_kind::OBJECT: {
               simdjson::ondemand::value fv;
-              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               if (!od_exec_plan(*e.sub, fv,
                                 simdjson::ondemand::json_type::object, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
               break;
             }
             case od_plan::fast_kind::ARRAY: {
               simdjson::ondemand::value fv;
-              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               if (!od_exec_plan(*e.sub, fv,
                                 simdjson::ondemand::json_type::array, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
               break;
@@ -3733,7 +3809,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
             case od_plan::fast_kind::OTHER:
             default: {
               simdjson::ondemand::value fv;
-              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               if (!od_exec_plan(*e.sub, fv, std::nullopt, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
             }
           }
@@ -4013,6 +4089,7 @@ static bool od_exec_plan(const od_plan& plan, simdjson::ondemand::value value,
   return true;
 }
 
+static bool od_walk_covers(const od_plan& plan);
 static schema_ref compile_unguarded(std::string_view schema_json) {
   auto ctx = std::make_shared<compiled_schema>();
   ctx->raw_schema = std::string(schema_json);
@@ -4036,11 +4113,25 @@ static schema_ref compile_unguarded(std::string_view schema_json) {
   ctx->gen_plan.code.push_back({cg::op::END});
   ctx->use_ondemand = plan_supports_ondemand(ctx->gen_plan);
   ctx->od = compile_od_plan(ctx->root);
+  ctx->od_one_walk = ctx->od && ctx->od->supported && od_walk_covers(*ctx->od);
 
   schema_ref ref;
   ref.impl = ctx;
   ref.warnings = std::move(ctx->warnings);
   return ref;
+}
+
+// An acceptance by the On Demand walk is the schema's answer for the values
+// the plan read. Whether the text is a document at all is asked here, of the
+// same structural index the walk used: simdjson's validate() goes over every
+// token, checks each string, number and literal and that nothing follows the
+// root, and builds no tape. It replaces a second parse of the document.
+template <typename R>
+static inline bool od_whole_document(R& od_result) {
+  const simdjson::error_code e = od_result.validate();
+  if (e == SUCCESS) return true;
+  mark_if_js_reads(e);
+  return false;
 }
 
 static validation_result validate_unguarded(const schema_ref& schema, std::string_view json,
@@ -4116,6 +4207,389 @@ validation_result validate(std::string_view schema_json,
 }
 
 
+
+// ---------------------------------------------------------------------------
+// One walk over the tokens.
+//
+// od_exec_plan reads a document through On Demand values and then has the
+// whole text checked a second time (od_whole_document). simdjson's visit()
+// goes over every token once, checks each string, number and literal as the
+// DOM parser does, and calls a visitor for each value; od_walk is that
+// visitor, with the plan's checks in it. A document it accepts has had every
+// byte read, so nothing is asked of it again.
+//
+// It answers what od_exec_plan answers. A value that fails may be undone by a
+// later value of the same name, the one JSON.parse keeps: the name is looked
+// for in the bytes that follow (od_name_after), and only where it may appear
+// does the walk go on to the end of that object, leaving the document to the
+// JS path if the name comes again.
+// ---------------------------------------------------------------------------
+
+// Plans the walk covers: objects read by the plain loop (no count bound, at
+// most 64 entries).
+static bool od_walk_covers(const od_plan& plan) {
+  if (plan.object) {
+    const auto& op = *plan.object;
+    if (op.loop != 0 || op.min_props || op.max_props || op.entries.size() > 64) return false;
+    for (const auto& e : op.entries) if (e.sub && !od_walk_covers(*e.sub)) return false;
+  }
+  if (plan.array && plan.array->items && !od_walk_covers(*plan.array->items)) return false;
+  return true;
+}
+
+struct od_walk_frame {
+  const od_plan::obj_plan* op;        // an object the plan reads, else nullptr
+  const od_plan::arr_plan* ap;        // an array the plan reads, else nullptr
+  const od_plan::prop_entry* cur;     // the entry of the member being read
+  const char* key_at;                 // where that member's name is in the document, nullptr if written with an escape
+  uint64_t required_found;
+  uint32_t hint;                      // the entry expected next: documents mostly keep the schema's order
+  bool object;
+  bool look;                          // its member's name may come again after a failure
+};
+
+struct od_walk {
+  const od_plan* next;                // the plan of the value about to come, nullptr for none
+  // Containers open at once. Deeper than this the document is od_exec_plan's.
+  static constexpr size_t MAX_OPEN = 48;
+  od_walk_frame st[MAX_OPEN];
+  size_t sp = 0;
+  bool deep = false;
+  const char* begin;
+  const char* end;
+  bool failed = false;                // the plan refused a value
+  bool stopped = false;               // the walk was ended by the visitor, not by the document
+  bool looking = false;               // after a failure: reading on for a name that comes again
+  size_t look_level = 0;
+
+  static constexpr uint8_t B_STRING = 1u << static_cast<uint8_t>(json_type::string);
+  static constexpr uint8_t B_NUMBER = 1u << static_cast<uint8_t>(json_type::number);
+  static constexpr uint8_t B_INTEGER = 1u << static_cast<uint8_t>(json_type::integer);
+  static constexpr uint8_t B_BOOLEAN = 1u << static_cast<uint8_t>(json_type::boolean);
+  static constexpr uint8_t B_NULL = 1u << static_cast<uint8_t>(json_type::null_value);
+  static constexpr uint8_t B_OBJECT = 1u << static_cast<uint8_t>(json_type::object);
+  static constexpr uint8_t B_ARRAY = 1u << static_cast<uint8_t>(json_type::array);
+
+  simdjson_inline simdjson::error_code stop() { stopped = true; return simdjson::TAPE_ERROR; }
+
+  // The first `n` frames hold the failure: each object among them is reading
+  // the member the failed value is under. From the innermost out, a level
+  // whose name cannot come again is settled; the walk goes on only for the
+  // ones that are not.
+  ATA_NOINLINE simdjson::error_code fail(size_t n) {
+    failed = true;
+    bool any = false;
+    for (size_t i = n; i-- > 0;) {
+      auto& f = st[i];
+      f.look = false;
+      if (!f.object || !f.cur) continue;
+      f.look = !f.key_at || f.key_at >= end || od_name_after(f.key_at, end, f.cur->key);
+      any = any || f.look;
+    }
+    for (size_t i = n; i < sp; ++i) st[i].look = false;
+    if (!any) return stop();
+    looking = true;
+    look_level = n;
+    return next_look_level();
+  }
+  // The innermost level below look_level that still has to be read on.
+  simdjson::error_code next_look_level() {
+    for (size_t i = look_level; i-- > 0;) {
+      if (st[i].look) { look_level = i; return SUCCESS; }
+    }
+    return stop();
+  }
+
+  // The value just read was a member or an element: what comes next in an
+  // array is another element, and in an object a name.
+  simdjson_inline void after_value() {
+    if (sp == 0) return;
+    const auto& f = st[sp - 1];
+    next = (!f.object && f.ap && f.ap->items) ? f.ap->items.get() : nullptr;
+  }
+
+  simdjson_inline simdjson::error_code on_object_start() {
+    if (simdjson_unlikely(looking)) { if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, nullptr, nullptr, nullptr, 0, 0, true, false}; return SUCCESS; }
+    const od_plan* p = next;
+    const od_plan::obj_plan* op = nullptr;
+    if (p) {
+      if ((p->type_mask && !(p->type_mask & B_OBJECT)) || p->enum_check) {
+        const auto e = fail(sp);
+        if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, nullptr, nullptr, nullptr, 0, 0, true, false};
+        return e;
+      }
+      op = p->object.get();
+    }
+    if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{op, nullptr, nullptr, nullptr, 0, 0, true, false};
+    next = nullptr;
+    return SUCCESS;
+  }
+
+  simdjson_inline simdjson::error_code on_object_end(uint32_t) {
+    if (simdjson_unlikely(looking)) {
+      const bool was_level = sp - 1 == look_level;
+      --sp;
+      if (was_level) return next_look_level();
+      return SUCCESS;
+    }
+    const auto f = st[sp - 1];
+    --sp;
+    if (f.op) {
+      const uint64_t mask = (f.op->required_count >= 64) ? ~0ULL : ((1ULL << f.op->required_count) - 1);
+      if ((f.required_found & mask) != mask) return fail(sp);
+    }
+    after_value();
+    return SUCCESS;
+  }
+
+  simdjson_inline simdjson::error_code on_array_start() {
+    if (simdjson_unlikely(looking)) { if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, nullptr, nullptr, nullptr, 0, 0, false, false}; return SUCCESS; }
+    const od_plan* p = next;
+    const od_plan::arr_plan* ap = nullptr;
+    if (p) {
+      if ((p->type_mask && !(p->type_mask & B_ARRAY)) || p->enum_check) {
+        const auto e = fail(sp);
+        if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, nullptr, nullptr, nullptr, 0, 0, false, false};
+        return e;
+      }
+      ap = p->array.get();
+    }
+    if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, ap, nullptr, nullptr, 0, 0, false, false};
+    next = (ap && ap->items) ? ap->items.get() : nullptr;
+    return SUCCESS;
+  }
+
+  simdjson_inline simdjson::error_code on_array_end(uint32_t count) {
+    if (simdjson_unlikely(looking)) { --sp; return SUCCESS; }
+    const auto f = st[sp - 1];
+    --sp;
+    if (f.ap) {
+      if (f.ap->min_items && count < *f.ap->min_items) return fail(sp);
+      if (f.ap->max_items && count > *f.ap->max_items) return fail(sp);
+    }
+    after_value();
+    return SUCCESS;
+  }
+
+  static simdjson_inline bool same(std::string_view a, const std::string& b) {
+    return a.size() == b.size() && (a.empty() || (a[0] == b[0] && std::memcmp(a.data(), b.data(), a.size()) == 0));
+  }
+
+  simdjson_inline simdjson::error_code on_key(std::string_view key) {
+    auto& f = st[sp - 1];
+    if (simdjson_unlikely(looking)) {
+      if (sp - 1 == look_level && same(key, f.cur->key)) { mark_needs_js(); return stop(); }
+      return SUCCESS;
+    }
+    if (!f.op) { next = nullptr; return SUCCESS; }
+    const auto& entries = f.op->entries;
+    const size_t n = entries.size();
+    const od_plan::prop_entry* hit = nullptr;
+    // A name read straight from the document has the document's padding
+    // after it, so 16 bytes can be loaded from it whatever its length. One
+    // that was written with an escape is in the parser's buffer.
+    const bool in_document = key.data() >= begin && key.data() < end;
+    if (in_document) {
+      uint64_t w0, w1;
+      std::memcpy(&w0, key.data(), 8);
+      std::memcpy(&w1, key.data() + 8, 8);
+      const size_t len = key.size();
+      const auto is = [&](const od_plan::prop_entry& e) ATA_LAMBDA_INLINE {
+        if (e.key.size() != len) return false;
+        if (e.short_key) return (((w0 ^ e.kw[0]) & e.km[0]) | ((w1 ^ e.kw[1]) & e.km[1])) == 0;
+        return std::memcmp(key.data(), e.key.data(), len) == 0;
+      };
+      if (f.hint < n && is(entries[f.hint])) {
+        hit = &entries[f.hint];
+      } else {
+        for (size_t i = 0; i < n; ++i) {
+          if (is(entries[i])) { hit = &entries[i]; f.hint = static_cast<uint32_t>(i); break; }
+        }
+      }
+    } else if (f.hint < n && same(key, entries[f.hint].key)) {
+      hit = &entries[f.hint];
+    } else {
+      for (size_t i = 0; i < n; ++i) {
+        if (same(key, entries[i].key)) { hit = &entries[i]; f.hint = static_cast<uint32_t>(i); break; }
+      }
+    }
+    if (!hit) {
+      f.cur = nullptr;
+      next = nullptr;
+      if (f.op->no_additional) return fail(sp - 1);
+      return SUCCESS;
+    }
+    f.hint++;
+    if (hit->required_idx >= 0) f.required_found |= (1ULL << hit->required_idx);
+    f.cur = hit;
+    f.key_at = in_document ? key.data() : nullptr;
+    next = hit->sub.get();
+    return SUCCESS;
+  }
+
+  simdjson_inline simdjson::error_code on_string(std::string_view sv) {
+    const od_plan* p = next;
+    if (!p || simdjson_unlikely(looking)) return SUCCESS;
+    if (!string_ok(*p, sv)) return fail(sp);
+    after_value();
+    return SUCCESS;
+  }
+  static simdjson_inline bool string_ok(const od_plan& plan, std::string_view sv) {
+    if (plan.type_mask && !(plan.type_mask & B_STRING)) return false;
+    if (plan.min_length || plan.max_length) {
+      uint64_t len = utf8_length_fast(sv);
+      if (plan.min_length && len < *plan.min_length) return false;
+      if (plan.max_length && len > *plan.max_length) return false;
+    }
+    if (plan.digit_pattern) {
+      auto& dp = *plan.digit_pattern;
+      if (sv.size() < dp.min_len || sv.size() > dp.max_len) return false;
+      const uint8_t* q = reinterpret_cast<const uint8_t*>(sv.data());
+      for (size_t i = 0, n = sv.size(); i < n; i++) {
+        if (q[i] < '0' || q[i] > '9') return false;
+      }
+    }
+#ifndef ATA_NO_RE2
+    else if (plan.pattern) {
+      if (!re2::RE2::PartialMatch(re2::StringPiece(sv.data(), sv.size()), *plan.pattern)) return false;
+    }
+#endif
+    if (plan.format_id != 255) {
+      if (!check_format_by_id(sv, plan.format_id)) return false;
+    }
+    if (plan.enum_check) {
+      bool match = false;
+      for (auto& s : plan.enum_check->strings) {
+        if (sv.size() == s.size() && std::memcmp(sv.data(), s.data(), s.size()) == 0) { match = true; break; }
+      }
+      if (!match) return false;
+    }
+    return true;
+  }
+
+  // A number as od_exec_plan reads it: `whole` says it is written as an
+  // integer that fits 64 bits signed (got_int there), v is its value.
+  static simdjson_inline bool number_ok(const od_plan& plan, double v, bool got_int, int64_t iv, bool written_integer) {
+    if (plan.type_mask) {
+      uint8_t tbits = B_NUMBER | B_INTEGER;
+      if ((plan.type_mask & tbits) != tbits) {
+        if (!(written_integer || is_integral(v))) tbits = B_NUMBER;
+      }
+      if (!(tbits & plan.type_mask)) return false;
+    }
+    if (!(plan.num_flags || plan.enum_check)) return true;
+    uint8_t f = plan.num_flags;
+    if ((f & od_plan::HAS_MIN) && v < plan.num_min) return false;
+    if ((f & od_plan::HAS_MAX) && v > plan.num_max) return false;
+    if ((f & od_plan::HAS_EX_MIN) && v <= plan.num_ex_min) return false;
+    if ((f & od_plan::HAS_EX_MAX) && v >= plan.num_ex_max) return false;
+    if (f & od_plan::HAS_MUL) {
+      if (!multiple_of_ok(v, plan.num_mul)) return false;
+    }
+    if (plan.enum_check) {
+      auto& ec = *plan.enum_check;
+      bool match = false;
+      if (got_int) {
+        for (auto i : ec.integers) if (i == iv) { match = true; break; }
+      }
+      if (!match) {
+        for (auto d : ec.doubles) if (d == v) { match = true; break; }
+      }
+      if (!match && !got_int) {
+        for (auto i : ec.integers) if (static_cast<double>(i) == v) { match = true; break; }
+      }
+      if (!match) return false;
+    }
+    return true;
+  }
+  simdjson_inline simdjson::error_code on_int64(int64_t iv, const char*) {
+    const od_plan* p = next;
+    if (!p || simdjson_unlikely(looking)) return SUCCESS;
+    if (!number_ok(*p, static_cast<double>(iv), true, iv, true)) return fail(sp);
+    after_value();
+    return SUCCESS;
+  }
+  simdjson_inline simdjson::error_code on_uint64(uint64_t uv, const char*) {
+    const od_plan* p = next;
+    if (!p || simdjson_unlikely(looking)) return SUCCESS;
+    if (!number_ok(*p, static_cast<double>(uv), false, 0, true)) return fail(sp);
+    after_value();
+    return SUCCESS;
+  }
+  simdjson_inline simdjson::error_code on_double(double v, const char*) {
+    const od_plan* p = next;
+    if (!p || simdjson_unlikely(looking)) return SUCCESS;
+    if (!number_ok(*p, v, false, 0, false)) return fail(sp);
+    after_value();
+    return SUCCESS;
+  }
+  simdjson_inline simdjson::error_code on_bool(bool b) {
+    const od_plan* p = next;
+    if (!p || simdjson_unlikely(looking)) return SUCCESS;
+    if (p->type_mask && !(p->type_mask & B_BOOLEAN)) return fail(sp);
+    if (p->enum_check && (b ? !p->enum_check->has_true : !p->enum_check->has_false)) return fail(sp);
+    after_value();
+    return SUCCESS;
+  }
+  simdjson_inline simdjson::error_code on_null() {
+    const od_plan* p = next;
+    if (!p || simdjson_unlikely(looking)) return SUCCESS;
+    if (p->type_mask && !(p->type_mask & B_NULL)) return fail(sp);
+    if (p->enum_check && !p->enum_check->has_null) return fail(sp);
+    after_value();
+    return SUCCESS;
+  }
+};
+
+// 1: valid. 0: not valid, or left to the JS path (marked). -1: not answered
+// here, od_exec_plan reads the document.
+template <typename R>
+static simdjson_inline int od_walk_document(const od_plan& plan, R& od_result, const char* data, size_t length) {
+  // A document that opens an object or an array and does not end with the
+  // bracket that closes it is not JSON. Said here, it costs a few bytes'
+  // reading rather than a walk to the end, where the walk would find it.
+  // Not asked of a document whose first and last bytes are a pair, which is
+  // most of them.
+  if (length && data[length - 1] != data[0] + 2) {
+    const auto space = [](char c) ATA_LAMBDA_INLINE { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; };
+    const char* a = data;
+    const char* z = data + length;
+    while (a < z && space(*a)) ++a;
+    if (a < z && (*a == '{' || *a == '[')) {
+      while (z - 1 > a && space(z[-1])) --z;
+      if (z[-1] != *a + 2) return 0;
+    }
+  }
+  od_walk w;
+  w.next = &plan;
+  w.begin = data;
+  w.end = data + length;
+  const simdjson::error_code e = od_result.visit(w);
+  if (w.deep) return -1;
+  if (w.stopped) return 0;
+  switch (e) {
+    case SUCCESS:
+      return w.failed ? 0 : 1;
+    // What the DOM parser calls these, mark_if_js_reads leaves to the JS path.
+    case simdjson::STRING_ERROR:
+    case simdjson::NUMBER_ERROR:
+    case simdjson::DEPTH_ERROR:
+      mark_needs_js();
+      return 0;
+    // Not a document, for either parser.
+    case simdjson::TAPE_ERROR:
+    case simdjson::T_ATOM_ERROR:
+    case simdjson::F_ATOM_ERROR:
+    case simdjson::N_ATOM_ERROR:
+    case simdjson::INCOMPLETE_ARRAY_OR_OBJECT:
+    case simdjson::TRAILING_CONTENT:
+      return 0;
+    // An integer past 64 bits among them: the DOM parser here keeps it.
+    default:
+      return -1;
+  }
+}
+
 bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t length) {
   if (!schema.impl || !schema.impl->root) return false;
   if (starts_with_bom(data, length)) return false;
@@ -4133,15 +4607,41 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
   // as documents under 32 bytes always were. (The length limit is older than
   // this rule and is kept: for so short a document one parse is the cheaper.)
   bool od_accepted = false;
-  if (schema.impl->od && schema.impl->od->supported && length >= 32) {
+  bool walk = schema.impl->od_one_walk;
+  uint32_t waited = 0;
+  if (walk) {
+    waited = schema.impl->od_walk_wait.load(std::memory_order_relaxed);
+    if (simdjson_unlikely(waited & 0xFFFFFFu)) {
+      schema.impl->od_walk_wait.store(waited - 1, std::memory_order_relaxed);
+      walk = false;
+    }
+  }
+  if (schema.impl->od && schema.impl->od->supported && (length >= 32 || walk)) {
     auto od_result = tl_od_parser().iterate(psv);
     if (!od_result.error()) {
+      bool read = true;
+      if (walk) {
+        const int r = od_walk_document(*schema.impl->od, od_result, psv.data(), psv.length());
+        if (r >= 0) {
+          if (simdjson_unlikely(waited)) schema.impl->od_walk_wait.store(0, std::memory_order_relaxed);
+          return r == 1;
+        }
+        // Not answered by the walk (an integer past 64 bits, or nesting
+        // deeper than it follows): od_exec_plan reads the document, or the
+        // DOM parser a short one, as before, and so it does the next calls
+        // without a walk first (od_walk_wait).
+        const uint32_t wasted = std::min<uint32_t>((waited >> 24) + 1, 20);
+        schema.impl->od_walk_wait.store((wasted << 24) | (1u << wasted), std::memory_order_relaxed);
+        od_result.rewind();
+        read = length >= 32;
+      }
       simdjson::ondemand::value root_val;
-      if (od_result.get_value().get(root_val) == SUCCESS) {
+      if (read && od_result.get_value().get(root_val) == SUCCESS) {
         od_io io;
         io.end = psv.data() + psv.length();
         bool& od_err = io.err;
         od_accepted = od_exec_plan(*schema.impl->od, root_val, std::nullopt, &io.err);
+        if (od_accepted) return od_whole_document(od_result);
         // A plan built with `supported` covers the whole schema, so a failure
         // it reached on its own is the answer. Only fall through when the
         // document could not be read, where the false means "did not get far
