@@ -341,10 +341,11 @@ const esbuild = require('esbuild')
 // called addSchema() kept out of the instance cache (issue #122), the numeric
 // keywords applied to numbers that are not finite, and NaN left out of tier
 // 0's enum set.
-// 64069 measured: the pattern engine stops a counted repeat at the first pass that emits nothing.
-// 64099 measured: the pattern engine resets its step counter before it could pass 2^31.
-// 64131 measured: a class escape after a dash in a class is read as the platform reads it.
-const BUDGET = 64131
+// 64138 (64131 measured): 76 bytes over 1.66.3's 64055, for three fixes in the
+// pattern engine. A counted repeat stops at the first pass that emits nothing (14
+// bytes), the step counter is reset before it can pass 2^31 (30), and a class
+// escape after a dash in a class is read as the platform reads it (32).
+const BUDGET = 64138
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

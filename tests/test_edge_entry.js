@@ -200,10 +200,12 @@ const root = path.resolve(__dirname, '..');
     // validator that called addSchema() kept out of the instance cache (issue
     // #122), the numeric keywords applied to numbers that are not finite, and
     // NaN left out of tier 0's enum set.
-    // 67232 (67231 measured): the pattern engine stops a counted repeat at the first pass that emits nothing.
-    // 67243 (67242 measured): the pattern engine resets its step counter before it could pass 2^31.
-    // 67264 (67263 measured): a class escape after a dash in a class is read as the platform reads it.
-    assert.ok(size < 67264, `the Workers bundle is ${size} bytes gzipped, over 67264`);
+    // 67272 bytes (67263 measured): 50 bytes over 1.66.3's 67213, for three fixes in
+    // the pattern engine. A counted repeat stops at the first pass that emits
+    // nothing (18 bytes), the step counter is reset before it can pass 2^31
+    // (11), and a class escape after a dash in a class is read as the
+    // platform reads it (21).
+    assert.ok(size < 67272, `the Workers bundle is ${size} bytes gzipped, over 67272`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

@@ -25,7 +25,7 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 ### Changed
 
 - The native addon is built on simdjson 5.6.0, from 4.5.0. On macOS arm64 the addon is 1,417,944 bytes, from 1,307,448.
-- The Workers bundle budget is 67,264 bytes gzipped, from 67,220, and the `ata-validator/lite` budget 64,131, from 64,060, for the three pattern engine fixes.
+- The Workers bundle measures 67,263 bytes gzipped, from 67,213, and `ata-validator/lite` 64,131, from 64,055, for the three pattern engine fixes. Their budgets are 67,272 and 64,138.
 
 ## 1.66.3 - 2026-12-22
 
