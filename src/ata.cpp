@@ -3701,7 +3701,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
                 auto _e = fv.get(iv);
                 if (_e == SUCCESS) {
                   v = static_cast<double>(iv);
-                } else if (_e == simdjson::INCORRECT_TYPE && fv.get(v) == SUCCESS) {
+                } else if (_e == simdjson::INCORRECT_TYPE && fv.get_double().get(v) == SUCCESS) {
                   // "1.0" is an integer; "1.5" is not.
                   if (!is_integral(v)) return od_fail(obj, e.key, raw_key.raw(), io_err);
                   got_int = false;
