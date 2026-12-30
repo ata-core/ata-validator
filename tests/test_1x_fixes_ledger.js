@@ -82,6 +82,28 @@ const LEDGER = [
   ['08bc708', 'present b627f56', []],
   ['0202f8a', 'present b627f56', []],
   ['7443a2c', 'present b627f56', []],
+  // 1.66.4, the fixes of GHSA-vp8v-675w-9pxm and GHSA-hf6g-ch38-73g4.
+  ['b5e6029', 'brought 0d5e1ab', ['tests/test_buffer_bom.js', 'tests/test_advisory_table.js']],
+  ['77069e1', 'brought 18bd683', ['tests/test_ndjson_blank_lines.js']],
+  ['294b20a', 'brought 770c054', ['tests/test_buffer_trailing_garbage.js', 'tests/test_buffer_path_parity.js']],
+  ['8562f68', 'brought 48a8b9c', ['tests/test_buffer_not_json.js', 'tests/test_advisory_table.js']],
+  ['5ea96fe', 'brought a97c297', ['tests/test_pattern_engine_bounds.js', 'tests/test_advisory_table.js']],
+  ['a3747bd', 'brought 7ba301a', ['tests/test_pattern_engine_bounds.js']],
+  ['adafc2a', 'brought df7d24c', ['tests/test_pattern_engine_bounds.js', 'tests/test_advisory_table.js']],
+  ['f638184', 'n/a: the 1.x changelog; this tree writes its own entries', []],
+  ['e28ac5d', 'present 48a8b9c', ['tests/test_buffer_not_json.js', 'tests/test_strict_utf8.js']],
+  ['15ec340', 'n/a: the 1.x bundle budgets; this tree holds its own in a97c297', []],
+  ['cc14ed0', 'n/a: the 1.x changelog', []],
+  ['7c0ff4e', 'present 72fd56d', ['tests/test_strict_utf8.js', 'tests/test_advisory_table.js']],
+  ['8b66d3f', 'n/a: the 1.x changelog', []],
+  ['06cf7dd', 'n/a: the 1.x bundle budgets', []],
+  ['b27c8fc', 'n/a: the 1.x tarball ceiling; this tree keeps its own, 3199559', []],
+  ['073d547', 'n/a: the 1.x buffer path figures; this tree measures its own', []],
+  ['dbb8282', 'brought e67dd26', []],
+  ['46f1cff', 'n/a: the 1.66.4 version files', []],
+  ['2553631', 'n/a: the 1.x lockfile', []],
+  ['8e4413e', 'n/a: the 1.x correctness report', []],
+  ['e0ae19a', 'n/a: the 1.x correctness report', []],
 ]
 
 // The test files are there and `npm test` runs them.
