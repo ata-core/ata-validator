@@ -1256,15 +1256,12 @@ static napi_value RawFastValidate(napi_env env, napi_callback_info info) {
 
   bool valid = false;
 
-  // Try typed array first (zero-copy)
-  bool is_typedarray = false;
-  napi_is_typedarray(env, args[1], &is_typedarray);
-
-  if (is_typedarray) {
-    napi_typedarray_type type;
-    size_t length;
-    void* data;
-    napi_get_typedarray_info(env, args[1], &type, &length, &data, nullptr, nullptr);
+  // Try typed array first (zero-copy). The call that reads it also says
+  // whether it is one, so it is not asked first.
+  napi_typedarray_type type;
+  size_t length;
+  void* data;
+  if (napi_get_typedarray_info(env, args[1], &type, &length, &data, nullptr, nullptr) == napi_ok) {
     if (data) {
       size_t actual_len = prepadded ? json_length : length;
       if (prepadded) {
