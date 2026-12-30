@@ -417,6 +417,12 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 706 KB after 1.66.2: lib/buffer-gate.js names the places the native walker
 // follows a pointer into, so that a reference to any other goes to validate().
 // Measured 705.1 KB (722,003 bytes), from 721,716 before these fixes.
-assert.ok(manifest.size < 706 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 708 KB with the security fixes of 1.66.4: byte input that is not UTF-8 is
+// refused where it was decoded lossily (lib/buffer-slow.js, lib/validator-core.js,
+// lib/stream.js and the compiled modules), and the pattern engine bounds its work by its budget, keeps its
+// step counter in range and reads a class escape after a dash as the platform
+// does (lib/safe-regex.js). Measured 707.8 KB (724,771 bytes), from 722,907
+// before these fixes.
+assert.ok(manifest.size < 708 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
