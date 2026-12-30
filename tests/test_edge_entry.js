@@ -201,7 +201,8 @@ const root = path.resolve(__dirname, '..');
     // #122), the numeric keywords applied to numbers that are not finite, and
     // NaN left out of tier 0's enum set.
     // 67232 (67231 measured): the pattern engine stops a counted repeat at the first pass that emits nothing.
-    assert.ok(size < 67232, `the Workers bundle is ${size} bytes gzipped, over 67232`);
+    // 67243 (67242 measured): the pattern engine resets its step counter before it could pass 2^31.
+    assert.ok(size < 67243, `the Workers bundle is ${size} bytes gzipped, over 67243`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

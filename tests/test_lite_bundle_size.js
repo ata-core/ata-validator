@@ -342,7 +342,8 @@ const esbuild = require('esbuild')
 // keywords applied to numbers that are not finite, and NaN left out of tier
 // 0's enum set.
 // 64069 measured: the pattern engine stops a counted repeat at the first pass that emits nothing.
-const BUDGET = 64069
+// 64099 measured: the pattern engine resets its step counter before it could pass 2^31.
+const BUDGET = 64099
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

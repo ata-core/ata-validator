@@ -1,6 +1,6 @@
 'use strict'
 
-// A bound of the linear-time pattern engine (lib/safe-regex.js and its
+// Two bounds of the linear-time pattern engine (lib/safe-regex.js and its
 // copy lib/kernels/safe-re.mjs).
 //
 // 1. Compiling a pattern takes work bounded by the instruction budget and the
@@ -11,6 +11,11 @@
 //    the suite, on every path a pattern takes: the engine, its kernel copy,
 //    the Validator with and without code generation, a module of `ata build`,
 //    and the browser entry.
+// 2. A matcher answers the same after any number of steps. Its step counter
+//    is kept in 32 bits beside each instruction; past 2^31 the stored value
+//    wrapped and `(a*)*b$` answered false for a string it matches. The counter
+//    cannot be driven that far in a test, so the engine's own text is loaded
+//    with the counter starting just below the limit.
 
 const assert = require('node:assert')
 const fs = require('node:fs')
@@ -115,4 +120,35 @@ for (const mode of ['engine', 'kernel', 'validator', 'validator-noeval', 'module
   counts[mode] = Date.now() - t
 }
 
-console.log(`ok: ${SAME.length} patterns with an empty counted repeat answer on 6 paths within ${LIMIT} ms each (${Object.entries(counts).map(([k, v]) => k + ' ' + v + ' ms').join(', ')}), ${REFUSED.length + DEEP.length} refused at once`)
+// 2. The matcher past 2^31 steps. The text of the engine, with the counter
+// starting below the limit, in both forms it ships in.
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ata-pattern-bounds-'))
+process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }))
+const preset = (text, from, what) => {
+  const at = text.split('let gen = 0').length - 1
+  assert.strictEqual(at, 1, `${what}: the step counter is declared ${at} times, the test no longer finds it`)
+  return text.replace('let gen = 0', 'let gen = ' + from)
+}
+const WRAP = [['(a*)*b$', '😀' + 'ab'.repeat(40) + 'b'], ['(a|)*b$', '😀' + 'ab'.repeat(40) + 'b'], ['(é|a|b)*b$', 'é'.repeat(30) + 'ab'], ['(a*)*b$', 'é' + 'a'.repeat(60) + 'c'], ['^(é|è)*[éè]{3}x$', 'éèéèéèx'], ['(a+)+$', '😀' + 'a'.repeat(50) + '!']]
+;(async () => {
+  let asked = 0
+  for (const from of [2147483600, 2147483647 - 5, 0x7ffffff0 - 40, 0x7ffffff0]) {
+    const cjs = path.join(dir, `engine-${from}.cjs`)
+    fs.writeFileSync(cjs, 'module.exports = (' + preset(require('../lib/safe-regex').engineSource(), from, 'lib/safe-regex.js') + ')()\n')
+    const mjs = path.join(dir, `kernel-${from}.mjs`)
+    fs.writeFileSync(mjs, preset(fs.readFileSync(path.join(root, 'lib', 'kernels', 'safe-re.mjs'), 'utf8'), from, 'lib/kernels/safe-re.mjs'))
+    for (const [name, engine] of [['lib/safe-regex.js', require(cjs)], ['lib/kernels/safe-re.mjs', await import(pathToFileURL(mjs))]]) {
+      for (const [p, s] of WRAP) {
+        // What a matcher that has taken no step answers: the platform RegExp
+        // backtracks without end on some of these.
+        const m = engine.compileSafe(p), re = require('../lib/safe-regex').compileSafe(p)
+        // Many calls on one matcher, so the counter crosses the limit on the way.
+        for (let call = 0; call < 40; call++) {
+          for (const d of [s, s.slice(1), s + 'b', '']) { assert.strictEqual(m.test(d), re.test(d), `${name}, counter from ${from}: ${p} on call ${call}, ${JSON.stringify(d.slice(0, 12))} (${d.length} characters)`); asked++ }
+        }
+      }
+    }
+  }
+
+  console.log(`ok: ${SAME.length} patterns with an empty counted repeat answer on 6 paths within ${LIMIT} ms each (${Object.entries(counts).map(([k, v]) => k + ' ' + v + ' ms').join(', ')}), ${REFUSED.length + DEEP.length} refused at once; ${asked} answers of matchers whose step counter crosses 2^31`)
+})().catch((e) => { console.error(e); process.exit(1) })
