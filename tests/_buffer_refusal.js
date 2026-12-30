@@ -43,8 +43,8 @@ function notRefused (validator, good, bad) {
   return wrong
 }
 
-// isValid() and the other byte entry points need the native addon. Without it
-// they throw by design and there is nothing to hold here.
+// Whether the byte entry points answer. On 1.x they answer through the JS
+// engine when no addon is loaded, and are held to a refusal there too.
 function nativeLoaded (Validator) {
   try { new Validator({ type: 'object' }).isValid(Buffer.from('{"a":1}')); return true } catch (e) { return e.message.split('\n')[0] }
 }
