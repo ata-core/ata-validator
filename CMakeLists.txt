@@ -26,7 +26,7 @@ include(FetchContent)
 FetchContent_Declare(
   simdjson
   GIT_REPOSITORY https://github.com/simdjson/simdjson.git
-  GIT_TAG v4.5.0
+  GIT_TAG v5.6.0
   GIT_SHALLOW TRUE
 )
 
