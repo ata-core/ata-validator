@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 1.66.3 at commit `a14b92e`. Node v24.19.0 on darwin-arm64.
-- Gate: 17 paths, each held to the Validator on the same documents. Official suite: 2140 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
+- Tree: ata-validator 1.66.4 at commit `2553631`. Node v24.19.0 on darwin-arm64.
+- Gate: 17 paths, each held to the Validator on the same documents. Official suite: 2140 schemas. SchemaStore: not run. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `e2a68a1`: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
 - With `eval` and `new Function` blocked: draft2020-12 1319 of 1319, draft2019-09 1292 of 1292, draft7 972 of 972, draft6 878 of 878, draft4 672 of 672, v1 1290 of 1290.
-- Native engine: loaded from local build, version 1.66.3.
+- Native engine: loaded from @ata-validator/native-darwin-arm64, version 1.66.4.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -28,7 +28,7 @@ The documents are the official suite's test data; for SchemaStore, each schema's
 | corpus | commit | date | subject | read by the gate |
 |---|---|---|---|---|
 | JSON Schema Test Suite (`tests/suite`) | `e2a68a15cd490750fd6b95e604e4054d7d978d1f` | 2026-11-16 | test(email): limit RFC 5321-only rejections to 2020-12 and later (#1271) | draft2020-12, draft2019-09, draft7, draft6, draft4, v1: every case at the top level of `validation/tests` that applies to the dialect, format-assertion cases included, the format-assertion cases of `optional` and `optional/non-bmp-regex.json` |
-| SchemaStore | `ce64da2a95a2bd40740c2d608206f8a36024d30b` | 2026-10-08 | fix(claude-code-settings): accept skills-dir marketplace source (#6469) | 990 schema files in `src/schemas/json`; those with sample documents the Validator builds are checked |
+| SchemaStore | not given | | | not run |
 
 The suite checkout is at the commit this tree pins.
 
@@ -55,30 +55,6 @@ The suite checkout is at the commit this tree pins.
 | ir table, plain errors | plain | yes | 1880 | 260 | 29048 | 0 | 0 | 0 | 0 | 0 |
 | ir plan as JSON | rich | yes | 1839 | 301 | 28479 | 0 | 0 | 0 | 0 | 0 |
 | ir closure module | plain | yes | 798 | 1342 | 13956 | 0 | 0 | 0 | 0 | 0 |
-
-## Paths, SchemaStore
-
-492 schemas the Validator builds. Gate exit status 0.
-
-| path | error fields compared | order compared | schemas taken | declined | documents | differ | threw | allowed as ATA9000 | other order, none promised | known |
-|---|---|---|---|---|---|---|---|---|---|---|
-| interpreted engine | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
-| generated code, warm | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
-| closure tree | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
-| JSON text | rich | yes | 492 | 0 | 13028 | 0 | 0 | 0 | 0 | 0 |
-| plain errors | plain | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
-| module | module | yes | 445 | 47 | 14493 | 0 | 0 | 182 | 0 | 0 |
-| module, one pass | module | no | 445 | 47 | 14493 | 0 | 0 | 182 | 243 | 0 |
-| module, plain errors | plain | yes | 438 | 54 | 14065 | 0 | 0 | 0 | 0 | 0 |
-| compact module | module | yes | 445 | 47 | 14493 | 0 | 0 | 0 | 0 | 0 |
-| schema module | module | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
-| ir module | rich | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
-| ir module, plain errors | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
-| ir closures | rich | yes | 484 | 8 | 15989 | 0 | 0 | 0 | 0 | 0 |
-| ir table | rich | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
-| ir table, plain errors | plain | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
-| ir plan as JSON | rich | yes | 358 | 134 | 11318 | 0 | 0 | 0 | 0 | 0 |
-| ir closure module | plain | yes | 34 | 458 | 775 | 0 | 0 | 0 | 0 | 0 |
 
 ## Differences
 
@@ -130,7 +106,7 @@ Code generation attempts blocked: 1. Standard Schema check with code generation 
 
 ## Native engine
 
-The gate loaded the native engine from local build. With it loaded, the JSON text path hands long text to it. The gate has no path of its own for the buffer APIs (`isValid(buffer)`, `countValid`, `isValidParallel`, `isValidNDJSON`, `batchIsValid`).
+The gate loaded the native engine from @ata-validator/native-darwin-arm64. With it loaded, the JSON text path hands long text to it. The gate has no path of its own for the buffer APIs (`isValid(buffer)`, `countValid`, `isValidParallel`, `isValidNDJSON`, `batchIsValid`).
 
 ## Sweep classes
 
@@ -173,19 +149,18 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 - The error order exception "unevaluatedItems with $dynamicRef (2020-12)" in `scripts/gate.js`.
 - The error order exception "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef" in `scripts/gate.js`.
+- SchemaStore was not given, so its gate run is missing.
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `a14b92e`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `2553631`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
 git checkout <the commit that adds docs/correctness-report.md>
 git submodule update --init tests/suite
 npm ci
-git clone https://github.com/SchemaStore/schemastore.git ../schemastore
-git -C ../schemastore checkout ce64da2
-node scripts/gate-report.js --schemastore ../schemastore
+node scripts/gate-report.js
 git diff --exit-code docs/correctness-report.md
 ```
 
@@ -195,8 +170,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "a14b92e5a2c51e0176c4be4f6d0879d2bd020635",
-  "version": "1.66.3",
+  "commit": "255363130cc30d77eaab8783eb150cceeeac99df",
+  "version": "1.66.4",
   "uncommitted": []
  },
  "corpora": {
@@ -207,29 +182,27 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    "pinned": "e2a68a15cd490750fd6b95e604e4054d7d978d1f",
    "atPin": true
   },
-  "schemastore": {
-   "commit": "ce64da2a95a2bd40740c2d608206f8a36024d30b",
-   "date": "2026-10-08",
-   "subject": "fix(claude-code-settings): accept skills-dir marketplace source (#6469)",
-   "schemaFiles": 990,
-   "dirty": false
-  }
+  "schemastore": null
  },
  "gate": {
   "suite": {
    "format": "ata-gate/1",
-   "ata": "1.66.3",
+   "ata": "1.66.4",
    "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
    "native": {
     "loaded": true,
     "noNative": false,
-    "source": "local build",
+    "source": "@ata-validator/native-darwin-arm64",
     "found": [
      {
+      "source": "@ata-validator/native-darwin-arm64",
+      "version": "1.66.4"
+     },
+     {
       "source": "local build",
-      "version": "1.66.3"
+      "version": "1.66.4"
      }
     ]
    },
@@ -591,314 +564,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
    ],
    "exit": 0
   },
-  "schemastore": {
-   "format": "ata-gate/1",
-   "ata": "1.66.3",
-   "node": "v24.19.0",
-   "platform": "darwin",
-   "arch": "arm64",
-   "native": {
-    "loaded": true,
-    "noNative": false,
-    "source": "local build",
-    "found": [
-     {
-      "source": "local build",
-      "version": "1.66.3"
-     }
-    ]
-   },
-   "given": {
-    "suite": false,
-    "schemastore": true,
-    "paths": null,
-    "every": 1
-   },
-   "schemas": 492,
-   "paths": [
-    {
-     "name": "interpreted engine",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 492,
-     "declined": 0,
-     "docs": 16190,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "generated code, warm",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 492,
-     "declined": 0,
-     "docs": 16190,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "closure tree",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 492,
-     "declined": 0,
-     "docs": 16190,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "JSON text",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": true,
-     "fills": false,
-     "taken": 492,
-     "declined": 0,
-     "docs": 13028,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "plain errors",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 492,
-     "declined": 0,
-     "docs": 16190,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "module",
-     "fields": "module",
-     "ordered": true,
-     "abortAllowed": true,
-     "json": false,
-     "fills": false,
-     "taken": 445,
-     "declined": 47,
-     "docs": 14493,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 182,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "module, one pass",
-     "fields": "module",
-     "ordered": false,
-     "abortAllowed": true,
-     "json": false,
-     "fills": false,
-     "taken": 445,
-     "declined": 47,
-     "docs": 14493,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 182,
-     "known": 0,
-     "unordered": 243
-    },
-    {
-     "name": "module, plain errors",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 438,
-     "declined": 54,
-     "docs": 14065,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "compact module",
-     "fields": "module",
-     "ordered": true,
-     "abortAllowed": true,
-     "json": false,
-     "fills": false,
-     "taken": 445,
-     "declined": 47,
-     "docs": 14493,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "schema module",
-     "fields": "module",
-     "ordered": true,
-     "abortAllowed": true,
-     "json": false,
-     "fills": false,
-     "taken": 447,
-     "declined": 45,
-     "docs": 14614,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "ir module",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 483,
-     "declined": 9,
-     "docs": 15973,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "ir module, plain errors",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 483,
-     "declined": 9,
-     "docs": 15973,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "ir closures",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 484,
-     "declined": 8,
-     "docs": 15989,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "ir table",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 442,
-     "declined": 50,
-     "docs": 14442,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "ir table, plain errors",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 442,
-     "declined": 50,
-     "docs": 14442,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "ir plan as JSON",
-     "fields": "rich",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": true,
-     "taken": 358,
-     "declined": 134,
-     "docs": 11318,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    },
-    {
-     "name": "ir closure module",
-     "fields": "plain",
-     "ordered": true,
-     "abortAllowed": false,
-     "json": false,
-     "fills": false,
-     "taken": 34,
-     "declined": 458,
-     "docs": 775,
-     "diffs": 0,
-     "threw": 0,
-     "abort": 0,
-     "known": 0,
-     "unordered": 0
-    }
-   ],
-   "kinds": [],
-   "report": [],
-   "known": [],
-   "knownOrder": [
-    "unevaluatedItems with $dynamicRef (2020-12)",
-    "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef"
-   ],
-   "knownSeen": [],
-   "exit": 0
-  }
+  "schemastore": null
  },
  "dialects": [
   {
