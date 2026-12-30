@@ -6,6 +6,9 @@
 // checked as it came, `null` was never converted, coerceTypes: 'array' wrapped
 // top-level properties only, and removeAdditional: 'all' and 'failing' were
 // read as `true` without a word.
+// The `web` path is the root import of a browser bundle with coerceTypes and
+// removeAdditional registered from their public entries. That entry leaves
+// both to the page, and alone it refuses each option by name.
 const assert = require('assert');
 const { Validator } = require('..');
 const build = require('../build');
@@ -31,6 +34,14 @@ function paths(ir, FullValidator, web) {
 (async () => {
   const ir = await import('../lib/ir/index.mjs').catch(() => import('ata-validator/ir'));
   const { Validator: Web } = await import('../lib/core/table/whole.mjs');
+  for (const [o, n] of [[{ coerceTypes: true }, 'coerceTypes'], [{ coerceTypes: 'array' }, 'coerceTypes'], [{ removeAdditional: true }, 'removeAdditional'], [{ removeAdditional: 'all' }, 'removeAdditional'], [{ removeAdditional: 'failing' }, 'removeAdditional']]) {
+    const d = { v: '1', x: 1 };
+    assert.throws(() => new Web(obj({ v: { type: 'number' } }, { additionalProperties: false }), o).validate(d), (e) => e.message === `ata2: option ${n} needs 'ata-validator/features/${n}'`, 'the root import alone, ' + JSON.stringify(o));
+    assert.deepStrictEqual(d, { v: '1', x: 1 }, 'a refused option leaves the document as it came');
+  }
+  const { coerceTypes } = await import('ata-validator/features/coerceTypes');
+  const { removeAdditional } = await import('ata-validator/features/removeAdditional');
+  Web.use(coerceTypes, removeAdditional);
   const P = paths(ir, null, Web);
   let cases = 0;
   const same = (schema, opts, doc, want) => {

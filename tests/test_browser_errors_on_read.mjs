@@ -1,10 +1,19 @@
 // The browser entry decides first and collects a rejection's errors when they
 // are read, for a caller that has stopped reading them (lib/core/post.js). Whatever the caller read before, the answer
 // and the errors are those of the walk that collects as it goes.
+// Run twice: on the root import alone, whose errors have a code and no other
+// rich field, with the options it takes and a refusal by name for the others;
+// then with richErrors, verbose, coerceTypes and removeAdditional registered
+// from their public entries, with every option.
 import assert from 'node:assert'
 import { Validator } from '../index.v2.browser.mjs'
 import { buildSync } from 'esbuild'
 import { fileURLToPath } from 'node:url'
+import codes from '../lib/error-codes.js'
+import { richErrors } from 'ata-validator/features/richErrors'
+import { verbose } from 'ata-validator/features/verbose'
+import { coerceTypes } from 'ata-validator/features/coerceTypes'
+import { removeAdditional } from 'ata-validator/features/removeAdditional'
 
 const schema = () => ({
   type: 'object',
@@ -14,11 +23,13 @@ const schema = () => ({
 })
 const good = () => ({ name: 'Ada', age: 3 })
 const bad = () => ({ name: 'A', age: -1 })
-const options = [{}, { richErrors: false }, { verbose: true }, { richErrors: false, verbose: true }, { abortEarly: true }, { coerceTypes: true, removeAdditional: true, useDefaults: true }]
-let passed = 0
-const test = (name, f) => { f(); passed++; console.log('  PASS  ' + name) }
+let passed = 0, label = ''
+const test = (name, f) => { f(); passed++; console.log(`  PASS  ${label}: ${name}`) }
 
 console.log('\nErrors on read, browser entry\n')
+
+// `held`: the options whose rejections are held and read later. `options`: those and the rest.
+function suite (held, options, full) {
 
 test('the errors do not depend on what was read before', () => {
   for (const o of options) {
@@ -34,7 +45,7 @@ test('the errors do not depend on what was read before', () => {
 })
 
 test('two rejections held at once keep their own errors', () => {
-  for (const o of options.slice(0, 4)) {
+  for (const o of held) {
     const v = new Validator(schema(), o)
     for (let i = 0; i < 9; i++) v.validate(bad())
     const a = v.validate({ name: 'A' }), b = v.validate({ name: 'Ada', age: -1 })
@@ -60,7 +71,7 @@ test('a caller that reads only the verdict has no error built', () => {
 })
 
 test('a document changed after its rejection stays rejected', () => {
-  for (const o of options.slice(0, 4)) {
+  for (const o of held) {
     const v = new Validator(schema(), o), d = bad()
     for (let i = 0; i < 9; i++) v.validate(bad())
     const r = v.validate(d)
@@ -71,7 +82,7 @@ test('a document changed after its rejection stays rejected', () => {
   }
 })
 
-test('the options that change a document run once, before the verdict', () => {
+if (full) test('the options that change a document run once, before the verdict', () => {
   const v = new Validator(schema(), { coerceTypes: true, removeAdditional: true, useDefaults: true })
   for (let i = 0; i < 9; i++) v.validate(bad())
   const d = { name: 'A', age: '4', x: 1 }
@@ -81,6 +92,25 @@ test('the options that change a document run once, before the verdict', () => {
   assert.deepStrictEqual(r.errors.map((e) => e.instancePath), ['/name', '/age'])
   assert.strictEqual(d.age, '5')
 })
+
+if (!full) test('an error has its code and no other rich field; the options of a piece left out are refused by name', () => {
+  const e = new Validator(schema()).validate(bad()).errors
+  assert.deepStrictEqual(e.map((x) => [x.keyword, x.code, Object.keys(x).sort().join()]), ['minLength', 'minimum'].map((k) => [k, codes.codeFor(k), 'code,instancePath,keyword,message,params,schemaPath']))
+  for (const [o, n] of [[{ verbose: true }, 'verbose'], [{ coerceTypes: true }, 'coerceTypes'], [{ removeAdditional: true }, 'removeAdditional'], [{ richErrors: true }, 'richErrors']]) {
+    assert.throws(() => new Validator(schema(), o).validate(bad()), (x) => x.message === `ata2: option ${n} needs 'ata-validator/features/${n}'`, n)
+  }
+})
+}
+
+label = 'the root import alone'
+suite([{}, { richErrors: false }], [{}, { richErrors: false }, { abortEarly: true }, { useDefaults: true }], false)
+Validator.use(richErrors, verbose, coerceTypes, removeAdditional)
+label = 'with the pieces registered'
+suite([{}, { richErrors: false }, { verbose: true }, { richErrors: false, verbose: true }], [{}, { richErrors: false }, { verbose: true }, { richErrors: false, verbose: true }, { abortEarly: true }, { coerceTypes: true, removeAdditional: true, useDefaults: true }], true)
+{
+  const e = new Validator(schema()).validate(bad()).errors
+  assert.ok(e.every((x) => typeof x.docUrl === 'string' && 'rank' in x), 'registered, an error has the rich fields')
+}
 
 test('abortEarly keeps its one error in whatever order a page registers the pieces', () => {
   // Read from a bundle, evaluated anew for each order: registration is global.

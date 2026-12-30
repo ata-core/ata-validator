@@ -148,8 +148,8 @@ const root = path.resolve(__dirname, '..');
     // 5881 (5880 measured): +63 for refusing bytes that are not UTF-8.
     // 6008 (6007 measured): the exact multipleOf rule in place of a quotient with a tolerance, which
     // passed 8.75000000000001 for 0.25: a wrong accept, not a speed trade.
-    // 6003 (6002 measured).
-    assert.ok(size2 < 6003, `ata-validator/v2 is ${size2} bytes gzipped, over 6003`);
+    // 6013 (6012 measured, with the reason a hostname check carries read where the error is made).
+    assert.ok(size2 < 6013, `ata-validator/v2 is ${size2} bytes gzipped, over 6013`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${[...sizes][0]} bytes gzipped however it is built; ata-validator/v2, the table core alone, ${size2}`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
@@ -195,7 +195,7 @@ const root = path.resolve(__dirname, '..');
       const p = gz(build(['browser'], 'browser', named));
       // 15360: the same bytes after the change of mechanism.
       // 15375 (15368 measured): the core hands the defaults pass its pattern
-      // test (G.plain, lib/groups.js), so that lib/defaults-core.js requires
+      // test (hooks.plain, lib/group-hooks.js), so that lib/defaults-core.js requires
       // no engine and a page on the web entry carries the pass without
       // lib/engine-shared-core.js, 5684 minified bytes there. 14 bytes here.
       // 15390 (15383 measured; 15366 before): dependentRequired and
