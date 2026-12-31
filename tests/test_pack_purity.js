@@ -669,7 +669,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // and from 10.6 to 6.7 where a second validator parses in the process.
 // The same ceiling holds the ownership question asked where it decides the
 // answer (lib/tier0.js, ownLoop in lib/js-compiler.js): 446572 bytes.
-assert.ok(size <= 446600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 446700 with the fixes of 2.0.0-rc.10: lib/buffer-gate.js sends to validate()
+// a pattern the native engine reads as a different expression and a name held
+// under both `$defs` and `definitions`. 446623 bytes at the version rc.10.
+assert.ok(size <= 446700, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

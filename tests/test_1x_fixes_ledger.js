@@ -104,6 +104,11 @@ const LEDGER = [
   ['2553631', 'n/a: the 1.x lockfile', []],
   ['8e4413e', 'n/a: the 1.x correctness report', []],
   ['e0ae19a', 'n/a: the 1.x correctness report', []],
+  ['1ad6569', 'brought 5f4b2e9', ['tests/test_line_calls_nested_counts.js']],
+  ['2204408', 'brought d81695b', ['tests/test_line_calls_nested_counts.js']],
+  ['d0ca0e5', 'brought 06cbdee', ['tests/test_line_calls_nested_counts.js']],
+  ['4f59edf', 'brought 7a3255d', ['tests/test_buffer_gate.js']],
+  ['f515158', 'n/a: the 1.66.5 version files', []],
 ]
 
 // The test files are there and `npm test` runs them.
