@@ -978,6 +978,9 @@ struct od_plan {
     int required_idx = -1;            // bit index for required tracking, or -1
     std::shared_ptr<od_plan> sub;     // property sub-plan, or nullptr
     fast_kind fk = fast_kind::OTHER;  // inline dispatch hint, set at compile time
+    // Named by `properties`. An entry that is here only because `required`
+    // names it is not declared, and additionalProperties: false refuses it.
+    bool declared = false;
   };
   struct obj_plan {
     std::vector<prop_entry> entries;  // merged required + properties — single scan
@@ -3230,9 +3233,10 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
       auto it = key_to_idx.find(key);
       if (it != key_to_idx.end()) {
         op->entries[it->second].sub = std::move(sub);
+        op->entries[it->second].declared = true;
       } else {
         key_to_idx[key] = op->entries.size();
-        op->entries.push_back({key, -1, std::move(sub), od_plan::fast_kind::OTHER});
+        op->entries.push_back({key, -1, std::move(sub), od_plan::fast_kind::OTHER, true});
       }
     }
     // Compute fast_kind for each entry post-hoc — lets the obj iterator
@@ -3524,6 +3528,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
     prop_count++;
 
     bool matched = false;
+    bool declared = false;
     for (auto& e : op.entries) {
       if (raw_key.unsafe_is_equal(e.key)) {
         if (od_mark<Mode>(seen_first, seen_rest, static_cast<size_t>(&e - op.entries.data()))) { mark_needs_js(); return false; }
@@ -3637,6 +3642,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
           }
         }
         matched = true;
+        declared = e.declared;
         break;
       }
     }
@@ -3660,6 +3666,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
                 if (!od_exec_plan(*e.sub, fv, std::nullopt, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
               }
               matched = true;
+              declared = e.declared;
               break;
             }
           }
@@ -3677,7 +3684,10 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
         }
       }
     }
-    if (!matched && op.no_additional) return false;
+    // `required` puts a name among the entries without declaring it: under
+    // additionalProperties: false such a member is refused like any other
+    // that `properties` does not name. It used to pass as matched.
+    if (op.no_additional && !declared) return false;
   }
   if constexpr (Mode != 0) {
     // Read again, names only, where a repeat can change the answer and the
