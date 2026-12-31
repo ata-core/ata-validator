@@ -29,6 +29,7 @@ const FILES = [
   "tests/test_buffer_not_json.js",
   "tests/test_strict_utf8.js",
   "tests/test_ndjson_blank_lines.js",
+  "tests/test_line_calls_nested_counts.js",
   "tests/test_buffer_trailing_garbage.js",
   "tests/test_number_text_parity.js",
   "tests/test_native_exports.js",

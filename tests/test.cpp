@@ -554,6 +554,39 @@ TEST(depth_limit_rejects_violation_below_it) {
   ASSERT(!ata::is_valid_prepadded(s, padded.data(), doc.size()));
 }
 
+// --- A value checked more than once is read once ---
+// The text entry tried an On Demand reader that opened the same object once
+// for each check of it. The second opening started where the first stopped,
+// and at the parent's closing brace it read an empty object: a nested object
+// with a count and properties was accepted with its properties unread.
+
+TEST(text_entry_reads_a_counted_nested_object) {
+  struct row { const char* schema; const char* doc; bool valid; };
+  const row rows[] = {
+    {R"({"type":"object","properties":{"n":{"type":"object","minProperties":1,"properties":{"x":{"type":"integer"}}}}})",
+     R"({"pad":"some long padding text","n":{"x":"notint"}})", false},
+    {R"({"type":"object","properties":{"n":{"type":"object","minProperties":1,"properties":{"x":{"type":"integer"}}}}})",
+     R"({"pad":"some long padding text","n":{"x":7}})", true},
+    {R"({"type":"object","properties":{"n":{"type":"object","maxProperties":5,"properties":{"x":{"type":"integer"}},"additionalProperties":false}}})",
+     R"({"pad":"some long padding text","n":{"evil":1,"x":"notint"}})", false},
+    {R"({"type":"array","items":{"type":"object","properties":{"n":{"type":"object","minProperties":1,"properties":{"x":{"type":"integer"}}}}}})",
+     R"([{"pad":"some long padding text","n":{"x":"notint"}}])", false},
+    {R"({"type":"object","properties":{"n":{"type":"object","required":["x"],"properties":{"x":{"type":"integer"}}}}})",
+     R"({"pad":"some long padding text","n":{"x":"notint"}})", false},
+    {R"({"type":"object","properties":{"a":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"integer"}}}})",
+     R"({"pad":"some long padding text","a":["notint"]})", false},
+    {R"({"type":"object","properties":{"a":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"integer"}}}})",
+     R"({"pad":"some long padding text","a":[1,2]})", true},
+  };
+  for (const auto& r : rows) {
+    auto s = ata::compile(r.schema);
+    ASSERT(ata::validate(s, r.doc).valid == r.valid);
+    std::string doc = r.doc;
+    std::string padded = doc + std::string(ata::REQUIRED_PADDING, ' ');
+    ASSERT(ata::is_valid_prepadded(s, padded.data(), doc.size()) == r.valid);
+  }
+}
+
 int main() {
   printf("\nata v%.*s - JSON Schema Validator Tests\n",
          static_cast<int>(ata::version().size()), ata::version().data());
