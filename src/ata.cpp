@@ -1057,6 +1057,9 @@ struct od_plan {
     // Named by `properties`. An entry that is here only because `required`
     // names it is not declared, and additionalProperties: false refuses it.
     bool declared = false;
+    // Not declared, in an object with additionalProperties: false. Set when
+    // the plan is built, for the walk over the tokens (od_walk).
+    bool refused = false;
     // The name as two 8-byte words with the bytes past its end masked off,
     // for names of 16 bytes or fewer (short): od_walk compares a name in the
     // document against these without a call.
@@ -3411,7 +3414,6 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
       node->additional_properties_bool.has_value() ||
       node->min_properties.has_value() || node->max_properties.has_value()) {
     auto op = std::make_shared<od_plan::obj_plan>();
-    op->required_count = node->required.size();
     op->min_props = node->min_properties;
     op->max_props = node->max_properties;
     if (node->additional_properties_bool.has_value() &&
@@ -3421,13 +3423,14 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
     // Build merged entries: each key appears once with required_idx + sub_plan
     std::unordered_map<std::string, size_t> key_to_idx;
     // Register required keys
+    // A name `required` lists twice is one name and has one bit. It used to
+    // take the place of its last listing and leave the bit of the first
+    // unset, so {"required":["a","a"]} refused {"a":1}.
     for (size_t i = 0; i < node->required.size() && i < 64; i++) {
       auto& rk = node->required[i];
       if (key_to_idx.find(rk) == key_to_idx.end()) {
         key_to_idx[rk] = op->entries.size();
-        op->entries.push_back({rk, static_cast<int>(i), nullptr});
-      } else {
-        op->entries[key_to_idx[rk]].required_idx = static_cast<int>(i);
+        op->entries.push_back({rk, static_cast<int>(op->required_count++), nullptr});
       }
     }
     // Register properties + compile sub-plans
@@ -3447,6 +3450,7 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
     // skip the recursive od_exec_plan call (and its type().get + switch)
     // for primitive properties, and also skip type detection for nested
     // objects / primitive arrays.
+    for (auto& e : op->entries) e.refused = op->no_additional && !e.declared;
     for (auto& e : op->entries) {
       if (e.key.size() > 16) continue;
       uint8_t bytes[16] = {0}, mask[16] = {0};
@@ -4229,6 +4233,98 @@ static inline bool od_whole_document(R& od_result) {
   return false;
 }
 
+// The tree walker's answer with its errors, for the text entry.
+ATA_ALWAYS_INLINE static validation_result tree_walk(const schema_ref& schema, dom::element root, const validate_options& opts) {
+  std::vector<validation_error> errors;
+  if (schema.impl->has_dynamic_refs) {
+    dynamic_scope_t scope;
+    auto rit = schema.impl->resource_dynamic_anchors.find("");
+    if (rit != schema.impl->resource_dynamic_anchors.end()) {
+      scope.push_back(&rit->second);
+    }
+    if (!schema.impl->root->id.empty()) {
+      auto iit = schema.impl->resource_dynamic_anchors.find(schema.impl->root->id);
+      if (iit != schema.impl->resource_dynamic_anchors.end()) {
+        scope.push_back(&iit->second);
+      }
+    }
+    validate_node(schema.impl->root, root, "", *schema.impl, errors, opts.all_errors, &scope);
+  } else {
+    validate_node(schema.impl->root, root, "", *schema.impl, errors, opts.all_errors);
+  }
+  return {errors.empty(), std::move(errors)};
+}
+
+// A value as JSON text with each name of an object once, holding its last
+// value: the document JSON.parse makes of one that repeats a name. A name
+// keeps the place of its last value, which no keyword reads.
+static void append_last_names(std::string& r, dom::element el) {
+  switch (el.type()) {
+    case dom::element_type::OBJECT: {
+      dom::object obj; type_checked(el.get(obj));
+      std::vector<std::pair<std::string_view, dom::element>> entries;
+      for (auto [k, v] : obj) entries.push_back({k, v});
+      const size_t n = entries.size();
+      std::vector<bool> dropped(n, false);
+      if (n <= 32) {
+        for (size_t i = 0; i < n; ++i)
+          for (size_t j = i + 1; j < n; ++j)
+            if (entries[i].first == entries[j].first) { dropped[i] = true; break; }
+      } else {
+        std::vector<uint32_t> order(n);
+        for (size_t i = 0; i < n; ++i) order[i] = static_cast<uint32_t>(i);
+        std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+          const int c = entries[a].first.compare(entries[b].first);
+          return c != 0 ? c < 0 : a < b;
+        });
+        for (size_t i = 0; i + 1 < n; ++i)
+          if (entries[order[i]].first == entries[order[i + 1]].first) dropped[order[i]] = true;
+      }
+      r += '{';
+      bool first = true;
+      for (size_t i = 0; i < n; ++i) {
+        if (dropped[i]) continue;
+        if (!first) r += ',';
+        first = false;
+        append_json_key(r, entries[i].first);
+        r += ':';
+        append_last_names(r, entries[i].second);
+      }
+      r += '}';
+      return;
+    }
+    case dom::element_type::ARRAY: {
+      dom::array arr; type_checked(el.get(arr));
+      r += '[';
+      bool first = true;
+      for (auto v : arr) {
+        if (!first) r += ',';
+        first = false;
+        append_last_names(r, v);
+      }
+      r += ']';
+      return;
+    }
+    default:
+      r += minify(el);
+  }
+}
+
+// The answer for a document that repeats a name and was marked for it, from
+// the tree walker over the document with the last value of each name. Its
+// own parser, since `root` belongs to the thread's.
+ATA_NOINLINE static validation_result last_names_verdict(const schema_ref& schema, dom::element root,
+                                                         const validate_options& opts) {
+  std::string text;
+  append_last_names(text, root);
+  dom::parser parser = make_dom_parser();
+  auto again = parser.parse(simdjson::padded_string(text));
+  // Text written from a parsed document parses. Should it not, the document
+  // is refused rather than answered from the first reading.
+  if (again.error()) return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
+  return tree_walk(schema, again.value_unsafe(), opts);
+}
+
 static validation_result validate_unguarded(const schema_ref& schema, std::string_view json,
                                             const validate_options& opts) {
   if (!schema.impl || !schema.impl->root) {
@@ -4238,6 +4334,16 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
   if (starts_with_bom(json.data(), json.size())) {
     return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
   }
+
+  // Whether this call marks its document is read off the count of marks. The
+  // mark alone does not say: one left by an earlier call that no caller read
+  // is still set. The count is shared, so another thread can move it. That
+  // only sends a document here to be looked at for a repeated name, and the
+  // answer for one that has none is the same.
+  const uint64_t marks_before = g_needs_js_marks.load(std::memory_order_relaxed);
+  const auto marked = [&]() ATA_LAMBDA_INLINE {
+    return simdjson_unlikely(g_needs_js_marks.load(std::memory_order_relaxed) != marks_before) && tl_needs_js;
+  };
 
   // A number that may be past the largest double (has_long_digit_run).
   // The DOM walker below reads it as validate() does (value_type_mask). The
@@ -4262,38 +4368,27 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
     mark_if_js_reads(result.error());
     return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
   }
+  const dom::element root = result.value_unsafe();
 
   // Fast path: codegen bytecode execution (DOM)
   if (!schema.impl->use_ondemand && !schema.impl->gen_plan.code.empty()) {
-    if (cg_exec(schema.impl->gen_plan, schema.impl->gen_plan.code,
-                result.value_unsafe())) {
+    if (cg_exec(schema.impl->gen_plan, schema.impl->gen_plan.code, root)) {
+      if (marked() && dom_repeat_deep(root)) return last_names_verdict(schema, root, opts);
       return {true, {}};
     }
     // Codegen said invalid OR hit COMPOSITION — fall through to tree walker
   }
 
   // Slow path: tree walker with error details (reuse already-parsed DOM)
-  std::vector<validation_error> errors;
-  if (schema.impl->has_dynamic_refs) {
-    dynamic_scope_t scope;
-    auto rit = schema.impl->resource_dynamic_anchors.find("");
-    if (rit != schema.impl->resource_dynamic_anchors.end()) {
-      scope.push_back(&rit->second);
-    }
-    if (!schema.impl->root->id.empty()) {
-      auto iit = schema.impl->resource_dynamic_anchors.find(schema.impl->root->id);
-      if (iit != schema.impl->resource_dynamic_anchors.end()) {
-        scope.push_back(&iit->second);
-      }
-    }
-    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors,
-                  opts.all_errors, &scope);
-  } else {
-    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors,
-                  opts.all_errors);
-  }
-
-  return {errors.empty(), std::move(errors)};
+  validation_result first = tree_walk(schema, root, opts);
+  // The walkers read each value of a name that comes twice, and mark the
+  // document wherever that may differ from reading the last one alone, which
+  // is what JSON.parse keeps. A caller with a JS path takes the answer from
+  // there. One without, a C++ caller, used to get the first reading's answer,
+  // which refused {"pad":{},"pad":"a"} under a string `pad`. Such a document
+  // is now written out with the last value of each name and walked again.
+  if (marked() && dom_repeat_deep(root)) return last_names_verdict(schema, root, opts);
+  return first;
 }
 
 validation_result validate(std::string_view schema_json,
@@ -4519,8 +4614,17 @@ struct od_walk {
       if (f.op->no_additional) return fail(sp - 1);
       return SUCCESS;
     }
+    if (simdjson_unlikely(hit->refused)) return undeclared(f);
     matched(f, hit, in_document ? key.data() : nullptr);
     return SUCCESS;
+  }
+  // `required` puts a name among the entries without declaring it. Under
+  // additionalProperties: false a member of that name is refused like any
+  // other that `properties` does not name, wherever it comes again.
+  ATA_NOINLINE simdjson::error_code undeclared(od_walk_frame& f) {
+    f.cur = nullptr;
+    next = nullptr;
+    return fail(sp - 1);
   }
   // The member being read is the plan's `hit`; `at` is where its name stands
   // in the document, nullptr for a name written with an escape.
@@ -4833,7 +4937,8 @@ key: {
       std::memcpy(&w0, name, 8);
       std::memcpy(&w1, name + 8, 8);
       if ((((w0 ^ e.kw[0]) & e.km[0]) | ((w1 ^ e.kw[1]) & e.km[1])) == 0) {
-        w.matched(f, &e, name);
+        if (simdjson_unlikely(e.refused)) ATA_WALK_TRY(w.undeclared(f));
+        else w.matched(f, &e, name);
         taken = true;
       }
     }

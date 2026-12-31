@@ -755,6 +755,75 @@ TEST(text_entry_does_not_call_a_document_invalid_json_after_its_plan) {
   }
 }
 
+// --- A name twice: the last value is the document's ---
+// JSON.parse keeps the last value of a name. The C++ text entry has no JS
+// path to hand such a document to, so it answers from the document with the
+// last value of each name: errors of an earlier value do not stand, and a
+// count takes the name once.
+TEST(text_entry_reads_the_last_value_of_a_repeated_name) {
+  struct row { const char* schema; const char* doc; bool valid; };
+  const row rows[] = {
+    {R"({"properties":{"pad":{"type":"string"}}})", R"({"pad":{},"pad":"a"})", true},
+    {R"({"properties":{"pad":{"type":"string"}}})", R"({"pad":"a","pad":{}})", false},
+    {R"({"properties":{"pad":{"type":"string"}}})", R"({"pad":1,"x":2,"pad":3,"pad":"a"})", true},
+    {R"({"type":"object","properties":{"o":{"type":"object","properties":{"pad":{"type":"string"}}}}})", R"({"o":{"pad":1,"pad":"a"},"k":"some long padding text"})", true},
+    {R"({"type":"object","properties":{"o":{"type":"object","properties":{"pad":{"type":"string"}}}}})", R"({"o":{"pad":1},"o":{"pad":"a"},"k":"some long padding text"})", true},
+    {R"({"type":"object","properties":{"o":{"type":"object","properties":{"pad":{"type":"string"}}}}})", R"({"o":{"pad":"a"},"o":{"pad":1},"k":"some long padding text"})", false},
+    {R"({"type":"object","minProperties":2})", R"({"name":"","name":"x"})", false},
+    {R"({"type":"object","maxProperties":1})", R"({"name":"","name":"x"})", true},
+    {R"({"type":"object","properties":{"a":{"enum":[1,2]}},"additionalProperties":false})", R"({"a":3,"a":2})", true},
+    {R"({"type":"object","properties":{"a":{"enum":[1,2]}},"additionalProperties":false})", R"({"a":2,"a":3})", false},
+    {R"({"anyOf":[{"properties":{"a":{"type":"integer"}}},{"required":["b"]}]})", R"({"a":"s","a":1})", true},
+    {R"({"not":{"properties":{"a":{"type":"integer"}}}})", R"({"a":"s","a":1})", false},
+    {R"({"type":"array","items":{"properties":{"a\"b":{"type":"integer"}}}})", R"([{"a\"b":"s","a\u0022b":1},{"a\"b":2}])", true},
+    {R"({"properties":{"a":{"type":"integer"}}})", R"({"a":"s","a":12345678901234567890123})", true},
+    {R"({"properties":{"a":{"type":"number","multipleOf":0.5}}})", R"({"a":"s","a":1.5e0})", true},
+  };
+  for (const auto& r : rows) {
+    auto s = ata::compile(r.schema);
+    ASSERT(static_cast<bool>(s));
+    auto v = ata::validate(s, r.doc);
+    ASSERT(v.valid == r.valid);
+    ASSERT(v.valid || !v.errors.empty());
+  }
+  // An object of more names than are compared one by one.
+  std::string many = "{";
+  for (int i = 0; i < 40; i++) many += "\"k" + std::to_string(i) + "\":" + (i == 7 ? "\"s\"" : "1") + ",";
+  many += R"("k7":2})";
+  ASSERT(ata::validate(ata::compile(R"({"additionalProperties":{"type":"integer"}})"), many).valid);
+  many.back() = ',';
+  many += R"("k9":"s"})";
+  ASSERT(!ata::validate(ata::compile(R"({"additionalProperties":{"type":"integer"}})"), many).valid);
+}
+
+// --- The names `required` lists ---
+// A name listed twice is one name. A name listed there and not under
+// `properties` is not declared, and additionalProperties: false refuses it,
+// by the walk over the tokens as by the older reader.
+TEST(byte_entries_required_names) {
+  struct row { const char* schema; const char* doc; bool valid; };
+  const row rows[] = {
+    {R"({"type":"object","required":["a","a"]})", R"({"a":1}                                        )", true},
+    {R"({"type":"object","required":["a","a"]})", R"({"b":1}                                        )", false},
+    {R"({"type":"object","required":["a","b","a"],"properties":{"a":{"type":"integer"}}})", R"({"a":1,"b":2}                                  )", true},
+    {R"({"type":"object","required":["a","b","a"],"properties":{"a":{"type":"integer"}}})", R"({"a":1}                                        )", false},
+    {R"({"type":"object","required":["n"],"additionalProperties":false})", R"({"n":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"})", false},
+    {R"({"type":"object","required":["n"],"additionalProperties":false})", R"({"\u006e":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"})", false},
+    {R"({"type":"object","required":["n"],"additionalProperties":false})", R"({"n":1})", false},
+    {R"({"type":"object","properties":{"o":{"type":"object","required":["n"],"additionalProperties":false}}})", R"({"o":{"n":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}})", false},
+    {R"({"type":"object","required":["a","n"],"properties":{"a":{"type":"string"},"n":{}},"additionalProperties":false})", R"({"a":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","n":1})", true},
+    {R"({"type":"object","required":["a","n"],"properties":{"a":{"type":"string"}},"additionalProperties":false})", R"({"a":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","n":1})", false},
+  };
+  for (const auto& r : rows) {
+    auto s = ata::compile(r.schema);
+    const std::string doc = r.doc;
+    ASSERT(ata::validate(s, doc).valid == r.valid);
+    std::string padded = doc + std::string(ata::REQUIRED_PADDING, ' ');
+    ASSERT(ata::is_valid_prepadded(s, padded.data(), doc.size()) == r.valid);
+    ASSERT(ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(doc.data()), doc.size()) == r.valid);
+  }
+}
+
 int main() {
   printf("\nata v%.*s - JSON Schema Validator Tests\n",
          static_cast<int>(ata::version().size()), ata::version().data());
