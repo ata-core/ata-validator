@@ -692,8 +692,9 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // shared declarations cut in one reading and the shape pass that skips the
 // reading (lib/js-compiler.js, lib/js-compiler-errors.js, lib/aot-impl.js):
 // writing a module of a 30-format schema took 1.75 times as long with the
-// reading done per rewrite. 450320 bytes.
-assert.ok(size <= 450400, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// reading done per rewrite. 450320 bytes, and 450477 with the ordinal markers
+// read the same way and a check's declared names kept: 450500.
+assert.ok(size <= 450500, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
