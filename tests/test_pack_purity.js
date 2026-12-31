@@ -685,7 +685,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // argument rule of isValidPrepadded (lib/buffer-slow.js): a schema whose
 // names or values spell generated code was answered wrongly or threw.
 // 447019 to 449475 bytes.
-assert.ok(size <= 449500, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 449600 with the decline an ordered module keeps for run-time unevaluated
+// in a definition (lib/js-compiler-errors.js, lib/aot-impl.js) and its
+// changelog entry: 449535 bytes.
+assert.ok(size <= 449600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
