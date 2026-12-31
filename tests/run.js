@@ -75,6 +75,7 @@ const FILES = [
   "tests/test_browser_verdict_bytes.mjs",
   "tests/test_email_compact_bytes.js",
   "tests/test_web_object_walk_bytecode.mjs",
+  "tests/test_table_walk_shortcuts.mjs",
   "tests/test_table_core_sync.js",
   "tests/test_table_core.mjs",
   "tests/test_table_pieces.mjs",

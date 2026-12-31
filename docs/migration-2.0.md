@@ -121,7 +121,7 @@ with esbuild 0.28.2, minified, gzip -9, for a page whose only import is
 |---|---:|---:|---:|
 | browser, first load | 58,843 B | 10,107 B | 43,383 B |
 | Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 43,383 B |
-| the same page on `ata-validator/v2` | | 10,107 B | 6,002 B |
+| the same page on `ata-validator/v2` | | 10,107 B | 6,147 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
 `browser` field of `package.json` maps, so the bundle is the same bytes
@@ -261,7 +261,7 @@ thrown by the first
 that validator, and by every call after it. It is never answered without the
 piece.
 
-| Needed by | Refusal starts with | Import | Bytes added to the 6,002 B bundle |
+| Needed by | Refusal starts with | Import | Bytes added to the 6,147 B bundle |
 |---|---|---|---:|
 | a `format` the engine asserts | `ata2: format email needs 'ata-validator/features/formats'` | `ata-validator/features/formats` | 2,636 |
 | `uri`, `uri-reference`, `iri`, `iri-reference` | `ata2: format uri needs 'ata-validator/features/uri'` | `ata-validator/features/uri` | 3,680 |
@@ -361,7 +361,7 @@ The root import has these registered, but `patternFallback`. On
 `ata-validator/v2` what an option needs is refused by name until the page
 registers it, in the same way.
 
-| Needed by | Refusal | Import | Bytes added to the 6,002 B bundle |
+| Needed by | Refusal | Import | Bytes added to the 6,147 B bundle |
 |---|---|---|---:|
 | the rich error fields; `richErrors: true` | `ata2: option richErrors needs 'ata-validator/features/richErrors'` | `ata-validator/features/richErrors` | 11,604 |
 | `verbose: true` | `ata2: option verbose needs 'ata-validator/features/verbose'` | `ata-validator/features/verbose` | 7,034 |
@@ -707,8 +707,8 @@ packed tarball with esbuild 0.28.2, minified, gzip -9:
 | Page | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|
 | `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 43,383 B |
-| `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,002 B |
-| a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,251 B |
+| `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,147 B |
+| a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,401 B |
 | a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,224 B |
 
 The last two rows are on `ata-validator/v2`. The root import is larger than on

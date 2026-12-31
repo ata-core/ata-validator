@@ -39,4 +39,7 @@ globalThis.V = Validator`
 // +63, +60 and +65 for refusing bytes that are not UTF-8.
 // +127, +130 and +165: the exact multipleOf rule in place of a quotient with a tolerance, which
 // passed 8.75000000000001 for 0.25: a wrong accept, not a speed trade.
-check('ata-validator/v2', "import { Validator } from './index.v2.small.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 6002, 'login form': 7251, 'any schema': 20312 })
+// +145, +150 and +340: the object walk answers a value whose schema is a type alone, and `required`
+// asks only whose a declared name is; of the 340, 185 are the uniqueItems verdict, which stops at the
+// first duplicate (tests/test_table_walk_shortcuts.mjs).
+check('ata-validator/v2', "import { Validator } from './index.v2.small.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 6147, 'login form': 7401, 'any schema': 20652 })

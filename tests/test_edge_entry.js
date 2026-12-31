@@ -149,7 +149,8 @@ const root = path.resolve(__dirname, '..');
     // 6008 (6007 measured): the exact multipleOf rule in place of a quotient with a tolerance, which
     // passed 8.75000000000001 for 0.25: a wrong accept, not a speed trade.
     // 6003 (6002 measured).
-    assert.ok(size2 < 6003, `ata-validator/v2 is ${size2} bytes gzipped, over 6003`);
+    // 6148 (6147 measured): the object walk's shortcuts, tests/test_table_walk_shortcuts.mjs.
+    assert.ok(size2 < 6148, `ata-validator/v2 is ${size2} bytes gzipped, over 6148`);
     console.log(`ok: browser, workerd and edge-light resolve to the 2.0 browser entry, ${[...sizes][0]} bytes gzipped however it is built; ata-validator/v2, the table core alone, ${size2}`);
     // The Validator with the verdict core as a second engine is an export of
     // its own, and was what the worker conditions named. 44200 bytes
@@ -187,7 +188,9 @@ const root = path.resolve(__dirname, '..');
       // the keywords that listing a node does not give. It was a wrong accept.
       // 45987 (45986 measured, 45908 before): the pattern engine's bounds, see
       // tests/test_pattern_engine_bounds.js.
-      assert.ok(gz(a) < 45987, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45987`);
+      // 45990 (45989 measured): uniqueItems of plain values adds each to the
+      // set and reads its size, one operation where it was two.
+      assert.ok(gz(a) < 45990, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45990`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.

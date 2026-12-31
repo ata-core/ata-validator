@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 const COPIES = [
-  { file: 'unique.mjs', from: 'unique-items.js', exports: ['_deq', 'duplicatePair'] },
+  { file: 'unique.mjs', from: 'unique-items.js', exports: ['_deq', 'duplicatePair', 'allDistinct'] },
   { file: 'multiple-of.mjs', from: 'multiple-of.js', exports: ['mok', 'split', 'multipleOfCheck'] },
   { file: 'multiple-of-source.mjs', from: 'multiple-of-source.js', exports: ['multipleOfSource'] },
   { file: 'collapse.mjs', from: 'branch-collapse.js', exports: ['__ataCollapse'] },

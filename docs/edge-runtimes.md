@@ -165,7 +165,7 @@ neutral platform. On 1.66.0 the neutral build was 68,579 B.
 
 It has every piece, IDNA2008 among them, so a schema a Worker receives at run
 time is answered with nothing to register. A Worker whose schemas are known and
-few can import `ata-validator/v2`, the engine alone (6,002 B), and register what
+few can import `ata-validator/v2`, the engine alone (6,147 B), and register what
 they need, each from `ata-validator/features/<name>` with `Validator.use()`. A
 schema that needs a piece that is not registered is refused there on its first
 call, and the refusal names the import. `load()` fetches pieces for a schema
