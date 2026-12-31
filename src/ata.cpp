@@ -3735,7 +3735,13 @@ ATA_NOINLINE static bool od_fail(simdjson::ondemand::object obj, const std::stri
   // io_err, where given, is the first member of an od_io (is_valid_prepadded).
   const char* end = io_err ? reinterpret_cast<const od_io*>(io_err)->end : nullptr;
   if (end && from && from < end && !od_name_after(from, end, key)) return false;
-  if (needs_js_now()) return false;  // already left to JS, by a value inside this one
+  // Already left to JS, by a value inside this one. The mark is counted
+  // again: it may be one an earlier call left and no caller read (the C++
+  // text entry marks and the addon's own text methods do not ask), and the
+  // binding looks at the mark only when the count has moved. Without that a
+  // refusal here was returned as final for the rest of the thread's life,
+  // so {"x":6,"x":1} under a maximum of 5 was refused.
+  if (needs_js_now()) { mark_needs_js(); return false; }
   if (od_name_twice(obj, key)) mark_needs_js();
   return false;
 }

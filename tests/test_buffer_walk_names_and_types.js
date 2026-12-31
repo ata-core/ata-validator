@@ -22,6 +22,10 @@
 //    (JSON.parse keeps the last);
 //  - a name `required` lists twice.
 //
+// And one more acceptance, older than the walk: a pattern with `[]`, `[^]` or
+// `[:name:]` in it, which the `u` flag takes and RE2 reads as other classes.
+// lib/buffer-gate.js sends such a schema to validate().
+//
 // Each row is a document of 32 bytes or more, and the text calls get it at
 // 8,192 characters or more, which is where they ask the native engine.
 
@@ -75,6 +79,10 @@ const ROWS = [
   [{ type: 'object', properties: { o: { type: 'object', properties: { pad: { type: 'string' } } } } }, `{"o":{"pad":"a"},"o":{"pad":1}}${SP}`],
   [{ type: 'object', properties: { pad: { type: 'string' } } }, `{"\\u0070ad":1,"pad":"a"}${SP}`],
   [{ type: 'object', properties: { pad: { type: 'string' } } }, `{"pad":"a","\\u0070ad":1}${SP}`],
+  // a class RE2 reads differently from ECMA-262 goes through validate()
+  [{ type: 'string', pattern: '^[[:digit:][]$' }, `"8"${SP}`], [{ type: 'string', pattern: '^[[:digit:][]$' }, `"["${SP}`],
+  [{ type: 'object', properties: { a: { type: 'string', pattern: '[^]z[^a-z0-91]' } } }, `{"a":"{"}${SP}`], [{ type: 'object', properties: { a: { type: 'string', pattern: '[^]z[^a-z0-91]' } } }, `{"a":"1z!"}${SP}`],
+  [{ type: 'array', items: { type: 'string', pattern: '[^a[:alpha:][]' } }, `["\\t"]${SP}`], [{ type: 'array', items: { type: 'string', pattern: '^a[]$' } }, `["a"]${SP}`],
   // a name twice in required
   [{ type: 'object', required: ['a', 'a'] }, `{"a":1}${SP}`], [{ type: 'object', required: ['a', 'a'] }, `{"b":1}${SP}`],
   [{ type: 'object', required: ['a', 'b', 'a'], properties: { a: { type: 'integer' } } }, `{"a":1,"b":2}${SP}`],
@@ -86,6 +94,7 @@ const ROWS = [
 const SHARED = Math.max(64, os.availableParallelism() * 4)
 let answers = 0; let accepted = 0; let refused = 0
 for (const [schema, doc] of ROWS) {
+  const routed = JSON.stringify(schema).includes('"pattern"')
   const want = new Validator(JSON.parse(JSON.stringify(schema))).validate(JSON.parse(doc)).valid
   want ? accepted++ : refused++
   const v = new Validator(schema)
@@ -109,9 +118,32 @@ for (const [schema, doc] of ROWS) {
   is('isValidJSON', v.isValidJSON(doc))
   is('validateJSON', v.validateJSON(doc).valid)
   // The addon's own text entry (ata::validate) has no JS path behind it and
-  // answers a repeated name itself, from the last value of each name.
-  if (native && typeof native.CompiledSchema === 'function') {
+  // answers a repeated name itself, from the last value of each name. The
+  // pattern rows are not asked of it: it is the engine those are kept from.
+  if (!routed && native && typeof native.CompiledSchema === 'function') {
     is('CompiledSchema.validateJSON', new native.CompiledSchema(JSON.stringify(schema)).validateJSON(doc).valid)
+  }
+}
+
+// A mark no caller read. The native engine marks a document it leaves to the
+// JS path, and the calls above read the mark. The addon's own text methods
+// do not, so the mark stayed set on the thread, and the older reader (the one
+// a count keyword selects) took a set mark to mean this document was already
+// left to JS and returned its refusal without counting it. Every later
+// document with a name twice, first failing and last passing, was then
+// refused by isValid(buffer) and batchIsValid() until the process ended.
+if (native && typeof native.CompiledSchema === 'function') {
+  const schema = { type: 'object', minProperties: 0, properties: { x: { type: 'integer', maximum: 5 } }, required: ['x'] }
+  const doc = Buffer.from('{"x":6,"y":"some long padding text","x":1}')
+  const v = new Validator(schema)
+  assert.strictEqual(v.isValid(doc), true)
+  for (let round = 0; round < 3; round++) {
+    new native.CompiledSchema(JSON.stringify(schema)).validateJSON(doc.toString())
+    assert.strictEqual(v.isValid(doc), true, 'isValid(buffer) after a text call of the addon that marked')
+    assert.strictEqual(v.batchIsValid([doc, doc]), 2, 'batchIsValid after a text call of the addon that marked')
+    assert.strictEqual(v.isValidJSON(doc.toString() + ' '.repeat(8200)), true)
+    assert.strictEqual(v.isValid(Buffer.from('{"x":1,"y":"some long padding text","x":6}')), false)
+    answers += 4
   }
 }
 assert.ok(accepted >= 20 && refused >= 20)
