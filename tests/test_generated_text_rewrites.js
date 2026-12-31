@@ -65,12 +65,33 @@ const shapes = (T) => [
     [{ k: { [T]: '2024-01-01T00:00:00Z' } }, { k: { [T]: 's' } }, { k: {} }, { [T]: { [T]: T } }, { [T]: T }, { k: { [T]: 1 } }]],
 ]
 
+// The shape pass and the ordinal markers are rewritten without the literals
+// being read where no name and no string of the schema spells a piece of
+// theirs. Two that spell one between them, as neighbours in a path, a list
+// of names, an enum or a const, must not make a literal that holds it.
+const SPLIT = [
+  ["code:'ATA", "1001',"], ["code:'", "ATA1001',"], [",docUrl:'https://ata-validator.com/e/ATA", "1001'"], [',docUrl:\'https:', 'ata-validator.com/e/ATA1001\''], [',_o', ':3'], [',_', 'o:3'], ['AT', 'A1001'],
+  ["_brc1.docUrl='https://ata-validator.com/e/'+_brc1", '.code;'], ['_b', 'rc1'], ['@', '@O0@'], ['@O0@', '@'], ['@', '@C0@'], ['@', '@'],
+]
+const split = ([A, B]) => [
+  [{ properties: { [A]: { properties: { [B]: { type: 'integer' } }, required: [B] } }, required: [A] },
+    [{ [A]: { [B]: 1 } }, { [A]: { [B]: 'x' } }, { [A]: {} }, {}, { [A]: 1 }, 1]],
+  [{ enum: [A, B, [A, B], { [A]: B }] },
+    [A, B, A + B, [A, B], { [A]: B }, [B, A]]],
+  [{ type: 'object', required: [A, B], properties: { [A]: { const: B }, [B]: { enum: [A, B] } }, additionalProperties: false },
+    [{ [A]: B, [B]: A }, { [A]: A, [B]: B }, {}, { [A]: B }, { [A]: B, [B]: 1, z: 1 }, 1]],
+  [{ anyOf: [{ type: 'object', properties: { [A]: { type: 'string', pattern: '^' + esc(B) } }, required: [A] }, { const: [A, B] }, { type: 'object', properties: { [B]: { $ref: '#' } }, required: [B] }] },
+    [{ [A]: B }, { [A]: 'no' }, [A, B], {}, { [B]: { [A]: 1 } }, 1]],
+  [{ properties: { [A]: { items: { properties: { [B]: { type: 'string', format: 'date' } }, dependentRequired: { [B]: [A] }, propertyNames: { enum: [A, B] } } } } },
+    [{ [A]: [{ [B]: '2024-01-01', [A]: 1 }] }, { [A]: [{ [B]: 'x' }] }, { [A]: [{ [B]: '2024-01-01' }] }, { [A]: [{ z: 1 }] }, { [A]: [] }, {}]],
+]
+
 const shape = (r) => JSON.stringify({ valid: r.valid, errors: Array.from(r.errors || [], (e) => [e.keyword, e.instancePath, e.schemaPath, e.message]) })
 let schemas = 0
 let asked = 0
 let n = 0
-for (const T of TOKENS) {
-  for (const [schema, docs] of shapes(T)) {
+for (const group of [...TOKENS.map(shapes), ...SPLIT.map(split)]) {
+  for (const [schema, docs] of group) {
     schemas++
     const text = JSON.stringify(schema)
     const fresh = () => JSON.parse(text)
