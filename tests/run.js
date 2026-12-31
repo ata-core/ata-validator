@@ -48,6 +48,7 @@ const FILES = [
   "tests/test_advisory_table.js",
   "tests/test_buffer_one_walk.js",
   "tests/test_buffer_long_integer.js",
+  "tests/test_buffer_number_as_double.js",
   "tests/test_buffer_tree_walk.js",
   "tests/test_buffer_walk_names_and_types.js",
   "tests/test_number_text_parity.js",
