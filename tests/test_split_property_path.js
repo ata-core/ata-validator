@@ -59,6 +59,12 @@ const shape = (r) => JSON.stringify({ valid: r.valid, errors: Array.from(r.error
     }
   }
   assert.ok(failing >= 6)
+  // What reaches that function from outside: validate() with richErrors
+  // off, which threw at its second call.
+  for (const o of [{ richErrors: false }, { richErrors: false, allErrors: true }, {}]) {
+    const v = new Validator(JSON.parse(text), o)
+    for (let k = 0; k < 200; k++) for (const d of docs) assert.strictEqual(v.validate(d).valid, interp.validate(d).valid)
+  }
 }
 
 let schemas = 0
