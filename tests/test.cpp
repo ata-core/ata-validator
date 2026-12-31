@@ -714,6 +714,47 @@ TEST(errors_are_whole_where_they_are_read) {
   }
 }
 
+// The text entry used to run an On Demand reader of the plan first and then
+// have the whole text checked. The reader opened the same value more than
+// once, which left it in an error, and the check then reported "invalid JSON
+// document" for documents that are JSON, valid ones among them. The reader
+// is gone: the document is parsed once and walked. These rows are the ones
+// that were misreported.
+TEST(text_entry_does_not_call_a_document_invalid_json_after_its_plan) {
+  auto s = ata::compile(R"({"type":"object","maxProperties":4,"required":["a"],"properties":{"a":{"type":"string"},"n":{"type":"object","minProperties":1}}})");
+  ASSERT(static_cast<bool>(s));
+  struct row { const char* doc; bool valid; };
+  const row rows[] = {
+    {R"({"a":"A","b":"cd"}                    )", true},
+    {R"({"a":"A","n":{"x":1}}                    )", true},
+    {R"({"n":{"x":1},"a":"A"}                    )", true},
+    {R"({"a":"Ada","b":"cd","c":1,"d":"longer text"})", true},
+    {R"({"b":1,"a":"A","n":{"x":[1,2,{"y":null}]}}  )", true},
+    {R"({"a":"p","n":{}}                        )", false},
+    {R"({"a":7,"b":"cd"}                      )", false},
+    {R"({"b":"cd","c":1,"d":2,"e":3,"a":"A"}    )", false},
+    {R"({"n":{"x":1},"b":"no a here, and long"} )", false},
+  };
+  for (const auto& r : rows) {
+    const std::string t = r.doc;
+    auto res = ata::validate(s, t);
+    ASSERT(res.valid == r.valid);
+    for (const auto& e : res.errors) ASSERT(e.message != "invalid JSON document");
+    ASSERT(res.valid || !res.errors.empty());
+    std::string padded = t + std::string(ata::REQUIRED_PADDING, ' ');
+    ASSERT(ata::is_valid_prepadded(s, padded.data(), t.size()) == r.valid);
+    ASSERT(ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(t.data()), t.size()) == r.valid);
+  }
+  auto empty_n = ata::validate(s, std::string(R"({"a":"p","n":{}}                        )"));
+  ASSERT(empty_n.errors.size() == 1 && empty_n.errors[0].path == "/n");
+  // Text that is not JSON is still called that.
+  for (const char* d : {R"({"a":"A","b":"cd"}}                   )", R"({"a":"A","b":"cd",}                   )", R"({"a":"A" "b":"cd"}                    )"}) {
+    auto res = ata::validate(s, std::string(d));
+    ASSERT(!res.valid);
+    ASSERT(res.errors.size() == 1 && res.errors[0].message == "invalid JSON document");
+  }
+}
+
 int main() {
   printf("\nata v%.*s - JSON Schema Validator Tests\n",
          static_cast<int>(ata::version().size()), ata::version().data());
