@@ -1126,12 +1126,23 @@ struct compiled_schema {
   od_plan_ptr od;              // On-Demand execution plan
   bool od_one_walk = false;    // the plan can be answered by od_walk (one pass over the tokens)
   // Set while documents under this schema are ones the walk does not answer
-  // (an integer past 64 bits, nesting past what it follows): such a walk is
-  // wasted, and the document is read again by od_exec_plan. The low 24 bits
-  // count the calls that go straight to od_exec_plan, the bits above them
-  // how many walks in a row were wasted; each one doubles the count, and a
-  // walk that answers clears both. Either route gives the same answer, so a
-  // count lost between threads costs nothing but a walk.
+  // (nesting past what it follows, or a number alone that is an integer past
+  // 64 bits): such a walk is wasted, and the document is read again by
+  // od_exec_plan, or by the DOM parser when it is under 32 bytes. The low 24
+  // bits count the calls that go straight there, the bits above them how
+  // many walks in a row were wasted; each one doubles the count, and a walk
+  // that answers clears both.
+  //
+  // So which route reads a document depends on the documents before it, on
+  // this compiled schema: the binding keeps one per schema text, and every
+  // validator made from that text shares it. The count is a guess about
+  // cost and must never be one about the answer. Each route is held to
+  // validate() on its own; they are separate code, and they have differed
+  // (an enum member past 2^53 was compared as an integer on one and as a
+  // double on the other, so a document's answer changed from call to call).
+  // tests/test_buffer_same_answer_each_call.js interleaves the two. The
+  // count is read and written without a lock: one lost between threads
+  // costs a walk, or skips one.
   std::atomic<uint32_t> od_walk_wait{0};
 
   // anchor resolution
