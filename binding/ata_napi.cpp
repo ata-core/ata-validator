@@ -97,6 +97,8 @@ struct schema_node {
   std::unordered_map<std::string, schema_node_ptr> defs;
 
   std::optional<bool> boolean_schema;
+
+  std::vector<std::pair<std::string, schema_node_ptr>> property_list;
 };
 
 struct compiled_schema_internal {

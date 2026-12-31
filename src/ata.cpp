@@ -978,6 +978,11 @@ struct schema_node {
 
   // boolean schema
   std::optional<bool> boolean_schema;
+
+  // The properties again as a list, for the tree walker: up to
+  // PROPERTY_LIST_MAX names are compared one by one, which costs less than
+  // hashing the key. Last in the node, so that no other field moved.
+  std::vector<std::pair<std::string, schema_node_ptr>> property_list;
 };
 
 // --- Codegen: flat bytecode plan ---
@@ -1365,6 +1370,7 @@ static schema_node_ptr compile_node(dom::element el,
     dom::object props_obj; type_checked(props_el.get(props_obj)); for (auto [key, val] : props_obj) {
       node->properties[std::string(key)] = compile_node(val, ctx);
     }
+    node->property_list.assign(node->properties.begin(), node->properties.end());
   }
 
   dom::element req_el;
@@ -1738,6 +1744,38 @@ static schema_node_ptr find_anchor_in_resource(const compiled_schema& ctx,
   return nullptr;
 }
 
+// The path given to validate_node by a caller that wants the verdict alone
+// (is_valid_prepadded): no instance path is built on the way down and an
+// error is recorded by its code, without the message. It is told by its
+// address, so every call down the tree hands the same reference on. A caller
+// that reads the errors (validate) passes its own path and gets them whole.
+static const std::string kVerdictPath;
+static constexpr size_t PROPERTY_LIST_MAX = 16;
+
+// Where the errors of one branch (of anyOf, oneOf, not, if) go. A caller
+// that reads errors gives each branch a vector of its own, as before. On a
+// verdict call the branch writes onto the caller's vector and passed() takes
+// its errors off again, so no vector is made per branch. passed() is asked
+// once. If the caller's vector already held an error the branch may stop
+// early and pass for nothing; the verdict is false either way, because that
+// earlier error stays.
+struct branch_errors {
+  std::vector<validation_error> own;
+  std::vector<validation_error>* shared;
+  size_t before;
+  branch_errors(bool verdict, std::vector<validation_error>& errors)
+      : shared(verdict ? &errors : nullptr), before(errors.size()) {}
+  std::vector<validation_error>& sink() { return shared ? *shared : own; }
+  bool passed() {
+    if (!shared) return own.empty();
+    const bool ok = shared->size() == before;
+    shared->erase(shared->begin() + static_cast<std::ptrdiff_t>(before), shared->end());
+    return ok;
+  }
+};
+#define ATA_ERR(vec, code, ...) \
+  do { if (verdict) (vec).push_back(validation_error{code}); else (vec).push_back({code, __VA_ARGS__}); } while (0)
+
 static void validate_node(const schema_node_ptr& node,
                            dom::element value,
                            const std::string& path,
@@ -1745,6 +1783,25 @@ static void validate_node(const schema_node_ptr& node,
                            std::vector<validation_error>& errors,
                            bool all_errors = true,
                            dynamic_scope_t* dynamic_scope = nullptr);
+
+// A child value walked under its own path, for a caller that reads the
+// errors. Out of line, so that the walker itself holds no path strings: a
+// verdict call builds none and passes its own path down.
+ATA_NOINLINE static void validate_node_at(const schema_node_ptr& node, dom::element value,
+                                          const std::string& path, std::string_view key,
+                                          const compiled_schema& ctx,
+                                          std::vector<validation_error>& errors,
+                                          bool all_errors, dynamic_scope_t* dynamic_scope) {
+  const std::string key_str(key);
+  validate_node(node, value, path + "/" + key_str, ctx, errors, all_errors, dynamic_scope);
+}
+ATA_NOINLINE static void validate_node_at(const schema_node_ptr& node, dom::element value,
+                                          const std::string& path, uint64_t index,
+                                          const compiled_schema& ctx,
+                                          std::vector<validation_error>& errors,
+                                          bool all_errors, dynamic_scope_t* dynamic_scope) {
+  validate_node(node, value, path + "/" + std::to_string(index), ctx, errors, all_errors, dynamic_scope);
+}
 
 // Fast boolean-only tree walker — no error collection, no string allocation.
 // Uses [[likely]]/[[unlikely]] hints. Returns true if valid.
@@ -1878,22 +1935,23 @@ static void validate_node(const schema_node_ptr& node,
                            bool all_errors,
                            dynamic_scope_t* dynamic_scope) {
   if (!node) return;
+  const bool verdict = &path == &kVerdictPath;
 
   // Past the depth limit the walk stops, and the document is rejected rather
   // than the rest of it taken as valid: a recursive schema and data nested
   // fifty levels deep accepted a violation below that point.
   DepthGuard guard;
   if (guard.overflow) [[unlikely]] {
-    errors.push_back({error_code::depth_exceeded, path,
-                      "nested deeper than the native engine walks"});
+    ATA_ERR(errors, error_code::depth_exceeded, path,
+                      "nested deeper than the native engine walks");
     return;
   }
 
   // Boolean schema
   if (node->boolean_schema.has_value()) {
     if (!node->boolean_schema.value()) {
-      errors.push_back({error_code::type_mismatch, path,
-                        "schema is false, no value is valid"});
+      ATA_ERR(errors, error_code::type_mismatch, path,
+                        "schema is false, no value is valid");
     }
     return;
   }
@@ -2010,8 +2068,8 @@ static void validate_node(const schema_node_ptr& node,
       }
     }
     if (!ref_resolved) {
-      errors.push_back({error_code::ref_not_found, path,
-                        "cannot resolve $ref: " + node->ref});
+      ATA_ERR(errors, error_code::ref_not_found, path,
+                        "cannot resolve $ref: " + node->ref);
     }
   }
 
@@ -2136,25 +2194,29 @@ static void validate_node(const schema_node_ptr& node,
     }
 
     if (!dref_resolved) {
-      errors.push_back({error_code::ref_not_found, path,
-                        "cannot resolve $dynamicRef: " + node->dynamic_ref});
+      ATA_ERR(errors, error_code::ref_not_found, path,
+                        "cannot resolve $dynamicRef: " + node->dynamic_ref);
     }
   }
 
   // type
   if (node->type_mask) {
     if (!type_matches_mask(value, node->type_mask)) {
-      std::string expected;
-      for (int b = 0; b < 7; ++b) {
-        if (node->type_mask & (1u << b)) {
-          if (!expected.empty()) expected += ", ";
-          expected += json_type_name(static_cast<json_type>(b));
+      if (verdict) {
+        errors.push_back(validation_error{error_code::type_mismatch});
+      } else {
+        std::string expected;
+        for (int b = 0; b < 7; ++b) {
+          if (node->type_mask & (1u << b)) {
+            if (!expected.empty()) expected += ", ";
+            expected += json_type_name(static_cast<json_type>(b));
+          }
         }
+        std::string actual = std::string(type_of_sv(value));
+        errors.push_back({error_code::type_mismatch, path,
+                          "expected type " + expected + ", got " + actual,
+                          expected, actual});
       }
-      std::string actual = std::string(type_of_sv(value));
-      errors.push_back({error_code::type_mismatch, path,
-                        "expected type " + expected + ", got " + actual,
-                        expected, actual});
       ATA_CHECK_EARLY();
     }
   }
@@ -2171,8 +2233,8 @@ static void validate_node(const schema_node_ptr& node,
     }
     if (!found) {
       canonical_mismatch(value);
-      errors.push_back({error_code::enum_mismatch, path,
-                        "value not in enum"});
+      ATA_ERR(errors, error_code::enum_mismatch, path,
+                        "value not in enum");
     }
   }
 
@@ -2181,8 +2243,8 @@ static void validate_node(const schema_node_ptr& node,
     std::string val_str = canonical_json(value);
     if (val_str != node->const_value_raw.value()) {
       canonical_mismatch(value);
-      errors.push_back({error_code::const_mismatch, path,
-                        "value does not match const"});
+      ATA_ERR(errors, error_code::const_mismatch, path,
+                        "value does not match const");
       ATA_CHECK_EARLY();
     }
   }
@@ -2193,32 +2255,32 @@ static void validate_node(const schema_node_ptr& node,
   if (is_number_type(vtype)) {
     double v = to_double(value);
     if (node->minimum.has_value() && v < node->minimum.value()) {
-      errors.push_back({error_code::minimum_violation, path,
+      ATA_ERR(errors, error_code::minimum_violation, path,
                         "value " + std::to_string(v) + " < minimum " +
-                            std::to_string(node->minimum.value())});
+                            std::to_string(node->minimum.value()));
     }
     if (node->maximum.has_value() && v > node->maximum.value()) {
-      errors.push_back({error_code::maximum_violation, path,
+      ATA_ERR(errors, error_code::maximum_violation, path,
                         "value " + std::to_string(v) + " > maximum " +
-                            std::to_string(node->maximum.value())});
+                            std::to_string(node->maximum.value()));
     }
     if (node->exclusive_minimum.has_value() &&
         v <= node->exclusive_minimum.value()) {
-      errors.push_back({error_code::exclusive_minimum_violation, path,
+      ATA_ERR(errors, error_code::exclusive_minimum_violation, path,
                         "value must be > " +
-                            std::to_string(node->exclusive_minimum.value())});
+                            std::to_string(node->exclusive_minimum.value()));
     }
     if (node->exclusive_maximum.has_value() &&
         v >= node->exclusive_maximum.value()) {
-      errors.push_back({error_code::exclusive_maximum_violation, path,
+      ATA_ERR(errors, error_code::exclusive_maximum_violation, path,
                         "value must be < " +
-                            std::to_string(node->exclusive_maximum.value())});
+                            std::to_string(node->exclusive_maximum.value()));
     }
     if (node->multiple_of.has_value()) {
       if (!multiple_of_ok(v, node->multiple_of.value())) {
-        errors.push_back({error_code::multiple_of_violation, path,
+        ATA_ERR(errors, error_code::multiple_of_violation, path,
                           "value not a multiple of " +
-                              std::to_string(node->multiple_of.value())});
+                              std::to_string(node->multiple_of.value()));
       }
     }
   }
@@ -2230,32 +2292,32 @@ static void validate_node(const schema_node_ptr& node,
     uint64_t len = utf8_length(sv);
 
     if (node->min_length.has_value() && len < node->min_length.value()) {
-      errors.push_back({error_code::min_length_violation, path,
+      ATA_ERR(errors, error_code::min_length_violation, path,
                         "string length " + std::to_string(len) +
                             " < minLength " +
-                            std::to_string(node->min_length.value())});
+                            std::to_string(node->min_length.value()));
     }
     if (node->max_length.has_value() && len > node->max_length.value()) {
-      errors.push_back({error_code::max_length_violation, path,
+      ATA_ERR(errors, error_code::max_length_violation, path,
                         "string length " + std::to_string(len) +
                             " > maxLength " +
-                            std::to_string(node->max_length.value())});
+                            std::to_string(node->max_length.value()));
     }
 #ifndef ATA_NO_RE2
     if (node->compiled_pattern) {
       if (!re2::RE2::PartialMatch(re2::StringPiece(sv.data(), sv.size()), *node->compiled_pattern)) {
-        errors.push_back({error_code::pattern_mismatch, path,
+        ATA_ERR(errors, error_code::pattern_mismatch, path,
                           "string does not match pattern: " +
-                              node->pattern.value()});
+                              node->pattern.value());
       }
     }
 #endif
 
     if (node->format.has_value()) {
       if (!check_format_by_id(sv, node->format_id)) {
-        errors.push_back({error_code::format_mismatch, path,
+        ATA_ERR(errors, error_code::format_mismatch, path,
                           "string does not match format: " +
-                              node->format.value()});
+                              node->format.value());
       }
     }
   }
@@ -2271,16 +2333,16 @@ static void validate_node(const schema_node_ptr& node,
     }
 
     if (node->min_items.has_value() && arr_size < node->min_items.value()) {
-      errors.push_back({error_code::min_items_violation, path,
+      ATA_ERR(errors, error_code::min_items_violation, path,
                         "array has " + std::to_string(arr_size) +
                             " items, minimum " +
-                            std::to_string(node->min_items.value())});
+                            std::to_string(node->min_items.value()));
     }
     if (node->max_items.has_value() && arr_size > node->max_items.value()) {
-      errors.push_back({error_code::max_items_violation, path,
+      ATA_ERR(errors, error_code::max_items_violation, path,
                         "array has " + std::to_string(arr_size) +
                             " items, maximum " +
-                            std::to_string(node->max_items.value())});
+                            std::to_string(node->max_items.value()));
     }
 
     if (node->unique_items) {
@@ -2310,8 +2372,8 @@ static void validate_node(const schema_node_ptr& node,
         }
       }
       if (has_dup) {
-        errors.push_back({error_code::unique_items_violation, path,
-                          "array contains duplicate items"});
+        ATA_ERR(errors, error_code::unique_items_violation, path,
+                          "array contains duplicate items");
       }
     }
 
@@ -2324,11 +2386,11 @@ static void validate_node(const schema_node_ptr& node,
         // copy of the path, memory a long key multiplied by the array.
         if (!all_errors && !errors.empty()) break;
         if (idx < node->prefix_items.size()) {
-          validate_node(node->prefix_items[idx], item,
-                        path + "/" + std::to_string(idx), ctx, errors, all_errors, dynamic_scope);
+          if (verdict) validate_node(node->prefix_items[idx], item, path, ctx, errors, all_errors, dynamic_scope);
+          else validate_node_at(node->prefix_items[idx], item, path, idx, ctx, errors, all_errors, dynamic_scope);
         } else if (node->items_schema) {
-          validate_node(node->items_schema, item,
-                        path + "/" + std::to_string(idx), ctx, errors, all_errors, dynamic_scope);
+          if (verdict) validate_node(node->items_schema, item, path, ctx, errors, all_errors, dynamic_scope);
+          else validate_node_at(node->items_schema, item, path, idx, ctx, errors, all_errors, dynamic_scope);
         }
         ++idx;
       }
@@ -2343,14 +2405,14 @@ static void validate_node(const schema_node_ptr& node,
       uint64_t min_c = node->min_contains.value_or(1);
       uint64_t max_c = node->max_contains.value_or(arr_size);
       if (match_count < min_c) {
-        errors.push_back({error_code::min_items_violation, path,
+        ATA_ERR(errors, error_code::min_items_violation, path,
                           "contains: " + std::to_string(match_count) +
-                              " matches, minimum " + std::to_string(min_c)});
+                              " matches, minimum " + std::to_string(min_c));
       }
       if (match_count > max_c) {
-        errors.push_back({error_code::max_items_violation, path,
+        ATA_ERR(errors, error_code::max_items_violation, path,
                           "contains: " + std::to_string(match_count) +
-                              " matches, maximum " + std::to_string(max_c)});
+                              " matches, maximum " + std::to_string(max_c));
       }
     }
   }
@@ -2371,17 +2433,17 @@ static void validate_node(const schema_node_ptr& node,
       }
       if (node->min_properties.has_value() &&
           prop_count < node->min_properties.value()) {
-        errors.push_back({error_code::min_properties_violation, path,
+        ATA_ERR(errors, error_code::min_properties_violation, path,
                           "object has " + std::to_string(prop_count) +
                               " properties, minimum " +
-                              std::to_string(node->min_properties.value())});
+                              std::to_string(node->min_properties.value()));
       }
       if (node->max_properties.has_value() &&
           prop_count > node->max_properties.value()) {
-        errors.push_back({error_code::max_properties_violation, path,
+        ATA_ERR(errors, error_code::max_properties_violation, path,
                           "object has " + std::to_string(prop_count) +
                               " properties, maximum " +
-                              std::to_string(node->max_properties.value())});
+                              std::to_string(node->max_properties.value()));
       }
     }
 
@@ -2389,8 +2451,8 @@ static void validate_node(const schema_node_ptr& node,
     for (const auto& req : node->required) {
       dom::element dummy;
       if (obj[req].get(dummy) != SUCCESS) {
-        errors.push_back({error_code::required_property_missing, path,
-                          "missing required property: " + req});
+        ATA_ERR(errors, error_code::required_property_missing, path,
+                          "missing required property: " + req);
       }
     }
 
@@ -2406,21 +2468,36 @@ static void validate_node(const schema_node_ptr& node,
       std::string_view key = oit.key();
       dom::element val = oit.value();
       const size_t errors_before = errors.size();
-      std::string key_str(key);
       bool matched = false;
+      // The value's own path is built only for a caller that reads the
+      // errors (validate_node_at), as one concatenation: appending the parts
+      // to a string kept for the name measured slower for that caller.
+      const auto descend = [&](const schema_node_ptr& sub) ATA_LAMBDA_INLINE {
+        if (verdict) validate_node(sub, val, path, ctx, errors, all_errors, dynamic_scope);
+        else validate_node_at(sub, val, path, key, ctx, errors, all_errors, dynamic_scope);
+      };
 
-      // Check properties
-      auto it = node->properties.find(key_str);
-      if (it != node->properties.end()) {
-        validate_node(it->second, val, path + "/" + key_str, ctx, errors, all_errors, dynamic_scope);
+      // Check properties: a few names are compared one by one, which costs
+      // less than hashing the key; many are looked up in the map.
+      const schema_node_ptr* prop = nullptr;
+      if (node->property_list.size() <= PROPERTY_LIST_MAX) {
+        for (const auto& p : node->property_list) {
+          if (p.first.size() == key.size() && std::memcmp(p.first.data(), key.data(), key.size()) == 0) { prop = &p.second; break; }
+        }
+      } else {
+        auto it = node->properties.find(std::string(key));
+        if (it != node->properties.end()) prop = &it->second;
+      }
+      if (prop) {
+        descend(*prop);
         matched = true;
       }
 
       // Check patternProperties (use cached compiled regex)
       for (const auto& pp : node->pattern_properties) {
 #ifndef ATA_NO_RE2
-        if (pp.compiled && re2::RE2::PartialMatch(key_str, *pp.compiled)) {
-          validate_node(pp.schema, val, path + "/" + key_str, ctx, errors, all_errors, dynamic_scope);
+        if (pp.compiled && re2::RE2::PartialMatch(re2::StringPiece(key.data(), key.size()), *pp.compiled)) {
+          descend(pp.schema);
           matched = true;
         }
 #endif
@@ -2430,12 +2507,10 @@ static void validate_node(const schema_node_ptr& node,
       if (!matched) {
         if (node->additional_properties_bool.has_value() &&
             !node->additional_properties_bool.value()) {
-          errors.push_back(
-              {error_code::additional_property_not_allowed, path,
-               "additional property not allowed: " + key_str});
+          ATA_ERR(errors, error_code::additional_property_not_allowed, path,
+               "additional property not allowed: " + std::string(key));
         } else if (node->additional_properties_schema) {
-          validate_node(node->additional_properties_schema, val,
-                        path + "/" + key_str, ctx, errors, all_errors, dynamic_scope);
+          descend(node->additional_properties_schema);
         }
       }
       if (track_names && errors.size() > errors_before) [[unlikely]] dom_fail_repeat(obj, key);
@@ -2448,8 +2523,8 @@ static void validate_node(const schema_node_ptr& node,
         // schema with no constraints and admitted every one.
         if (!*pn->boolean_schema) {
           for (auto [key, val] : obj) {
-            errors.push_back({error_code::additional_property_not_allowed, path,
-                              "propertyNames: no property name is allowed: " + std::string(key)});
+            ATA_ERR(errors, error_code::additional_property_not_allowed, path,
+                              "propertyNames: no property name is allowed: " + std::string(key));
             if (!all_errors) break;
           }
         }
@@ -2463,30 +2538,30 @@ static void validate_node(const schema_node_ptr& node,
         for (auto [key, val] : obj) {
           std::string_view key_sv(key);
           if (pn->type_mask && !(pn->type_mask & json_type_bit(json_type::string))) {
-            errors.push_back({error_code::type_mismatch, path,
-                              "propertyNames: key is string but schema requires different type"});
+            ATA_ERR(errors, error_code::type_mismatch, path,
+                              "propertyNames: key is string but schema requires different type");
             continue;
           }
           uint64_t len = utf8_length(key_sv);
           if (pn->min_length.has_value() && len < pn->min_length.value()) {
-            errors.push_back({error_code::min_length_violation, path,
-                              "propertyNames: key too short: " + std::string(key_sv)});
+            ATA_ERR(errors, error_code::min_length_violation, path,
+                              "propertyNames: key too short: " + std::string(key_sv));
           }
           if (pn->max_length.has_value() && len > pn->max_length.value()) {
-            errors.push_back({error_code::max_length_violation, path,
-                              "propertyNames: key too long: " + std::string(key_sv)});
+            ATA_ERR(errors, error_code::max_length_violation, path,
+                              "propertyNames: key too long: " + std::string(key_sv));
           }
 #ifndef ATA_NO_RE2
           if (pn->compiled_pattern) {
             if (!re2::RE2::PartialMatch(re2::StringPiece(key_sv.data(), key_sv.size()), *pn->compiled_pattern)) {
-              errors.push_back({error_code::pattern_mismatch, path,
-                                "propertyNames: key does not match pattern: " + std::string(key_sv)});
+              ATA_ERR(errors, error_code::pattern_mismatch, path,
+                                "propertyNames: key does not match pattern: " + std::string(key_sv));
             }
           }
 #endif
           if (pn->format.has_value() && !check_format_by_id(key_sv, pn->format_id)) {
-            errors.push_back({error_code::format_mismatch, path,
-                              "propertyNames: key does not match format: " + std::string(key_sv)});
+            ATA_ERR(errors, error_code::format_mismatch, path,
+                              "propertyNames: key does not match format: " + std::string(key_sv));
           }
         }
       } else {
@@ -2497,8 +2572,8 @@ static void validate_node(const schema_node_ptr& node,
           if (!key_result.error()) {
             validate_node(pn, key_result.value_unsafe(), path, ctx, errors, all_errors, dynamic_scope);
           } else {
-            errors.push_back({error_code::invalid_json, path,
-                              "propertyNames: property name could not be checked: " + std::string(key)});
+            ATA_ERR(errors, error_code::invalid_json, path,
+                              "propertyNames: property name could not be checked: " + std::string(key));
           }
           if (!all_errors && !errors.empty()) break;
         }
@@ -2513,9 +2588,9 @@ static void validate_node(const schema_node_ptr& node,
         for (const auto& dep : deps) {
           dom::element dep_dummy;
           if (obj[dep].get(dep_dummy) != SUCCESS) {
-            errors.push_back({error_code::required_property_missing, path,
+            ATA_ERR(errors, error_code::required_property_missing, path,
                               "property '" + prop + "' requires '" + dep +
-                                  "' to be present"});
+                                  "' to be present");
           }
         }
       }
@@ -2533,11 +2608,12 @@ static void validate_node(const schema_node_ptr& node,
   // allOf
   if (!node->all_of.empty()) {
     for (const auto& sub : node->all_of) {
+      if (verdict) { validate_node(sub, value, path, ctx, errors, all_errors, dynamic_scope); continue; }
       std::vector<validation_error> sub_errors;
       validate_node(sub, value, path, ctx, sub_errors, all_errors, dynamic_scope);
       if (!sub_errors.empty()) {
-        errors.push_back({error_code::all_of_failed, path,
-                          "allOf subschema failed"});
+        ATA_ERR(errors, error_code::all_of_failed, path,
+                          "allOf subschema failed");
         errors.insert(errors.end(), sub_errors.begin(), sub_errors.end());
       }
     }
@@ -2547,16 +2623,16 @@ static void validate_node(const schema_node_ptr& node,
   if (!node->any_of.empty()) {
     bool any_valid = false;
     for (const auto& sub : node->any_of) {
-      std::vector<validation_error> sub_errors;
-      validate_node(sub, value, path, ctx, sub_errors, all_errors, dynamic_scope);
-      if (sub_errors.empty()) {
+      branch_errors sub_errors(verdict, errors);
+      validate_node(sub, value, path, ctx, sub_errors.sink(), all_errors, dynamic_scope);
+      if (sub_errors.passed()) {
         any_valid = true;
         break;
       }
     }
     if (!any_valid) {
-      errors.push_back({error_code::any_of_failed, path,
-                        "no anyOf subschema matched"});
+      ATA_ERR(errors, error_code::any_of_failed, path,
+                        "no anyOf subschema matched");
     }
   }
 
@@ -2564,32 +2640,32 @@ static void validate_node(const schema_node_ptr& node,
   if (!node->one_of.empty()) {
     int match_count = 0;
     for (const auto& sub : node->one_of) {
-      std::vector<validation_error> sub_errors;
-      validate_node(sub, value, path, ctx, sub_errors, all_errors, dynamic_scope);
-      if (sub_errors.empty()) ++match_count;
+      branch_errors sub_errors(verdict, errors);
+      validate_node(sub, value, path, ctx, sub_errors.sink(), all_errors, dynamic_scope);
+      if (sub_errors.passed()) ++match_count;
     }
     if (match_count != 1) {
-      errors.push_back({error_code::one_of_failed, path,
+      ATA_ERR(errors, error_code::one_of_failed, path,
                         "expected exactly one oneOf match, got " +
-                            std::to_string(match_count)});
+                            std::to_string(match_count));
     }
   }
 
   // not
   if (node->not_schema) {
-    std::vector<validation_error> sub_errors;
-    validate_node(node->not_schema, value, path, ctx, sub_errors, all_errors, dynamic_scope);
-    if (sub_errors.empty()) {
-      errors.push_back({error_code::not_failed, path,
-                        "value should not match 'not' schema"});
+    branch_errors sub_errors(verdict, errors);
+    validate_node(node->not_schema, value, path, ctx, sub_errors.sink(), all_errors, dynamic_scope);
+    if (sub_errors.passed()) {
+      ATA_ERR(errors, error_code::not_failed, path,
+                        "value should not match 'not' schema");
     }
   }
 
   // if/then/else
   if (node->if_schema) {
-    std::vector<validation_error> if_errors;
-    validate_node(node->if_schema, value, path, ctx, if_errors, all_errors, dynamic_scope);
-    if (if_errors.empty()) {
+    branch_errors if_errors(verdict, errors);
+    validate_node(node->if_schema, value, path, ctx, if_errors.sink(), all_errors, dynamic_scope);
+    if (if_errors.passed()) {
       // if passed → validate then
       if (node->then_schema) {
         validate_node(node->then_schema, value, path, ctx, errors, all_errors, dynamic_scope);
@@ -4108,6 +4184,7 @@ static bool od_walk_covers(const od_plan& plan);
 static constexpr size_t LONG_DIGIT_RUN = 309;
 static bool has_long_digit_run(const char* data, size_t length);
 static bool dom_long_digits(const schema_ref& schema, simdjson::padded_string_view psv);
+static bool dom_tree_verdict(const schema_ref& schema, dom::element root);
 static schema_ref compile_unguarded(std::string_view schema_json) {
   auto ctx = std::make_shared<compiled_schema>();
   ctx->raw_schema = std::string(schema_json);
@@ -4855,6 +4932,40 @@ document_end:
   return w.failed ? 0 : 1;
 }
 
+// The tree walker's verdict for a parsed document, out of line so that the
+// byte function carries none of it: no list of errors, no scope, no
+// thread-local storage in the frame of the calls that never come here.
+ATA_NOINLINE static bool dom_tree_verdict(const schema_ref& schema, dom::element root) {
+  // validate_fast was a second, simpler walker, and it disagreed with the one
+  // validate() uses on 13% of the official suite: unevaluated*, $dynamicRef,
+  // remote $ref, patternProperties and dependent* among others, in both
+  // directions. Two walkers meant two sets of semantics to keep in step, and
+  // they drifted. This one now answers from validate_node, the same walker,
+  // asked to stop at the first error since only the verdict is wanted.
+  // Kept between calls for its storage: a verdict call records an error by
+  // its code alone, and the branch of an anyOf that fails records one.
+  static thread_local std::vector<validation_error> errors;
+  errors.clear();
+  if (schema.impl->has_dynamic_refs) {
+    dynamic_scope_t scope;
+    auto rit = schema.impl->resource_dynamic_anchors.find("");
+    if (rit != schema.impl->resource_dynamic_anchors.end()) {
+      scope.push_back(&rit->second);
+    }
+    if (!schema.impl->root->id.empty()) {
+      auto iit = schema.impl->resource_dynamic_anchors.find(schema.impl->root->id);
+      if (iit != schema.impl->resource_dynamic_anchors.end()) {
+        scope.push_back(&iit->second);
+      }
+    }
+    validate_node(schema.impl->root, root, kVerdictPath, *schema.impl, errors, false,
+                  &scope);
+  } else {
+    validate_node(schema.impl->root, root, kVerdictPath, *schema.impl, errors, false);
+  }
+  return errors.empty();
+}
+
 bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t length) {
   if (!schema.impl || !schema.impl->root) return false;
   if (starts_with_bom(data, length)) return false;
@@ -4998,31 +5109,7 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
     }
   }
 
-  // validate_fast was a second, simpler walker, and it disagreed with the one
-  // validate() uses on 13% of the official suite: unevaluated*, $dynamicRef,
-  // remote $ref, patternProperties and dependent* among others, in both
-  // directions. Two walkers meant two sets of semantics to keep in step, and
-  // they drifted. This one now answers from validate_node, the same walker,
-  // asked to stop at the first error since only the verdict is wanted.
-  std::vector<validation_error> errors;
-  if (schema.impl->has_dynamic_refs) {
-    dynamic_scope_t scope;
-    auto rit = schema.impl->resource_dynamic_anchors.find("");
-    if (rit != schema.impl->resource_dynamic_anchors.end()) {
-      scope.push_back(&rit->second);
-    }
-    if (!schema.impl->root->id.empty()) {
-      auto iit = schema.impl->resource_dynamic_anchors.find(schema.impl->root->id);
-      if (iit != schema.impl->resource_dynamic_anchors.end()) {
-        scope.push_back(&iit->second);
-      }
-    }
-    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors, false,
-                  &scope);
-  } else {
-    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors, false);
-  }
-  return errors.empty();
+  return dom_tree_verdict(schema, result.value_unsafe());
 }
 
 bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length) {
@@ -5081,20 +5168,7 @@ ATA_NOINLINE static bool dom_long_digits(const schema_ref& schema, simdjson::pad
     mark_if_js_reads(result.error());
     return false;
   }
-  std::vector<validation_error> errors;
-  if (schema.impl->has_dynamic_refs) {
-    dynamic_scope_t scope;
-    auto rit = schema.impl->resource_dynamic_anchors.find("");
-    if (rit != schema.impl->resource_dynamic_anchors.end()) scope.push_back(&rit->second);
-    if (!schema.impl->root->id.empty()) {
-      auto iit = schema.impl->resource_dynamic_anchors.find(schema.impl->root->id);
-      if (iit != schema.impl->resource_dynamic_anchors.end()) scope.push_back(&iit->second);
-    }
-    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors, false, &scope);
-  } else {
-    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors, false);
-  }
-  return errors.empty();
+  return dom_tree_verdict(schema, result.value_unsafe());
 }
 
 // compile() and validate() are a boundary for exceptions: the Node binding

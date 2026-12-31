@@ -655,6 +655,65 @@ TEST(exponent_past_a_double_is_refused) {
   ASSERT(!ata::validate(ata::compile("{}"), "1e400").valid);
 }
 
+// --- The verdict entries build no path and no message; validate() still does ---
+// is_valid_prepadded and is_valid_buf walk the tree for the verdict alone.
+// A caller that reads the errors has each one whole: its code, the path of
+// the value and the message, the same as before the verdict walk existed.
+
+TEST(errors_are_whole_where_they_are_read) {
+  auto s = ata::compile(R"({"type":"object","required":["id"],"properties":{"id":{"type":"integer","minimum":1},"tags":{"type":"array","items":{"type":"string"}},"sub":{"type":"object","additionalProperties":false,"properties":{"x":{"const":1}}}},"patternProperties":{"^n_":{"type":"number"}}})");
+  const std::string doc = R"({"id":0,"tags":["a",5],"sub":{"x":2,"y":1},"n_a":"s"})";
+  auto r = ata::validate(s, doc);
+  ASSERT(!r.valid);
+  ASSERT(r.errors.size() == 5);
+  struct want { ata::error_code code; const char* path; const char* message; const char* expected; const char* actual; };
+  const want all[] = {
+    {ata::error_code::minimum_violation, "/id", "value 0.000000 < minimum 1.000000", "", ""},
+    {ata::error_code::type_mismatch, "/tags/1", "expected type string, got integer", "string", "integer"},
+    {ata::error_code::const_mismatch, "/sub/x", "value does not match const", "", ""},
+    {ata::error_code::additional_property_not_allowed, "/sub", "additional property not allowed: y", "", ""},
+    {ata::error_code::type_mismatch, "/n_a", "expected type number, got string", "number", "string"},
+  };
+  for (size_t i = 0; i < 5 && i < r.errors.size(); i++) {
+    ASSERT(r.errors[i].code == all[i].code);
+    ASSERT(r.errors[i].path == all[i].path);
+    ASSERT(r.errors[i].message == all[i].message);
+    ASSERT(r.errors[i].expected == all[i].expected);
+    ASSERT(r.errors[i].actual == all[i].actual);
+  }
+  ata::validate_options first; first.all_errors = false;
+  auto one = ata::validate(s, doc, first);
+  ASSERT(!one.valid && one.errors.size() == 1);
+  ASSERT(one.errors[0].path == "/id" && one.errors[0].message == "value 0.000000 < minimum 1.000000");
+  // The verdict entries agree, on the refusal and on a document that passes.
+  const std::string good = R"({"id":3,"tags":["a","b"],"sub":{"x":1},"n_a":2.5,"other":null})";
+  for (const std::string& d : {doc, good}) {
+    std::string padded = d + std::string(ata::REQUIRED_PADDING, ' ');
+    const bool v = ata::validate(s, d).valid;
+    ASSERT(v == (&d == &good || d == good));
+    ASSERT(ata::is_valid_prepadded(s, padded.data(), d.size()) == v);
+    ASSERT(ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(d.data()), d.size()) == v);
+  }
+  // anyOf: the branches that fail leave nothing behind, the keyword's own error is whole.
+  auto any = ata::compile(R"({"anyOf":[{"type":"string"},{"type":"object","properties":{"a":{"type":"integer"}}}]})");
+  auto ra = ata::validate(any, R"({"a":"x"})");
+  ASSERT(!ra.valid && ra.errors.size() == 1);
+  ASSERT(ra.errors[0].code == ata::error_code::any_of_failed && ra.errors[0].path.empty() && ra.errors[0].message == "no anyOf subschema matched");
+  ASSERT(ata::validate(any, R"({"a":1})").valid);
+  // More names than are compared one by one: the map answers, the same.
+  std::string props = "{";
+  for (int i = 0; i < 40; i++) props += (i ? "," : "") + std::string("\"p") + std::to_string(i) + "\":{\"type\":\"integer\"}";
+  auto wide = ata::compile(R"({"type":"object","additionalProperties":false,"properties":)" + props + "}}");
+  ASSERT(ata::validate(wide, R"({"p0":1,"p39":2,"p17":3})").valid);
+  auto rw = ata::validate(wide, R"({"p0":1,"p39":"x","q":3})");
+  ASSERT(!rw.valid && rw.errors.size() == 2);
+  ASSERT(rw.errors[0].path == "/p39" && rw.errors[1].message == "additional property not allowed: q");
+  for (const char* d : {R"({"p0":1,"p39":2,"p17":3})", R"({"p0":1,"p39":"x"})", R"({"p0":1,"q":3})"}) {
+    std::string t = d; std::string padded = t + std::string(ata::REQUIRED_PADDING, ' ');
+    ASSERT(ata::is_valid_prepadded(wide, padded.data(), t.size()) == ata::validate(wide, t).valid);
+  }
+}
+
 int main() {
   printf("\nata v%.*s - JSON Schema Validator Tests\n",
          static_cast<int>(ata::version().size()), ata::version().data());
