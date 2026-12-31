@@ -587,6 +587,74 @@ TEST(text_entry_reads_a_counted_nested_object) {
   }
 }
 
+// --- An integer too long for a double is Infinity to JSON.parse ---
+// The C++ entries have no JS path behind them, so they answer by themselves:
+// the document is JSON, and the number fails only where the schema asks
+// about it as a number.
+
+TEST(integer_past_a_double) {
+  const std::string big = "1" + std::string(400, '0');
+  const std::string pad = R"(,"pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"})";
+  struct row { const char* schema; std::string doc; bool valid; };
+  const row rows[] = {
+    {R"({})", big, true},
+    {R"({"type":"number"})", big, false},
+    {R"({"type":"integer"})", big, false},
+    {R"({"type":["number","string"]})", big, false},
+    {R"({"type":"string"})", big, false},
+    {R"({"minimum":0})", big, true},
+    {R"({"maximum":0})", big, false},
+    {R"({"minimum":0})", "-" + big, false},
+    {R"({"maximum":0})", "-" + big, true},
+    {R"({"multipleOf":2})", big, false},
+    {R"({"const":1})", big, false},
+    {R"({"enum":[1,"a"]})", big, false},
+    {R"({"not":{"type":"number"}})", big, true},
+    {R"({"minLength":1})", big, true},
+    {R"({"uniqueItems":true})", "[" + big + "," + big + "]", false},
+    {R"({"uniqueItems":true})", "[" + big + ",-" + big + "]", true},
+    {R"({"type":"object","properties":{"b":{"type":"number"}}})", R"({"a":)" + big + pad, true},
+    {R"({"type":"object","properties":{"a":{"type":"number"}}})", R"({"a":)" + big + pad, false},
+    {R"({"type":"object","properties":{"a":{"type":"integer"}}})", R"({"a":)" + big + pad, false},
+    {R"({"type":"object","properties":{"a":{"minLength":1}}})", R"({"a":)" + big + pad, true},
+    {R"({"type":"object","properties":{"a":{}}})", R"({"a":)" + big + pad, true},
+    {R"({"type":"object","minProperties":1,"properties":{"a":{"type":"number"}}})", R"({"a":)" + big + pad, false},
+    {R"({"type":"object","minProperties":1})", R"({"a":)" + big + pad, true},
+    {R"({"anyOf":[{"type":"number"},{"type":"string"}]})", big, false},
+    {R"({"anyOf":[{"type":"number"},{"type":"object"}]})", R"({"a":)" + big + pad, true},
+    {R"({"type":"array","items":{"type":"number"}})", "[1,2," + big + "]", false},
+    {R"({"type":"array","items":{"type":"number"}})", "[1,2,1" + std::string(308, '0') + "]", true},
+    {R"({"type":"number"})", "1" + std::string(308, '0'), true},
+    {R"({"type":"integer"})", "1" + std::string(308, '0'), true},
+    {R"({"type":"number"})", std::string(309, '9'), false},
+    {R"({"type":"object","properties":{"a":{"type":"string"}}})", R"({"a":")" + big + "\"" + pad, true},
+  };
+  for (const auto& r : rows) {
+    auto s = ata::compile(r.schema);
+    auto v = ata::validate(s, r.doc);
+    ASSERT(v.valid == r.valid);
+    for (const auto& e : v.errors) ASSERT(e.message != "invalid JSON document");
+    std::string padded = r.doc + std::string(ata::REQUIRED_PADDING, ' ');
+    ASSERT(ata::is_valid_prepadded(s, padded.data(), r.doc.size()) == r.valid);
+    ASSERT(ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(r.doc.data()), r.doc.size()) == r.valid);
+  }
+  // Still not JSON with such a number in it.
+  auto any = ata::compile("{}");
+  ASSERT(!ata::validate(any, "[" + big + "]x").valid);
+  ASSERT(!ata::validate(any, "[" + big + ",]").valid);
+  ASSERT(!ata::validate(any, "[0" + big + "]").valid);
+}
+
+// `1e400` is Infinity to JSON.parse as well, but the parser under the C++
+// entries does not read a number written that way at all, so they refuse the
+// document whatever the schema: right under "type": "number", and a refusal
+// of JSON under {}. Pinned here so that a change in either shows.
+TEST(exponent_past_a_double_is_refused) {
+  ASSERT(!ata::validate(ata::compile(R"({"type":"number"})"), "1e400").valid);
+  ASSERT(!ata::validate(ata::compile(R"({"type":"object","properties":{"a":{"type":"number"}}})"), R"({"a":1e400})").valid);
+  ASSERT(!ata::validate(ata::compile("{}"), "1e400").valid);
+}
+
 int main() {
   printf("\nata v%.*s - JSON Schema Validator Tests\n",
          static_cast<int>(ata::version().size()), ata::version().data());

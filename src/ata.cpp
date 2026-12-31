@@ -438,7 +438,9 @@ static bool is_integer_value(dom::element el) {
   switch (el.type()) {
     case dom::element_type::INT64:
     case dom::element_type::UINT64:
-    case dom::element_type::BIGINT: return true;
+    // Digits past the largest double are Infinity to JSON.parse, which is
+    // not an integer and not a number of any type (value_type_mask).
+    case dom::element_type::BIGINT: return std::isfinite(to_double(el));
     case dom::element_type::DOUBLE: return is_integral(to_double(el));
     default: return false;
   }
@@ -869,6 +871,12 @@ static uint8_t value_type_mask(dom::element el) {
   auto t = el.type();
   if (t == dom::element_type::DOUBLE && is_integer_value(el))
     return json_type_bit(json_type::integer) | json_type_bit(json_type::number);
+  // An integer too long for a double is Infinity to JSON.parse, and
+  // validate() takes Infinity for no type at all. The bounds, multipleOf,
+  // const, enum and uniqueItems read it through to_double, which gives the
+  // same Infinity, so they answer as validate() does; a schema that does not
+  // ask about the number accepts it.
+  if (simdjson_unlikely(t == dom::element_type::BIGINT) && !is_integer_value(el)) return 0;
   return element_type_mask(t);
 }
 
@@ -1786,7 +1794,7 @@ static std::string_view type_of_sv(dom::element el) {
     case et::STRING:    return "string";
     case et::INT64:
     case et::UINT64:
-    case et::BIGINT:    return "integer";
+    case et::BIGINT:    return is_integer_value(el) ? "integer" : "number";
     case et::DOUBLE:    return is_integer_value(el) ? "integer" : "number";
     case et::BOOL:      return "boolean";
     case et::NULL_VALUE:return "null";
@@ -2996,7 +3004,7 @@ static bool cg_exec(const cg::plan& p, const std::vector<cg::ins>& code,
     case cg::op::EXPECT_OBJECT: if(t!=et::OBJECT) return false; break;
     case cg::op::EXPECT_ARRAY: if(t!=et::ARRAY) return false; break;
     case cg::op::EXPECT_STRING: if(t!=et::STRING) return false; break;
-    case cg::op::EXPECT_NUMBER: if(!t_numeric) return false; break;
+    case cg::op::EXPECT_NUMBER: if(!t_numeric||!std::isfinite(t_dval)) return false; break; // Infinity: value_type_mask
     case cg::op::EXPECT_INTEGER: if(!t_numeric||!is_integral(t_dval)) return false; break;
     case cg::op::EXPECT_BOOLEAN: if(t!=et::BOOL) return false; break;
     case cg::op::EXPECT_NULL: if(t!=et::NULL_VALUE) return false; break;
@@ -4099,6 +4107,7 @@ static bool od_walk_covers(const od_plan& plan);
 // shorter text is not handed to has_long_digit_run at all.
 static constexpr size_t LONG_DIGIT_RUN = 309;
 static bool has_long_digit_run(const char* data, size_t length);
+static bool dom_long_digits(const schema_ref& schema, simdjson::padded_string_view psv);
 static schema_ref compile_unguarded(std::string_view schema_json) {
   auto ctx = std::make_shared<compiled_schema>();
   ctx->raw_schema = std::string(schema_json);
@@ -4153,12 +4162,11 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
     return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
   }
 
-  // A number that may be past the largest double is the JS path's to type
-  // (has_long_digit_run).
-  if (simdjson_unlikely(json.size() >= LONG_DIGIT_RUN) && has_long_digit_run(json.data(), json.size())) {
-    mark_needs_js();
-    return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
-  }
+  // A number that may be past the largest double (has_long_digit_run).
+  // The DOM walker below reads it as validate() does (value_type_mask). The
+  // mark keeps a caller with a JS path on the answer it had there, and a
+  // caller without one has the walker's.
+  if (simdjson_unlikely(json.size() >= LONG_DIGIT_RUN) && has_long_digit_run(json.data(), json.size())) mark_needs_js();
   // The document belongs to the caller, so it is copied into a padded buffer
   // rather than read past. See get_free_padded_view for why.
   auto psv = padded_copy(json.data(), json.size());
@@ -4812,7 +4820,8 @@ value:
       if (!closes(*d)) { mark_needs_js(); return 0; }
       if (w.next && !w.looking) {
         const double v = std::strtod(std::string(buf + idx, static_cast<size_t>(d - (buf + idx))).c_str(), nullptr);
-        if (!std::isfinite(v)) { mark_needs_js(); return 0; }
+        // Infinity to JSON.parse: the DOM walker answers it (value_type_mask).
+        if (!std::isfinite(v)) return -2;
         ATA_WALK_TRY(w.on_long_integer(v));
       }
       break;
@@ -4891,6 +4900,10 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
           if (simdjson_unlikely(waited)) schema.impl->od_walk_wait.store(0, std::memory_order_relaxed);
           return r == 1;
         }
+        // A number the schema asks about is past the largest double. The DOM
+        // walker answers that as validate() does, and the document is marked
+        // so that a caller with a JS path takes the answer from there.
+        if (r == -2) return dom_long_digits(schema, psv);
         // Not answered (nesting deeper than the walk follows): od_exec_plan
         // reads the document, or the DOM parser a short one, and so it does
         // the next calls without a walk first (od_walk_wait).
@@ -4927,12 +4940,12 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
         bool& od_err = io.err;
         od_accepted = od_exec_plan(*schema.impl->od, root_val, std::nullopt, &io.err);
         // od_exec_plan types a number by its token (has_long_digit_run), so
-        // neither of its answers stands for a document with such a run. The
-        // walks above read the number themselves and are not asked; the
-        // question comes after the plan has run, and once more before the
-        // DOM walker below, because asked before the plan it cost the rows
-        // that never hold such a number more than the look itself takes.
-        if (simdjson_unlikely(length >= LONG_DIGIT_RUN) && has_long_digit_run(psv.data(), length)) { mark_needs_js(); return false; }
+        // neither of its answers stands for a document with such a run: the
+        // DOM walker answers it (dom_long_digits). The walks above read the
+        // number themselves and are not asked; the question comes after the
+        // plan has run, because asked before it the rows that never hold
+        // such a number paid more than the look itself takes.
+        if (simdjson_unlikely(length >= LONG_DIGIT_RUN) && has_long_digit_run(psv.data(), length)) return dom_long_digits(schema, get_free_padded_view(data, length, fallback));
         if (od_accepted) return od_whole_document(od_result);
         // A plan built with `supported` covers the whole schema, so a failure
         // it reached on its own is the answer. Only fall through when the
@@ -4954,8 +4967,9 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
     return false;
   }
   if (od_accepted) return true;
-  // The DOM walker types a number by its token too (has_long_digit_run).
-  if (simdjson_unlikely(length >= LONG_DIGIT_RUN) && has_long_digit_run(psv.data(), length)) { mark_needs_js(); return false; }
+  // The DOM walker reads such a number as validate() does (value_type_mask).
+  // The mark keeps a caller with a JS path on the answer it had there.
+  if (simdjson_unlikely(length >= LONG_DIGIT_RUN) && has_long_digit_run(psv.data(), length)) mark_needs_js();
 
   // A false from cg_exec is ambiguous: the document is invalid, or the plan hit
   // a COMPOSITION opcode it cannot decide (allOf, anyOf, oneOf, $ref) and wants
@@ -5053,6 +5067,34 @@ ATA_NOINLINE static bool has_long_digit_run(const char* data, size_t length) {
     i = b - (b % STEP);
   }
   return false;
+}
+
+// The answer for a document in which a number may be past the largest
+// double, from the DOM walker, which reads such a number as validate() does
+// (value_type_mask). The document is marked as well: a caller with a JS path
+// takes the answer from there, as it did, and one without (the C++ and C
+// entries) has this one.
+ATA_NOINLINE static bool dom_long_digits(const schema_ref& schema, simdjson::padded_string_view psv) {
+  mark_needs_js();
+  auto result = tl_dom_parser().parse(psv);
+  if (result.error()) {
+    mark_if_js_reads(result.error());
+    return false;
+  }
+  std::vector<validation_error> errors;
+  if (schema.impl->has_dynamic_refs) {
+    dynamic_scope_t scope;
+    auto rit = schema.impl->resource_dynamic_anchors.find("");
+    if (rit != schema.impl->resource_dynamic_anchors.end()) scope.push_back(&rit->second);
+    if (!schema.impl->root->id.empty()) {
+      auto iit = schema.impl->resource_dynamic_anchors.find(schema.impl->root->id);
+      if (iit != schema.impl->resource_dynamic_anchors.end()) scope.push_back(&iit->second);
+    }
+    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors, false, &scope);
+  } else {
+    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors, false);
+  }
+  return errors.empty();
 }
 
 // compile() and validate() are a boundary for exceptions: the Node binding
