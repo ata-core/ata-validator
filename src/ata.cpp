@@ -1028,7 +1028,7 @@ struct compiled_schema {
   std::string compile_error;  // non-empty if compilation failed
   dom::parser parser;          // used only at compile time
   cg::plan gen_plan;           // codegen validation plan
-  bool use_ondemand = false;   // true if codegen plan supports On Demand
+  bool use_ondemand = false;   // false: the text entry tries the codegen plan on the parsed tree
   od_plan_ptr od;              // On-Demand execution plan
 
   // anchor resolution

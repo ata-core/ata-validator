@@ -1,6 +1,7 @@
 'use strict'
 
-// A nested object with a count (minProperties, maxProperties) and properties,
+// An object or array with two or more checks of its own (a count, required,
+// properties, minItems and maxItems), at the top of the document or nested,
 // read by the calls that take lines or long text.
 //
 // The native text entry (ata::validate) tried a reader of its own before the
@@ -9,9 +10,11 @@
 // allow. Built on simdjson 4.5.0 these calls still answered right (the
 // tree one commit before the change of parser refuses the document below,
 // the tree at it accepts). 5.6.0, which 1.66.4 and 2.0.0-rc.9 are built
-// on, starts the second opening where the first stopped: at the
-// parent's closing brace the object reads as empty, without an error, and
-// its properties are never checked. So
+// on, starts the second opening where the first stopped, so the checks
+// after the first read the wrong place: a nested object reads as empty at
+// its parent's closing brace and its properties are never checked, and an
+// array with minItems and maxItems can keep the call from returning ([]
+// followed by 40 spaces under { minItems: 0, maxItems: 2 }). So
 //
 //   {"pad":"some long padding text","n":{"x":"notint"}}
 //
@@ -21,10 +24,12 @@
 // 1.66.3 and 2.0.0-rc.8 refused it. The reader is removed.
 //
 // The same run found a second, older wrong answer on the other reader, the
-// one behind isValid(bytes), isValidPrepadded, batchIsValid and a batch that
-// isValidParallel and countValid share out: a name `required` lists and
-// `properties` does not was taken as declared, so { required: ['n'],
-// additionalProperties: false } accepted {"n":1}. Present in 1.66.3 and
+// one behind isValid(bytes), isValidPrepadded, batchIsValid, a batch that
+// isValidParallel shares out, and isValidJSON and validateJSON given 8,192
+// characters or more: a name `required` lists and `properties` does not was
+// taken as declared, so { required: ['n'], additionalProperties: false }
+// accepted {"n":"<40 characters>"} (a document of 32 bytes or more; countValid
+// always reads lines and was right). Present in 1.66.3 and
 // 2.0.0-rc.8 as well. A member is now declared only if `properties` names it.
 //
 // Every entry that reaches that function is held to validate() on JSON.parse
@@ -174,6 +179,26 @@ assert.strictEqual(wrong.length, 0, '\n' + wrong.join('\n'))
   assert.strictEqual(v.countValid(Buffer.from((doc + '\n').repeat(96))), 0)
   assert.ok(v.isValidParallel(Buffer.from((doc + '\n').repeat(96))).every((x) => x === false))
   assert.strictEqual(new Validator({ type: 'object', required: ['n'], properties: { n: {} }, additionalProperties: false }).isValid(Buffer.from(doc)), true)
+}
+
+// The object at the top of the document, and an array with two bounds. On
+// 1.66.4 and 2.0.0-rc.9 the first was accepted and the second never returned.
+{
+  const v = new Validator({ type: 'object', properties: { id: { type: 'number' } }, required: ['id'], maxProperties: 4 })
+  const doc = Buffer.from('{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","z":1}')
+  assert.deepStrictEqual(v.isValidNDJSON(doc), [false])
+  assert.deepStrictEqual(v.isValidParallel(doc), [false])
+  assert.strictEqual(v.countValid(doc), 0)
+  for (const [schema, text] of [
+    [{ type: 'array', minItems: 0, maxItems: 2 }, '[]'],
+    [{ type: 'array', minItems: 1, maxItems: 2, items: { type: 'integer' } }, '[1,2]'],
+  ]) {
+    const a = new Validator(schema)
+    const line = Buffer.from(text + ' '.repeat(40))
+    assert.deepStrictEqual(a.isValidNDJSON(line), [true])
+    assert.deepStrictEqual(a.isValidParallel(line), [true])
+    assert.strictEqual(a.countValid(line), 1)
+  }
 }
 
 console.log(`ok: ${answers} answers of the byte, line, batch and text calls equal validate() for a nested object with a count, required names and properties, ${SCHEMAS.length} schemas, ${docs.length} documents (${refused} refusals, ${accepted} acceptances)${native ? ', the addon\'s own entries among them' : ''}`)
