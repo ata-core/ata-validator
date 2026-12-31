@@ -324,6 +324,7 @@ const FILES = [
   "tests/test_format_check_schema_text.js",
   "tests/test_generated_text_rewrites.js",
   "tests/test_branch_lines_join.js",
+  "tests/test_unevaluated_in_definition_errors.js",
   "tests/test_error_code_reaches_its_own_functions.js",
   "tests/test_kernels_cjs_sync.js",
   "tests/test_kernels_esm_only.js",
