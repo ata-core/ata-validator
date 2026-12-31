@@ -5084,7 +5084,13 @@ ATA_NOINLINE static bool dom_tree_verdict(const schema_ref& schema, dom::element
   return errors.empty();
 }
 
-bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t length) {
+// The verdict of the byte path, for a caller that has a JS path behind it:
+// the Node binding (declared there, not in ata.h). A document the walkers
+// cannot answer as validate() does is marked (mark_needs_js), the binding
+// reads the mark right after the call and has the JS path answer, and what
+// this returns for such a document is not an answer. ata::is_valid_prepadded
+// and ata::is_valid_buf, further down, are these two with the mark read.
+bool is_valid_prepadded_or_mark(const schema_ref& schema, const char* data, size_t length) {
   if (!schema.impl || !schema.impl->root) return false;
   if (starts_with_bom(data, length)) return false;
 
@@ -5230,7 +5236,7 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
   return dom_tree_verdict(schema, result.value_unsafe());
 }
 
-bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length) {
+bool is_valid_buf_or_mark(const schema_ref& schema, const uint8_t* data, size_t length) {
   if (!schema.impl || !schema.impl->root || !data || length == 0) return false;
 
   // Thread-local buffer with simdjson padding — reused across calls
@@ -5240,7 +5246,35 @@ bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length) 
   std::memcpy(tl_buf.data(), data, length);
   std::memset(tl_buf.data() + length, 0, REQUIRED_PADDING);
 
-  return is_valid_prepadded(schema, tl_buf.data(), length);
+  return is_valid_prepadded_or_mark(schema, tl_buf.data(), length);
+}
+
+// The two byte entries of ata.h. A C++ caller has no JS path, so a document
+// the walkers marked is answered here, by validate(): it reads the whole
+// document into a tree, and where a name comes twice it answers for the last
+// value of each, which is the reading JSON.parse gives. Before this the mark
+// went unread and the caller had whatever the walker returned with it: the
+// first reading of a repeated name (accepted under minProperties: 2 for
+// {"n":true,"n":true}), and a refusal of any object under a count bound
+// whose name is written with an escape. A document that is not marked, which
+// is nearly all of them, costs one read of the count of marks.
+ATA_NOINLINE static bool marked_verdict(const schema_ref& schema, const char* data, size_t length) {
+  return validate(schema, std::string_view(data, length)).valid;
+}
+
+bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t length) {
+  const uint64_t marks = g_needs_js_marks.load(std::memory_order_relaxed);
+  const bool valid = is_valid_prepadded_or_mark(schema, data, length);
+  if (simdjson_unlikely(g_needs_js_marks.load(std::memory_order_relaxed) != marks) && take_needs_js()) return marked_verdict(schema, data, length);
+  return valid;
+}
+
+bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length) {
+  const uint64_t marks = g_needs_js_marks.load(std::memory_order_relaxed);
+  const bool valid = is_valid_buf_or_mark(schema, data, length);
+  if (simdjson_unlikely(g_needs_js_marks.load(std::memory_order_relaxed) != marks) && take_needs_js())
+    return marked_verdict(schema, reinterpret_cast<const char*>(data), length);
+  return valid;
 }
 
 // Whether the text may hold a number with 309 digits or more before any
@@ -5277,8 +5311,9 @@ ATA_NOINLINE static bool has_long_digit_run(const char* data, size_t length) {
 // The answer for a document in which a number may be past the largest
 // double, from the DOM walker, which reads such a number as validate() does
 // (value_type_mask). The document is marked as well: a caller with a JS path
-// takes the answer from there, as it did, and one without (the C++ and C
-// entries) has this one.
+// takes the answer from there, as it did, and the C++ byte entries take it
+// from validate() (marked_verdict), which also reads the last value of a
+// name that comes twice, as this walker does not.
 ATA_NOINLINE static bool dom_long_digits(const schema_ref& schema, simdjson::padded_string_view psv) {
   mark_needs_js();
   auto result = tl_dom_parser().parse(psv);

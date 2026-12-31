@@ -824,6 +824,68 @@ TEST(byte_entries_required_names) {
   }
 }
 
+// --- The byte entries and a name twice ---
+// ata::is_valid_buf and ata::is_valid_prepadded answer as ata::validate
+// does. The walkers behind them mark a document they cannot answer as
+// JSON.parse reads it (a name twice, a name written with an escape under a
+// count bound, a number past the largest double) for the Node binding, which
+// has the JS path answer. A C++ caller has none, and the mark went unread:
+// {"n":true,"n":true} was accepted under minProperties: 2, by itself and
+// under anyOf, so was {"a":<320 nines>,"a":1}, and any object whose name is
+// written with an escape was refused under a count bound.
+TEST(byte_entries_read_the_last_value_of_a_repeated_name) {
+  const std::string nines(320, '9');
+  const std::string huge = "1" + std::string(400, '0');
+  struct row { std::string schema; std::string doc; bool valid; };
+  const row rows[] = {
+    {R"({"type":"object","minProperties":2})", "{\"a\":" + nines + ",\"a\":1}", false},
+    {R"({"type":"object","minProperties":2})", "{\"a\":" + nines + ",\"b\":1}", true},
+    {R"({"anyOf":[{"type":"object","minProperties":2}]})", R"({"n":true,"n":true})", false},
+    {R"({"anyOf":[{"type":"object","minProperties":2}]})", R"({"n":true,"m":true})", true},
+    {R"({"type":"object","minProperties":2})", R"({"n":true,"n":true})", false},
+    {R"({"type":"object","maxProperties":1})", R"({"n":true,"n":true})", true},
+    {R"({"type":"object","maxProperties":1})", R"({"n":true,"m":true})", false},
+    {R"({"not":{"type":"object","minProperties":2}})", R"({"n":true,"n":true})", true},
+    {R"({"type":"object","properties":{"pad":{"type":"string"}}})", R"({"pad":{},"pad":"a"})", true},
+    {R"({"type":"object","properties":{"pad":{"type":"string"}}})", R"({"pad":"a","pad":{}})", false},
+    {R"({"type":"object","properties":{"x":{"maximum":5}},"maxProperties":5})", R"({"x":6,"x":1})", true},
+    {R"({"type":"object","properties":{"x":{"maximum":5}},"maxProperties":5})", R"({"x":1,"x":6})", false},
+    {R"({"type":"object","properties":{"a":{"type":"number"}}})", "{\"a\":" + huge + ",\"a\":1}", true},
+    {R"({"type":"object","properties":{"a":{"type":"number"}}})", "{\"a\":1,\"a\":" + huge + "}", false},
+    {R"({"type":"object","properties":{"a":{"type":"number"}}})", "{\"a\":" + huge + "}", false},
+    {R"({"type":"array","uniqueItems":true})", R"([{"a":1,"a":2},{"a":2}])", false},
+    {R"({"type":"array","uniqueItems":true})", R"([{"a":1,"a":2},{"a":1}])", true},
+    {R"({"enum":[{"a":1}]})", R"({"a":2,"a":1})", true},
+    {R"({"enum":[{"a":1}]})", R"({"a":1,"a":2})", false},
+    // A name written with an escape, under a count bound.
+    {R"({"type":"object","minProperties":1})", R"({"\u0061":1})", true},
+    {R"({"type":"object","maxProperties":2})", R"({"\u0061":1,"b":2})", true},
+    {R"({"type":"object","maxProperties":1})", R"({"\u0061":1,"b":2})", false},
+    {R"({"type":"object","minProperties":2})", R"({"\u0061":1,"a":2})", false},
+    {R"({"type":"object","maxProperties":1})", R"({"\u0061":1,"a":2})", true},
+    {R"({"type":"object","required":["key"],"minProperties":2,"maxProperties":2})", R"({"k\u0065y":1,"x":2})", true},
+    {R"({"type":"object","required":["key"],"minProperties":2,"maxProperties":2})", R"({"k\u0065y":1,"key":2})", false},
+    {R"({"type":"object","properties":{"n":{"type":"integer"}},"minProperties":1})", R"({"a\/b":"x","n":1})", true},
+    {R"({"type":"object","properties":{"n":{"type":"integer"}},"minProperties":1})", R"({"a\/b":"x","n":"s"})", false},
+  };
+  // Twice over, so that a row is also asked after every other one.
+  for (int round = 0; round < 2; round++) {
+    for (const auto& r : rows) {
+      auto s = ata::compile(r.schema);
+      ASSERT(static_cast<bool>(s));
+      for (const char* tail : {"", "                                        "}) {
+        const std::string doc = r.doc + tail;
+        ASSERT(ata::validate(s, doc).valid == r.valid);
+        ASSERT(ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(doc.data()), doc.size()) == r.valid);
+        for (const char fill : {'\0', ' ', '9', '"', '}'}) {
+          std::string padded = doc + std::string(ata::REQUIRED_PADDING, fill);
+          ASSERT(ata::is_valid_prepadded(s, padded.data(), doc.size()) == r.valid);
+        }
+      }
+    }
+  }
+}
+
 int main() {
   printf("\nata v%.*s - JSON Schema Validator Tests\n",
          static_cast<int>(ata::version().size()), ata::version().data());

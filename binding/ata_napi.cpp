@@ -1181,7 +1181,16 @@ Napi::Value FastRegister(const Napi::CallbackInfo& info) {
 // refuses and JSON.parse reads); read, and cleared, right after each verdict
 // on the thread that gave it. The raw functions below answer such a document
 // with null, and lib/native-attach.js has the JS path answer it.
-namespace ata { bool take_needs_js(); extern std::atomic<uint64_t> g_needs_js_marks; }
+// The two byte verdicts are the ones that leave the mark for this reading.
+// ata::is_valid_buf and ata::is_valid_prepadded of ata.h read it themselves
+// and answer a marked document through validate(), for callers with no JS
+// path; called from here that would walk such a document twice.
+namespace ata {
+bool take_needs_js();
+extern std::atomic<uint64_t> g_needs_js_marks;
+bool is_valid_prepadded_or_mark(const schema_ref& schema, const char* data, size_t length);
+bool is_valid_buf_or_mark(const schema_ref& schema, const uint8_t* data, size_t length);
+}
 static inline uint64_t needs_js_marks() { return ata::g_needs_js_marks.load(std::memory_order_relaxed); }
 // Whether the verdict given since `marks` was read is one to leave to JS.
 static inline bool needs_js_since(uint64_t marks) { return needs_js_marks() != marks && ata::take_needs_js(); }
@@ -1190,7 +1199,7 @@ static inline bool needs_js_since(uint64_t marks) { return needs_js_marks() != m
 // Routes through is_valid_buf → is_valid_prepadded → On-Demand od_plan fast path
 static bool FastValidateImpl(uint32_t slot, const uint8_t* data, size_t length) {
   if (slot >= g_fast_slot_count.load(std::memory_order_relaxed)) return false;
-  return ata::is_valid_buf(g_fast_schemas[slot], data, length);
+  return ata::is_valid_buf_or_mark(g_fast_schemas[slot], data, length);
 }
 
 // Zero-copy validation with pre-padded buffer. The document length comes
@@ -1201,8 +1210,8 @@ static bool FastValidatePrepadded(uint32_t slot, const uint8_t* data, size_t len
   if (slot >= g_fast_slot_count.load(std::memory_order_relaxed)) return false;
   if (length > capacity) return false;
   if (capacity - length < ata::REQUIRED_PADDING) return FastValidateImpl(slot, data, length);
-  return ata::is_valid_prepadded(g_fast_schemas[slot],
-                                  reinterpret_cast<const char*>(data), length);
+  return ata::is_valid_prepadded_or_mark(g_fast_schemas[slot],
+                                          reinterpret_cast<const char*>(data), length);
 }
 
 // Slow path (NAPI) — called when V8 can't use fast path
@@ -1389,11 +1398,11 @@ static napi_value RawBatchValidate(napi_env env, napi_callback_info info) {
 // Those are copied into a padded buffer of this thread's.
 static bool line_is_valid(const ata::schema_ref& s, const char* p, size_t len, const char* end) {
   if (static_cast<size_t>(end - (p + len)) >= ata::REQUIRED_PADDING)
-    return ata::is_valid_prepadded(s, p, len);
+    return ata::is_valid_prepadded_or_mark(s, p, len);
   thread_local std::string tl_line;
   tl_line.assign(p, len);
   tl_line.append(ata::REQUIRED_PADDING, '\0');
-  return ata::is_valid_prepadded(s, tl_line.data(), len);
+  return ata::is_valid_prepadded_or_mark(s, tl_line.data(), len);
 }
 
 // --- Parallel NDJSON: multi-core validation ---
