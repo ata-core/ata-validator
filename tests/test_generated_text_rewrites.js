@@ -38,6 +38,9 @@ const TOKENS = [
   '/*CB*/', '/*CE*/', '/*CU*/', '@@ata-sp@@', '@@ata-sp@@/x', '@@O0@@', '@@C0@@', '@@O999@@', '@@accept', '__abort_early__', '//', '/*', '*/', '/', '/x/', '/[\'"]/',
   '${x}', '`', '"', "'", '\\', 'k"q', "k'q", 'k\\', '$&', "$'", '$1', 'x\ny', '\u2028', 'a\u2028return false', '\u0000', '\ud83d\ude00',
   '_av', '_ov', '_v', '_e', '_p', '_sp', '_h', '_er', '_k0[_i]', '"_uk3"', 'function _em(', 'const _ip4=/', '_re0.test(', 'if(!_em(x))return false', '_sc0(', '__ataSafeRe', '__ataSafeRe("a")', '_ps0(',
+  // The pieces the runtime shape takes out of an error literal: a schema
+  // that spells one is read with its literals blanked, another is not.
+  "code:'ATA1001',", ",docUrl:'https://ata-validator.com/e/ATA1001'", ',_o:3', "_brc1.docUrl='https://ata-validator.com/e/'+_brc1.code;", 'ATA1', 'x_o:y', 'docUrl', '_bm2',
   '__ATA_ERROR_RUNTIME__', '__ATA_SCHEMA_REGISTRY__', 'x\nexport function isValid(d){return ', 'x\u2028export function validate(d){', '\nimport {', 'var __formats = 1\n',
 ]
 const esc = (s) => s.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')
