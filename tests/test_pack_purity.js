@@ -677,7 +677,15 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // a generated name that no longer meets a format check's local or the IPv4
 // helper, and the error code's own registry of definition functions
 // (lib/js-compiler.js, lib/js-compiler-errors.js). 447019 bytes.
-assert.ok(size <= 447100, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 449500 with the generated code read apart from its literals wherever a step
+// rewrites it (maskLiterals, rewriteCode and declaredNames in
+// lib/js-compiler.js, used from lib/js-compiler-errors.js, lib/aot-impl.js,
+// lib/aot-build.js, lib/module-program.js and lib/shared-scanners.js), the
+// run-time unevaluated forms written from the error generator, and the first
+// argument rule of isValidPrepadded (lib/buffer-slow.js): a schema whose
+// names or values spell generated code was answered wrongly or threw.
+// 447019 to 449475 bytes.
+assert.ok(size <= 449500, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
