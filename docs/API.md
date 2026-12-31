@@ -290,6 +290,8 @@ Single-thread NDJSON batch validation. Returns array of booleans.
 
 Zero-copy path for pre-padded buffers (simdjson requires 64 bytes padding).
 
+`paddedBuffer` is a Buffer or a Uint8Array and `jsonLength` a whole number from 0 to its length; any other length answers `false`. A string or another view over bytes (a DataView) answers `false`, and a value that is not bytes at all throws a `TypeError`.
+
 ### v.stream(options), ata-validator/stream
 
 Validation as the body arrives. `v.stream(opts)` (the Node entry; the lite, edge and browser entries do not carry the method) or `streamValidator(v, opts)` from `ata-validator/stream` returns a record stream: `push(chunk)` takes a
@@ -913,7 +915,7 @@ if (r.valid) r.data.name; // string
 
 ### createPaddedBuffer(jsonString)
 
-Creates a simdjson-compatible padded buffer.
+Creates a simdjson-compatible padded buffer from a string or from bytes. A string with a surrogate outside a pair has no UTF-8 form, and the call throws a `TypeError` for it; `validateJSON()` and `isValidJSON()` take such a string.
 
 ```javascript
 const { createPaddedBuffer, SIMDJSON_PADDING } = require('ata-validator');
