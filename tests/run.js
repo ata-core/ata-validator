@@ -50,6 +50,7 @@ const FILES = [
   "tests/test_buffer_long_integer.js",
   "tests/test_buffer_number_as_double.js",
   "tests/test_buffer_same_answer_each_call.js",
+  "tests/test_text_ill_formed_string.js",
   "tests/test_buffer_tree_walk.js",
   "tests/test_buffer_walk_names_and_types.js",
   "tests/test_number_text_parity.js",
