@@ -26,7 +26,7 @@ bundle 68,579 B. It checks every format, takes
 Node gives, field for field. A schema that declares a meta-schema with `$vocabulary` is refused by name. A `default` is an annotation, there and on Node: it is filled in only under
 `useDefaults: true`. The one option it leaves out is `patternFallback`, a piece of its own.
 
-`ata-validator/v2` is the same Validator with nothing registered: 6,137 B for the same page. What
+`ata-validator/v2` is the same Validator with nothing registered: 6,147 B for the same page. What
 only some schemas need is a piece the page registers, `formats`, `uri`, `pattern`, `patterns`,
 `uniqueItems`, `defaults`, `draft7`, `metaschemas`, `richErrors` and others, or that
 `load(schema)` of `ata-validator/v2/load` fetches for a schema that arrives at run time:
