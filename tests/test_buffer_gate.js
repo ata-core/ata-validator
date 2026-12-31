@@ -116,4 +116,62 @@ check('routed APIs give the validate() verdict', () => {
   assert.strictEqual(v.isValidPrepadded(padded, 5), true)
 })
 
+// Every entry that can reach the native engine, held to validate().
+function agrees(schema, value) {
+  const want = new Validator(schema).validate(value).valid
+  const v = new Validator(schema)
+  const text = JSON.stringify(value)
+  for (const pad of [0, 40, 8200]) {
+    const t = text + ' '.repeat(pad), b = Buffer.from(t)
+    const got = [v.isValid(b), v.batchIsValid([b]) === 1, v.isValidNDJSON(b)[0], v.countValid(b) === 1, v.isValidParallel(b)[0], v.isValidJSON(t), v.validateJSON(t).valid]
+    assert.deepStrictEqual(got, got.map(() => want), `${JSON.stringify(schema)} ${text} padded ${pad}`)
+  }
+  return want
+}
+
+check('a pattern the two engines read differently goes through validate()', () => {
+  const refused = [
+    ['^\\pL+$', 'abc'], ['^[\\pL]$', 'a'], ['^\\PN$', 'a'], ['^[[:alpha:]]+$', 'xyz'], ['^[a[:digit:]]$', '1'],
+    ['^a\\z', 'a'], ['\\Aa', 'a'], ['^\\x{41}$', 'A'], ['^\\a$', '\u0007'], ['^[\\a]$', '\u0007'], ['^\\C$', 'a'],
+    ['^\\Qab\\E$', 'ab'], ['^[]a]$', 'a'], ['^[^x]\\_?$', '\ud83d\ude00'], ['^[^\\:]$', '\ud83d\ude00'], ['^\\W\\-$', '\ud83d\ude00-'],
+  ]
+  for (const [pattern, value] of refused) {
+    const schema = { type: 'string', pattern }
+    assert.strictEqual(bufferNeedsSlowPath(schema), true, pattern)
+    assert.strictEqual(agrees(schema, value), false, pattern)
+    assert.strictEqual(agrees({ type: 'object', properties: { a: { type: 'array', items: schema } } }, { a: [value] }), false, pattern)
+  }
+  // An escaped punctuation character both engines read alike stays native.
+  for (const [pattern, value, want] of [['^\\d{3}\\-\\d{4}$', '555-1234', true], ['^\\d{3}\\-\\d{4}$', '5551234', false], ['^[a-z]+\\_[a-z]+\\:$', 'ab_cd:', true], ['^\\@\\w+$', '@x', true], ['^\\@\\w+$', '\ud83d\ude00', false]]) {
+    const schema = { type: 'string', pattern }
+    assert.strictEqual(bufferNeedsSlowPath(schema), false, pattern)
+    assert.strictEqual(agrees(schema, value), want, pattern)
+  }
+  for (const pattern of ['^[a-z-]+$', '^\\d+$', '^[\\w-]+$', '^(?:a|b)c{2,3}$', '^[^a-z]$', '^\\u0041$']) assert.strictEqual(bufferNeedsSlowPath({ type: 'string', pattern }), false, pattern)
+})
+
+check('a name in both $defs and definitions goes through validate()', () => {
+  const a = { $ref: '#/$defs/d0', $defs: { d0: { type: 'object' } }, definitions: { d0: {} } }
+  assert.strictEqual(bufferNeedsSlowPath(a), true)
+  assert.strictEqual(agrees(a, 1), false)
+  const b = { type: 'object', properties: { a: { $ref: '#/$defs/id' } }, $defs: { id: { type: 'integer' } }, definitions: { id: { type: 'string' } } }
+  assert.strictEqual(bufferNeedsSlowPath(b), true)
+  assert.strictEqual(agrees(b, { a: 'x' }), false)
+  assert.strictEqual(agrees(b, { a: 1 }), true)
+  const c = { type: 'object', properties: { a: { $ref: '#/$defs/id' }, b: { $ref: '#/definitions/name' } }, $defs: { id: { type: 'integer' } }, definitions: { name: { type: 'string' } } }
+  assert.strictEqual(bufferNeedsSlowPath(c), false)
+  assert.strictEqual(agrees(c, { a: 1, b: 'x' }), true)
+  assert.strictEqual(agrees(c, { a: 'x', b: 'x' }), false)
+})
+
+check('uniqueItems that is not a boolean and a required name that is not a string go through validate()', () => {
+  // The byte calls then answer as validate() does. What validate() answers
+  // for such a `uniqueItems` still depends on the engine it runs here (the
+  // generated code reads any value that is not falsy, the interpreted one
+  // only `true`), so only the route is held.
+  for (const schema of [{ type: 'array', uniqueItems: 1 }, { type: 'array', uniqueItems: 'true' }, { type: 'object', required: [1] }]) assert.strictEqual(bufferNeedsSlowPath(schema), true)
+  assert.strictEqual(bufferNeedsSlowPath({ type: 'array', uniqueItems: true }), false)
+  assert.strictEqual(bufferNeedsSlowPath({ type: 'object', required: ['a'] }), false)
+})
+
 console.log(`\n${passed} passed`)

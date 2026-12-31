@@ -423,6 +423,11 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // step counter in range and reads a class escape after a dash as the platform
 // does (lib/safe-regex.js). Measured 707.8 KB (724,771 bytes), from 722,907
 // before these fixes.
-assert.ok(manifest.size < 708 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 709 KB with the fixes after 1.66.4: lib/buffer-gate.js sends to validate() a
+// pattern the native engine reads as a different expression, a name held under
+// both `$defs` and `definitions`, and a `uniqueItems` or `required` member of
+// the wrong type; the changelog entries for these and for the two native
+// fixes. Measured 708.5 KB (725,520 bytes).
+assert.ok(manifest.size < 709 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
