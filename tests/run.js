@@ -327,6 +327,7 @@ const FILES = [
   "tests/test_unevaluated_in_definition_errors.js",
   "tests/test_module_branch_names_in_checks.js",
   "tests/test_split_property_path.js",
+  "tests/test_declared_names.js",
   "tests/test_error_code_reaches_its_own_functions.js",
   "tests/test_kernels_cjs_sync.js",
   "tests/test_kernels_esm_only.js",
