@@ -20,6 +20,13 @@
 // small to share out) and countValid, and by the addon's own text entries.
 // 1.66.3 and 2.0.0-rc.8 refused it. The reader is removed.
 //
+// The same run found a second, older wrong answer on the other reader, the
+// one behind isValid(bytes), isValidPrepadded, batchIsValid and a batch that
+// isValidParallel and countValid share out: a name `required` lists and
+// `properties` does not was taken as declared, so { required: ['n'],
+// additionalProperties: false } accepted {"n":1}. Present in 1.66.3 and
+// 2.0.0-rc.8 as well. A member is now declared only if `properties` names it.
+//
 // Every entry that reaches that function is held to validate() on JSON.parse
 // of the same text: documents under and over 32 bytes and over 8,192
 // characters, the nested object first, in the middle and last, one line,
@@ -45,6 +52,9 @@ const INNER = [
   { type: 'object', required: ['x', 'y'], properties: { x: { type: 'integer', minimum: 0 }, y: { type: 'string' } }, additionalProperties: false },
   { type: 'object', minProperties: 2, properties: { x: { type: 'integer' }, y: { type: 'array', minItems: 1, items: { type: 'integer' } } } },
   { type: 'object', properties: { x: { type: 'integer' } } },
+  { type: 'object', required: ['x'], additionalProperties: false },
+  { type: 'object', minProperties: 1, required: ['o'], additionalProperties: false },
+  { type: 'object', required: ['x', 'y'], properties: { y: { type: 'string' } }, additionalProperties: false },
 ]
 const SCHEMAS = []
 for (const inner of INNER) {
@@ -152,6 +162,18 @@ assert.strictEqual(wrong.length, 0, '\n' + wrong.join('\n'))
   const long = `{"pad":"${'x'.repeat(9000)}","n":{"x":"notint"}}`
   assert.strictEqual(v.validateJSON(long).valid, false)
   assert.strictEqual(v.isValidJSON(long), false)
+}
+
+// The second report, by hand.
+{
+  const v = new Validator({ type: 'object', required: ['n'], additionalProperties: false })
+  const doc = '{"n":{"o":{"a":"ab","pad":[],"x":[1],"z":1}}}'
+  assert.strictEqual(v.validate(JSON.parse(doc)).valid, false)
+  assert.strictEqual(v.isValid(Buffer.from(doc)), false)
+  assert.strictEqual(v.batchIsValid([Buffer.from(doc)]), 0)
+  assert.strictEqual(v.countValid(Buffer.from((doc + '\n').repeat(96))), 0)
+  assert.ok(v.isValidParallel(Buffer.from((doc + '\n').repeat(96))).every((x) => x === false))
+  assert.strictEqual(new Validator({ type: 'object', required: ['n'], properties: { n: {} }, additionalProperties: false }).isValid(Buffer.from(doc)), true)
 }
 
 console.log(`ok: ${answers} answers of the byte, line, batch and text calls equal validate() for a nested object with a count, required names and properties, ${SCHEMAS.length} schemas, ${docs.length} documents (${refused} refusals, ${accepted} acceptances)${native ? ', the addon\'s own entries among them' : ''}`)
