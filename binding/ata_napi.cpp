@@ -1258,14 +1258,28 @@ static napi_value RawFastValidate(napi_env env, napi_callback_info info) {
   napi_get_value_uint32(env, args[0], &slot);
   const uint64_t marks = needs_js_marks();
 
-  // Check if pre-padded mode (3rd arg = json length, buffer has padding)
+  // Check if pre-padded mode (3rd arg = json length, buffer has padding).
+  // The length is the caller's and is held to what the JS path asks of it:
+  // a whole number from 0 to the buffer's length. It was read as a uint32,
+  // which made 7 of 7.5 and of 2**32 + 7, and the document's first seven
+  // bytes were answered for where the JS path refuses the call. A length
+  // that is not one answers false, as it does there, and so does a string
+  // given with a length, which has no padding to speak of.
   bool prepadded = (argc >= 3);
-  uint32_t json_length = 0;
+  size_t json_length = 0;
+  bool length_ok = true;
   if (prepadded) {
-    napi_get_value_uint32(env, args[2], &json_length);
+    double d = 0;
+    length_ok = napi_get_value_double(env, args[2], &d) == napi_ok && d >= 0 && d <= 9007199254740991.0 && d == std::floor(d);
+    if (length_ok) json_length = static_cast<size_t>(d);
   }
 
   bool valid = false;
+  if (!length_ok) {
+    napi_value result;
+    napi_get_boolean(env, false, &result);
+    return result;
+  }
 
   // Try typed array first (zero-copy). The call that reads it also says
   // whether it is one, so it is not asked first.
@@ -1303,6 +1317,11 @@ static napi_value RawFastValidate(napi_env env, napi_callback_info info) {
         napi_throw_type_error(env, nullptr,
           "rawFastValidate() requires a Buffer, TypedArray, or string. For parsed objects, use validate() or isValidObject().");
         return nullptr;
+      }
+      if (prepadded) {
+        napi_value result;
+        napi_get_boolean(env, false, &result);
+        return result;
       }
       // String, must copy (can't pre-pad strings)
       size_t len = 0;
