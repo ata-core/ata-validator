@@ -330,6 +330,7 @@ const FILES = [
   "tests/test_declared_names.js",
   "tests/test_padded_buffer_ill_formed_string.js",
   "tests/test_prepadded_first_argument.js",
+  "tests/test_module_order_same_for_any_names.js",
   "tests/test_error_code_reaches_its_own_functions.js",
   "tests/test_kernels_cjs_sync.js",
   "tests/test_kernels_esm_only.js",
