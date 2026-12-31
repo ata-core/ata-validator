@@ -94,4 +94,37 @@ for (const root of ROOTS) {
   }
 }
 assert.strictEqual(written, schemas, 'the one-pass function is written for every schema')
-console.log(`test_unevaluated_in_definition_errors: ${schemas} schemas, ${asked} answers agree with the interpreted engine, the one-pass function written for all`)
+
+// A module asked for the runtime's order (`order: true`, `plainErrors: true`)
+// hands its list out as the program left it, and the errors a definition's
+// function records come in the order of its walk. With the node above
+// written, such a module listed `type` ahead of the `not` the interpreted
+// engine reports first (read from SchemaStore's yamllint, reduced below, on
+// the document 1). It keeps the decline: its list is the interpreted
+// engine's, in order, or the one placeholder error.
+const ORDERED = [
+  [{ $ref: '#/$defs/ignorable', $defs: { ignorable: { type: 'object', properties: { ignore: { anyOf: [{ type: 'string' }, { type: 'array' }] }, 'ignore-from-file': { anyOf: [{ type: 'string' }, { type: 'array' }], items: { type: 'string' } } }, not: {} }, rule: {} }, type: 'object', properties: { rules: { properties: { truthy: { oneOf: [{ $ref: '#/$defs/rule', unevaluatedProperties: false }] } } } } }, [1, 'x', null, [], {}, { ignore: 1 }, { rules: 1 }, { rules: { truthy: 1 } }, { ignore: 'a', 'ignore-from-file': [1] }]],
+]
+for (const root of ROOTS) for (const wrap of WRAPS) { const docs = []; for (const x of LEAVES) docs.push(x, { a: x }, { a: { a: x } }, { a: { a: x, c: 1 } }, [x], { a: [x], d: 'x' }); ORDERED.push([wrap(root), docs]) }
+let ordered = 0
+let inOrder = 0
+for (const [schema, docs] of ORDERED) {
+  const text = JSON.stringify(schema)
+  const interp = new Validator(JSON.parse(text), { engine: 'interpreter' })
+  for (const opts of [{ order: true }, { plainErrors: true }]) {
+    const m = new Module('unevalOrd' + n)
+    m._compile(build.toStandaloneModule(JSON.parse(text), { format: 'cjs', ...opts }), path.join(__dirname, '__unevalOrd' + (n++) + '.js'))
+    for (const d of docs) {
+      const want = interp.validate(d)
+      const got = m.exports.validate(d)
+      const where = text + ' with ' + JSON.stringify(opts) + ' on ' + JSON.stringify(d)
+      assert.strictEqual(got.valid, want.valid, 'the ordered module ' + where)
+      ordered++
+      if (got.valid || (got.errors.length === 1 && PLACE.has(got.errors[0].keyword))) continue
+      const places = (r) => JSON.stringify(Array.from(r.errors, (e) => [e.keyword, e.instancePath, e.schemaPath]))
+      assert.strictEqual(places(got), places(want), 'the ordered module lists its errors in another order: ' + where)
+      inOrder++
+    }
+  }
+}
+console.log(`test_unevaluated_in_definition_errors: ${schemas} schemas, ${asked} answers agree with the interpreted engine, the one-pass function written for all; ${ordered} answers of ${ORDERED.length} ordered modules, ${inOrder} lists in the interpreted engine's order and the rest valid or the placeholder`)
