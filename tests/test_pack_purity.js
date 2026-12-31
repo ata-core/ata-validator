@@ -672,7 +672,12 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 446700 with the fixes of 2.0.0-rc.10: lib/buffer-gate.js sends to validate()
 // a pattern the native engine reads as a different expression and a name held
 // under both `$defs` and `definitions`. 446623 bytes at the version rc.10.
-assert.ok(size <= 446700, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 447100 with the fixes after 2.0.0-rc.10: a string that is not well formed
+// kept from the native engine (lib/validator-core.js, lib/native-attach.js),
+// a generated name that no longer meets a format check's local or the IPv4
+// helper, and the error code's own registry of definition functions
+// (lib/js-compiler.js, lib/js-compiler-errors.js). 447019 bytes.
+assert.ok(size <= 447100, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
