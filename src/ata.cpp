@@ -2956,165 +2956,6 @@ static bool cg_exec(const cg::plan& p, const std::vector<cg::ins>& code,
   return true;
 }
 
-// --- On Demand fast path executor ---
-// Uses simdjson On Demand API to avoid materializing the full DOM tree.
-// Returns: true = valid, false = invalid OR unsupported (fallback to DOM).
-
-static json_type od_type(simdjson::ondemand::value& v) {
-  simdjson::ondemand::json_type jt;
-  if (v.type().get(jt)) return json_type::null_value;
-  switch (jt) {
-    case simdjson::ondemand::json_type::object: return json_type::object;
-    case simdjson::ondemand::json_type::array: return json_type::array;
-    case simdjson::ondemand::json_type::string: return json_type::string;
-    case simdjson::ondemand::json_type::boolean: return json_type::boolean;
-    case simdjson::ondemand::json_type::null: return json_type::null_value;
-    case simdjson::ondemand::json_type::number: {
-      simdjson::ondemand::number_type nt;
-      if (v.get_number_type().get(nt) == SUCCESS &&
-          nt == simdjson::ondemand::number_type::floating_point_number) {
-        // "1.0" and "1e2" are integers to JSON Schema, as to JSON.parse.
-        double d;
-        if (v.get(d) == SUCCESS && is_integral(d)) return json_type::integer;
-        return json_type::number;
-      }
-      return json_type::integer;
-    }
-    default: break;
-  }
-  return json_type::string;
-}
-
-// Reads a value no check looks at, so that what the plan skips is still
-// checked to be JSON. On Demand's first stage finds the structure and
-// validates nothing inside a value nobody reads: `tru`, `01.2.3` or a bad
-// escape in a member the schema does not mention passed as valid, where
-// the JavaScript path, which parses the whole text, rejects them.
-static bool od_exec(const cg::plan& p, const std::vector<cg::ins>& code,
-                     simdjson::ondemand::value value) {
-  auto t = od_type(value);
-  bool t_numeric = (t == json_type::integer || t == json_type::number);
-  for (size_t i = 0; i < code.size(); ++i) {
-    auto& c = code[i];
-    switch (c.o) {
-    case cg::op::END: return true;
-    case cg::op::EXPECT_OBJECT: if(t!=json_type::object) return false; break;
-    case cg::op::EXPECT_ARRAY: if(t!=json_type::array) return false; break;
-    case cg::op::EXPECT_STRING: if(t!=json_type::string) return false; break;
-    case cg::op::EXPECT_NUMBER: if(!t_numeric) return false; break;
-    case cg::op::EXPECT_INTEGER: if(t!=json_type::integer) return false; break;
-    case cg::op::EXPECT_BOOLEAN: if(t!=json_type::boolean) return false; break;
-    case cg::op::EXPECT_NULL: if(t!=json_type::null_value) return false; break;
-    case cg::op::EXPECT_TYPE_MULTI: {
-      // integer matches both "integer" and "number" type constraints
-      uint8_t tbits = json_type_bit(t);
-      if (t == json_type::integer) tbits |= json_type_bit(json_type::number);
-      if(!(tbits & p.type_masks[c.a])) return false;
-      break;
-    }
-    case cg::op::CHECK_MINIMUM:
-    case cg::op::CHECK_MAXIMUM:
-    case cg::op::CHECK_EX_MINIMUM:
-    case cg::op::CHECK_EX_MAXIMUM:
-    case cg::op::CHECK_MULTIPLE_OF: {
-      if (t_numeric) {
-        double v;
-        if(value.get(v)!=SUCCESS) return false;
-        double d=p.doubles[c.a];
-        if(c.o==cg::op::CHECK_MINIMUM && v<d) return false;
-        if(c.o==cg::op::CHECK_MAXIMUM && v>d) return false;
-        if(c.o==cg::op::CHECK_EX_MINIMUM && v<=d) return false;
-        if(c.o==cg::op::CHECK_EX_MAXIMUM && v>=d) return false;
-        if(c.o==cg::op::CHECK_MULTIPLE_OF&&!multiple_of_ok(v,d))return false;
-      }
-      break;
-    }
-    case cg::op::CHECK_MIN_LENGTH: if(t==json_type::string){std::string_view sv; if(value.get(sv)!=SUCCESS) return false; if(utf8_length(sv)<c.a) return false;} break;
-    case cg::op::CHECK_MAX_LENGTH: if(t==json_type::string){std::string_view sv; if(value.get(sv)!=SUCCESS) return false; if(utf8_length(sv)>c.a) return false;} break;
-#ifndef ATA_NO_RE2
-    case cg::op::CHECK_PATTERN: if(t==json_type::string){std::string_view sv; if(value.get(sv)!=SUCCESS) return false; if(!re2::RE2::PartialMatch(re2::StringPiece(sv.data(),sv.size()),*p.regexes[c.a]))return false;} break;
-#else
-    case cg::op::CHECK_PATTERN: break;
-#endif
-    case cg::op::CHECK_FORMAT: if(t==json_type::string){std::string_view sv; if(value.get(sv)!=SUCCESS) return false; if(!check_format_by_id(sv,p.format_ids[c.a]))return false;} break;
-    case cg::op::CHECK_MIN_ITEMS: if(t==json_type::array){
-      simdjson::ondemand::array a; if(value.get(a)!=SUCCESS) return false;
-      uint64_t s=0; for(auto x:a){(void)x;++s;} if(s<c.a) return false;
-    } break;
-    case cg::op::CHECK_MAX_ITEMS: if(t==json_type::array){
-      simdjson::ondemand::array a; if(value.get(a)!=SUCCESS) return false;
-      uint64_t s=0; for(auto x:a){(void)x;++s;} if(s>c.a) return false;
-    } break;
-    case cg::op::ARRAY_ITEMS: if(t==json_type::array){
-      simdjson::ondemand::array a; if(value.get(a)!=SUCCESS) return false;
-      for(auto elem:a){
-        simdjson::ondemand::value v; if(elem.get(v)!=SUCCESS) return false;
-        if(!od_exec(p,p.subs[c.a],v)) return false;
-      }
-    } break;
-    case cg::op::CHECK_REQUIRED: if(t==json_type::object){
-      simdjson::ondemand::object o; if(value.get(o)!=SUCCESS) return false;
-      auto f = o.find_field_unordered(p.strings[c.a]);
-      if(f.error()) return false;
-    } break;
-    // A name twice is counted twice here and once by JSON.parse.
-    case cg::op::CHECK_MIN_PROPS: if(t==json_type::object){
-      simdjson::ondemand::object o; if(value.get(o)!=SUCCESS) return false;
-      uint64_t n=0; distinct_raw_names d(c.a);
-      for(auto f:o){ simdjson::ondemand::raw_json_string rk; if(f.key().get(rk)!=SUCCESS) return false; if(!d.full()) d.add(rk.raw()); ++n; }
-      if(n<c.a) return false;
-      if(d.n<c.a&&od_names_repeat(o)){mark_needs_js();return false;}
-    } break;
-    case cg::op::CHECK_MAX_PROPS: if(t==json_type::object){
-      simdjson::ondemand::object o; if(value.get(o)!=SUCCESS) return false;
-      uint64_t n=0; for(auto f:o){(void)f;++n;}
-      if(n>c.a){ if(od_names_repeat(o)) mark_needs_js(); return false; }
-    } break;
-    case cg::op::OBJ_PROPS_START: if(t==json_type::object){
-      simdjson::ondemand::object o; if(value.get(o)!=SUCCESS) return false;
-      struct pd{std::string_view nm;uint32_t si;};
-      std::vector<pd> props; bool no_add=false;
-      size_t j=i+1;
-      for(;j<code.size()&&code[j].o!=cg::op::OBJ_PROPS_END;++j){
-        if(code[j].o==cg::op::OBJ_PROP) props.push_back({p.strings[code[j].a],code[j].b});
-        else if(code[j].o==cg::op::CHECK_NO_ADDITIONAL) no_add=true;
-      }
-      // JSON.parse keeps the last value of a name, and this reads each. While
-      // every value passes that changes nothing, and a false here is only
-      // ever followed by the DOM walkers, which find a later value of a name
-      // that failed.
-      for(auto field:o){
-        simdjson::ondemand::raw_json_string rk; if(field.key().get(rk)!=SUCCESS) return false;
-        std::string_view key;
-        // A key that does not unescape is not JSON; it was skipped as if absent.
-        if (field.unescaped_key().get(key)) return false;
-        bool matched=false;
-        for(size_t q=0;q<props.size();++q){
-          if(key==props[q].nm){
-            simdjson::ondemand::value fv; if(field.value().get(fv)!=SUCCESS) return false;
-            if(!od_exec(p,p.subs[props[q].si],fv)) return false;
-            matched=true; break;
-          }
-        }
-        if(!matched&&no_add) return false;
-      }
-      i=j; break;
-    } else { size_t j=i+1; for(;j<code.size()&&code[j].o!=cg::op::OBJ_PROPS_END;++j) {} i=j; } break;
-    case cg::op::OBJ_PROP: case cg::op::OBJ_PROPS_END: case cg::op::CHECK_NO_ADDITIONAL: break;
-
-    // These require full materialization — bail to DOM path
-    case cg::op::CHECK_UNIQUE_ITEMS:
-    case cg::op::CHECK_ENUM_STR:
-    case cg::op::CHECK_ENUM:
-    case cg::op::CHECK_CONST:
-    case cg::op::COMPOSITION:
-    case cg::op::FAIL:
-      return false;
-    }
-  }
-  return true;
-}
-
 // Determine if a codegen plan can use On Demand (no enum/const/uniqueItems)
 static bool plan_supports_ondemand(const cg::plan& p) {
   // Property names are matched against raw key bytes on this path
@@ -3890,7 +3731,7 @@ ATA_NOINLINE static bool od_fields_counted(const od_plan::obj_plan& op, simdjson
 }
 
 // Execute an od_plan against a simdjson On-Demand value.
-// Each value consumed exactly once. Uses simdjson types directly — no od_type() overhead.
+// Each value consumed exactly once. Uses simdjson types directly.
 // `pre_type` is an optional caller-supplied type hint; when set, the value.type().get
 // simdjson call is skipped (saves ~3-5 ns per recursion). Used by fast_kind::OBJECT
 // / ARRAY dispatch where the type is already established at compile time.
@@ -4109,34 +3950,20 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
   // rather than read past. See get_free_padded_view for why.
   auto psv = padded_copy(json.data(), json.size());
 
-  // On Demand first: it refuses a document the schema refuses without
-  // reading all of it.
-  static constexpr size_t OD_THRESHOLD = 32;
-  bool od_accepted = false;
-  if (schema.impl->use_ondemand && !schema.impl->gen_plan.code.empty() &&
-      json.size() >= OD_THRESHOLD) {
-    auto od_result = tl_od_parser().iterate(psv);
-    if (!od_result.error()) {
-      simdjson::ondemand::value root_val;
-      if (od_result.get_value().get(root_val) == SUCCESS) {
-        // An acceptance here is the schema's answer for the values the plan
-        // read, and says nothing of the rest: the parse below reads every
-        // byte and decides whether this is a document at all (od_accepted).
-        od_accepted = od_exec(schema.impl->gen_plan, schema.impl->gen_plan.code, root_val);
-      }
-    }
-    // Need fresh view for DOM parse (On Demand consumed it). The copy is
-    // already padded and still holds this document, so re-wrap it.
-    psv = simdjson::padded_string_view(psv.data(), psv.length(), psv.length() + REQUIRED_PADDING);
-  }
-
+  // One parse of the whole text, then the plan or the tree walker over the
+  // parsed document. This entry used to try an On Demand reader of the plan
+  // first (od_exec). That reader opened the same value once for every check
+  // of an object, which On Demand does not allow: the second opening starts
+  // wherever the first one stopped, and at a closing brace it reports an
+  // empty object without an error. A nested object with a count and
+  // properties was then accepted with its properties unread. The reader is
+  // gone; nothing here answers from a partial read.
   auto& dom_p = tl_dom_parser();
   auto result = dom_p.parse(psv);
   if (result.error()) {
     mark_if_js_reads(result.error());
     return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
   }
-  if (od_accepted) return {true, {}};
 
   // Fast path: codegen bytecode execution (DOM)
   if (!schema.impl->use_ondemand && !schema.impl->gen_plan.code.empty()) {

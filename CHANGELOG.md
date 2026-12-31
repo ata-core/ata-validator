@@ -2,6 +2,12 @@
 
 All notable changes to ata-validator are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/), and this project adheres to semantic versioning.
 
+## Unreleased
+
+### Security
+
+- `isValidNDJSON()`, `countValid()` and `isValidParallel()` on a batch too small to share out no longer accept a document `validate()` refuses, nor does `ata::validate` called from C++. This was introduced in 1.66.4; 1.66.3 is not affected, and it needs the native addon. The native text entry tried a reader that opened the same object or array once for each check of it (a count, `required`, `properties`, `minItems` and `maxItems`). Built on simdjson 4.5.0 these calls answered right; 5.6.0, taken in 1.66.4, starts the second opening where the first stopped, and at the parent's closing brace reads an empty object without an error. `{"pad":"some long padding text","n":{"x":"notint"}}` was accepted under `{"type":"object","properties":{"n":{"type":"object","minProperties":1,"properties":{"x":{"type":"integer"}}}}}`. The reader is removed: the entry parses the text once and walks it. On macOS arm64 under Node 24.19 a line through `isValidNDJSON()` takes 255 ns where it took 285 (292 on 1.66.3), since the reader's pass was nearly always thrown away. 2.0.0-rc.9 has the same defect. tests/test_line_calls_nested_counts.js.
+
 ## 1.66.4 - 2026-12-30
 
 2.0.0-rc.8 and the release candidates before it have the same defects, apart from the bytes that are not UTF-8; the next 2.0 release candidate carries these fixes.
