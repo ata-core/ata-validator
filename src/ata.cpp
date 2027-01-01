@@ -1114,7 +1114,9 @@ struct od_walk_frame {
   bool object;
   bool look;                          // its member's name may come again after a failure
 };
-// Containers open at once. The DOM parser reads no deeper either.
+// Containers open at once. The DOM parser reads no deeper either, so a
+// document nested past this is marked for validate() (mark_if_js_reads) where
+// the walk meets the depth, and is not parsed first to find the same.
 static constexpr size_t OD_WALK_DEPTH = 1024;
 
 // The thread's parser, and the open containers of the walk that reads its
@@ -3789,11 +3791,10 @@ validation_result validate(std::string_view schema_json,
 // (od_walk_counts).
 // ---------------------------------------------------------------------------
 
-// Whether [p, p + n) holds a backslash. Short text is read eight bytes at a
-// time; the load of the last word may pass the end, into the document or its
-// padding.
+// Whether [p, p + n) holds a backslash. Eight bytes at a time; the load of
+// the last word may pass the end, into the document or its padding.
 static simdjson_inline bool od_has_backslash(const char* p, size_t n) {
-  if (n > 64 || std::endian::native != std::endian::little) return n && std::memchr(p, '\\', n) != nullptr;
+  if (std::endian::native != std::endian::little) return n && std::memchr(p, '\\', n) != nullptr;
   constexpr uint64_t ones = 0x0101010101010101ULL, highs = 0x8080808080808080ULL, slash = ones * 0x5C;
   uint64_t any = 0;
   size_t i = 0;
@@ -4176,10 +4177,9 @@ struct od_walk {
 // What simdjson's number parser found, kept until its verdict is known: it
 // hands a decimal over before it has looked at what follows it.
 struct od_walk_number {
-  enum : uint8_t { NONE, S64, U64, DOUBLE } kind = NONE;
-  int64_t s = 0;
-  uint64_t u = 0;
-  double d = 0;
+  // Written by the parser with each number it reads, and read only then.
+  enum : uint8_t { S64, U64, DOUBLE } kind;
+  union { int64_t s; uint64_t u; double d; };
   simdjson_inline void append_s64(int64_t v) noexcept { kind = S64; s = v; }
   simdjson_inline void append_u64(uint64_t v) noexcept { kind = U64; u = v; }
   simdjson_inline void append_double(double v) noexcept { kind = DOUBLE; d = v; }
@@ -4219,7 +4219,7 @@ static ATA_NOINLINE int od_walk_unread(const char* buf, const uint32_t*& pos, co
 #define ATA_WALK_NEXT() do { if (pos == end) return 0; idx = *pos++; c = buf[idx]; } while (0)
 
 open: {
-    if (simdjson_unlikely(depth == room)) return -1;
+    if (simdjson_unlikely(depth == room)) { mark_needs_js(); return 0; }
     const bool object = c == '{';
     const uint64_t bit = uint64_t{1} << (depth % 64);
     if (object) objects[depth / 64] |= bit; else objects[depth / 64] &= ~bit;
@@ -4305,9 +4305,15 @@ close:
 // that is not UTF-8, a string that does not close and a raw control
 // character in a string. A document that is a number or a literal is followed
 // by a space.
-// 1: valid. 0: not valid, or left to the JS path (marked). -1: not answered
-// (nesting past OD_WALK_DEPTH), the DOM parser reads the document. -2: a
+// 1: valid. 0: not valid, or left to the JS path (marked), as one nested past
+// OD_WALK_DEPTH is. -1: not answered, the DOM parser reads the document. -2: a
 // number the schema asks about is past the largest double.
+// ALONE: the document opens with no bracket, so it is one string, number or
+// literal, or it is not JSON. A second instance, because the loop over the
+// members of an object has no register to spare: a test for the end of such a
+// document at each value and a call to memchr for a long string cost each
+// string in an object about half a nanosecond.
+template <bool ALONE>
 static ATA_NOINLINE int od_walk_tokens(const od_plan& plan, simdjson::internal::dom_parser_implementation& impl,
                                        od_walk_frame* frames, const char* buf, size_t length) {
   const uint32_t* pos = impl.structural_indexes.get();
@@ -4328,7 +4334,9 @@ static ATA_NOINLINE int od_walk_tokens(const od_plan& plan, simdjson::internal::
 #define ATA_WALK_TRY(call) do { if (simdjson_unlikely((call) != SUCCESS)) return 0; } while (0)
 
   ATA_WALK_NEXT();
-  if (simdjson_unlikely(impl.n_structural_indexes < plan.min_tokens) && c == '{') return 0;
+  if constexpr (!ALONE) {
+    if (simdjson_unlikely(impl.n_structural_indexes < plan.min_tokens) && c == '{') return 0;
+  }
   goto value;
 
 opens: {
@@ -4338,7 +4346,7 @@ opens: {
     if (simdjson_unlikely(w.refuses(c == '{' ? od_walk::B_OBJECT : od_walk::B_ARRAY))) {
       ATA_WALK_TRY(w.fail(w.sp));
     } else if (c == '{' ? w.next->object != nullptr : w.next->array != nullptr) {
-      if (simdjson_unlikely(w.sp == OD_WALK_DEPTH)) return -1;
+      if (simdjson_unlikely(w.sp == OD_WALK_DEPTH)) { mark_needs_js(); return 0; }
       goto container;
     }
   }
@@ -4404,36 +4412,38 @@ key: {
 value:
   switch (c) {
     case '{': case '[':
+      if constexpr (ALONE) return 0;
       goto opens;
     case '"': {
-      // The last token is a string only where the document is that string:
-      // stage 1 writes the document's length after the tokens.
-      if (simdjson_unlikely(pos == end) && w.sp != 0) return 0;
+      // A string is not the last token of a document that closes. Of one that
+      // is a string, stage 1 writes the document's length after the token.
+      if (!ALONE && pos == end) return 0;
       uint32_t q = *pos - 1;
       while (json_space(buf[q])) --q;
       if (simdjson_unlikely(q <= idx || buf[q] != '"')) return -1;
       const char* const chars = buf + idx + 1;
       std::string_view text(chars, q - idx - 1);
-      if (od_has_backslash(chars, text.size()) && !unescape(chars, text)) { mark_needs_js(); return 0; }
+      const bool escapes = ALONE ? !text.empty() && std::memchr(chars, '\\', text.size()) != nullptr : od_has_backslash(chars, text.size());
+      if (escapes && !unescape(chars, text)) { mark_needs_js(); return 0; }
       ATA_WALK_TRY(w.on_string(text));
       break;
     }
     case 't':
-      if ((simdjson_unlikely(pos == end) && w.sp != 0) || std::memcmp(buf + idx, "true", 4) != 0 || !closes_scalar(buf[idx + 4])) return 0;
+      if ((!ALONE && pos == end) || std::memcmp(buf + idx, "true", 4) != 0 || !closes_scalar(buf[idx + 4])) return 0;
       ATA_WALK_TRY(w.on_bool(true));
       break;
     case 'f':
-      if ((simdjson_unlikely(pos == end) && w.sp != 0) || std::memcmp(buf + idx, "false", 5) != 0 || !closes_scalar(buf[idx + 5])) return 0;
+      if ((!ALONE && pos == end) || std::memcmp(buf + idx, "false", 5) != 0 || !closes_scalar(buf[idx + 5])) return 0;
       ATA_WALK_TRY(w.on_bool(false));
       break;
     case 'n':
-      if ((simdjson_unlikely(pos == end) && w.sp != 0) || std::memcmp(buf + idx, "null", 4) != 0 || !closes_scalar(buf[idx + 4])) return 0;
+      if ((!ALONE && pos == end) || std::memcmp(buf + idx, "null", 4) != 0 || !closes_scalar(buf[idx + 4])) return 0;
       ATA_WALK_TRY(w.on_null());
       break;
     case '-': case '0': case '1': case '2': case '3': case '4':
     case '5': case '6': case '7': case '8': case '9': {
       // Not the last token inside a container, so it ends inside the document.
-      if (simdjson_unlikely(pos == end) && w.sp != 0) return 0;
+      if (!ALONE && pos == end) return 0;
       const auto* src = reinterpret_cast<const uint8_t*>(buf + idx);
       od_walk_number n;
       const simdjson::error_code e = simdjson::SIMDJSON_BUILTIN_IMPLEMENTATION::numberparsing::parse_number(src, n);
@@ -4463,7 +4473,7 @@ value:
   }
 
 value_end:
-  if (w.sp == 0) goto document_end;
+  if (ALONE || w.sp == 0) goto document_end;
   ATA_WALK_NEXT();
   if (c == ',') {
     od_walk_frame& f = w.st[w.sp - 1];
@@ -4524,12 +4534,13 @@ ATA_NOINLINE static bool dom_tree_verdict(const schema_ref& schema, dom::element
 
 // The walk over `text`, which is followed by its padding. 1 and 0 as in
 // od_walk_tokens, and -1 where the DOM parser has to read the document.
+template <bool ALONE>
 static simdjson_inline int od_walk_text(const schema_ref& schema, const char* text, size_t size) {
   dom_store& store = tl_dom_store();
   dom::parser& dp = store.parser;
   if ((dp.capacity() < size && dp.allocate(size) != SUCCESS) ||
       dp.implementation->stage1(reinterpret_cast<const uint8_t*>(text), size, simdjson::stage1_mode::regular) != SUCCESS) return -1;
-  return od_walk_tokens(*schema.impl->od, *dp.implementation, store.walk_frames(), text, size);
+  return od_walk_tokens<ALONE>(*schema.impl->od, *dp.implementation, store.walk_frames(), text, size);
 }
 
 // A number or a literal alone is read from a copy with spaces after it: what
@@ -4542,7 +4553,7 @@ static ATA_NOINLINE int od_walk_alone(const schema_ref& schema, const char* text
   char copy[ALONE + REQUIRED_PADDING];
   std::memcpy(copy, text, size);
   std::memset(copy + size, ' ', sizeof(copy) - size);
-  return od_walk_text(schema, copy, size);
+  return od_walk_text<true>(schema, copy, size);
 }
 
 // The verdict of the byte path, for a caller that has a JS path behind it:
@@ -4562,7 +4573,7 @@ bool is_valid_prepadded_or_mark(const schema_ref& schema, const char* data, size
   // tokens of stage 1 alone (od_walk_tokens). One that opens with a bracket
   // and does not end with its other half is not JSON, which is said before any
   // of it is read. What the walk does not answer, the parse below does: it
-  // says how the text is not JSON, and reads past the depth the walk follows.
+  // says how the text is not JSON.
   if (schema.impl->od && schema.impl->od->supported) {
     const char* a = psv.data();
     const char* z = a + length;
@@ -4571,8 +4582,9 @@ bool is_valid_prepadded_or_mark(const schema_ref& schema, const char* data, size
       while (json_space(z[-1])) --z;
       const bool bracket = *a == '{' || *a == '[';
       if (bracket && z[-1] != *a + 2) return false;
-      const int r = simdjson_likely(bracket || *a == '"') ? od_walk_text(schema, psv.data(), length)
-                                                          : od_walk_alone(schema, a, static_cast<size_t>(z - a));
+      const int r = simdjson_likely(bracket) ? od_walk_text<false>(schema, psv.data(), length)
+                    : *a == '"'               ? od_walk_text<true>(schema, psv.data(), length)
+                                              : od_walk_alone(schema, a, static_cast<size_t>(z - a));
       if (r >= 0) return r == 1;
       // A number the schema asks about is past the largest double. The DOM
       // walker answers that as validate() does, and the document is marked
