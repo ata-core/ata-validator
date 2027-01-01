@@ -159,13 +159,17 @@ builds for one of them it says so through an export condition (`workerd`,
 `edge-light`), and from 2.0 `ata-validator` then resolves to the same entry a
 browser bundle gets: a Validator with one engine that generates no code. A
 Workers bundle whose only import is `import { Validator } from 'ata-validator'`
-(minified, gzip level 9) is 43,383 B, the same bytes built with
+(minified, gzip level 9) is 28,467 B, the same bytes built with
 wrangler's defaults (esbuild with the platform unset) and with esbuild's
 neutral platform. On 1.66.0 the neutral build was 68,579 B.
 
-It has every piece, IDNA2008 among them, so a schema a Worker receives at run
-time is answered with nothing to register. A Worker whose schemas are known and
-few can import `ata-validator/v2`, the engine alone (6,147 B), and register what
+It has the pieces most schemas need. A Worker that receives schemas at run
+time registers the rest once, so that none is refused: `richErrors`,
+`metaschemas`, `errorMessages`, `formats`, `uri` and `import
+'ata-validator/idna'`, and `verbose`, `coerceTypes` and `removeAdditional` if
+it passes those options ([what each adds](migration-2.0.md#why); 45,898 B with
+all of them). A Worker whose schemas are known and
+few can import `ata-validator/v2`, the engine alone (6,170 B), and register what
 they need, each from `ata-validator/features/<name>` with `Validator.use()`. A
 schema that needs a piece that is not registered is refused there on its first
 call, and the refusal names the import. `load()` fetches pieces for a schema
@@ -174,15 +178,14 @@ piece in the bundle.
 
 A Worker that keeps many validators for a long time can take the Validator
 with the verdict core as a second engine instead,
-`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,908 B,
+`import { Validator } from 'ata-validator/v2/verdict-core'`: 45,834 B,
 several times faster on passing values once warm and about a sixth of the
 memory per schema, for a slower start. [v2-edge.md](v2-edge.md) has the
 measurements.
 
-The entry exports `Validator` and `defineSchema`. Its errors have the fields
-Node's have, and `verbose`, `coerceTypes`, `removeAdditional`, the
-`errorMessage` keyword and meta-schema references work with nothing to
-register. An option it does not take is refused by name. What to change in code written for
+The entry exports `Validator` and `defineSchema`. Its errors have the five
+plain fields and `code`, and Node's fields once `richErrors` is registered. An
+option it does not take is refused by name. What to change in code written for
 1.x, is in [migration-2.0.md](migration-2.0.md). Modules from `ata build`
 load through `ata-validator/compiled` as before. The 1.x edge entry, with
 `Validator.fromStandalone` and the other names, is `ata-validator/v1`.

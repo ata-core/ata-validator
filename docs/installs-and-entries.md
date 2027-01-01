@@ -19,14 +19,17 @@ From 2.0, a browser bundle and a Workers or Vercel Edge bundle get another Valid
 does. The `browser`, `workerd` and `edge-light` export conditions all resolve to the 2.0 browser
 entry, which exports `Validator` and `defineSchema` and generates no code. For a page or a Worker whose only
 import is `import { Validator } from 'ata-validator'` (esbuild, minified, gzip level 9) the
-bundle is 43,383 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
+bundle is 28,467 B, the same bytes with esbuild's browser platform, with wrangler's defaults and
 with esbuild's neutral platform. On 1.66.0 the browser first load was 58,843 B and a Workers
-bundle 68,579 B. It checks every format, takes
-`verbose`, `coerceTypes`, `removeAdditional` and `useDefaults`, and `validate()` gives the errors
-Node gives, field for field. A schema that declares a meta-schema with `$vocabulary` is refused by name. A `default` is an annotation, there and on Node: it is filled in only under
-`useDefaults: true`. The one option it leaves out is `patternFallback`, a piece of its own.
+bundle 68,579 B. It answers every keyword, `useDefaults` and the thirteen formats schemas
+name most, and its errors have six fields (`keyword`, `instancePath`, `schemaPath`, `params`,
+`message`, `code`). The rich error fields, `verbose`, `coerceTypes`, `removeAdditional`, the
+`errorMessage` keyword, meta-schema references and the rarer formats are pieces the page registers
+([what each adds](migration-2.0.md#why)); with them registered `validate()` gives the errors Node
+gives, field for field. A schema that declares a meta-schema with `$vocabulary` is refused by name. A `default` is an annotation, there and on Node: it is filled in only under
+`useDefaults: true`.
 
-`ata-validator/v2` is the same Validator with nothing registered: 6,147 B for the same page. What
+`ata-validator/v2` is the same Validator with nothing registered: 6,170 B for the same page. What
 only some schemas need is a piece the page registers, `formats`, `uri`, `pattern`, `patterns`,
 `uniqueItems`, `defaults`, `draft7`, `metaschemas`, `richErrors` and others, or that
 `load(schema)` of `ata-validator/v2/load` fetches for a schema that arrives at run time:

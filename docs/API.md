@@ -138,7 +138,7 @@ const result = v.validate({ name: 'Mert', age: 26 });
 
 ### Error shape
 
-`richErrors` chooses between two shapes of the same errors. The default depends on the entry, and only there: `ata-validator` gives the rich shape on every platform, and `ata-validator/v2` gives the five fields until `Validator.use(richErrors)` registers the feature.
+`richErrors` chooses between two shapes of the same errors. The default depends on the entry, and only there: `ata-validator` gives the rich shape on Node, Deno and Bun. In a browser, Workers or Vercel Edge bundle it gives the five fields and `code`, and `ata-validator/v2` the five fields, until `Validator.use(richErrors)` registers the feature.
 
 With `richErrors: false` each error has five fields, `keyword`, `instancePath`, `schemaPath`, `params` and `message`. The list holds the same errors in the same order as the rich list, and those five fields have the same values. Left out, beside the four fields above:
 

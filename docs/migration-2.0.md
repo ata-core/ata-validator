@@ -119,9 +119,9 @@ with esbuild 0.28.2, minified, gzip -9, for a page whose only import is
 
 | Bundle | 1.66.0 | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|---:|
-| browser, first load | 58,843 B | 10,107 B | 43,383 B |
-| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 43,383 B |
-| the same page on `ata-validator/v2` | | 10,107 B | 6,147 B |
+| browser, first load | 58,843 B | 10,107 B | 28,467 B |
+| Workers (`workerd`), wrangler's defaults or esbuild's neutral platform | 68,579 B | 10,107 B | 28,467 B |
+| the same page on `ata-validator/v2` | | 10,107 B | 6,170 B |
 
 The three conditions resolve to one file, and no file it reaches is one the
 `browser` field of `package.json` maps, so the bundle is the same bytes
@@ -129,10 +129,40 @@ whichever way it is built, with that field read or not. wrangler 4 leaves esbuil
 unset, which is `browser`; the 1.66.0 Workers figure is a neutral-platform
 build.
 
-The root import has every piece registered, so a page that moves from 1.x
-keeps working with no list to keep: formats, `idn-hostname`, `uniqueItems`,
-references, `verbose`, `coerceTypes` and the rest are there, and `validate()`
-reports the errors the Node entry reports, field for field
+The root import has the pieces most schemas need registered: every keyword,
+references to other documents, `useDefaults`, the older spellings, and the
+formats `date`, `date-time`, `time`, `duration`, `email`, `hostname`, `ipv4`,
+`ipv6`, `uri`, `uri-reference`, `url`, `uuid` and `regex`. An error has the five plain
+fields and `code`, in the order Node gives.
+
+What it leaves out is a piece the page registers, with its import line and
+`Validator.use()`:
+
+| Needed by | Import | Bytes added to the 28,467 B bundle |
+|---|---|---:|
+| `docUrl`, `expected`, `received`, `suggestion` and the other rich error fields; `richErrors: true` | `ata-validator/features/richErrors` | 6,611 |
+| `verbose: true` | `ata-validator/features/verbose` | 2,130 |
+| `coerceTypes` | `ata-validator/features/coerceTypes` | 1,776 |
+| `removeAdditional` | `ata-validator/features/removeAdditional` | 2,309 |
+| the `errorMessage` keyword | `ata-validator/features/errorMessages` | 2,230 |
+| a `$ref` to a json-schema.org meta-schema | `ata-validator/features/metaschemas` | 2,437 |
+| `json-pointer`, `relative-json-pointer`, `uri-template` | `ata-validator/features/formats` | 1,137 |
+| `iri`, `iri-reference` | `ata-validator/features/uri` | 1,064 |
+| `idn-hostname`, `idn-email`, and a `hostname` with an `xn--` label | `import 'ata-validator/idna'`, no `Validator.use`, with `formats` for the first two | 2,670 |
+
+```js
+import { Validator } from 'ata-validator'
+import { richErrors } from 'ata-validator/features/richErrors'
+Validator.use(richErrors)
+```
+
+**Code that reads `err.suggestion`, `err.expected` or `err.docUrl` in the
+browser needs `richErrors` registered.** Without it those fields are not on
+the error, and nothing is thrown, since an error's shape is not something a
+schema asks for. Everything else in the table is refused by name on the first
+call, with the import line to add, and never answered without the piece. With
+all of it registered the bundle is 45,898 B, and `validate()` reports the
+errors the Node entry reports, field for field
 (`tests/test_gate_browser_entry.js` compares the two on the official suite's
 six dialects). Two things it does not do as Node does: a schema that declares a
 meta-schema with `$vocabulary` is refused (`ata2: vocabularies`), and the error
@@ -170,7 +200,7 @@ beside `Validator` carries no more bytes than one that does not (esbuild,
 minified, gzip level 9), and a module that imports `defineSchema` alone
 carries none of the engine (`tests/test_define_schema_bundle.js`). The
 `require` form carries the whole entry whichever name is read, in a browser
-bundle 44,241 B for `ata-validator` and 6,478 B for `ata-validator/v2`, so
+bundle 29,598 B for `ata-validator` and 6,654 B for `ata-validator/v2`, so
 import it there.
 `ata-validator/v2/verdict-core` exports `Validator` alone. There is no
 default export.
@@ -204,10 +234,11 @@ and a missing named import then shows as an error from the bundler.
 
 ## Errors
 
-The root import gives the rich fields by default, as 1.x did (`code`, `docUrl`,
-`expected`, `received`, `detail`, `rank` and the rest), in every bundle. On
-`ata-validator/v2`, without the `richErrors` feature, and anywhere under
-`richErrors: false`, an error has five fields:
+On Node, Deno and Bun the root import gives the rich fields by default, as 1.x
+did (`code`, `docUrl`, `expected`, `received`, `detail`, `rank` and the rest).
+In a browser or worker bundle it gives the five fields below and `code` until
+the page registers `richErrors` ([Why](#why)). On `ata-validator/v2`, without
+that feature, and anywhere under `richErrors: false`, an error has five fields:
 
 ```js
 { keyword: 'type', instancePath: '/a', schemaPath: '#/properties/a/type',
@@ -242,8 +273,8 @@ five fields. The frame of the text that 1.x attached is not there.
 
 ## Pieces
 
-The root import has every piece of this section registered, but
-`patternFallback`. On `ata-validator/v2`, the engine alone, what only some
+The root import has most pieces of this section registered; the ones it
+leaves out are in the table under [Why](#why). On `ata-validator/v2`, the engine alone, what only some
 schemas need is a piece, registered once for every Validator of the bundle:
 
 ```js
@@ -357,8 +388,9 @@ On Node, where the Validator carries everything, `load` resolves to
 
 ## Features
 
-The root import has these registered, but `patternFallback`. On
-`ata-validator/v2` what an option needs is refused by name until the page
+The root import has `formatsOff` and `abortEarly` of these registered. The
+others are registered there too, at the cost in the table under [Why](#why).
+On `ata-validator/v2` what an option needs is refused by name until the page
 registers it, in the same way.
 
 | Needed by | Refusal | Import | Bytes added to the 6,147 B bundle |
@@ -706,10 +738,10 @@ packed tarball with esbuild 0.28.2, minified, gzip -9:
 
 | Page | 2.0.0-rc.1 | 2.0.0 |
 |---|---:|---:|
-| `import { Validator } from 'ata-validator'`, every piece registered | 10,107 B | 43,383 B |
-| `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,147 B |
-| a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,401 B |
-| a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,224 B |
+| `import { Validator } from 'ata-validator'`, the pieces most schemas need registered | 10,107 B | 28,467 B |
+| `import { Validator } from 'ata-validator/v2'`, nothing registered | 10,107 B | 6,170 B |
+| a login form (`tests/test_web_page_bytes.mjs`) | 11,320 B | 7,426 B |
+| a page that registers the pieces any schema can need (the same test) | 19,320 B | 20,690 B |
 
 The last two rows are on `ata-validator/v2`. The root import is larger than on
 rc.1 and rc.2 and smaller than the 58,843 B of the 1.66.0 browser entry: on
