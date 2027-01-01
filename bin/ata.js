@@ -28,6 +28,7 @@ Verify options:
   --seed <n>              Seed for the generated documents. Default: 1
   --json                  Report as JSON
   --out-dir, --suffix, --format    Where the modules are, as given to ata build
+  --base-uri <uri>        As given to ata build
 
 Diff options:
   --generate <n>          Documents made from each schema. Default: 200
@@ -611,11 +612,15 @@ function cmdVerify (args) {
       process.exit(1);
     }
     const reports = [];
+    // The set the build gave each module, so a reference to another input's
+    // $id means the same schema on both sides.
+    const known = buildLib._siblingSchemas(inputs, args.opts.baseUri);
     for (const input of inputs) {
       let schema;
       try { schema = buildLib.parseSchemaFile(input); } catch (e) { reports.push({ schema: input, module: '', error: e.message, documents: 0, agree: 0, disagreements: [] }); continue; }
       const moduleFile = buildLib.outputPathFor(input, { format, outDir: args.opts.outDir, suffix: args.opts.suffix });
-      reports.push(await verifyOne({ schemaFile: input, moduleFile, schema, generate: Number.isFinite(args.opts.generate) ? args.opts.generate : 200, seed: Number.isFinite(args.opts.seed) ? args.opts.seed : 1, samples: args.opts.samples || [] }));
+      const { own, others } = known(input, schema);
+      reports.push(await verifyOne({ schemaFile: input, moduleFile, schema: own, options: others !== null && others.length > 0 ? { schemas: others } : null, generate: Number.isFinite(args.opts.generate) ? args.opts.generate : 200, seed: Number.isFinite(args.opts.seed) ? args.opts.seed : 1, samples: args.opts.samples || [] }));
     }
     process.stdout.write(renderReport(reports, { json: !!args.opts.json }) + '\n');
     process.exit(reports.every(ok) ? 0 : 1);

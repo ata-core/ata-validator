@@ -23,6 +23,8 @@ function notRefused (validator, good, bad) {
   one('isValid(Uint8Array)', validator.isValid(new Uint8Array(bad)), false)
   one('isValidPrepadded', validator.isValidPrepadded(padded(bad), bad.length), false)
   one('isValidJSON(bytes)', validator.isValidJSON(bad), false)
+  one('validateAndParse(Buffer)', [validator.validateAndParse(bad).valid, validator.validateAndParse(bad).value], [false, undefined])
+  one('validateAndParse(Uint8Array)', validator.validateAndParse(new Uint8Array(bad)).valid, false)
   one('validateJSON(bytes)', codes(validator.validateJSON(bad)), codes(validator.validateJSON(NOT_JSON)))
   if (text !== null) {
     one('isValidJSON(text)', validator.isValidJSON(text), false)

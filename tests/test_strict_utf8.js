@@ -267,19 +267,22 @@ if (mode === '') {
   }
 }
 
-// A byte order mark, as each API read it before: validateJSON, isValidJSON,
-// parseJSON and the JS buffer APIs keep it and refuse the text,
-// validateAndParse and the stream drop it. The native buffer APIs accepted
-// it, because the native parser skips the mark; they refuse it now, with the
-// rest (tests/test_buffer_bom.js).
+// A byte order mark: validateJSON, isValidJSON, parseJSON, validateAndParse
+// and the buffer APIs keep it and refuse the text, as JSON.parse does
+// (tests/test_buffer_bom.js); validateAndParse dropped it up to 2.0.0-rc.11.
+// The stream drops it.
 {
   const bom = Buffer.from([0xef, 0xbb, 0xbf, 0x22, 0x61, 0x22]);
   const v = new Validator({ type: 'string' });
   assert.strictEqual(v.validateJSON(bom).valid, false, 'BOM: validateJSON');
   assert.strictEqual(v.isValidJSON(bom), false, 'BOM: isValidJSON');
   assert.throws(() => ata.parseJSON(bom), SyntaxError, 'BOM: parseJSON');
+  for (const b of [bom, new Uint8Array(bom)]) {
+    const r = v.validateAndParse(b);
+    assert.deepStrictEqual([r.valid, r.value, r.errors[0].keyword], [false, undefined, '__parse__'], 'BOM: validateAndParse');
+  }
+  if (mode !== 'no-decoder') assert.deepStrictEqual(v.validateAndParse(bom.subarray(3)), { valid: true, value: 'a', errors: [] }, 'the same bytes without the mark');
   if (mode !== 'no-decoder') {
-    assert.deepStrictEqual([v.validateAndParse(bom).valid, v.validateAndParse(bom).value], [true, 'a'], 'BOM: validateAndParse');
     const s = streamValidator(v); s.push(bom); assert.strictEqual(s.end().valid, true, 'BOM: stream');
   }
   assert.strictEqual(v.isValid(bom), false, 'BOM: isValid');

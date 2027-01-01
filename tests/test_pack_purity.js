@@ -703,11 +703,15 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // reading of a `$ref` fragment on every entry, which the module writer's
 // passes are built with before a module is handed out (lib/local-refs.js,
 // lib/pointer.js, lib/aot-impl.js). 450220 to 451549 bytes.
-// 453800 with a compact bundle written as one walk per schema and its helpers
+// 451900 with `ata verify` holding a module against the schemas it was built
+// with, which follows a reference into another file (lib/verify.js,
+// lib/aot-build.js), and with a module's text kept free of lone surrogates
+// (lib/aot-impl.js). 451845 bytes.
+// 454200 with a compact bundle written as one walk per schema and its helpers
 // declared once (lib/bundle-errors.js, lib/aot-impl.js, lib/module-program.js):
 // three schemas of an application go from 47184 to 22769 bytes.
-// 453542 bytes.
-assert.ok(size <= 453800, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 453942 bytes.
+assert.ok(size <= 454200, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

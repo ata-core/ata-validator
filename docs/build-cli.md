@@ -170,7 +170,8 @@ of them), and has both the module and a `Validator` built from the schema now
 answer every one. Verdicts and error lists have to agree; a module whose
 schema hash no longer matches the schema is reported stale. The exit code is
 non-zero on any disagreement, stale module or missing module, so the command
-works as a CI step. This is the check that found the two silent divergences
+works as a CI step. Schemas that refer to each other are verified as they were
+built: together, and with the same `--base-uri`. This is the check that found the two silent divergences
 fixed in 1.59.0 and 1.60.0, now in a form a project can run on every change.
 It does not run the `.bun.ts` target, which needs Bun's compiler.
 

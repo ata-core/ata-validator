@@ -6,8 +6,8 @@
 // under {} and {type: 'integer'} while validateJSON and validate(JSON.parse())
 // refused the same bytes. The native entry now refuses the mark before it
 // parses (src/ata.cpp starts_with_bom), so every entry point that reads bytes
-// answers alike. validateAndParse and the stream drop a leading mark on
-// purpose and are not held here (tests/test_strict_utf8.js).
+// answers alike. The stream drops a leading mark on purpose and is not held
+// here (tests/test_strict_utf8.js).
 
 const assert = require('assert')
 const { Validator } = require('..')
