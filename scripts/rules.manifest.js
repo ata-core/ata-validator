@@ -55,8 +55,6 @@ module.exports = [
       // answer. Reading more would change which schemas get code.
       { file: 'lib/ir/nodes.mjs', lines: 2, why: 'own members, and refuses the schema otherwise' },
       { file: 'lib/scan-compiler.js', lines: 1, why: 'own members, and no scanner otherwise' },
-      { file: 'lib/clone-emit.js', lines: 2, why: 'own members, and no clone function otherwise' },
-      { file: 'lib/strict-check.js', lines: 1, why: 'own members, and strict mode reports the reference otherwise' },
       { file: 'lib/draft7.js', lines: 3, why: 'rewrites what a reference reaches in a copy of own members; readFragment writes a local reference in the one spelling the places below read alike, by the rule of the source' },
       { file: 'lib/schema-order.js', lines: 2, why: 'own members; the order of errors, asked for every error' },
       { file: 'lib/kernels/rank.mjs', lines: 2, why: 'written from lib/schema-order.js by scripts/gen-kernels-rank.js' },
@@ -66,7 +64,6 @@ module.exports = [
       { file: 'lib/bun-target.js', lines: 3, why: 'own members, and the schema is left to the ordinary output otherwise' },
       { file: 'lib/verify.js', lines: 4, why: 'own members; makes documents for `ata verify`' },
       { file: 'lib/output-format-impl.js', lines: 2, why: 'own members; places a unit of toOutput() after the verdict' },
-      { file: 'compat.js', lines: 3, why: 'own members; fills defaults through registered documents, and points a fragment elsewhere' },
       { file: 'lib/aot-build.js', lines: 2, why: 'which definitions a module keeps; one that is not there adds nothing' },
       { file: 'lib/schema-strip.js', lines: 2, why: "asks whether a reference's text passes a dropped keyword; no walk" },
       // Pointers that are not references: into a document, or the schemaPath
@@ -79,7 +76,7 @@ module.exports = [
       { file: 'lib/core/table/entry.mjs', lines: 1, why: "an issue's path" },
       { file: 'lib/standard-schema.js', lines: 1, why: "an issue's path" },
       { file: 'lib/kernels/custom.mjs', lines: 2, why: 'a pointer into data' },
-      { file: 'lib/pointer.js', lines: 1, why: 'a pointer into data' },
+      { file: 'lib/pointer.js', lines: 3, why: 'one reads a pointer into data; the other two are the names a fragment goes through, for the writers and passes that load no engine' },
       { file: 'lib/public-api.js', lines: 1, why: 'a pointer into data' },
       { file: 'index.js', lines: 1, why: 'a pointer into data' },
       { file: 'lib/render-shared.js', lines: 1, why: 'a pointer into data' },

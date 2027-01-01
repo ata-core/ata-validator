@@ -42,4 +42,5 @@ globalThis.V = Validator`
 // +145, +150 and +340: the object walk answers a value whose schema is a type alone, and `required`
 // asks only whose a declared name is; of the 340, 185 are the uniqueItems verdict, which stops at the
 // first duplicate (tests/test_table_walk_shortcuts.mjs).
-check('ata-validator/v2', "import { Validator } from './index.v2.small.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 6147, 'login form': 7401, 'any schema': 20652 })
+// +12, +13 and +21: a `$ref` fragment that does not decode is taken as written (tests/test_ref_fragment.js).
+check('ata-validator/v2', "import { Validator } from './index.v2.small.mjs'", { entry: PAGES.entry, 'login form': PAGES['login form'], 'any schema': ANY }, { entry: 6159, 'login form': 7414, 'any schema': 20673 })
