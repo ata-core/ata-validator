@@ -112,6 +112,10 @@ it uses the bare wrappers of `ata-validator/compiled-bare` instead, which leave 
 Schema and the extension hook nothing can reach there: 0.3 KB gzipped for both, and
 `ata-validator/compiled-bare-rich` for one that reads ata's own errors. On ata 1.61.1 the same form app
 bundled to 10.7 KB gzipped, or 3.1 KB with `richErrors: false` on the validator that reads errors.
+`serverModuleFor(schema)` from `ata-validator/build` writes the form for code that stays on a server:
+the verdict, and the error programs the runtime uses, built when a refused document's errors are first
+read. It takes its helpers from `ata-validator/compiled-server`, error pipeline included, so it is not
+one for a page.
 A validator handed only to a Standard Schema consumer the plugin knows (Hono's
 `sValidator`, `hono-openapi`, TanStack Form, oRPC, tRPC, Elysia) takes `ata-validator/compiled-standard`, which
 carries `~standard` alone on a module with plain errors: on ata 1.61.3 a Hono route on Cloudflare Workers went

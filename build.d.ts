@@ -240,6 +240,25 @@ export function compiledSchemaFor(schema: unknown): object;
 export function compiledModuleFor(schema: unknown, opts?: { format?: 'esm' | 'cjs'; errorRuntime?: string; order?: boolean; plainErrors?: boolean; onePass?: boolean; verdictOnly?: boolean }): string | null;
 
 /**
+ * An ES module for code that stays on a server, where the speed of a check
+ * counts and bytes sent to a page do not. It exports `validate`, `isValid` and
+ * `standard` (what `~standard` answers with), and imports its helpers from
+ * `ata-validator/compiled-server`. `validate()` answers as the Validator's:
+ * the errors of a refused document are worked out when they are first read.
+ *
+ * `plain`: the errors of `richErrors: false`. `checks` and `more`, given
+ * together, add what an extension checks beside the schema: where in the
+ * schema each check stands, and the text of a function that lists its errors.
+ * Returns null for a schema it cannot write in full, the checks included.
+ */
+export function serverModuleFor(schema: unknown, opts?: {
+  plain?: boolean;
+  target?: string;
+  checks?: { schema: object; root: object; names: string[]; globals: string[]; values: unknown[]; nodes: Map<object, (value: string) => string> };
+  more?: string;
+}): string | null;
+
+/**
  * The Validator options `fromCompiled()` reproduces, so a plugin can tell
  * whether `new Validator(schema, options)` can be replaced. Absent before
  * ata-validator 1.37.0, where only calls without options can be.
