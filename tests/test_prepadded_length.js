@@ -42,8 +42,8 @@ const ROWS = [
   [NaN, false, false], [Infinity, false, false], [-Infinity, false, false],
   ['7', false, false], [undefined, false, false], [null, false, false], [true, false, false], [7n, false, false], [[7], false, false], [{ valueOf: () => 7 }, false, false],
 ]
-// One schema the native walk answers, one that the plan's older reader does,
-// one left to the tree walker, and one lib/buffer-gate.js keeps on validate().
+// Two schemas the plan's reader answers, one with a count bound, one left to
+// the tree walker, and one lib/buffer-gate.js keeps on validate().
 const SCHEMAS = [
   { type: 'object', properties: { a: { type: 'integer' } } },
   { type: 'object', minProperties: 1 },

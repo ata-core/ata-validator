@@ -9,7 +9,7 @@
 // the line calls. A number written `1e400` was already refused. The native
 // readers that type a number by its token now leave a document with 309
 // digits where a number can begin to the JS path (has_long_digit_run in
-// src/ata.cpp), and the walk over the tokens reads the number itself.
+// src/ata.cpp).
 //
 // Every byte and text entry point is held to validate() here, for schemas
 // that ask about the number and schemas that do not: under {} and under a

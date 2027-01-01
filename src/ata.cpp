@@ -3221,7 +3221,6 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
       node->additional_properties_bool.has_value() ||
       node->min_properties.has_value() || node->max_properties.has_value()) {
     auto op = std::make_shared<od_plan::obj_plan>();
-    op->required_count = node->required.size();
     op->min_props = node->min_properties;
     op->max_props = node->max_properties;
     if (node->additional_properties_bool.has_value() &&
@@ -3231,13 +3230,14 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
     // Build merged entries: each key appears once with required_idx + sub_plan
     std::unordered_map<std::string, size_t> key_to_idx;
     // Register required keys
+    // A name `required` lists twice is one name and has one bit. It used to
+    // take the place of its last listing and leave the bit of the first
+    // unset, so {"required":["a","a"]} refused {"a":1}.
     for (size_t i = 0; i < node->required.size() && i < 64; i++) {
       auto& rk = node->required[i];
       if (key_to_idx.find(rk) == key_to_idx.end()) {
         key_to_idx[rk] = op->entries.size();
-        op->entries.push_back({rk, static_cast<int>(i), nullptr});
-      } else {
-        op->entries[key_to_idx[rk]].required_idx = static_cast<int>(i);
+        op->entries.push_back({rk, static_cast<int>(op->required_count++), nullptr});
       }
     }
     // Register properties + compile sub-plans
@@ -3260,12 +3260,14 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
     for (auto& e : op->entries) {
       if (!e.sub) continue;
       // Nested object: dispatch directly to value.get(obj) + iteration helper.
-      if (e.sub->object && !e.sub->array) {
+      // Only under "type": "object" (or "array" below): the direct read
+      // refuses any other value, which a sub-schema without that type takes.
+      if (e.sub->object && !e.sub->array && e.sub->type_mask == json_type_bit(json_type::object)) {
         e.fk = od_plan::fast_kind::OBJECT;
         continue;
       }
       // Array: dispatch directly to value.get(arr) + element iteration helper.
-      if (e.sub->array && !e.sub->object) {
+      if (e.sub->array && !e.sub->object && e.sub->type_mask == json_type_bit(json_type::array)) {
         e.fk = od_plan::fast_kind::ARRAY;
         continue;
       }
@@ -3273,10 +3275,12 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
       uint8_t m = e.sub->type_mask;
       uint8_t s_bit = json_type_bit(json_type::string);
       uint8_t i_bit = json_type_bit(json_type::integer);
-      uint8_t n_bit = json_type_bit(json_type::number);
       uint8_t b_bit = json_type_bit(json_type::boolean);
       if (m == s_bit) e.fk = od_plan::fast_kind::STRING;
-      else if (m == i_bit || m == (i_bit | n_bit)) e.fk = od_plan::fast_kind::INTEGER;
+      // "integer" alone. With "number" beside it a value that is not whole
+      // passes too, which the integer read below refuses: that one is left
+      // to od_exec_plan.
+      else if (m == i_bit) e.fk = od_plan::fast_kind::INTEGER;
       else if (m == b_bit) e.fk = od_plan::fast_kind::BOOLEAN;
       else if (m == 0 && e.sub->enum_check) {
         // Untyped enum: infer from enum value shapes
@@ -3589,7 +3593,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
             }
             case od_plan::fast_kind::STRING: {
               std::string_view sv;
-              { auto _e = field.value().get(sv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(sv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               auto& sub = *e.sub;
               if (sub.min_length || sub.max_length) {
                 uint64_t len = utf8_length_fast(sv);
@@ -3627,7 +3631,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
             }
             case od_plan::fast_kind::BOOLEAN: {
               bool bv;
-              { auto _e = field.value().get(bv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(bv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               if (e.sub->enum_check) {
                 if (bv ? !e.sub->enum_check->has_true : !e.sub->enum_check->has_false) return od_fail(obj, e.key, raw_key.raw(), io_err);
               }
@@ -3635,14 +3639,14 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
             }
             case od_plan::fast_kind::OBJECT: {
               simdjson::ondemand::value fv;
-              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               if (!od_exec_plan(*e.sub, fv,
                                 simdjson::ondemand::json_type::object, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
               break;
             }
             case od_plan::fast_kind::ARRAY: {
               simdjson::ondemand::value fv;
-              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               if (!od_exec_plan(*e.sub, fv,
                                 simdjson::ondemand::json_type::array, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
               break;
@@ -3650,7 +3654,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
             case od_plan::fast_kind::OTHER:
             default: {
               simdjson::ondemand::value fv;
-              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
+              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
               if (!od_exec_plan(*e.sub, fv, std::nullopt, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
             }
           }
