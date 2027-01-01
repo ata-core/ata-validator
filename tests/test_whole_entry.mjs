@@ -79,11 +79,11 @@ assert.ok(!/keyLength|schemaSource/.test(Buffer.from(bundle(PAGE)).toString()), 
 // (tests/test_table_walk_shortcuts.mjs), and in the root the uniqueItems
 // verdict that stops at the first duplicate and the paths `verbose` walks once
 // for a schema.
-// 43919 and 6159: one reading of a `$ref` fragment (tests/test_ref_fragment.js),
+// 43911 and 6159: one reading of a `$ref` fragment (tests/test_ref_fragment.js),
 // the closure tree that asks whether it comes back to a node on the same value
 // (tests/test_same_value_cycle.js), and the typo hint that reads the object its
 // error is about (tests/test_suggestion_own_object.js).
-assert.ok(sizes.whole <= 43919, `the root import is ${sizes.whole} bytes gzipped, over 43919`)
+assert.ok(sizes.whole <= 43911, `the root import is ${sizes.whole} bytes gzipped, over 43911`)
 assert.ok(sizes.alone <= 6159, `ata-validator/v2 is ${sizes.alone} bytes gzipped, over 6159`)
 console.log('ok: bytes gzipped:', sizes)
 

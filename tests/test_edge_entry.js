@@ -192,9 +192,9 @@ const root = path.resolve(__dirname, '..');
       // tests/test_pattern_engine_bounds.js.
       // 45990 (45989 measured): uniqueItems of plain values adds each to the
       // set and reads its size, one operation where it was two.
-      // 46057 (46056 measured): the three fixes that moved the root entry, see
-      // tests/test_whole_entry.mjs.
-      assert.ok(gz(a) < 46057, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 46057`);
+      // 45933 (45932 measured): the fixes that moved the root entry, see
+      // tests/test_whole_entry.mjs, and what nothing read taken out.
+      assert.ok(gz(a) < 45933, `ata-validator/v2/verdict-core is ${gz(a)} bytes gzipped, over 45933`);
       console.log(`ok: ata-validator/v2/verdict-core, ${gz(a)} bytes gzipped`);
       // The plugin's core with no feature registered. 15400 bytes (15354
       // measured; 15257 before), 97 of them the same refusal.
@@ -393,9 +393,9 @@ const root = path.resolve(__dirname, '..');
     // schema they cannot compile.
     // 71150 (71118 measured): the typo hints leave out names too far off
     // before computing their distance.
-    // 71862 (71861 measured): the fixes after 2.0.0-rc.11 noted in
+    // 71722 (71721 measured): the fixes after 2.0.0-rc.11 noted in
     // tests/test_lite_bundle_size.js.
-    assert.ok(size < 71862, `the Workers bundle is ${size} bytes gzipped, over 71862`);
+    assert.ok(size < 71722, `the Workers bundle is ${size} bytes gzipped, over 71722`);
     const browser = build(['browser'], 'browser', named);
     assert.ok(Object.keys(Object.values(browser.metafile.outputs)[0].inputs).some((k) => /index\.v2\.browser\.mjs$/.test(k)), 'the browser condition selects the 2.0 browser entry');
     assert.ok(!shipped(browser).some((k) => /js-compiler|codegen-engine|interpreter-core|validator-core/.test(k)), 'no code generator and no 1.x engine in a browser bundle');

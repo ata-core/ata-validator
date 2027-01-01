@@ -399,12 +399,12 @@ const esbuild = require('esbuild')
 // branches, and removeAdditional 'all' and 'failing', both read as true before.
 // 67904 (67904 measured): the typo hints leave out names too far off before
 // computing their distance.
-// 68580 (68580 measured): one reading of a `$ref` fragment in every writer
+// 68442 (68442 measured): one reading of a `$ref` fragment in every writer
 // (lib/draft7.js, lib/pointer.js, lib/local-refs.js), the closure tree that
 // asks whether it comes back to a node on the same value
 // (lib/plan-compiler.js), and the typo hint that reads the object its error is
 // about (lib/suggestions.js).
-const BUDGET = 68580
+const BUDGET = 68442
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],
