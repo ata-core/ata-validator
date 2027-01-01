@@ -441,7 +441,7 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // 721 KB with the guard of the closure tree on a schema that comes back to a
 // node on the same value (lib/plan-compiler.js), the wider search for such a
 // schema (lib/js-compiler.js, lib/ir/front.mjs), and a module's text kept free
-// of surrogates outside a pair (lib/aot-impl.js). Measured 720.0 KB (737,228
+// of surrogates outside a pair (lib/aot-impl.js). Measured 720.2 KB (737,436
 // bytes).
 assert.ok(manifest.size < 721 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
