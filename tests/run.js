@@ -593,6 +593,7 @@ const FILES = [
   "tests/test_abort_early.js",
   "tests/test_branch_collapse.js",
   "tests/test_suggestions.js",
+  "tests/test_suggestion_own_object.js",
   "tests/test_levenshtein_banded.js",
   "tests/test_interpreter_enum_unique.js",
   "tests/test_combined_recursive_definition.js",
