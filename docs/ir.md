@@ -461,7 +461,10 @@ module is written (behind a `$ref`, in a branch of `anyOf` or `oneOf`),
 `coerceTypes`, `removeAdditional`, `verbose`,
 `abortEarly`, and a v1 `$dynamicRef` that resolves only on the dynamic
 scope. Both refuse `coerceTypes` or `removeAdditional` together with a
-reference to a meta-schema.
+reference to a meta-schema, and a schema that comes back to itself on the
+same value under `not`, `oneOf`, `if` or `unevaluated*`, such as
+`{"not": {"$ref": "#"}}`. The table and `nodeModule` refuse any schema that
+comes back to itself on the same value.
 
 `nodeModule` does not throw: it returns `{ source: null, refused }`, the
 reason a sentence that names the keyword, option or error field.
