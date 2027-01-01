@@ -714,7 +714,8 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // 459600 with the modules for a server and what they import
 // (lib/compiled-server.js, lib/compiled-server-object.js, lib/server-errors.js,
 // lib/rich-builder.js, lib/kept-paths.js).
-assert.ok(size <= 459600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 460200 with the union branches the verdict compares in place (lib/js-compiler.js).
+assert.ok(size <= 460200, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.
