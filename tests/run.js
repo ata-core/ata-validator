@@ -451,6 +451,7 @@ const FILES = [
   "tests/test_unevaluated_nothing_evaluated.js",
   "tests/test_self_reference_surrogate_name.js",
   "tests/test_error_code_reaches_its_own_functions.js",
+  "tests/test_bundle_counter_schema_text.js",
   "benchmark/bench_aot_size.mjs",
 ]
 
