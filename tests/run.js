@@ -454,6 +454,7 @@ const FILES = [
   "tests/test_bundle_counter_schema_text.js",
   "tests/test_same_value_cycle_generated.js",
   "tests/test_same_value_cycle.js",
+  "tests/test_module_lone_surrogate.js",
   "benchmark/bench_aot_size.mjs",
 ]
 
