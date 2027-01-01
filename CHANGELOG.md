@@ -4,7 +4,7 @@ All notable changes to ata-validator are documented here. The format follows [Ke
 
 ## 1.66.6 - unreleased
 
-The entries about the calls that take bytes, lines or text need the native addon, except where one says otherwise; without it those calls are JavaScript and were right. Each defect was measured on 1.66.5; earlier releases were not run. The 2.0 line has the same fixes after 2.0.0-rc.10. The entries about generated code hold with the addon and without it, on 1.66.5 and earlier; 2.0.0-rc.11 carries the same fixes.
+The entries about the calls that take bytes, lines or text need the native addon, except where one says otherwise; without it those calls are JavaScript and were right. Each defect was measured on 1.66.5; earlier releases were not run. The 2.0 line has the same fixes after 2.0.0-rc.10. The entries about generated code hold with the addon and without it.
 
 ### Security
 
