@@ -118,5 +118,26 @@ for (const [schema, doc] of ROWS) {
   is('validateJSON', v.validateJSON(doc).valid)
 }
 
+// A mark no caller read. The native engine marks a document it leaves to the
+// JS path, and the calls above read the mark. The addon's own text methods
+// do not, so the mark stayed set on the thread, and the older reader (the one
+// a count keyword selects) took a set mark to mean this document was already
+// left to JS and returned its refusal without counting it. Every later
+// document with a name twice, first failing and last passing, was then
+// refused by isValid(buffer) and batchIsValid() until the process ended.
+if (native && typeof native.CompiledSchema === 'function') {
+  const schema = { type: 'object', minProperties: 0, properties: { x: { type: 'integer', maximum: 5 } }, required: ['x'] }
+  const doc = Buffer.from('{"x":6,"y":"some long padding text","x":1}')
+  const v = new Validator(schema)
+  assert.strictEqual(v.isValid(doc), true)
+  for (let round = 0; round < 3; round++) {
+    new native.CompiledSchema(JSON.stringify(schema)).validateJSON(doc.toString())
+    assert.strictEqual(v.isValid(doc), true, 'isValid(buffer) after a text call of the addon that marked')
+    assert.strictEqual(v.batchIsValid([doc, doc]), 2, 'batchIsValid after a text call of the addon that marked')
+    assert.strictEqual(v.isValidJSON(doc.toString() + ' '.repeat(8200)), true)
+    assert.strictEqual(v.isValid(Buffer.from('{"x":1,"y":"some long padding text","x":6}')), false)
+    answers += 4
+  }
+}
 assert.ok(accepted >= 20 && refused >= 20)
 console.log(`ok: ${answers} answers of the byte, line, batch and text calls equal validate() on ${ROWS.length} rows (${accepted} accepted, ${refused} refused)`)
