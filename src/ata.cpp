@@ -1021,7 +1021,12 @@ struct od_plan {
   // Enum: primitive-only set membership. Complex (object/array) enums fall back.
   struct enum_constraint {
     std::vector<std::string> strings;   // unescaped string values
-    std::vector<int64_t> integers;
+    // A number is compared as the double JSON.parse makes of it, which is
+    // what validate() compares: 9007199254740993 in a document is the
+    // member 9007199254740992. `integers` holds the members written without
+    // a fraction or an exponent, `doubles` the rest; kept apart only because
+    // an enum of the first kind alone takes the integer read of a property.
+    std::vector<double> integers;
     std::vector<double> doubles;
     bool has_null = false;
     bool has_true = false;
@@ -3173,7 +3178,7 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
           if (ev[i] < '0' || ev[i] > '9') { is_int = false; break; }
         }
         if (is_int) {
-          try { ec->integers.push_back(std::stoll(ev)); }
+          try { ec->integers.push_back(std::stod(ev)); }
           catch (...) { plan->supported = false; return plan; }
         } else {
           try { ec->doubles.push_back(std::stod(ev)); }
@@ -3559,7 +3564,6 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
             case od_plan::fast_kind::INTEGER: {
               int64_t iv = 0;
               double v;
-              bool got_int = true;
               {
                 auto fv = field.value();
                 auto _e = fv.get(iv);
@@ -3568,7 +3572,6 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
                 } else if (_e == simdjson::INCORRECT_TYPE && fv.get_double().get(v) == SUCCESS) {
                   // "1.0" is an integer; "1.5" is not.
                   if (!is_integral(v)) return od_fail(obj, e.key, raw_key.raw(), io_err);
-                  got_int = false;
                 } else {
                   if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true;
                   return od_fail(obj, e.key, raw_key.raw(), io_err);
@@ -3585,7 +3588,7 @@ static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& o
               }
               if (sub.enum_check) {
                 bool em = false;
-                for (auto i2 : sub.enum_check->integers) if (got_int ? i2 == iv : static_cast<double>(i2) == v) { em = true; break; }
+                for (auto i2 : sub.enum_check->integers) if (i2 == v) { em = true; break; }
                 if (!em) for (auto d : sub.enum_check->doubles) if (d == v) { em = true; break; }
                 if (!em) return od_fail(obj, e.key, raw_key.raw(), io_err);
               }
@@ -3814,8 +3817,7 @@ static bool od_exec_plan(const od_plan& plan, simdjson::ondemand::value value,
     if (!need_value) break;
     double v;
     int64_t iv = 0;
-    bool got_int = (value.get(iv) == SUCCESS);
-    if (got_int) {
+    if (value.get(iv) == SUCCESS) {
       v = static_cast<double>(iv);
     } else if (value.get(v) != SUCCESS) {
       // A number this path cannot read is left to the DOM walker rather than
@@ -3834,15 +3836,12 @@ static bool od_exec_plan(const od_plan& plan, simdjson::ondemand::value value,
     if (plan.enum_check) {
       auto& ec = *plan.enum_check;
       bool match = false;
-      if (got_int) {
-        for (auto i : ec.integers) if (i == iv) { match = true; break; }
-      }
+      // Each member against the value as a double, however either is written:
+      // "1.0" equals the enum's 1, and an integer past 2^53 equals the member
+      // it rounds onto, as both do after JSON.parse.
+      for (auto i : ec.integers) if (i == v) { match = true; break; }
       if (!match) {
         for (auto d : ec.doubles) if (d == v) { match = true; break; }
-      }
-      // A value written "1.0" equals the enum's 1, as it does after JSON.parse.
-      if (!match && !got_int) {
-        for (auto i : ec.integers) if (static_cast<double>(i) == v) { match = true; break; }
       }
       if (!match) return false;
     }
