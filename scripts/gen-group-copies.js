@@ -53,6 +53,19 @@ function needIdnaText () {
   if (m === null) throw new Error('gen-group-copies: lib/need-idna.js no longer declares needIdna as before');
   return m[0];
 }
+// Why a hostname was rejected, where the reason is that IDNA2008 is absent: a
+// name with hyphens in the third and fourth places of a label (every `xn--`
+// label) is rejected without it, valid or not, and nothing else would say that
+// `import 'ata-validator/idna'` is what the page lacks. hostname(s, 0) is the
+// letters-digits-hyphens reading alone, so a name that passes it and failed
+// the check failed on such a label. The table engine reads it as the check's
+// `why` when it writes the error (lib/core/table/kw.mjs format). It goes
+// beside the hostname check a Validator registers (lib/features/
+// formatHostname.js, lib/features/formats.js), not beside the declaration the
+// email check shares, so a page without the hostname format carries none of it.
+// Where IDNA2008 is loaded, which is every Node entry, the message is the
+// plain one.
+const HOST_WHY = `hostname.why = (s, msg) => idna().none && hostname(s, 0) ? msg + ": this name needs import 'ata-validator/idna'" : msg;\n`;
 // The export name of the feature that checks format `name`, as lib/groups.js
 // derives it: date-time is formatDateTime.
 const { featureOf } = require('../lib/groups.js');
@@ -194,7 +207,8 @@ function formatsCopies () {
     // Validator merges (lib/validator-small.js), so a core needs no slot per
     // name.
     const g = URI_NAMES.includes(n) ? 'uri' : 'formats';
-    out['features/' + f + '.js'] = moduleText(own, '../fmt/', `\nmodule.exports = { ${f}: Object.freeze({ name: '${g}', checks: { ${check} }${IDN.includes(n) ? ", idna: require('../fmt/idna').needIdna" : ''} }) };\n`, roots);
+    const why = n === 'hostname';
+    out['features/' + f + '.js'] = moduleText(own, '../fmt/', (why ? '\n' + HOST_WHY : '') + `\nmodule.exports = { ${f}: Object.freeze({ name: '${g}', checks: { ${check} }${IDN.includes(n) ? ", idna: require('../fmt/idna').needIdna" : ''} }) };\n`, why ? roots.concat('idna') : roots);
   }
   // Parts after the features: what they hand out is what the others read.
   const partOrder = [...parts.values()];
@@ -222,6 +236,7 @@ function formatsCopies () {
   // The URI walk and fast path are what the uri group reads of it.
   out['features/formats.js'] = groupText(nonUri, ['ipv6', 'URI_FAST'], '// Every built-in format check but uri, uri-reference, iri and iri-reference,\n// in one module: Validator.use(formats). It also hands ipv6 and URI_FAST to\n// the uri group (lib/features/uri.js).') +
     '\n' + needIdnaText() + '\n' +
+    '\n' + HOST_WHY +
     `\nmodule.exports = { formats: Object.freeze({ name: 'formats', checks: { ${nonUri.map(entry).join(', ')} }, idna: needIdna }), ipv6, URI_FAST };\n`;
   {
     const roots = new Set(); for (const n of URI_NAMES) for (const x of idents(table.get(n))) if (byName.has(x)) roots.add(x);

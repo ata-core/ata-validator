@@ -761,10 +761,19 @@ and `order` among them):
 - A `$ref` to a meta-schema inside a document given by `addSchema()` or
   `schemas` is refused, with `metaschemas` and `resources` registered too:
   8 of the 2,154 schemas of the official suite in the gate's schemas-map run.
-- On the browser and worker entries, the `require()` forms of the format
-  groups and the option features are refused: `ata2: feature formats is the
-  require() form, import it`. Import them. A single format check
-  (`ata-validator/features/formatEmail` and the like) works by either form.
+- `require()` of a feature in a browser or worker bundle. Where `require('ata-validator')`
+  gives the 2.0 browser entry (`workerd`, and `browser` or `edge-light` under
+  a bundler that reads the `module` condition, as esbuild and webpack do),
+  `require()` of a feature gives the same piece `import` gives, so a page
+  written with `require()` alone can register what the root import leaves
+  out: `formats`, `uri`, `coerceTypes`, `removeAdditional`, `verbose`,
+  `errorMessages`, `richErrors` and `metaschemas`, and likewise `errorCode`,
+  `draft7`, `defaults`, `uniqueItems`, `patterns`, `branchCollapse` and
+  `formatsOff` on `ata-validator/v2`. Run in esbuild bundles for the three
+  conditions; webpack was not run. Not covered: in Node,
+  `require('ata-validator/v2')` with `require()` of one of these still gets
+  the Node Validators' form and refuses it with `ata2: feature <name> is the
+  require() form, import it`. Import them there.
 - Pieces are plain objects. The format pieces are frozen as before; the
   others are not.
 

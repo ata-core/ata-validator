@@ -22,6 +22,19 @@
 // nothing, their errors must carry the fields of `richErrors: false`, and what
 // they lack must be refused by name, never answered without it.
 //
+// The root import (`ata-validator` under these conditions) registers what
+// most pages need and leaves out richErrors, metaschemas, coerceTypes,
+// removeAdditional, verbose, errorMessages, IDNA2008 and the formats outside
+// the thirteen it has a piece for (the `formats` and `uri` groups: json-pointer,
+// relative-json-pointer, uri-template, iri, iri-reference and the idn formats). With those imported
+// from their public entries and registered it must agree with Node in every
+// group, no group excused. Alone, by import and by require(), its verdicts are
+// Node's, each error has Node's code beside the fields of `richErrors: false`
+// in Node's order, the errors of an anyOf or oneOf's closest branch among
+// them, a reference to a json-schema.org meta-schema and the formats without a
+// piece are refused by name, and the options of a piece left out are refused
+// by name.
+//
 // What differs is documented and goes one way only. Without the idna import
 // no bundle carries IDNA2008: a schema that asserts `idn-hostname` or
 // `idn-email` is refused by name, and `hostname` rejects a name with an
@@ -51,13 +64,25 @@ const USE = NAMES.map((n) => `import { ${n} } from 'ata-validator/features/${n}'
 const ESM = (pre, use = USE, from = 'ata-validator/v2') => `${pre}import { Validator } from '${from}'\n${use}globalThis.__ata = { Validator }\n`
 const CJS_OF = (from) => `const { Validator } = require('${from}')\nglobalThis.__ata = { Validator }\n`
 const CJS = CJS_OF('ata-validator/v2')
+// `formats` and `uri` are the groups that hold the formats outside the
+// thirteen the root has a piece for.
+const ROOT_NAMES = ['richErrors', 'metaschemas', 'coerceTypes', 'removeAdditional', 'verbose', 'errorMessages', 'formats', 'uri']
+const ROOT_USE = ROOT_NAMES.map((n) => `import { ${n} } from 'ata-validator/features/${n}'\n`).join('') + `Validator.use(${ROOT_NAMES.join(', ')})\n`
+const CODE = ['code', 'keyword', 'instancePath', 'schemaPath', 'params', 'message']
+// The formats the root alone has no piece for, by the suite file that asserts
+// each, and the refusal a schema that names one gets. The idn formats need
+// IDNA2008 as well, and are asked for the group first.
+const ROOT_FORMATS = { 'format-json-pointer.json': ['json-pointer', 'formats'], 'format-relative-json-pointer.json': ['relative-json-pointer', 'formats'], 'format-uri-template.json': ['uri-template', 'formats'], 'format-iri.json': ['iri', 'uri'], 'format-iri-reference.json': ['iri-reference', 'uri'], 'format-idn-hostname.json': ['idn-hostname', 'formats'], 'format-idn-email.json': ['idn-email', 'formats'] }
 const WORKERD = { platform: 'neutral', conditions: ['workerd', 'worker', 'browser'], mainFields: ['browser', 'module', 'main'] }
 const CONFIGS = [
-  // The root import has every piece and IDNA2008: Node's answers, no group excused.
-  { name: 'browser, the root import', src: ESM('', '', 'ata-validator'), root: true, idna: true, opts: { platform: 'browser' } },
-  { name: 'browser, the root require', src: CJS_OF('ata-validator'), root: true, cjs: true, idna: true, opts: { platform: 'browser' } },
-  { name: 'workerd, the root import', src: ESM('', '', 'ata-validator'), root: true, idna: true, opts: WORKERD },
-  { name: 'workerd, the root require', src: CJS_OF('ata-validator'), root: true, cjs: true, idna: true, opts: WORKERD },
+  // The root import with the pieces it leaves out: Node's answers, no group excused.
+  { name: 'browser, the root import with its pieces', src: ESM("import 'ata-validator/idna'\n", ROOT_USE, 'ata-validator'), root: true, idna: true, opts: { platform: 'browser' } },
+  { name: 'workerd, the root import with its pieces', src: ESM("import 'ata-validator/idna'\n", ROOT_USE, 'ata-validator'), root: true, idna: true, opts: WORKERD },
+  // The root import alone.
+  { name: 'browser, the root import', src: ESM('', '', 'ata-validator'), root: true, alone: true, idna: false, opts: { platform: 'browser' } },
+  { name: 'browser, the root require', src: CJS_OF('ata-validator'), root: true, alone: true, cjs: true, idna: false, opts: { platform: 'browser' } },
+  { name: 'workerd, the root import', src: ESM('', '', 'ata-validator'), root: true, alone: true, idna: false, opts: WORKERD },
+  { name: 'workerd, the root require', src: CJS_OF('ata-validator'), root: true, alone: true, cjs: true, idna: false, opts: WORKERD },
   { name: 'browser, import', src: ESM(''), idna: false, opts: { platform: 'browser' } },
   { name: 'browser, import with idna', src: ESM("import 'ata-validator/idna'\n"), idna: true, opts: { platform: 'browser' } },
   { name: 'browser, require, no feature registered', src: CJS, cjs: true, idna: false, bare: true, opts: { platform: 'browser' } },
@@ -128,7 +153,8 @@ function inNode (schema, docs, F, opts) {
       // register the defaults feature ask for it on both sides, so filling
       // stays compared; the bare bundle has no defaults feature and asks for
       // none.
-      const MODES = c.bare ? [[PLAIN, {}, { richErrors: false }], [PLAIN, { richErrors: false }, { richErrors: false }]] : [[RICH, { useDefaults: true }, { useDefaults: true }], [PLAIN, { richErrors: false, useDefaults: true }, { richErrors: false, useDefaults: true }]]
+      const formatRefused = new Set()
+      const MODES = c.alone ? [[CODE, { useDefaults: true }, { useDefaults: true }], [PLAIN, { richErrors: false, useDefaults: true }, { richErrors: false, useDefaults: true }]] : c.bare ? [[PLAIN, {}, { richErrors: false }], [PLAIN, { richErrors: false }, { richErrors: false }]] : [[RICH, { useDefaults: true }, { useDefaults: true }], [PLAIN, { richErrors: false, useDefaults: true }, { richErrors: false, useDefaults: true }]]
       for (const [F, opts, nodeOpts] of MODES) {
         for (const grp of groups) {
           const want = inNode(grp.schema, grp.docs, F, nodeOpts)
@@ -138,7 +164,10 @@ function inNode (schema, docs, F, opts) {
           if (got === want) continue
           // A schema the bare entry refuses throws the same refusal on every call.
           const rows = got === 'ctor' ? [] : JSON.parse(got)
-          if (c.bare && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === rows[0][1] && r[1].startsWith('ata2: '))) { refused.set(rows[0][1], (refused.get(rows[0][1]) || 0) + 1); continue }
+          // The root alone: a group of a format it has no piece for is refused
+          // with that format's message and no other, and counted by format.
+          if (c.alone && ROOT_FORMATS[grp.file] && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === `ata2: format ${ROOT_FORMATS[grp.file][0]} needs 'ata-validator/features/${ROOT_FORMATS[grp.file][1]}'`)) { (/^format-idn-/.test(grp.file) ? idnRefused : formatRefused).add(grp.label); continue }
+          if ((c.bare || (c.alone && !ROOT_FORMATS[grp.file])) && rows.length > 0 && rows.every((r) => r[0] === 'threw' && r[1] === rows[0][1] && r[1].startsWith('ata2: '))) { refused.set(rows[0][1], (refused.get(rows[0][1]) || 0) + 1); continue }
           // Excused only as a different answer: a bundle that failed to build
           // the validator or threw on a document is never a documented difference.
           const answered = got !== 'ctor' && JSON.parse(got).every((r) => r[0] !== 'threw')
@@ -166,6 +195,22 @@ function inNode (schema, docs, F, opts) {
       assert.deepStrictEqual(differ, [], c.name + ': answers as Node does')
       if (c.idna) assert.strictEqual(hostnameOnly.size + idnRefused.size, 0)
       else if (!c.bare) assert.ok(idnRefused.size > 0 && hostnameOnly.size > 0, c.name + ': the idn groups are refused and the xn-- names rejected')
+      if (c.alone) {
+        // Every file of a format the root has no piece for was refused, in both modes.
+        for (const f of Object.keys(ROOT_FORMATS)) { const all = groups.filter((g) => g.file === f).map((g) => g.label); assert.ok(all.length > 0, f); for (const l of all) assert.ok(formatRefused.has(l) || idnRefused.has(l), `${c.name}: ${l} is refused by name`) }
+        // Nothing but a reference to a meta-schema is refused beside those formats.
+        assert.deepStrictEqual([...refused.keys()].filter((m) => !/^ata2: \$ref \S*json-schema\.org\S* needs 'ata-validator\/features\/metaschemas'$/.test(m)), [], c.name + ': nothing but a missing piece is refused')
+        const ask = (src) => vm.runInContext(`(() => { try { ${src}; return "answered" } catch (e) { return e.message } })()`, ctx)
+        for (const n of ['richErrors', 'verbose', 'coerceTypes', 'removeAdditional']) assert.strictEqual(ask(`new __ata.Validator({ type: "string" }, { ${n}: true }).validate(1)`), `ata2: option ${n} needs 'ata-validator/features/${n}'`)
+        assert.strictEqual(ask('new __ata.Validator({ $ref: "https://json-schema.org/draft/2020-12/schema" }).validate({})'), "ata2: $ref https://json-schema.org/draft/2020-12/schema needs 'ata-validator/features/metaschemas'")
+        assert.strictEqual(ask('new __ata.Validator({ type: "string", errorMessage: "x" }).validate(1)'), "ata2: errorMessage needs 'ata-validator/features/errorMessages'")
+        assert.strictEqual(ask('new __ata.Validator({ pattern: "^(a+)+$", format: "duration", uniqueItems: true }).validate("a")'), 'answered')
+        for (const [f, piece] of Object.values(ROOT_FORMATS)) assert.strictEqual(ask(`new __ata.Validator({ format: "${f}" }).validate("x")`), `ata2: format ${f} needs 'ata-validator/features/${piece}'`)
+        for (const f of ['date', 'date-time', 'time', 'duration', 'email', 'hostname', 'ipv4', 'ipv6', 'uri', 'uri-reference', 'regex', 'uuid', 'url']) assert.strictEqual(ask(`new __ata.Validator({ format: "${f}" }).validate("x y")`), 'answered', f)
+        const n = [...refused.values()].reduce((a, b) => a + b, 0)
+        console.log(`ok: ${c.name}: ${compared - n} group runs give Node's verdicts and Node's errors with their code and the fields of richErrors: false at every depth, ${n} refused for a meta-schema, ${idnRefused.size} idn-hostname and idn-email groups and ${formatRefused.size} groups of the five other formats without a piece refused by name, ${hostnameOnly.size} hostname groups whose xn-- names are rejected; a reference to a meta-schema, richErrors, verbose, coerceTypes, removeAdditional and errorMessage refused by name`)
+        continue
+      }
       if (c.bare) {
         // Each refusal names the piece the schema needs, the address a page
         // imports it from.

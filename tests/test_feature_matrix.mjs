@@ -60,6 +60,7 @@ const PROBES = {
   metaschemas: [[{ $ref: D7 }, undefined, [{}, { type: 1 }]]],
   removeAdditional: [[{ type: 'object', properties: { a: {} }, additionalProperties: false }, { removeAdditional: true }, [{ a: 1, b: 2 }]]],
   richErrors: [[{ type: 'string' }, { richErrors: true }, ['a', 1]]],
+  errorCode: [[{ type: 'string' }, undefined, ['a', 1]], [{ anyOf: [{ type: 'string' }, { type: 'number', minimum: 5 }] }, undefined, ['a', 1]]],
   standardSchema: BASE,
   uniqueItems: [[{ uniqueItems: true }, undefined, [[1, 2], [1, 1], [{ a: 1 }, { a: 1 }]]]],
   uri: [[{ format: 'uri' }, undefined, FDOCS], [{ format: 'iri-reference' }, undefined, FDOCS]],

@@ -1,6 +1,13 @@
 // The table orders errors once. Where sorting the result again would
 // change it, check the first order against the Node Validator. Keep every
 // error, including the nested errors of the closest branch.
+// Three pages. `root`: the root import with the pieces it leaves out, the
+// presenting ones (richErrors, verbose, errorMessages) without the sort a page
+// brings with them, which is the set the table's own order is for. `rich`: the
+// same page after `Validator.use(richErrors)` from the public entry, which
+// sorts again. `bare`: the root import alone, whose errors have a code and no
+// other rich field: where it answers, each list is in `root`'s order with
+// `root`'s codes, and where it does not, it names a piece it leaves out.
 import { Validator as NodeValidator } from '../index.mjs'
 import assert from 'node:assert'
 import vm from 'node:vm'
@@ -27,10 +34,37 @@ const text = JSON.stringify(rows(+(process.env.SEED || 11), COUNT))
 const STEP = 100
 const steps = function * (list) { for (let at = 0; at < list.length; at += STEP) yield [at, list.slice(at, at + STEP)] }
 
-const ROOT = "import { Validator } from 'ata-validator'\nimport { richErrors } from 'ata-validator/features/richErrors'\nglobalThis.V = Validator\nglobalThis.more = () => Validator.use(richErrors)"
+const BARE = "import { Validator } from 'ata-validator'\nglobalThis.V = Validator\n"
+const ROOT = BARE + `import { richErrors } from 'ata-validator/features/richErrors'
+import { metaschemas } from 'ata-validator/features/metaschemas'
+import { coerceTypes } from 'ata-validator/features/coerceTypes'
+import { removeAdditional } from 'ata-validator/features/removeAdditional'
+import 'ata-validator/idna'
+import { shipped } from './lib/core/table/helpers/feature.mjs'
+import rich from './lib/features/richErrors.js'
+import verbose from './lib/features/verbose.js'
+import messages from './lib/features/errorMessages.js'
+Validator.use(metaschemas, coerceTypes, removeAdditional, shipped(rich.richErrors), shipped(verbose.verbose), shipped(messages.errorMessages, { K: { errorMessage: () => {} } }))
+globalThis.more = () => Validator.use(richErrors)`
 const root = page(ROOT)
 const rich = page(ROOT)
 rich.more()
+const bare = page(BARE)
+const LEFT_OUT = /^ata2: .* needs 'ata-validator\/(features\/(metaschemas|coerceTypes|removeAdditional|verbose|errorMessages|richErrors)|idna)'$/
+let alone = 0; let named = 0
+const lean = (errors) => errors.map((e) => [e.code, e.keyword, e.instancePath, e.schemaPath, e.message, e.params])
+const compareBare = (b, r, i) => {
+  if (typeof b === 'string') {
+    if (b !== r) { assert.match(b, LEFT_OUT, 'row ' + i); named++ }
+    return
+  }
+  assert.ok(Array.isArray(r), `row ${i}: the root alone answered what the full set refuses: ${r}`)
+  b.forEach((errors, j) => {
+    assert.deepStrictEqual(lean(errors), lean(r[j]), `row ${i}, document ${j}: the root alone`)
+    assert.deepStrictEqual(order(errors), order(r[j]), `row ${i}, document ${j}: the root alone, nested`)
+    alone++
+  })
+}
 const several = (e) => e.length > 1 || (e[0]?.branchErrors?.length > 1)
 let lists = 0; let long = 0; let refused = 0
 const inputs = JSON.parse(text)
@@ -61,9 +95,13 @@ for (const [at, part] of steps(inputs)) {
   const again = JSON.parse(rich.ask(asked))
   assert.strictEqual(ours.length, part.length)
   ours.forEach((r, k) => compare(r, again[k], at + k))
+  const lone = JSON.parse(bare.ask(asked))
+  ours.forEach((r, k) => compareBare(lone[k], r, at + k))
 }
 assert.ok(lists > COUNT && long > COUNT / 50 && refused < COUNT / 4, `too little compared: ${lists} lists, ${long} long, ${refused} refused`)
 if (!process.env.SEED && !process.env.ROWS) assert.ok(changed > 0, 'exercise a second sort that disagrees with Node')
+assert.ok(alone > COUNT, `the root alone answered ${alone} documents, too few to tell`)
+console.log(`ok: the root alone gives ${alone} lists in the order and with the codes of the full set, and names a piece it leaves out for ${named} schemas`)
 console.log(`ok: the root agrees with Node on all ${changed} changed lists: ${lists} lists of several errors, ${long} over 32`)
 
 // Without `order`: what the engine reports, in its own order, against the same
