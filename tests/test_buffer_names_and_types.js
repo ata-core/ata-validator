@@ -145,5 +145,49 @@ if (native && typeof native.CompiledSchema === 'function') {
     answers += 4
   }
 }
+
+// Lines of several kinds in one batch that isValidParallel() shares out over
+// threads. Each line is answered as validate() answers its own document,
+// whatever its neighbours were: a line left to the JS path, a line refused
+// outright and a line that is not JSON sit next to lines the reader accepts.
+{
+  const schema = {
+    type: 'object',
+    properties: {
+      a: { type: 'string' },
+      b: { type: ['integer', 'number'] },
+      n: { type: ['object', 'null'], properties: { x: { type: 'integer' } } },
+      k: { enum: [9007199254740992] },
+      m: { type: 'number' },
+    },
+    required: ['a', 'a'],
+  }
+  const kinds = [
+    `{"a":"s","b":1.5,"n":null,"pad":"${X40}"}`,
+    `{"a":1,"a":"s","pad":"${X40}"}`,
+    `{"a":"s","a":1,"pad":"${X40}"}`,
+    `{"a":"s","k":9007199254740993,"pad":"${X40}"}`,
+    `{"a":"s","m":1${'0'.repeat(400)}}`,
+    `{"a":"s","b":"no","pad":"${X40}"}`,
+    `{"a":"s","n":{"x":1.5},"pad":"${X40}"}`,
+    `{"a":"s","pad":"${X40}"`,
+    `{"b":2,"n":{"x":1},"pad":"${X40}"}`,
+    `{"a":"s","m":1${'0'.repeat(308)}}`,
+  ]
+  const oracle = new Validator(JSON.parse(JSON.stringify(schema)))
+  const wants = kinds.map((t) => { let d; try { d = JSON.parse(t) } catch (e) { return false } return oracle.validate(d).valid })
+  assert.strictEqual(wants.filter(Boolean).length, 4)
+  const v = new Validator(schema)
+  const n = SHARED * 4
+  // 7 is coprime with the number of kinds, so every kind meets every other.
+  const order = Array.from({ length: n }, (_, i) => (i * 7 + (i >> 3)) % kinds.length)
+  const nd = Buffer.from(order.map((k) => kinds[k]).join('\n'))
+  for (const [name, got] of [['isValidParallel', v.isValidParallel(nd)], ['isValidNDJSON', v.isValidNDJSON(nd)]]) {
+    assert.strictEqual(got.length, n, name)
+    for (let i = 0; i < n; i++) { answers++; assert.strictEqual(got[i], wants[order[i]], `${name}, mixed lines, line ${i}: ${kinds[order[i]].slice(0, 60)}`) }
+  }
+  assert.strictEqual(v.countValid(nd), order.filter((k) => wants[k]).length, 'countValid, mixed lines')
+  answers++
+}
 assert.ok(accepted >= 20 && refused >= 20)
 console.log(`ok: ${answers} answers of the byte, line, batch and text calls equal validate() on ${ROWS.length} rows (${accepted} accepted, ${refused} refused)`)
