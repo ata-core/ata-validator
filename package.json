@@ -317,6 +317,7 @@
   "devDependencies": {
     "@sinclair/typebox": "^0.34.52",
     "@types/node": "^26.6.5",
+    "acorn": "8.17.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "cmake-js": "^9.0.0",

@@ -112,7 +112,8 @@ const cases = [
   // the root's key, and must not name the def's.
   // The emitted source: a guarded verdict's live function is `_run`, with the
   // root body declared beside it.
-  const rootBody = compileToJSCodegen(schema, null, null)._source
+  // (`plain`: the text with the schema's names as they are, lib/schema-text.js.)
+  const rootBody = require('../lib/schema-text').plain(compileToJSCodegen(schema, null, null)._source)
   // A key the walk does not expect is then checked as the object's own,
   // which a non-ordinary object's inherited keys are not.
   // The walk is emitted twice, an Object.keys loop for JavaScriptCore and

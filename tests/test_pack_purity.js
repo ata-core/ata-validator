@@ -428,6 +428,10 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // both `$defs` and `definitions`, and a `uniqueItems` or `required` member of
 // the wrong type; the changelog entries for these and for the two native
 // fixes. Measured 708.5 KB (725,520 bytes).
-assert.ok(manifest.size < 709 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 718 KB with the schema's own text kept out of generated code while it is
+// rewritten (lib/schema-text.js, 5.9 KB of source, and the generators and
+// module writers that write through it) and the generator fixes of 1.66.6.
+// Measured 716.9 KB (734,152 bytes).
+assert.ok(manifest.size < 718 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);

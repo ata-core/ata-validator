@@ -30,6 +30,8 @@ const EXPECTED = [
   'lib/enrich-error.js',
   'lib/error-codes.js',
   'lib/compile-fn.js',
+  // The alphabet the generators write a schema's own text in; they load it.
+  'lib/schema-text.js',
   'lib/env.js',
   'lib/js-compiler.js',
   'lib/js-compiler-errors.js',
