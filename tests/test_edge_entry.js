@@ -215,7 +215,10 @@ const root = path.resolve(__dirname, '..');
     // 67572 (67563 measured): 52 bytes for the second function of
     // lib/compile-fn.js, which the generators make a function through once
     // the schema's own text is turned back (lib/schema-text.js).
-    assert.ok(size < 67572, `the Workers bundle is ${size} bytes gzipped, over 67572`);
+    // 67950 (67942 measured): 379 bytes for the closure tree's own guard on a
+    // schema that comes back to a node on the same value, and the search for
+    // such nodes (lib/plan-compiler.js).
+    assert.ok(size < 67950, `the Workers bundle is ${size} bytes gzipped, over 67950`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

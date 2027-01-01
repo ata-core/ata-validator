@@ -355,7 +355,10 @@ const esbuild = require('esbuild')
 // lib/compile-fn.js, which the generators make a function through once the
 // schema's own text is turned back (lib/schema-text.js). This bundle has no
 // generator and does not carry that file.
-const BUDGET = 64378
+// 64720 (64712 measured): 342 bytes for the closure tree's own guard on a
+// schema that comes back to a node on the same value, and the search for such
+// nodes (lib/plan-compiler.js).
+const BUDGET = 64720
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

@@ -35,7 +35,7 @@ The entries about the calls that take bytes, lines or text need the native addon
 
 ### Changed
 
-- These cost bytes. `ata-validator/lite` bundles to 64,370 bytes gzipped, from 64,197, and a Workers bundle of the edge entry to 67,563, from 67,394: the check that a string has no surrogate outside a pair, and a second function in lib/compile-fn.js. The standalone modules of benchmark/bench_aot_size.mjs measure the same as on 1.66.5.
+- These cost bytes. `ata-validator/lite` bundles to 64,712 bytes gzipped, from 64,197, and a Workers bundle of the edge entry to 67,942, from 67,394: the check that a string has no surrogate outside a pair, a second function in lib/compile-fn.js, and the guard of a schema that comes back to itself on one value. The standalone modules of benchmark/bench_aot_size.mjs measure the same as on 1.66.5.
 
 ## 1.66.5 - 2026-12-31
 
