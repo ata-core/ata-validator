@@ -15,7 +15,7 @@ function extended (schema, pick, other) {
   const v = new Validator(schema)
   v._extendChecks(() => {
     const root = v._schemaObj
-    check.woven = { schema: other || root, root, names: ['_xt0'], values: [Date], nodes: new Map(pick(root).map((n) => [n, text])) }
+    check.woven = { held: true, schema: other || root, root, names: ['_xt0'], values: [Date], nodes: new Map(pick(root).map((n) => [n, text])) }
     return { check, errors: (d) => check(d) ? null : [{ keyword: 'x', instancePath: '', schemaPath: '', params: {}, message: 'no 13' }] }
   })
   return { v, walks: () => walks }
@@ -73,4 +73,26 @@ for (const label of ['foreign', 'unused definition']) {
   assert.strictEqual(two.validate({ n: 14, l: [] }).valid, false)
   assert.strictEqual(two.isValidObject({ n: 14, l: [13] }), false)
 }
+// The text an extension writes holds names of the schema. One that does not
+// write them through the function it is given is not written in: its check
+// walks the document by itself.
+for (const held of [true, undefined]) {
+  const name = [...'"];globalThis.ran=1;const _q=d["'].map((c) => String.fromCharCode(0x80 + ((c.charCodeAt(0) + 32) & 0x7f))).join('')
+  const v = new Validator({ type: 'object', properties: { [name]: {}, '\u00e9': {} } })
+  let walks = 0
+  const check = (d) => { walks++; return d[name] !== 13 && d['\u00e9'] !== 13 }
+  v._extendChecks(() => {
+    const root = v._schemaObj
+    const line = (d, text = JSON.stringify) => [name, '\u00e9'].map((k) => `if(${d}[${text(k)}]===13)return false`).join('\n')
+    check.woven = { held, schema: root, root, names: [], values: [], nodes: new Map([[root, line]]) }
+    return { check, errors: (d) => check(d) ? null : [{ keyword: 'x', instancePath: '', schemaPath: '', params: {}, message: 'no 13' }] }
+  })
+  for (const [d, want] of [[{}, true], [{ [name]: 13 }, false], [{ '\u00e9': 13 }, false], [{ [name]: 1 }, true]]) {
+    assert.strictEqual(v.isValidObject(d), want)
+    assert.strictEqual(v.validate(d).valid, want)
+  }
+  assert.strictEqual(globalThis.ran, undefined)
+  if (!blocked) assert.strictEqual(walks === 0, held === true, `${walks} walks`)
+}
+
 console.log('ok: checks an extension places in the schema are written into the verdict, or run by themselves')

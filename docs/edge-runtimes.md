@@ -167,7 +167,7 @@ It has the pieces most schemas need. A Worker that receives schemas at run
 time registers the rest once, so that none is refused: `richErrors`,
 `metaschemas`, `errorMessages`, `formats`, `uri` and `import
 'ata-validator/idna'`, and `verbose`, `coerceTypes` and `removeAdditional` if
-it passes those options ([what each adds](migration-2.0.md#why); 45,898 B with
+it passes those options ([what each adds](migration-2.0.md#why); 48,064 B with
 all of them). A Worker whose schemas are known and
 few can import `ata-validator/v2`, the engine alone (6,170 B), and register what
 they need, each from `ata-validator/features/<name>` with `Validator.use()`. A

@@ -140,14 +140,14 @@ What it leaves out is a piece the page registers, with its import line and
 
 | Needed by | Import | Bytes added to the 28,467 B bundle |
 |---|---|---:|
-| `docUrl`, `expected`, `received`, `suggestion` and the other rich error fields; `richErrors: true` | `ata-validator/features/richErrors` | 6,611 |
-| `verbose: true` | `ata-validator/features/verbose` | 2,130 |
-| `coerceTypes` | `ata-validator/features/coerceTypes` | 1,776 |
-| `removeAdditional` | `ata-validator/features/removeAdditional` | 2,309 |
-| the `errorMessage` keyword | `ata-validator/features/errorMessages` | 2,230 |
-| a `$ref` to a json-schema.org meta-schema | `ata-validator/features/metaschemas` | 2,437 |
-| `json-pointer`, `relative-json-pointer`, `uri-template` | `ata-validator/features/formats` | 1,137 |
-| `iri`, `iri-reference` | `ata-validator/features/uri` | 1,064 |
+| `docUrl`, `expected`, `received`, `suggestion` and the other rich error fields; `richErrors: true` | `ata-validator/features/richErrors` | 6,697 |
+| `verbose: true` | `ata-validator/features/verbose` | 2,098 |
+| `coerceTypes` | `ata-validator/features/coerceTypes` | 1,892 |
+| `removeAdditional` | `ata-validator/features/removeAdditional` | 2,389 |
+| the `errorMessage` keyword | `ata-validator/features/errorMessages` | 2,204 |
+| a `$ref` to a json-schema.org meta-schema | `ata-validator/features/metaschemas` | 2,911 |
+| `json-pointer`, `relative-json-pointer`, `uri-template` | `ata-validator/features/formats` | 2,527 |
+| `iri`, `iri-reference` | `ata-validator/features/uri` | 2,583 |
 | `idn-hostname`, `idn-email`, and a `hostname` with an `xn--` label | `import 'ata-validator/idna'`, no `Validator.use`, with `formats` for the first two | 2,670 |
 
 ```js
@@ -161,7 +161,7 @@ browser needs `richErrors` registered.** Without it those fields are not on
 the error, and nothing is thrown, since an error's shape is not something a
 schema asks for. Everything else in the table is refused by name on the first
 call, with the import line to add, and never answered without the piece. With
-all of it registered the bundle is 45,898 B, and `validate()` reports the
+all of it registered the bundle is 48,064 B, and `validate()` reports the
 errors the Node entry reports, field for field
 (`tests/test_gate_browser_entry.js` compares the two on the official suite's
 six dialects). Two things it does not do as Node does: a schema that declares a
@@ -179,9 +179,9 @@ and draft-07 spellings. Anything else a schema names is a piece the page
 registers (the table under Pieces below), and a schema that needs one that
 is not registered is refused by name. With `formats`, `uri`, `pattern`,
 `patterns`, `uniqueItems`, `defaults` and `draft7` registered the bundle is
-23,174 B, with `metaschemas` and `resources` as well 27,248 B, and with every
-piece of `ata-validator/features/groups`' `all` 29,384 B.
-`import 'ata-validator/idna'` adds 2,850 B beside `formats`. With every piece
+23,289 B, with `metaschemas` and `resources` as well 27,306 B, and with every
+piece of `ata-validator/features/groups`' `all` 29,512 B.
+`import 'ata-validator/idna'` adds 2,606 B beside them. With every piece
 registered it answers every group of the official suite, in all six
 dialects, as the Node Validator does (`scripts/gate.js`, the `table core`
 paths). The cases that declare a
@@ -309,7 +309,7 @@ piece.
 | a `$ref` to a json-schema.org meta-schema | `ata2: $ref http://json-schema.org/draft-07/schema# needs 'ata-validator/features/resources'`, then the same for `metaschemas` | `ata-validator/features/metaschemas`, which brings `resources` | 4,051 |
 | `useDefaults: true` | `ata2: option useDefaults needs 'ata-validator/features/defaults'` | `ata-validator/features/defaults` | 6,815 |
 | a keyword of an older spelling (`items` as a list, `nullable`, boolean exclusive bounds), a schema that declares draft-06 or draft-04, or default filling on one | `ata2: items as a list needs 'ata-validator/features/draft7'`, `ata2: this dialect needs 'ata-validator/features/draft7'` | `ata-validator/features/draft7` | 749 |
-| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,850 beside `formats` |
+| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,606 beside `formats` |
 | the `branchErrors` and `params` of an `anyOf` or `oneOf` error | none: the error is reported without them | `ata-validator/features/branches` | 434 |
 | errors in the order of the schema as written | none: the errors are reported in the engine's order | `ata-validator/features/order` | 687 |
 | a `$ref` that resolves to nothing, failed where it stands | `ata2: cannot resolve $ref X: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources', or 'ata-validator/features/lax' beside it` | `ata-validator/features/lax`, beside `resources` | 521 |
@@ -389,7 +389,7 @@ On Node, where the Validator carries everything, `load` resolves to
 ## Features
 
 The root import has `formatsOff` and `abortEarly` of these registered. The
-others are registered there too, at the cost in the table under [Why](#why).
+table under [Why](#why) names the ones it leaves out and what each adds.
 On `ata-validator/v2` what an option needs is refused by name until the page
 registers it, in the same way.
 
