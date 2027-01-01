@@ -814,7 +814,7 @@ if (r.valid) r.data.name; // string
 
 ### createPaddedBuffer(jsonString)
 
-Creates a simdjson-compatible padded buffer.
+Creates a simdjson-compatible padded buffer. Throws a `TypeError` for a string that holds a surrogate outside a pair: such a string has no UTF-8 form, so there are no bytes that stand for it.
 
 ```javascript
 const { createPaddedBuffer, SIMDJSON_PADDING } = require('ata-validator');

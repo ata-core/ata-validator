@@ -707,7 +707,11 @@ export function parseJSON(jsonString: string | Buffer): unknown;
 /** Returns ata-validator version string. */
 export function version(): string;
 
-/** Create a simdjson-compatible padded buffer from a JSON string. */
+/**
+ * Create a simdjson-compatible padded buffer from a JSON string. Throws a
+ * `TypeError` for a string that holds a surrogate outside a pair, which has
+ * no UTF-8 form.
+ */
 export function createPaddedBuffer(jsonStr: string): { buffer: Buffer; length: number };
 
 /** Required padding size for simdjson buffers. */
