@@ -232,7 +232,7 @@ Single-thread NDJSON batch validation. Returns array of booleans.
 
 ### v.isValidPrepadded(paddedBuffer, jsonLength)
 
-Zero-copy path for pre-padded buffers (simdjson requires 64 bytes padding).
+Zero-copy path for pre-padded buffers (simdjson requires 64 bytes padding). `jsonLength` is a whole number from 0 to the buffer's length; any other length answers `false`.
 
 ### v.stream(options), ata-validator/stream
 
