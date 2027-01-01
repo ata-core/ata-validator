@@ -34,6 +34,7 @@ const FILES = [
   "tests/test_buffer_names_and_types.js",
   "tests/test_buffer_number_as_double.js",
   "tests/test_buffer_same_answer_each_call.js",
+  "tests/test_buffer_made_documents.js",
   "tests/test_strict_utf8.js",
   "tests/test_ndjson_blank_lines.js",
   "tests/test_line_calls_nested_counts.js",
