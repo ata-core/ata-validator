@@ -711,9 +711,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // declared once (lib/bundle-errors.js, lib/aot-impl.js, lib/module-program.js):
 // three schemas of an application go from 47184 to 22769 bytes.
 // 453942 bytes.
-// 459200 with the modules for a server and what they import
-// (lib/compiled-server.js, lib/rich-builder.js, lib/kept-paths.js).
-assert.ok(size <= 459200, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 459600 with the modules for a server and what they import
+// (lib/compiled-server.js, lib/compiled-server-object.js, lib/server-errors.js,
+// lib/rich-builder.js, lib/kept-paths.js).
+assert.ok(size <= 459600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

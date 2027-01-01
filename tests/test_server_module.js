@@ -7,8 +7,9 @@
 const assert = require('assert')
 const { Validator } = require('..')
 const suite = require('./suite-loader')
-const { serverModuleFor } = require('../build')
+const { serverModuleFor, compiledSchemaFor } = require('../build')
 const runtime = require('../lib/compiled-server')
+const { serverObject } = require('../lib/compiled-server-object')
 
 // The module's text as a function of what it imports.
 function load (src) {
@@ -36,6 +37,8 @@ for (const dialect of ['draft2020-12', 'v1', 'draft2019-09', 'draft7', 'draft6',
       for (const [text, options] of [[src, undefined], [plainSrc, { richErrors: false }]]) {
         if (text === null) continue
         const mod = load(text)
+        // One in five as a module that makes its issues of the errors.
+        const object = serverObject(schemas % 5 === 0 ? load(serverModuleFor(group.schema, { plain: options !== undefined, issues: false })) : mod, compiledSchemaFor(group.schema))
         const v = new Validator(group.schema, options)
         for (const t of [...group.tests, ...OTHER.map((data) => ({ description: JSON.stringify(data), data }))]) {
           // Twice: the error program keeps paths and names between reads.
@@ -44,7 +47,7 @@ for (const dialect of ['draft2020-12', 'v1', 'draft2019-09', 'draft7', 'draft6',
             const pairs = [
               ['isValid', () => v.isValidObject(doc()), () => mod.isValid(doc())],
               ['validate', () => { const r = v.validate(doc()); return show([r.valid, r.errors]) }, () => { const r = mod.validate(doc()); return show([r.valid, r.errors]) }],
-              ['standard', () => show(v['~standard'].validate(doc())), () => show(mod.standard(doc()))],
+              ['standard', () => show(v['~standard'].validate(doc())), () => show(object['~standard'].validate(doc()))],
             ]
             for (const [what, a, b] of pairs) {
               compared++
@@ -89,6 +92,7 @@ assert.ok(schemas > 1000, `only ${schemas} schemas were written`)
   const src = serverModuleFor(s, { checks: checksOf(s, [s.properties.n, s.properties.l.items]), more })
   assert.ok(src !== null && src.includes('const _xt0 = Date;'))
   const mod = load(src)
+  const object = serverObject(mod, s)
   for (const [d, errors] of [
     [{ n: 1, l: [2] }, null], [{ n: 13, l: [] }, ['x /n']], [{ n: 1, l: [2, 13] }, ['x /l/1']],
     [{ n: 'x', l: [13] }, ['type /n', 'x /l/0']], [{ l: [13] }, ['required ', 'x /l/0']], [{ n: 13, l: [100, 13] }, ['maximum /l/0', 'x /n', 'x /l/1']],
@@ -97,9 +101,14 @@ assert.ok(schemas > 1000, `only ${schemas} schemas were written`)
     const r = mod.validate(d)
     assert.strictEqual(r.valid, errors === null)
     assert.deepStrictEqual(r.errors.map((e) => e.keyword + ' ' + e.instancePath), errors || [])
-    const st = mod.standard(d)
+    const st = object['~standard'].validate(d)
     assert.deepStrictEqual(st.issues ? st.issues.map((i) => i.path.map((p) => p.key).join('/')) : null, errors && errors.map((e) => e.split(' ')[1].slice(1)))
   }
+  // The verdict alone imports nothing.
+  const only = serverModuleFor(s, { verdictOnly: true, checks: checksOf(s, [s.properties.n, s.properties.l.items]) })
+  assert.ok(!/^import /m.test(only))
+  const is = new Function(only.replace('export const isValid =', 'return'))()
+  assert.deepStrictEqual([{ n: 1, l: [2] }, { n: 13, l: [] }, { n: 1, l: [13] }].map(is), [true, false, false])
   // A place the walk does not come to, a schema the checks were not read
   // from, and checks with no list of errors: no module, never one that
   // leaves a check out.
@@ -111,6 +120,12 @@ assert.ok(schemas > 1000, `only ${schemas} schemas were written`)
   const quiet = load(serverModuleFor(s, { checks: checksOf(s, [s.properties.n]), more: '()=>null' }))
   assert.strictEqual(quiet.validate({ n: 13, l: [] }).valid, false)
   assert.ok(quiet.validate({ n: 13, l: [] }).errors.length > 0)
-  assert.ok(quiet.standard({ n: 13, l: [] }).issues.length > 0)
+  assert.ok(serverObject(quiet, s)['~standard'].validate({ n: 13, l: [] }).issues.length > 0)
+  // A check registered on the object counts beside the module's own.
+  object._extendChecks(() => ({ check: (x) => x.n !== 14, errors: (x) => x.n === 14 ? [{ keyword: 'y', instancePath: '/n', schemaPath: '', params: {}, message: 'no 14' }] : null }))
+  assert.strictEqual(object.isValidObject({ n: 14, l: [] }), false)
+  assert.strictEqual(object.isValidObject({ n: 13, l: [] }), false)
+  assert.deepStrictEqual(object.validate({ n: 14, l: [13] }).errors.map((e) => e.message), ['no 13', 'no 14'])
+  assert.deepStrictEqual(object['~standard'].validate({ n: 14, l: [] }).issues, [{ message: 'no 14', path: [{ key: 'n' }] }])
 }
 console.log(`ok: ${schemas} schemas written for a server (${declined} declined), ${compared} answers as the runtime gives them`)
