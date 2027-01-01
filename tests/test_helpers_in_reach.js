@@ -73,4 +73,11 @@ for (const bundle of ['bundleCompact', 'bundleStandalone']) {
     assert.strictEqual(check(own(d)).valid, new Validator(s, { removeAdditional: 'failing' }).validate(own(d)).valid, `${bundle}: ${d}`)
   }
 }
+// A schema the bundle has no validator for is a null among the others.
+{
+  const out = cjs(Validator.bundleCompact([{ type: 'string' }, { $ref: '#/$defs/none' }, CASES[6][1]], { format: 'cjs', onMissing: 'null' }))
+  assert.strictEqual(out[1], null)
+  assert.strictEqual(out[0]('x').valid, true)
+  assert.strictEqual(out[2](own('{"it\'s":1}')).valid, true)
+}
 console.log(`ok: every helper and loop name a generated text reads is its own (${n} answers)`)
