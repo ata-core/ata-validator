@@ -46,7 +46,7 @@ if (loaded !== true) { console.log(`skipped: ${loaded}`); process.exit(0) }
 
 let native = null
 try { native = require('../lib/native-load')(); if (typeof native === 'function') native = native() } catch (e) { native = null }
-if (native && typeof native.rawBatchValidate !== 'function') native = null
+if (native && typeof native.rawFastValidate !== 'function') native = null
 
 const INNER = [
   { type: 'object', minProperties: 1, properties: { x: { type: 'integer' } } },
@@ -103,7 +103,7 @@ for (const schema of SCHEMAS) {
   const want = docs.map((d) => v.validate(JSON.parse(d)).valid)
   const bufs = docs.map((d) => Buffer.from(d))
   let slot = -1, compiled = null
-  if (native) { try { v._ensureNative(); slot = v._fastSlot; compiled = v._compiled } catch (e) { slot = -1 } }
+  if (native) { try { v._ensureNative(); slot = v._fastSlot; compiled = new native.CompiledSchema(JSON.stringify(schema)) } catch (e) { slot = -1 } }
 
   for (let i = 0; i < docs.length; i++) {
     const d = docs[i], b = bufs[i], w = want[i]
@@ -129,9 +129,7 @@ for (const schema of SCHEMAS) {
     if (slot >= 0) {
       // The addon's own entries, as a caller of the native module meets them.
       // None of these documents repeats a name, so none is left to the JS path.
-      note(schema, d, 'rawBatchValidate(bytes)', native.rawBatchValidate(slot, [b])[0], w)
-      note(schema, d, 'rawBatchValidate(text)', native.rawBatchValidate(slot, [d])[0], w)
-      note(schema, d, 'rawParallelCount, one line', native.rawParallelCount(slot, b) === 1, w)
+      note(schema, d, 'rawFastValidate(bytes)', native.rawFastValidate(slot, b), w)
       note(schema, d, 'rawNDJSONValidate, one line', native.rawNDJSONValidate(slot, b)[0], w)
       note(schema, d, 'rawParallelValidate, one line', native.rawParallelValidate(slot, b)[0], w)
       if (compiled) {

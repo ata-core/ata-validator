@@ -2,7 +2,7 @@
 
 // Simulates an environment without the native addon (Cloudflare Workers,
 // browser, Bun without N-API). The fix landed for issue #22 keeps the invalid
-// path on a pure-JS branch instead of dereferencing a null _compiled.
+// path on a pure-JS branch instead of calling an addon that is not there.
 //
 // From 2.0 this is also a default install: nothing installs the engine until
 // a user adds @ata-validator/native. The test runs in a fresh Node process

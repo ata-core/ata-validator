@@ -7,7 +7,7 @@
 // keyword, paths, params, message, docUrl), in the runtime's order where the
 // runtime's list is in schema order, and the same verdicts through validate(),
 // isValid() and validateJSON(). The older collector stays reachable with
-// { noOnePass: true } and answers the same set of errors.
+// { onePass: false } and answers the same set of errors.
 
 const assert = require('node:assert')
 const fs = require('node:fs')
@@ -39,7 +39,7 @@ schemas.forEach((schema, i) => {
   assert.ok(/const _vC = \(function/.test(src), `schema ${i} carries the one-pass function`)
   assert.ok(!/\brequire\(/.test(src), 'imports nothing')
   const srcOld = toStandaloneModule(schema, { format: 'cjs', onePass: false })
-  assert.ok(!/const _vC = \(function/.test(srcOld), 'noOnePass keeps the older collector')
+  assert.ok(!/const _vC = \(function/.test(srcOld), 'onePass: false keeps the older collector')
   const f = path.join(dir, `m${i}.cjs`), fo = path.join(dir, `o${i}.cjs`)
   fs.writeFileSync(f, src); fs.writeFileSync(fo, srcOld)
   const mod = require(f), old = require(fo)

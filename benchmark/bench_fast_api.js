@@ -90,8 +90,8 @@ summary(() => {
     bench("rawNDJSONValidate (NAPI)", () =>
       native.rawNDJSONValidate(v._fastSlot, ndjsonBuf),
     );
-    bench("rawParallelCount (NAPI threads)", () =>
-      native.rawParallelCount(v._fastSlot, ndjsonBuf),
+    bench("rawParallelValidate (NAPI threads)", () =>
+      native.rawParallelValidate(v._fastSlot, ndjsonBuf),
     );
   });
 });
@@ -105,8 +105,8 @@ for (let i = 0; i < 100; i++) v.batchIsValid(batchBufs);
 summary(() => {
   group("Batch 100 documents", () => {
     bench("batchIsValid (V8 CFunction)", () => v.batchIsValid(batchBufs));
-    bench("rawBatchValidate (NAPI)", () =>
-      native.rawBatchValidate(v._fastSlot, batchBufs),
+    bench("rawFastValidate each (NAPI)", () =>
+      batchBufs.map((b) => native.rawFastValidate(v._fastSlot, b)),
     );
   });
 });

@@ -1214,34 +1214,6 @@ static bool FastValidatePrepadded(uint32_t slot, const uint8_t* data, size_t len
                                           reinterpret_cast<const char*>(data), length);
 }
 
-// Slow path (NAPI) — called when V8 can't use fast path
-Napi::Value FastValidateSlow(const Napi::CallbackInfo& info) {
-  Napi::Env env = info.Env();
-  if (info.Length() < 2 || !info[0].IsNumber()) {
-    return Napi::Boolean::New(env, false);
-  }
-  uint32_t slot = info[0].As<Napi::Number>().Uint32Value();
-  if (info[1].IsTypedArray()) {
-    auto arr = info[1].As<Napi::TypedArray>();
-    if (arr.TypedArrayType() == napi_uint8_array) {
-      auto u8 = info[1].As<Napi::Uint8Array>();
-      bool ok = FastValidateImpl(slot, u8.Data(), u8.ByteLength());
-      return Napi::Boolean::New(env, ok);
-    }
-  }
-  if (info[1].IsBuffer()) {
-    auto buf = info[1].As<Napi::Buffer<uint8_t>>();
-    bool ok = FastValidateImpl(slot, buf.Data(), buf.Length());
-    return Napi::Boolean::New(env, ok);
-  }
-  if (info[1].IsString()) {
-    std::string json = info[1].As<Napi::String>().Utf8Value();
-    bool ok = FastValidateImpl(slot, reinterpret_cast<const uint8_t*>(json.data()), json.size());
-    return Napi::Boolean::New(env, ok);
-  }
-  return Napi::Boolean::New(env, false);
-}
-
 // --- Raw NAPI fast path (minimal overhead) ---
 static napi_value RawFastValidate(napi_env env, napi_callback_info info) {
   size_t argc = 3;
@@ -1342,72 +1314,6 @@ static napi_value RawFastValidate(napi_env env, napi_callback_info info) {
   if (needs_js_since(marks)) napi_get_null(env, &result);
   else napi_get_boolean(env, valid, &result);
   return result;
-}
-
-// --- Batch validation: one NAPI call, N validations ---
-static napi_value RawBatchValidate(napi_env env, napi_callback_info info) {
-  size_t argc = 2;
-  napi_value args[2];
-  napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-
-  uint32_t slot;
-  napi_get_value_uint32(env, args[0], &slot);
-  if (slot >= g_fast_slot_count.load(std::memory_order_relaxed)) {
-    napi_value r;
-    napi_get_null(env, &r);
-    return r;
-  }
-
-  uint32_t arr_len;
-  napi_get_array_length(env, args[1], &arr_len);
-
-  napi_value result_arr;
-  napi_create_array_with_length(env, arr_len, &result_arr);
-
-  for (uint32_t i = 0; i < arr_len; i++) {
-    napi_value item;
-    napi_get_element(env, args[1], i, &item);
-
-    bool valid = false;
-    bool is_buffer = false;
-    napi_is_buffer(env, item, &is_buffer);
-
-    if (is_buffer) {
-      void* data; size_t length;
-      napi_get_buffer_info(env, item, &data, &length);
-      if (data && length > 0)
-        valid = ata::validate(g_fast_schemas[slot],
-                  std::string_view(static_cast<const char*>(data), length)).valid;
-    } else {
-      bool is_ta = false;
-      napi_is_typedarray(env, item, &is_ta);
-      if (is_ta) {
-        napi_typedarray_type type; size_t length; void* data;
-        napi_get_typedarray_info(env, item, &type, &length, &data, nullptr, nullptr);
-        if (data && length > 0)
-          valid = ata::validate(g_fast_schemas[slot],
-                    std::string_view(static_cast<const char*>(data), length)).valid;
-      } else {
-        napi_valuetype vtype;
-        napi_typeof(env, item, &vtype);
-        if (vtype != napi_string) {
-          napi_throw_type_error(env, nullptr,
-            "rawNDJSONValidate() batch elements must be Buffer, TypedArray, or string");
-          return nullptr;
-        }
-        size_t len = 0;
-        napi_get_value_string_utf8(env, item, nullptr, 0, &len);
-        std::string buf(len, '\0');
-        napi_get_value_string_utf8(env, item, buf.data(), len + 1, &len);
-        valid = ata::validate(g_fast_schemas[slot], buf).valid;
-      }
-    }
-
-    napi_value bval;
-    napi_get_boolean(env, valid, &bval);
-    napi_set_element(env, result_arr, i, bval);
-  }
-  return result_arr;
 }
 
 // One line of a caller's NDJSON buffer, checked without reading past it.
@@ -1529,93 +1435,6 @@ static napi_value RawParallelValidate(napi_env env, napi_callback_info info) {
   return result_arr;
 }
 
-// --- Parallel count: returns just the number of valid items (no array overhead) ---
-static napi_value RawParallelCount(napi_env env, napi_callback_info info) {
-  size_t argc = 2;
-  napi_value args[2];
-  napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
-
-  uint32_t slot;
-  napi_get_value_uint32(env, args[0], &slot);
-  if (slot >= g_fast_slot_count.load(std::memory_order_relaxed)) {
-    napi_value r; napi_create_uint32(env, 0, &r); return r;
-  }
-
-  const char* data = nullptr;
-  size_t total_len = 0;
-  bool is_buffer = false;
-  napi_is_buffer(env, args[1], &is_buffer);
-  if (is_buffer) {
-    void* d; napi_get_buffer_info(env, args[1], &d, &total_len);
-    data = static_cast<const char*>(d);
-  } else {
-    bool is_ta = false;
-    napi_is_typedarray(env, args[1], &is_ta);
-    if (is_ta) {
-      napi_typedarray_type type; void* d;
-      napi_get_typedarray_info(env, args[1], &type, &total_len, &d, nullptr, nullptr);
-      data = static_cast<const char*>(d);
-    }
-  }
-  if (!data || total_len == 0) {
-    napi_value r; napi_create_uint32(env, 0, &r); return r;
-  }
-
-  struct line { const char* ptr; size_t len; };
-  std::vector<line> lines;
-  const char* start = data;
-  const char* end = data + total_len;
-  while (start < end) {
-    const char* nl = static_cast<const char*>(memchr(start, '\n', end - start));
-    size_t line_len = nl ? (size_t)(nl - start) : (size_t)(end - start);
-    if (line_len > 0) lines.push_back({start, line_len});
-    start += line_len + 1;
-  }
-
-  size_t n = lines.size();
-  std::atomic<uint32_t> valid_count{0};
-
-  auto& tp = pool();
-  unsigned nworkers = tp.size();
-  size_t chunk = (n + nworkers - 1) / nworkers;
-
-  if (n < nworkers * 2) {
-    // Small batch — single thread
-    uint32_t cnt = 0;
-    for (size_t i = 0; i < n; i++) {
-      if (ata::validate(g_fast_schemas[slot], std::string_view(lines[i].ptr, lines[i].len)).valid)
-        cnt++;
-    }
-    napi_value r; napi_create_uint32(env, cnt, &r); return r;
-  }
-
-  for (unsigned t = 0; t < nworkers; t++) {
-    size_t from = t * chunk;
-    size_t to = std::min(from + chunk, n);
-    if (from >= n) break;
-
-    tp.submit([&valid_count, &lines, from, to, slot, end](
-        std::unordered_map<uint32_t, ata::schema_ref>& cache) {
-      auto it = cache.find(slot);
-      if (it == cache.end()) {
-        it = cache.emplace(slot, ata::compile(g_fast_schema_jsons[slot])).first;
-      }
-      auto& s = it->second;
-      uint32_t local_cnt = 0;
-      for (size_t i = from; i < to; i++) {
-        if (line_is_valid(s, lines[i].ptr, lines[i].len, end))
-          local_cnt++;
-      }
-      valid_count.fetch_add(local_cnt, std::memory_order_relaxed);
-    });
-  }
-  tp.wait();
-
-  napi_value r;
-  napi_create_uint32(env, valid_count.load(), &r);
-  return r;
-}
-
 // --- NDJSON: single buffer, newline-delimited ---
 static napi_value RawNDJSONValidate(napi_env env, napi_callback_info info) {
   size_t argc = 2;
@@ -1693,15 +1512,11 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("version", Napi::Function::New(env, GetVersion));
   exports.Set("locatePointers", Napi::Function::New(env, LocatePointers));
   exports.Set("fastRegister", Napi::Function::New(env, FastRegister));
-  exports.Set("fastValidate", Napi::Function::New(env, FastValidateSlow));
 
   napi_value raw_fn;
   napi_create_function(env, "rawFastValidate", NAPI_AUTO_LENGTH, RawFastValidate, nullptr, &raw_fn);
   exports.Set("rawFastValidate", Napi::Value(env, raw_fn));
 
-  napi_value batch_fn;
-  napi_create_function(env, "rawBatchValidate", NAPI_AUTO_LENGTH, RawBatchValidate, nullptr, &batch_fn);
-  exports.Set("rawBatchValidate", Napi::Value(env, batch_fn));
 
   napi_value ndjson_fn;
   napi_create_function(env, "rawNDJSONValidate", NAPI_AUTO_LENGTH, RawNDJSONValidate, nullptr, &ndjson_fn);
@@ -1711,9 +1526,6 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   napi_create_function(env, "rawParallelValidate", NAPI_AUTO_LENGTH, RawParallelValidate, nullptr, &parallel_fn);
   exports.Set("rawParallelValidate", Napi::Value(env, parallel_fn));
 
-  napi_value pcount_fn;
-  napi_create_function(env, "rawParallelCount", NAPI_AUTO_LENGTH, RawParallelCount, nullptr, &pcount_fn);
-  exports.Set("rawParallelCount", Napi::Value(env, pcount_fn));
 
   return exports;
 }
