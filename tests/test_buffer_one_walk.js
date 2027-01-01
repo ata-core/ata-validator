@@ -10,12 +10,16 @@
 //  - documents made for each schema and then damaged, 60,000 of them, with
 //    names that come twice, names and strings written with escapes, integers
 //    past 64 bits, numbers past a double, text that is not JSON, bytes that
-//    are not UTF-8 and nesting past what the walk follows;
+//    are not UTF-8 and nesting past 48 levels, where the walk moves what it
+//    keeps of each open container to other storage;
 //  - the documents the older walk refused and validate() takes: a value of
 //    the wrong type under a string, boolean, object or array property when
 //    the name comes again with a good value, a number that is not whole
 //    under "type": ["integer", "number"], and a value that is not an object
 //    or an array under a property whose schema names no type;
+//  - count bounds, lists of more than 64 properties and schemas nested past
+//    48 levels, which an older reader of the plan answered up to 2.0.0-rc.11,
+//    and the line calls, which parsed every line into a tree;
 //  - documents under 32 bytes, which the walk now answers too, and integers
 //    past 64 bits, which it reads as the double JSON.parse makes of them;
 //  - names of each length around the 16 bytes the walk compares as two words,
@@ -263,29 +267,67 @@ made(60000, '')
   }
 }
 
-// 6. The same after each validator has been given, 131,087 times over, a
-// document its schema accepts and the walk does not answer (one nested 60
-// deep, past the 48 levels it follows). A walk that does not answer is
-// wasted, so the engine stops walking first under that schema for twice as
-// many calls each time (od_walk_wait in src/ata.cpp): by then the next
-// 131,072 documents are read by the older reader alone, and they answer the
-// same. Not every schema here has room for such a document.
-if (loaded) {
-  const DEEP = '['.repeat(60) + ']'.repeat(60)
-  let held = 0
-  for (const v of V) {
-    let doc = null
-    for (let k = 0; k < 4000 && !doc; k++) {
-      const t = text(shaped(v.s, 0))
-      for (const c of [t.replace('{', `{"zz":${DEEP},`), t.replace('[', `[${DEEP},`), t.replace(/:(?!\s*")[^,}\]]+/, `:${DEEP}`)]) {
-        const b = Buffer.from(c)
-        if (c !== t && b.length >= 32 && reference(v.n, b)) { doc = b; break }
-      }
+// 6. Count bounds, long property lists and schemas nested past the 48
+// containers the walk keeps in place: names that come twice, among the listed
+// ones and the others, names written with an escape, objects inside the
+// counted one, and every line call on the same documents.
+{
+  const many = (n, type) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`f${i}`, { type }]))
+  const nest = (n, inner) => { let s = inner; for (let i = 0; i < n; i++) s = i % 3 === 2 ? { type: 'array', items: s } : { type: 'object', properties: { n: s }, ...(i % 7 === 0 ? { minProperties: 2 } : {}) }; return s }
+  const counted = []
+  for (const min of [undefined, 1, 2, 3, 5, 16, 17, 20]) {
+    for (const max of [undefined, 0, 1, 3, 5, 16, 20]) {
+      if (min === undefined && max === undefined) continue
+      const c = { type: 'object', ...(min === undefined ? {} : { minProperties: min }), ...(max === undefined ? {} : { maxProperties: max }) }
+      counted.push(c, { ...c, properties: many(4, 'integer') }, { ...c, properties: many(4, 'integer'), required: ['f0', 'g'] })
+      if (min === 2 || max === 3) counted.push({ ...c, properties: many(6, 'integer'), additionalProperties: false }, { type: 'array', items: c }, { type: 'object', properties: { f0: c, f1: { ...c, properties: many(3, 'integer') } } })
     }
-    if (!doc) continue
-    for (let k = 0; k < 131087; k++) assert.strictEqual(v.n.isValid(doc), true)
-    held++
   }
-  assert.ok(held >= 12, `a document the walk does not answer was found for ${held} of ${V.length} schemas`)
-  made(40000, `, ${held} of the schemas read without the walk`)
+  const wide = [
+    { type: 'object', properties: many(65, 'integer') }, { type: 'object', properties: many(80, 'integer'), required: ['f0', 'f63', 'f64', 'f79'] },
+    { type: 'object', properties: many(80, 'integer'), additionalProperties: false }, { type: 'object', properties: many(300, 'integer'), minProperties: 2 },
+    { type: 'object', properties: many(80, 'integer'), minProperties: 3, maxProperties: 70 }, { type: 'object', properties: { f0: { type: 'object', properties: many(70, 'integer') }, f1: { type: 'integer' } } },
+  ]
+  const deep = [47, 48, 49, 60, 150].map((n) => nest(n, { type: 'integer', minimum: 2 }))
+  const key = (n) => { const k = 'f' + ri(n); return ri(25) === 0 ? `"\\u0066${k.slice(1)}"` : ri(8) === 0 ? pick(['"g"', '"h"', '"\\u0067"', '"g "', '"gg"', '""', '"a name longer than sixteen bytes"']) : `"${k}"` }
+  const member = (n, d) => `${key(n)}${ws()}:${ws()}${ri(7) === 0 ? pick(['"x"', 'null', '1.5', 'tru', '[1,{"f0":1,"f0":2}]', '{"g":{"g":1}}']) : d > 0 && ri(4) === 0 ? object(4, d - 1) : ri(5)}`
+  const object = (n, d) => { const c = pick([0, 1, 2, 3, 4, 5, 6, 15, 17, 21]); return `{${Array.from({ length: c }, () => member(n, d)).join(',' + ws())}${ws()}}` }
+  const inOrder = (n) => { const from = ri(3); const f = Array.from({ length: n - from }, (_, i) => `"f${i + from}":${ri(200) === 0 ? '"x"' : i}`); if (ri(3) === 0) f.splice(ri(f.length + 1), 0, `"f${ri(n)}":${pick(['"x"', '7'])}`); if (ri(6) === 0) f.reverse(); return `{${f.join(',')}}` }
+  const nested = (s, d) => {
+    if (ri(400) === 0) return pick(['1', '"x"', '[]', '{}', 'nul'])
+    if (s.type === 'integer') return pick(['1', '2', '3', '5', '"x"', '2.0'])
+    if (s.type === 'array') return `[${ri(20) === 0 ? '' : nested(s.items, d + 1)}]`
+    const more = s.minProperties || ri(10) === 0 ? pick([',"o":1', ',"o":[{}]', ri(8) ? ',"o":1' : '', ri(40) ? ',"o":1' : ',"n":1']) : ''
+    return `{${ri(300) === 0 ? '' : `"n":${nested(s.properties.n, d + 1)}`}${more}}`
+  }
+  const wrap = (s, t) => s.type === 'array' ? `[${Array.from({ length: ri(4) }, () => object(4, 1)).join(',')}]` : t
+  const sets = [[counted, 40000, (s) => wrap(s, object(6, 2))], [wide, 6000, (s) => ri(2) ? inOrder(pick([65, 70, 80, 81])) : object(90, 1)], [deep, 6000, (s) => nested(s, 0)]]
+  for (const [list, N, make] of sets) {
+    const vs = list.map((s) => ({ s, n: new Validator(s), docs: [], wants: [] }))
+    let accepted = 0
+    for (let i = 0; i < N; i++) {
+      const v = pick(vs)
+      const t = make(v.s)
+      const b = ri(6) ? Buffer.from(t) : bytes(t)
+      const want = reference(v.n, b)
+      if (want) accepted++
+      assert.strictEqual(v.n.isValid(b), want, `isValid(bytes) is not validate() under ${JSON.stringify(v.s).slice(0, 400)} for ${JSON.stringify(b.toString('latin1'))}`)
+      if (b.length > 0 && !b.includes(10)) { v.docs.push(b); v.wants.push(want) }
+    }
+    let lines = 0
+    for (const v of vs) {
+      for (const end of ['', '\n']) {
+        const nd = Buffer.concat(v.docs.flatMap((b, i) => i === v.docs.length - 1 ? [b, Buffer.from(end)] : [b, Buffer.from(i % 5 ? '\n' : '\n\n')]))
+        assert.deepStrictEqual(v.n.isValidNDJSON(nd), v.wants, 'isValidNDJSON')
+        assert.deepStrictEqual(v.n.isValidParallel(nd), v.wants, 'isValidParallel')
+        assert.strictEqual(v.n.countValid(nd), v.wants.filter(Boolean).length, 'countValid')
+      }
+      assert.strictEqual(v.n.batchIsValid(v.docs), v.wants.filter(Boolean).length, 'batchIsValid')
+      // Few lines take another loop than many do.
+      for (let i = 0; i + 2 < v.docs.length; i += 41) assert.deepStrictEqual(v.n.isValidParallel(Buffer.concat([v.docs[i], Buffer.from('\n'), v.docs[i + 1]])), v.wants.slice(i, i + 2))
+      lines += v.docs.length
+    }
+    assert.ok(accepted > N / 20 && accepted < N * 0.95, `the documents are a mix: ${accepted} of ${N} accepted`)
+    console.log(`ok: ${N} documents under ${list.length} schemas with ${list === counted ? 'a count bound' : list === wide ? 'more than 64 properties' : '47 to 150 levels'} answer as validate(), ${accepted} accepted, ${lines} of them on each line call too`)
+  }
 }

@@ -1,30 +1,29 @@
 'use strict'
 
-// The native byte call has two routes for a schema its plan covers: the walk
-// over the tokens, and the older reader of the plan. A document the walk
-// hands back (one nested past the 48 containers it follows, or a number
-// alone that is an integer past 64 bits) is read by the older route, and the
-// calls that follow go there directly for a while, on the reckoning that the
-// next documents are alike. That count is kept with the compiled schema, and
-// validators made from one schema text share a compiled schema, so a
-// document given to one validator moved the route of the next call on
-// another.
+// The native byte call has more than one route: the walk over the tokens for
+// an object or an array under a schema its plan covers, a parse into a tree
+// for a value alone, and, up to 2.0.0-rc.11, an older reader of the plan for a
+// document the walk handed back (one nested past 48 containers, or a number
+// alone that is an integer past 64 bits) and for the calls that followed it,
+// counted with the compiled schema. Validators made from one schema text share
+// a compiled schema, so a document given to one validator moved the route of
+// the next call on another.
 //
-// The two routes disagreed on an integer that rounds onto an enum member
+// Two routes disagreed on an integer that rounds onto an enum member
 // (tests/test_buffer_number_as_double.js), so after one such document
 // isValid(Buffer.from('9007199254740993')) under {"enum": [9007199254740992]}
-// changed its answer from call to call. Here documents the walk hands back
-// are interleaved with ordinary ones across two validators of one schema,
-// and every call is held to validate() of the same document: the answer to a
-// document is the same whatever came before it and whichever validator is
-// asked.
+// changed its answer from call to call. Here the documents that were handed
+// back are interleaved with ordinary ones across two validators of one
+// schema, and every call is held to validate() of the same document: the
+// answer to a document is the same whatever came before it and whichever
+// validator is asked.
 
 const assert = require('node:assert')
 const { Validator } = require('..')
 const native = !!require('../lib/native-load')()
 
 const deep = (n, open, close, inner = '') => open.repeat(n) + inner + close.repeat(n)
-// Documents the walk hands back.
+// Documents the walk handed back: nested deep, or a long integer alone.
 const HANDED = [
   deep(60, '[', ']'), deep(49, '[', ']'), deep(60, '{"a":', '}', '1'), deep(50, '[{"n":', '}]', '1'),
   '123456789012345678901234567', '-123456789012345678901234567', '18446744073709551616',
@@ -95,4 +94,4 @@ for (const schema of SCHEMAS) {
   assert.deepStrictEqual(seen, Array(9).fill(true))
 }
 
-console.log(`ok: ${checked} answers equal validate() on 4 byte calls across two validators of one schema, ${SCHEMAS.length} schemas, ${ORDINARY.length} documents each asked before and after ${handedBack} calls with a document the walk hands back, ${native ? 'with' : 'without'} the native engine`)
+console.log(`ok: ${checked} answers equal validate() on 4 byte calls across two validators of one schema, ${SCHEMAS.length} schemas, ${ORDINARY.length} documents each asked before and after ${handedBack} calls with a document nested deep or a long integer, ${native ? 'with' : 'without'} the native engine`)

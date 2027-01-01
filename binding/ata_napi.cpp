@@ -1196,7 +1196,7 @@ static inline uint64_t needs_js_marks() { return ata::g_needs_js_marks.load(std:
 static inline bool needs_js_since(uint64_t marks) { return needs_js_marks() != marks && ata::take_needs_js(); }
 
 // Fast validation: slot + raw buffer → bool
-// Routes through is_valid_buf → is_valid_prepadded → On-Demand od_plan fast path
+// Routes through is_valid_buf → is_valid_prepadded
 static bool FastValidateImpl(uint32_t slot, const uint8_t* data, size_t length) {
   if (slot >= g_fast_slot_count.load(std::memory_order_relaxed)) return false;
   return ata::is_valid_buf_or_mark(g_fast_schemas[slot], data, length);
@@ -1488,8 +1488,8 @@ static napi_value RawParallelValidate(napi_env env, napi_callback_info info) {
     // Fallback: single-threaded for small batches
     for (size_t i = 0; i < n; i++) {
       const uint64_t marks = needs_js_marks();
-      auto r = ata::validate(g_fast_schemas[slot], std::string_view(lines[i].ptr, lines[i].len));
-      results[i] = needs_js_since(marks) ? 2 : r.valid;
+      const bool ok = line_is_valid(g_fast_schemas[slot], lines[i].ptr, lines[i].len, end);
+      results[i] = needs_js_since(marks) ? 2 : ok;
     }
   } else {
     auto& tp = pool();
@@ -1672,10 +1672,10 @@ static napi_value RawNDJSONValidate(napi_env env, napi_callback_info info) {
     size_t line_len = nl ? (size_t)(nl - start) : (size_t)(end - start);
     if (line_len > 0) {
       const uint64_t marks = needs_js_marks();
-      auto r = ata::validate(g_fast_schemas[slot], std::string_view(start, line_len));
+      const bool ok = line_is_valid(g_fast_schemas[slot], start, line_len, end);
       napi_value bval;
       if (needs_js_since(marks)) napi_get_null(env, &bval);
-      else napi_get_boolean(env, r.valid, &bval);
+      else napi_get_boolean(env, ok, &bval);
       napi_set_element(env, result_arr, idx++, bval);
     }
     start += line_len + 1;

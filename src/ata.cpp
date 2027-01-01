@@ -558,16 +558,13 @@ std::atomic<uint64_t> g_needs_js_marks{0};
 #define ATA_LAMBDA_INLINE
 #endif
 ATA_NOINLINE static void mark_needs_js() { tl_needs_js = true; g_needs_js_marks.fetch_add(1, std::memory_order_relaxed); }
-ATA_NOINLINE static bool needs_js_now() { return tl_needs_js; }
 
 // A document simdjson refuses that JSON.parse reads goes to the JS path: a
 // string with a surrogate escape outside a pair (STRING_ERROR), and a number
 // past the double range (NUMBER_ERROR), which JSON.parse reads. Other parse errors are errors
 // to JSON.parse too, and a malformed number that lands here is refused there.
 // So does a document nested past the parser's depth (DEPTH_ERROR, 1024
-// levels), which JSON.parse reads: the verdict-only reader accepted one where
-// the plan did not descend, and the parse that now confirms its acceptances
-// would refuse it.
+// levels), which JSON.parse reads.
 static void mark_if_js_reads(simdjson::error_code e) {
   if (e == simdjson::STRING_ERROR || e == simdjson::NUMBER_ERROR || e == simdjson::DEPTH_ERROR) mark_needs_js();
 }
@@ -632,41 +629,17 @@ class name_list {
 
 // The first distinct names of an object, kept until there are `want` of
 // them (a minimum count, at most 16): a minimum the count reaches is asked
-// of the names only where fewer distinct ones were seen. A name with an
-// escape (`raw`) is not kept, since it may be another written plainly.
+// of the names only where fewer distinct ones were seen.
 struct name_span { const char* p; size_t n; };
 struct distinct_names {
   name_span kept[16];  // left uninitialized; only `n` are read
   size_t n = 0, want;
   explicit distinct_names(uint64_t min) : want(static_cast<size_t>(std::min<uint64_t>(min, 16))) {}
   bool full() const { return n >= want; }
-  void add(std::string_view k, bool raw) {
-    if (raw && k.find('\\') != std::string_view::npos) return;
+  void add(std::string_view k) {
     for (size_t i = 0; i < n; ++i)
-      if (kept[i].n == k.size() && std::memcmp(kept[i].p, k.data(), k.size()) == 0) return;
+      if (kept[i].n == k.size() && (k.empty() || (kept[i].p[0] == k[0] && std::memcmp(kept[i].p, k.data(), k.size()) == 0))) return;
     kept[n++] = {k.data(), k.size()};
-  }
-};
-
-// The same from names as the text holds them (a raw_json_string: the bytes
-// after the opening quote), so no name's end is looked for: two names are
-// distinct where they differ at a byte before either holds a backslash. One
-// that may equal a kept one, through an escape, is not kept.
-struct distinct_raw_names {
-  const char* kept[16];  // left uninitialized; only `n` are read
-  size_t n = 0, want;
-  explicit distinct_raw_names(uint64_t min) : want(static_cast<size_t>(std::min<uint64_t>(min, 16))) {}
-  bool full() const { return n >= want; }
-  static bool differ(const char* a, const char* b) {
-    for (size_t i = 0;; ++i) {
-      if (a[i] == '\\' || b[i] == '\\') return false;  // may be the same name
-      if (a[i] != b[i]) return true;
-      if (a[i] == '"') return false;                    // the same name
-    }
-  }
-  void add(const char* k) {
-    for (size_t i = 0; i < n; ++i) if (!differ(kept[i], k)) return;
-    kept[n++] = k;
   }
 };
 
@@ -691,7 +664,7 @@ static inline bool dom_distinct_at_least(dom::object o, uint64_t min) {
   }
   distinct_names d(min);
   if (d.full()) return true;
-  for (auto [k, v] : o) { (void)v; d.add(k, false); if (d.full()) return d.n >= min; }
+  for (auto [k, v] : o) { (void)v; d.add(k); if (d.full()) return d.n >= min; }
   return false;
 }
 
@@ -722,9 +695,6 @@ ATA_NOINLINE static bool dom_repeat_deep(dom::element el) {
   }
   return false;
 }
-
-// The same for an on-demand object, read again from its start (below).
-static bool od_names_repeat(simdjson::ondemand::object& obj);
 
 // A count keyword (minLength, maxItems and the rest) as JSON.parse reads it.
 // The schema reaches the engine through JSON.stringify, which writes 1e21 and
@@ -1013,9 +983,9 @@ struct plan {
 };
 }  // namespace cg
 
-// --- On-Demand validation plan ---
-// Grouped checks per value type. Each value consumed exactly once.
-// Built from schema_node at compile time, used by od_exec_plan at runtime.
+// --- The plan of a schema the walk reads ---
+// Grouped checks per value type, built from schema_node at compile time and
+// read by the walk over a document's tokens (od_walk).
 struct od_plan {
   uint8_t type_mask = 0;
 
@@ -1037,28 +1007,16 @@ struct od_plan {
   std::optional<digit_pattern_t> digit_pattern;
   uint8_t format_id = 255;            // 255 = no format check
 
-  // Object — single iterate with merged required+property lookup
-  // fast_kind allows the obj iterator to skip the recursive od_exec_plan call
-  // (and its inner type().get() + switch) for primitive sub-plans, dispatching
-  // straight to inline constraint code.
-  enum class fast_kind : uint8_t {
-    OTHER = 0,    // recurse via od_exec_plan
-    INTEGER,      // value.get(int64)  + numeric range/multipleOf
-    STRING,       // value.get(string) + length/pattern/format/enum
-    BOOLEAN,      // value.get(bool)
-    OBJECT,       // value.get(object) + nested obj iteration (skips type detect)
-    ARRAY,        // value.get(array) + element iteration (skips type detect)
-  };
+  // Object: required names and properties in one list
   struct prop_entry {
     std::string key;
     int required_idx = -1;            // bit index for required tracking, or -1
     std::shared_ptr<od_plan> sub;     // property sub-plan, or nullptr
-    fast_kind fk = fast_kind::OTHER;  // inline dispatch hint, set at compile time
     // Named by `properties`. An entry that is here only because `required`
     // names it is not declared, and additionalProperties: false refuses it.
     bool declared = false;
     // Not declared, in an object with additionalProperties: false. Set when
-    // the plan is built, for the walk over the tokens (od_walk).
+    // the plan is built.
     bool refused = false;
     // The name as two 8-byte words with the bytes past its end masked off,
     // for names of 16 bytes or fewer (short): od_walk compares a name in the
@@ -1076,13 +1034,9 @@ struct od_plan {
     size_t required_count = 0;
     bool no_additional = false;
     std::optional<uint64_t> min_props, max_props;
-    // Which loop od_exec_plan reads the object's fields with (od_fields): the
-    // plain one, the one that also counts distinct names for a count bound,
-    // the wide one for more than 64 entries, or one that only counts, for a
-    // count bound with no properties listed and other names allowed.
-    // Fixed at compile time, so the plain loop, nearly every object's,
-    // carries no count state.
-    uint8_t loop = 0;
+    // Whether a name that comes twice can matter to the object as a whole: it
+    // has a count bound.
+    bool counts = false;
   };
   std::shared_ptr<obj_plan> object;
 
@@ -1098,11 +1052,8 @@ struct od_plan {
     std::vector<std::string> strings;   // unescaped string values
     // A number is compared as the double JSON.parse makes of it, which is
     // what validate() compares: 9007199254740993 in a document is the
-    // member 9007199254740992. `integers` holds the members written without
-    // a fraction or an exponent, `doubles` the rest; kept apart only because
-    // an enum of the first kind alone takes the integer read of a property.
-    std::vector<double> integers;
-    std::vector<double> doubles;
+    // member 9007199254740992.
+    std::vector<double> numbers;
     bool has_null = false;
     bool has_true = false;
     bool has_false = false;
@@ -1111,6 +1062,9 @@ struct od_plan {
 
   // If false, schema uses unsupported features — must fall back to DOM path.
   bool supported = true;
+  // Tokens an object needs to hold the minimum of members: each is a name, a
+  // colon and a value, with a comma between two.
+  uint32_t min_tokens = 0;
 };
 
 using od_plan_ptr = std::shared_ptr<od_plan>;
@@ -1122,28 +1076,8 @@ struct compiled_schema {
   std::string compile_error;  // non-empty if compilation failed
   dom::parser parser;          // used only at compile time
   cg::plan gen_plan;           // codegen validation plan
-  bool use_ondemand = false;   // false: the text entry tries the codegen plan on the parsed tree
-  od_plan_ptr od;              // On-Demand execution plan
-  bool od_one_walk = false;    // the plan can be answered by od_walk (one pass over the tokens)
-  // Set while documents under this schema are ones the walk does not answer
-  // (nesting past what it follows, or a number alone that is an integer past
-  // 64 bits): such a walk is wasted, and the document is read again by
-  // od_exec_plan, or by the DOM parser when it is under 32 bytes. The low 24
-  // bits count the calls that go straight there, the bits above them how
-  // many walks in a row were wasted; each one doubles the count, and a walk
-  // that answers clears both.
-  //
-  // So which route reads a document depends on the documents before it, on
-  // this compiled schema: the binding keeps one per schema text, and every
-  // validator made from that text shares it. The count is a guess about
-  // cost and must never be one about the answer. Each route is held to
-  // validate() on its own; they are separate code, and they have differed
-  // (an enum member past 2^53 was compared as an integer on one and as a
-  // double on the other, so a document's answer changed from call to call).
-  // tests/test_buffer_same_answer_each_call.js interleaves the two. The
-  // count is read and written without a lock: one lost between threads
-  // costs a walk, or skips one.
-  std::atomic<uint32_t> od_walk_wait{0};
+  bool tree_only = false;      // validate() of a text does not try the plan first (plan_is_plain)
+  od_plan_ptr od;              // the plan od_walk reads a document with
 
   // anchor resolution
   std::unordered_map<std::string, schema_node_ptr> anchors;
@@ -1168,18 +1102,41 @@ static dom::parser make_dom_parser() {
   p.number_as_string(true);
   return p;
 }
-static dom::parser& tl_dom_parser() {
-  thread_local dom::parser p = make_dom_parser();
-  return p;
+// A container open in the walk over a document's tokens (od_walk).
+struct od_walk_frame {
+  // What the plan asks of it, by `object`.
+  union { const od_plan::obj_plan* op; const od_plan::arr_plan* ap; };
+  const od_plan::prop_entry* cur;     // the entry of the member being read
+  const char* key_at;                 // where that member's name is in the document, nullptr if written with an escape
+  uint64_t required_found;
+  uint32_t hint;                      // the entry expected next: documents mostly keep the schema's order
+  uint32_t count;                     // its members or elements so far
+  bool object;
+  bool look;                          // its member's name may come again after a failure
+};
+// Containers open at once. The DOM parser reads no deeper either.
+static constexpr size_t OD_WALK_DEPTH = 1024;
+
+// The thread's parser, and the open containers of the walk that reads its
+// tokens (od_walk), made at the first document walked: a byte call asks for
+// this thread's storage once.
+struct dom_store {
+  dom::parser parser = make_dom_parser();
+  std::unique_ptr<od_walk_frame[]> frames;
+  od_walk_frame* walk_frames() {
+    if (simdjson_unlikely(!frames)) frames.reset(new od_walk_frame[OD_WALK_DEPTH]());
+    return frames.get();
+  }
+};
+static dom_store& tl_dom_store() {
+  thread_local dom_store s;
+  return s;
 }
+static dom::parser& tl_dom_parser() { return tl_dom_store().parser; }
 static dom::parser& tl_dom_key_parser() {
   thread_local dom::parser p = make_dom_parser();
   return p;
 }
-static simdjson::ondemand::parser& tl_od_parser() {
-  thread_local simdjson::ondemand::parser p;
-  return p;
-};
 
 // --- Schema compilation ---
 
@@ -3182,12 +3139,10 @@ static bool cg_exec(const cg::plan& p, const std::vector<cg::ins>& code,
   return true;
 }
 
-// Determine if a codegen plan can use On Demand (no enum/const/uniqueItems)
-static bool plan_supports_ondemand(const cg::plan& p) {
-  // Property names are matched against raw key bytes on this path
-  // (find_field_unordered), which is right only when a name is spelled the
-  // same escaped and unescaped. Strings here are otherwise only read by
-  // opcodes that already decline On Demand.
+// Whether validate() answers a text from the tree walker alone. The plan asks
+// nothing here the walker is slow at, and trying it first would cost a
+// refused document a second walk.
+static bool plan_is_plain(const cg::plan& p) {
   for (auto& str : p.strings)
     for (unsigned char ch : str)
       if (ch == '"' || ch == '\\' || ch < 0x20) return false;
@@ -3349,10 +3304,9 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
     plan->supported = false;
     return plan;
   }
-  // The object plan compares raw key bytes with the decoded schema names
-  // (raw_json_string::unsafe_is_equal), which is only right when the two
-  // spellings are the same: a name with a quote, a backslash or a control
-  // character is left to the DOM path.
+  // The walk compares a name in the document with the schema's, and reads it
+  // as text where it holds an escape: a schema name with a quote, a backslash
+  // or a control character is left to the DOM path.
   auto plain = [](const std::string& k) {
     for (unsigned char c : k) if (c == '"' || c == '\\' || c < 0x20) return false;
     return true;
@@ -3377,17 +3331,8 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
         if (has_escape) { plan->supported = false; return plan; }
         ec->strings.push_back(ev.substr(1, ev.size() - 2));
       } else if (c == '-' || (c >= '0' && c <= '9')) {
-        bool is_int = true;
-        for (size_t i = (c == '-' ? 1 : 0); i < ev.size(); i++) {
-          if (ev[i] < '0' || ev[i] > '9') { is_int = false; break; }
-        }
-        if (is_int) {
-          try { ec->integers.push_back(std::stod(ev)); }
-          catch (...) { plan->supported = false; return plan; }
-        } else {
-          try { ec->doubles.push_back(std::stod(ev)); }
-          catch (...) { plan->supported = false; return plan; }
-        }
+        try { ec->numbers.push_back(std::stod(ev)); }
+        catch (...) { plan->supported = false; return plan; }
       } else if (ev == "true") {
         ec->has_true = true;
       } else if (ev == "false") {
@@ -3459,13 +3404,9 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
         op->entries[it->second].declared = true;
       } else {
         key_to_idx[key] = op->entries.size();
-        op->entries.push_back({key, -1, std::move(sub), od_plan::fast_kind::OTHER, true});
+        op->entries.push_back({key, -1, std::move(sub), true});
       }
     }
-    // Compute fast_kind for each entry post-hoc — lets the obj iterator
-    // skip the recursive od_exec_plan call (and its type().get + switch)
-    // for primitive properties, and also skip type detection for nested
-    // objects / primitive arrays.
     for (auto& e : op->entries) e.refused = op->no_additional && !e.declared;
     for (auto& e : op->entries) {
       if (e.key.size() > 16) continue;
@@ -3477,50 +3418,8 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
       e.short_key = true;
       e.raw_key = e.key.find('\\') == std::string::npos;
     }
-    for (auto& e : op->entries) {
-      if (!e.sub) continue;
-      // Nested object: dispatch directly to value.get(obj) + iteration helper.
-      // Only under "type": "object" (or "array" below): the direct read
-      // refuses any other value, which a sub-schema without that type takes.
-      if (e.sub->object && !e.sub->array && e.sub->type_mask == json_type_bit(json_type::object)) {
-        e.fk = od_plan::fast_kind::OBJECT;
-        continue;
-      }
-      // Array: dispatch directly to value.get(arr) + element iteration helper.
-      if (e.sub->array && !e.sub->object && e.sub->type_mask == json_type_bit(json_type::array)) {
-        e.fk = od_plan::fast_kind::ARRAY;
-        continue;
-      }
-      if (e.sub->object || e.sub->array) continue;  // unusual: both, skip
-      uint8_t m = e.sub->type_mask;
-      uint8_t s_bit = json_type_bit(json_type::string);
-      uint8_t i_bit = json_type_bit(json_type::integer);
-      uint8_t n_bit = json_type_bit(json_type::number);
-      uint8_t b_bit = json_type_bit(json_type::boolean);
-      if (m == s_bit) e.fk = od_plan::fast_kind::STRING;
-      // "integer" alone. With "number" beside it a value that is not whole
-      // passes too, which the integer read below refuses: that one is left
-      // to od_exec_plan.
-      else if (m == i_bit) e.fk = od_plan::fast_kind::INTEGER;
-      else if (m == b_bit) e.fk = od_plan::fast_kind::BOOLEAN;
-      else if (m == 0 && e.sub->enum_check) {
-        // Untyped enum: infer from enum value shapes
-        auto& ec = *e.sub->enum_check;
-        bool only_str = !ec.strings.empty() && ec.integers.empty() && ec.doubles.empty()
-                        && !ec.has_null && !ec.has_true && !ec.has_false;
-        bool only_int = ec.strings.empty() && !ec.integers.empty() && ec.doubles.empty()
-                        && !ec.has_null && !ec.has_true && !ec.has_false;
-        bool only_bool = ec.strings.empty() && ec.integers.empty() && ec.doubles.empty()
-                         && !ec.has_null && (ec.has_true || ec.has_false);
-        if (only_str) e.fk = od_plan::fast_kind::STRING;
-        else if (only_int) e.fk = od_plan::fast_kind::INTEGER;
-        else if (only_bool) e.fk = od_plan::fast_kind::BOOLEAN;
-      }
-    }
-    {
-      const bool counts = op->min_props || op->max_props;
-      op->loop = op->entries.size() > 64 ? 2 : counts && op->entries.empty() && !op->no_additional ? 3 : counts ? 1 : 0;
-    }
+    op->counts = op->min_props || op->max_props;
+    if (op->min_props) plan->min_tokens = static_cast<uint32_t>(std::min<uint64_t>(*op->min_props, UINT32_MAX / 4) * 4 + 1);
     plan->object = std::move(op);
   }
 
@@ -3559,78 +3458,6 @@ static inline uint64_t utf8_length_fast(std::string_view s) {
   return utf8_length(s);        // Fallback to full counting
 }
 
-// The first 256 entries of a property list as od_exec_plan marks them: a
-// repeat is the name twice. Past 256 the list is read again after the loop.
-ATA_NOINLINE static bool od_seen_rest(uint64_t (&rest)[3], size_t i) {
-  if (i >= 256) return false;
-  uint64_t& w = rest[(i >> 6) - 1];
-  const uint64_t m = 1ULL << (i & 63);
-  if (w & m) return true;
-  w |= m;
-  return false;
-}
-static inline bool od_seen_before(uint64_t& first, uint64_t (&rest)[3], size_t i) {
-  if (i < 64) {
-    const uint64_t m = 1ULL << i;
-    if (first & m) return true;
-    first |= m;
-    return false;
-  }
-  return od_seen_rest(rest, i);
-}
-
-// Off od_exec_plan's loop, on the paths it cannot settle there, so the loop
-// keeps its shape: the object is read again from its start, names only, the
-// values skipped.
-template <class F>
-ATA_NOINLINE static bool od_each_name(simdjson::ondemand::object& obj, F&& f) {
-  if (obj.reset().error()) return true;  // cannot read it again: the JS path
-  for (auto field : obj) {
-    simdjson::ondemand::raw_json_string rk;
-    if (field.key().get(rk) != SUCCESS) return true;
-    std::string_view rv = field.escaped_key();
-    if (f(rk, rv, field)) return true;
-  }
-  return false;
-}
-
-// Whether the object holds `key` twice: a value that failed is undone by a
-// later value of its name, which JSON.parse keeps.
-static bool od_name_twice(simdjson::ondemand::object& obj, const std::string& key) {
-  int n = 0;
-  return od_each_name(obj, [&](simdjson::ondemand::raw_json_string rk, std::string_view rv, auto& field) {
-    bool same = rk.unsafe_is_equal(key);
-    if (!same && rv.find('\\') != std::string_view::npos) {
-      std::string_view uk;
-      same = field.unescaped_key().get(uk) == SUCCESS && uk == key;
-    }
-    return same && ++n == 2;
-  });
-}
-
-// Whether any name of the object comes twice (a name with an escape counts
-// as a repeat, which leaves the document to the JS path).
-static bool od_names_repeat(simdjson::ondemand::object& obj) {
-  name_list names;
-  if (od_each_name(obj, [&](simdjson::ondemand::raw_json_string, std::string_view rv, auto&) { names.add(rv); return false; }))
-    return true;
-  return names.has_repeat();
-}
-
-// od_exec_plan's answer when the value of `key` failed: false, after the
-// object is read again for the name, names only, since a later value of it
-// would undo the failure (JSON.parse keeps the last one). Out of line and
-// called in place of each `return false`, so the loop keeps its shape.
-//
-// The read costs a skip over the rest of the object, the whole document for
-// a failure at the top, so the text after the name is looked at first: with
-// no backslash in it and no `"key"` in it, no later name can be the key, and
-// the read is left out. `from` is where the failing name's text starts, and
-// the text's end comes with `io_err` (od_io).
-struct od_io {
-  bool err = false;  // first: od_exec_plan is handed a pointer to it
-  const char* end = nullptr;
-};
 // Whether `"key"` appears in [from, end), or a backslash does (a name may be
 // written with an escape, which a byte search does not see). Sixteen bytes
 // at a time where the platform has vectors, eight otherwise: a place is
@@ -3746,460 +3573,6 @@ static bool od_name_after(const char* from, const char* end, const std::string& 
   return false;
 }
 
-ATA_NOINLINE static bool od_fail(simdjson::ondemand::object obj, const std::string& key, const char* from, bool* io_err) {
-  if (io_err && *io_err) return false;
-  // io_err, where given, is the first member of an od_io (is_valid_prepadded).
-  const char* end = io_err ? reinterpret_cast<const od_io*>(io_err)->end : nullptr;
-  if (end && from && from < end && !od_name_after(from, end, key)) return false;
-  // Already left to JS, by a value inside this one. The mark is counted
-  // again: it may be one an earlier call left and no caller read (the C++
-  // text entry marks and the addon's own text methods do not ask), and the
-  // binding looks at the mark only when the count has moved. Without that a
-  // refusal here was returned as final for the rest of the thread's life,
-  // so {"x":6,"x":1} under a maximum of 5 was refused.
-  if (needs_js_now()) { mark_needs_js(); return false; }
-  if (od_name_twice(obj, key)) mark_needs_js();
-  return false;
-}
-
-static bool od_exec_plan(const od_plan& plan, simdjson::ondemand::value value,
-                         std::optional<simdjson::ondemand::json_type> pre_type = std::nullopt,
-                         bool* io_err = nullptr);
-// An entry of the list met in the object. A name twice changes nothing
-// while every value passes: the last one, which JSON.parse keeps, passed,
-// and presence is the same. A value that fails is looked for again after
-// it (od_fail), so mode 0 marks nothing. Mode 1 marks, to count the
-// distinct names; mode 2 leaves the object to the JS path on a repeat.
-template <int Mode>
-static inline bool od_mark(uint64_t& first, uint64_t (&rest)[3], size_t i) {
-  if constexpr (Mode == 0) {
-    return false;
-  } else if constexpr (Mode == 1) {
-    first |= 1ULL << i;  // no more than 64 entries here
-    return false;
-  } else {
-    return od_seen_before(first, rest, i);
-  }
-}
-
-// The fields of an object against its plan: the loop of od_exec_plan's
-// object case, true when every field passes. Mode 0, nearly every object,
-// carries nothing for repeated names. Mode 1 also counts distinct names for
-// a count bound: listed ones by their marks, others kept until there are
-// enough of them to reach the minimum, so a repeat is only looked for in an
-// object that counts past a bound without enough distinct names seen. Mode
-// 2, past 64 entries, marks the rest out of line and reads the names again
-// for a count bound.
-
-template <int Mode>
-static bool od_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& obj, bool* io_err) {
-  uint64_t required_found = 0;
-  // JSON.parse keeps the last value of a name, and this reads each: a value
-  // that fails is looked for again after it (od_fail), and a name twice is
-  // marked as od_mark says.
-  uint64_t seen_first = 0;
-  uint64_t seen_rest[3];
-  if constexpr (Mode == 2) seen_rest[0] = seen_rest[1] = seen_rest[2] = 0;
-  // Mode 1: distinct names no entry lists, kept until `want` of them.
-  name_span others[16];  // left uninitialized; only `others_n` are read
-  size_t others_n = 0;
-  size_t want = 0;
-  if constexpr (Mode == 1) want = op.min_props ? static_cast<size_t>(std::min<uint64_t>(*op.min_props, 16)) : 0;
-  uint64_t prop_count = 0;
-
-  for (auto field : obj) {
-    // Fast key compare: use raw_json_string against schema keys directly,
-    // skipping the unescape pass. Schema keys are assumed to have no
-    // unescaped quotes (true for any well-formed JSON Schema).
-    simdjson::ondemand::raw_json_string raw_key;
-    if (field.key().get(raw_key) != SUCCESS) return false;
-    prop_count++;
-
-    bool matched = false;
-    bool declared = false;
-    for (auto& e : op.entries) {
-      if (raw_key.unsafe_is_equal(e.key)) {
-        if (od_mark<Mode>(seen_first, seen_rest, static_cast<size_t>(&e - op.entries.data()))) { mark_needs_js(); return false; }
-        if (e.required_idx >= 0)
-          required_found |= (1ULL << e.required_idx);
-        if (e.sub) {
-          // Fast dispatch: skip recursive od_exec_plan + type().get + switch
-          // for primitive sub-plans. Mirrors the constraint code in od_exec_plan.
-          switch (e.fk) {
-            case od_plan::fast_kind::INTEGER: {
-              int64_t iv = 0;
-              double v;
-              {
-                auto fv = field.value();
-                auto _e = fv.get(iv);
-                if (_e == SUCCESS) {
-                  v = static_cast<double>(iv);
-                } else if (_e == simdjson::INCORRECT_TYPE && fv.get_double().get(v) == SUCCESS) {
-                  // "1.0" is an integer; "1.5" is not.
-                  if (!is_integral(v)) return od_fail(obj, e.key, raw_key.raw(), io_err);
-                } else {
-                  if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true;
-                  return od_fail(obj, e.key, raw_key.raw(), io_err);
-                }
-              }
-              auto& sub = *e.sub;
-              uint8_t f = sub.num_flags;
-              if ((f & od_plan::HAS_MIN) && v < sub.num_min) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              if ((f & od_plan::HAS_MAX) && v > sub.num_max) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              if ((f & od_plan::HAS_EX_MIN) && v <= sub.num_ex_min) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              if ((f & od_plan::HAS_EX_MAX) && v >= sub.num_ex_max) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              if (f & od_plan::HAS_MUL) {
-                if (!multiple_of_ok(v, sub.num_mul)) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              }
-              if (sub.enum_check) {
-                bool em = false;
-                for (auto i2 : sub.enum_check->integers) if (i2 == v) { em = true; break; }
-                if (!em) for (auto d : sub.enum_check->doubles) if (d == v) { em = true; break; }
-                if (!em) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              }
-              break;
-            }
-            case od_plan::fast_kind::STRING: {
-              std::string_view sv;
-              { auto _e = field.value().get(sv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
-              auto& sub = *e.sub;
-              if (sub.min_length || sub.max_length) {
-                uint64_t len = utf8_length_fast(sv);
-                if (sub.min_length && len < *sub.min_length) return od_fail(obj, e.key, raw_key.raw(), io_err);
-                if (sub.max_length && len > *sub.max_length) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              }
-              if (sub.digit_pattern) {
-                auto& dp = *sub.digit_pattern;
-                if (sv.size() < dp.min_len || sv.size() > dp.max_len) return od_fail(obj, e.key, raw_key.raw(), io_err);
-                const uint8_t* sp = reinterpret_cast<const uint8_t*>(sv.data());
-                for (size_t i = 0, n = sv.size(); i < n; i++) {
-                  if (sp[i] < '0' || sp[i] > '9') return od_fail(obj, e.key, raw_key.raw(), io_err);
-                }
-              }
-#ifndef ATA_NO_RE2
-              else if (sub.pattern) {
-                if (!re2::RE2::PartialMatch(re2::StringPiece(sv.data(), sv.size()), *sub.pattern))
-                  return od_fail(obj, e.key, raw_key.raw(), io_err);
-              }
-#endif
-              if (sub.format_id != 255) {
-                if (!check_format_by_id(sv, sub.format_id)) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              }
-              if (sub.enum_check) {
-                bool em = false;
-                for (auto& s : sub.enum_check->strings) {
-                  if (sv.size() == s.size() && std::memcmp(sv.data(), s.data(), s.size()) == 0) {
-                    em = true;
-                    break;
-                  }
-                }
-                if (!em) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              }
-              break;
-            }
-            case od_plan::fast_kind::BOOLEAN: {
-              bool bv;
-              { auto _e = field.value().get(bv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
-              if (e.sub->enum_check) {
-                if (bv ? !e.sub->enum_check->has_true : !e.sub->enum_check->has_false) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              }
-              break;
-            }
-            case od_plan::fast_kind::OBJECT: {
-              simdjson::ondemand::value fv;
-              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
-              if (!od_exec_plan(*e.sub, fv,
-                                simdjson::ondemand::json_type::object, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              break;
-            }
-            case od_plan::fast_kind::ARRAY: {
-              simdjson::ondemand::value fv;
-              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
-              if (!od_exec_plan(*e.sub, fv,
-                                simdjson::ondemand::json_type::array, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              break;
-            }
-            case od_plan::fast_kind::OTHER:
-            default: {
-              simdjson::ondemand::value fv;
-              { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return od_fail(obj, e.key, raw_key.raw(), io_err); } }
-              if (!od_exec_plan(*e.sub, fv, std::nullopt, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
-            }
-          }
-        }
-        matched = true;
-        declared = e.declared;
-        break;
-      }
-    }
-    // Safety net: if no match via raw byte compare, the JSON key may be
-    // escaped (e.g., "aname"). Fall back to a properly-unescaped
-    // compare so escaped keys still match the unescaped schema keys.
-    if (!matched) {
-      std::string_view raw_view = field.escaped_key();
-      const bool escaped = raw_view.find('\\') != std::string_view::npos;
-      if (escaped) {
-        std::string_view ukey;
-        if (field.unescaped_key().get(ukey) == SUCCESS) {
-          for (auto& e : op.entries) {
-            if (ukey == e.key) {
-              if (od_mark<Mode>(seen_first, seen_rest, static_cast<size_t>(&e - op.entries.data()))) { mark_needs_js(); return false; }
-              if (e.required_idx >= 0)
-                required_found |= (1ULL << e.required_idx);
-              if (e.sub) {
-                simdjson::ondemand::value fv;
-                { auto _e = field.value().get(fv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
-                if (!od_exec_plan(*e.sub, fv, std::nullopt, io_err)) return od_fail(obj, e.key, raw_key.raw(), io_err);
-              }
-              matched = true;
-              declared = e.declared;
-              break;
-            }
-          }
-        }
-      }
-      // A name no entry lists, kept for a minimum count until there are
-      // `want` distinct ones (escaped_key may be read once per field, so the
-      // view above is the one kept). One with an escape is not kept.
-      if constexpr (Mode == 1) {
-        if (!matched && !escaped && others_n < want) {
-          bool again = false;
-          for (size_t k = 0; k < others_n; ++k)
-            if (others[k].n == raw_view.size() && std::memcmp(others[k].p, raw_view.data(), raw_view.size()) == 0) { again = true; break; }
-          if (!again) others[others_n++] = {raw_view.data(), raw_view.size()};
-        }
-      }
-    }
-    // `required` puts a name among the entries without declaring it: under
-    // additionalProperties: false such a member is refused like any other
-    // that `properties` does not name. It used to pass as matched.
-    if (op.no_additional && !declared) return false;
-  }
-  if constexpr (Mode != 0) {
-    // Read again, names only, where a repeat can change the answer and the
-    // loop could not rule one out: a list past the 256 it marks, a minimum
-    // the count reaches without as many distinct names seen, a maximum it
-    // passes. A name with an escape counts as a repeat there.
-    const bool counts = op.min_props || op.max_props;
-    bool reread = Mode == 2 && op.entries.size() > 256;
-    if (counts && op.max_props && prop_count > *op.max_props) reread = true;
-    if (counts && op.min_props && prop_count >= *op.min_props) {
-      if constexpr (Mode == 1) {
-        if (static_cast<uint64_t>(std::popcount(seen_first)) + others_n < *op.min_props) reread = true;
-      } else {
-        reread = true;
-      }
-    }
-    if (reread && od_names_repeat(obj)) { mark_needs_js(); return false; }
-  }
-
-  uint64_t required_mask = (op.required_count >= 64)
-      ? ~0ULL : ((1ULL << op.required_count) - 1);
-  if ((required_found & required_mask) != required_mask) return false;
-  if (op.min_props && prop_count < *op.min_props) return false;
-  if (op.max_props && prop_count > *op.max_props) return false;
-  return true;
-}
-
-// The loops with count state, out of od_exec_plan so its own stays the plain one.
-// The last, for an object with a count bound and nothing listed (no value to
-// read): its names are counted, and the first ones kept until there are as
-// many distinct ones as the minimum asks, so a repeat is looked for only when
-// the count passes a bound and too few distinct names were seen.
-ATA_NOINLINE static bool od_count_fields(const od_plan::obj_plan& op, simdjson::ondemand::object& obj) {
-  uint64_t n = 0;
-  distinct_raw_names d(op.min_props ? *op.min_props : 0);
-  for (auto field : obj) {
-    simdjson::ondemand::raw_json_string rk;
-    if (field.key().get(rk) != SUCCESS) return false;
-    ++n;
-    if (!d.full()) d.add(rk.raw());
-  }
-  if (op.min_props && n < *op.min_props) return false;
-  const bool reread = (op.max_props && n > *op.max_props) || (op.min_props && d.n < *op.min_props);
-  if (reread && od_names_repeat(obj)) { mark_needs_js(); return false; }
-  if (op.max_props && n > *op.max_props) return false;
-  return true;
-}
-
-ATA_NOINLINE static bool od_fields_counted(const od_plan::obj_plan& op, simdjson::ondemand::object& obj, bool* io_err) {
-  return op.loop == 1 ? od_fields<1>(op, obj, io_err) : op.loop == 3 ? od_count_fields(op, obj) : od_fields<2>(op, obj, io_err);
-}
-
-// Execute an od_plan against a simdjson On-Demand value.
-// Each value consumed exactly once. Uses simdjson types directly.
-// `pre_type` is an optional caller-supplied type hint; when set, the value.type().get
-// simdjson call is skipped (saves ~3-5 ns per recursion). Used by fast_kind::OBJECT
-// / ARRAY dispatch where the type is already established at compile time.
-// `io_err`, when given, is set whenever this returns false because the document
-// could not be read rather than because it failed a constraint. Without that
-// distinction a false is ambiguous and the caller has to re-parse and re-walk
-// the document to find out which it was, which made rejecting a document cost
-// several times more than accepting one.
-static bool od_exec_plan(const od_plan& plan, simdjson::ondemand::value value,
-                         std::optional<simdjson::ondemand::json_type> pre_type,
-                         bool* io_err) {
-  using sjt = simdjson::ondemand::json_type;
-  sjt st;
-  if (pre_type) {
-    st = *pre_type;
-  } else {
-    { auto _e = value.type().get(st); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
-  }
-
-  // Type check using simdjson type directly
-  if (plan.type_mask) {
-    uint8_t tbits;
-    switch (st) {
-      case sjt::string:  tbits = json_type_bit(json_type::string); break;
-      case sjt::boolean: tbits = json_type_bit(json_type::boolean); break;
-      case sjt::null:    tbits = json_type_bit(json_type::null_value); break;
-      case sjt::object:  tbits = json_type_bit(json_type::object); break;
-      case sjt::array:   tbits = json_type_bit(json_type::array); break;
-      case sjt::number:
-        // Only call get_number_type when schema has type constraint that distinguishes int/number
-        tbits = json_type_bit(json_type::number) | json_type_bit(json_type::integer);
-        if ((plan.type_mask & tbits) != tbits) {
-          // Schema distinguishes — need to check actual number type
-          simdjson::ondemand::number_type nt;
-          double fd;
-          if (value.get_number_type().get(nt) == SUCCESS &&
-              (nt != simdjson::ondemand::number_type::floating_point_number ||
-               (value.get(fd) == SUCCESS && is_integral(fd))))
-            tbits = json_type_bit(json_type::integer) | json_type_bit(json_type::number);
-          else
-            tbits = json_type_bit(json_type::number);
-        }
-        break;
-      default: tbits = 0;
-    }
-    if (!(tbits & plan.type_mask)) return false;
-  }
-
-  switch (st) {
-  case sjt::number: {
-    bool need_value = plan.num_flags || plan.enum_check;
-    if (!need_value) break;
-    double v;
-    int64_t iv = 0;
-    bool got_int = (value.get(iv) == SUCCESS);
-    if (got_int) {
-      v = static_cast<double>(iv);
-    } else if (value.get(v) != SUCCESS) {
-      // A number this path cannot read is left to the DOM walker rather than
-      // called invalid.
-      if (io_err) *io_err = true;
-      return false;
-    }
-    uint8_t f = plan.num_flags;
-    if ((f & od_plan::HAS_MIN) && v < plan.num_min) return false;
-    if ((f & od_plan::HAS_MAX) && v > plan.num_max) return false;
-    if ((f & od_plan::HAS_EX_MIN) && v <= plan.num_ex_min) return false;
-    if ((f & od_plan::HAS_EX_MAX) && v >= plan.num_ex_max) return false;
-    if (f & od_plan::HAS_MUL) {
-      if (!multiple_of_ok(v, plan.num_mul)) return false;
-    }
-    if (plan.enum_check) {
-      auto& ec = *plan.enum_check;
-      bool match = false;
-      // Each member against the value as a double, however either is written:
-      // "1.0" equals the enum's 1, and an integer past 2^53 equals the member
-      // it rounds onto, as both do after JSON.parse.
-      for (auto i : ec.integers) if (i == v) { match = true; break; }
-      if (!match) {
-        for (auto d : ec.doubles) if (d == v) { match = true; break; }
-      }
-      if (!match) return false;
-    }
-    break;
-  }
-  case sjt::string: {
-    std::string_view sv;
-    { auto _e = value.get(sv); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
-    if (plan.min_length || plan.max_length) {
-      uint64_t len = utf8_length_fast(sv);
-      if (plan.min_length && len < *plan.min_length) return false;
-      if (plan.max_length && len > *plan.max_length) return false;
-    }
-    if (plan.digit_pattern) {
-      auto& dp = *plan.digit_pattern;
-      if (sv.size() < dp.min_len || sv.size() > dp.max_len) return false;
-      const uint8_t* p = reinterpret_cast<const uint8_t*>(sv.data());
-      for (size_t i = 0, n = sv.size(); i < n; i++) {
-        if (p[i] < '0' || p[i] > '9') return false;
-      }
-    }
-#ifndef ATA_NO_RE2
-    else if (plan.pattern) {
-      if (!re2::RE2::PartialMatch(re2::StringPiece(sv.data(), sv.size()), *plan.pattern))
-        return false;
-    }
-#endif
-    if (plan.format_id != 255) {
-      if (!check_format_by_id(sv, plan.format_id)) return false;
-    }
-    if (plan.enum_check) {
-      auto& ec = *plan.enum_check;
-      bool match = false;
-      for (auto& s : ec.strings) {
-        if (sv.size() == s.size() && std::memcmp(sv.data(), s.data(), s.size()) == 0) {
-          match = true;
-          break;
-        }
-      }
-      if (!match) return false;
-    }
-    break;
-  }
-  case sjt::object: {
-    // The plan's enum holds primitives only, so a container never matches.
-    if (plan.enum_check) return false;
-    if (!plan.object) break;
-    auto& op = *plan.object;
-    simdjson::ondemand::object obj;
-    { auto _e = value.get(obj); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
-
-    if (!(op.loop == 0 ? od_fields<0>(op, obj, io_err) : od_fields_counted(op, obj, io_err))) return false;
-    break;
-  }
-  case sjt::array: {
-    if (plan.enum_check) return false;
-    if (!plan.array) break;
-    auto& ap = *plan.array;
-    simdjson::ondemand::array arr;
-    { auto _e = value.get(arr); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
-
-    uint64_t count = 0;
-    for (auto elem : arr) {
-      simdjson::ondemand::value v;
-      { auto _e = elem.get(v); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
-      if (ap.items && !od_exec_plan(*ap.items, v, std::nullopt, io_err)) return false;
-      count++;
-    }
-    if (ap.min_items && count < *ap.min_items) return false;
-    if (ap.max_items && count > *ap.max_items) return false;
-    break;
-  }
-  case sjt::boolean: {
-    if (plan.enum_check) {
-      bool b;
-      { auto _e = value.get(b); if (_e != SUCCESS) { if (io_err && _e != simdjson::INCORRECT_TYPE) *io_err = true; return false; } }
-      if (b ? !plan.enum_check->has_true : !plan.enum_check->has_false) return false;
-    }
-    break;
-  }
-  case sjt::null: {
-    if (plan.enum_check && !plan.enum_check->has_null) return false;
-    break;
-  }
-  default:
-    break;
-  }
-
-  return true;
-}
-
-static bool od_walk_covers(const od_plan& plan);
 // The fewest digits before a point that can be past the largest double. A
 // shorter text is not handed to has_long_digit_run at all.
 static constexpr size_t LONG_DIGIT_RUN = 309;
@@ -4227,27 +3600,13 @@ static schema_ref compile_unguarded(std::string_view schema_json) {
   // Generate codegen plan
   cg_compile(ctx->root.get(), ctx->gen_plan, ctx->gen_plan.code);
   ctx->gen_plan.code.push_back({cg::op::END});
-  ctx->use_ondemand = plan_supports_ondemand(ctx->gen_plan);
+  ctx->tree_only = plan_is_plain(ctx->gen_plan);
   ctx->od = compile_od_plan(ctx->root);
-  ctx->od_one_walk = ctx->od && ctx->od->supported && od_walk_covers(*ctx->od);
 
   schema_ref ref;
   ref.impl = ctx;
   ref.warnings = std::move(ctx->warnings);
   return ref;
-}
-
-// An acceptance by the On Demand walk is the schema's answer for the values
-// the plan read. Whether the text is a document at all is asked here, of the
-// same structural index the walk used: simdjson's validate() goes over every
-// token, checks each string, number and literal and that nothing follows the
-// root, and builds no tape. It replaces a second parse of the document.
-template <typename R>
-static inline bool od_whole_document(R& od_result) {
-  const simdjson::error_code e = od_result.validate();
-  if (e == SUCCESS) return true;
-  mark_if_js_reads(e);
-  return false;
 }
 
 // The tree walker's answer with its errors, for the text entry.
@@ -4372,13 +3731,7 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
   auto psv = padded_copy(json.data(), json.size());
 
   // One parse of the whole text, then the plan or the tree walker over the
-  // parsed document. This entry used to try an On Demand reader of the plan
-  // first (od_exec). That reader opened the same value once for every check
-  // of an object, which On Demand does not allow: the second opening starts
-  // wherever the first one stopped, and at a closing brace it reports an
-  // empty object without an error. A nested object with a count and
-  // properties was then accepted with its properties unread. The reader is
-  // gone; nothing here answers from a partial read.
+  // parsed document.
   auto& dom_p = tl_dom_parser();
   auto result = dom_p.parse(psv);
   if (result.error()) {
@@ -4388,7 +3741,7 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
   const dom::element root = result.value_unsafe();
 
   // Fast path: codegen bytecode execution (DOM)
-  if (!schema.impl->use_ondemand && !schema.impl->gen_plan.code.empty()) {
+  if (!schema.impl->tree_only && !schema.impl->gen_plan.code.empty()) {
     if (cg_exec(schema.impl->gen_plan, schema.impl->gen_plan.code, root)) {
       if (marked() && dom_repeat_deep(root)) return last_names_verdict(schema, root, opts);
       return {true, {}};
@@ -4423,54 +3776,112 @@ validation_result validate(std::string_view schema_json,
 // ---------------------------------------------------------------------------
 // One walk over the tokens.
 //
-// od_exec_plan reads a document through On Demand values and then has the
-// whole text checked a second time (od_whole_document). simdjson's visit()
-// goes over every token once, checks each string, number and literal as the
-// DOM parser does, and calls a visitor for each value; od_walk is that
-// visitor, with the plan's checks in it. A document it accepts has had every
-// byte read, so nothing is asked of it again.
+// The checks of a plan, called for each value of a document in turn by the
+// loop over its tokens (od_walk_tokens), which reads every byte of it: a
+// document they accept is not parsed a second time.
 //
-// It answers what od_exec_plan answers. A value that fails may be undone by a
-// later value of the same name, the one JSON.parse keeps: the name is looked
-// for in the bytes that follow (od_name_after), and only where it may appear
-// does the walk go on to the end of that object, leaving the document to the
-// JS path if the name comes again.
+// A value that fails may be undone by a later value of the same name, the one
+// JSON.parse keeps: the name is looked for in the bytes that follow
+// (od_name_after), and only where it may appear does the walk go on to the
+// end of that object, leaving the document to the JS path if the name comes
+// again. A count bound is asked when its object closes, and where a repeated
+// name could change that answer the object's names are read again
+// (od_walk_counts).
 // ---------------------------------------------------------------------------
 
-// Plans the walk covers: objects read by the plain loop (no count bound, at
-// most 64 entries).
-static bool od_walk_covers(const od_plan& plan) {
-  if (plan.object) {
-    const auto& op = *plan.object;
-    if (op.loop != 0 || op.min_props || op.max_props || op.entries.size() > 64) return false;
-    for (const auto& e : op.entries) if (e.sub && !od_walk_covers(*e.sub)) return false;
+// Whether [p, p + n) holds a backslash. Short text is read eight bytes at a
+// time; the load of the last word may pass the end, into the document or its
+// padding.
+static simdjson_inline bool od_has_backslash(const char* p, size_t n) {
+  if (n > 64 || std::endian::native != std::endian::little) return n && std::memchr(p, '\\', n) != nullptr;
+  constexpr uint64_t ones = 0x0101010101010101ULL, highs = 0x8080808080808080ULL, slash = ones * 0x5C;
+  uint64_t any = 0;
+  size_t i = 0;
+  for (; i + 8 <= n; i += 8) {
+    uint64_t x;
+    std::memcpy(&x, p + i, 8);
+    x ^= slash;
+    any |= (x - ones) & ~x & highs;
   }
-  if (plan.array && plan.array->items && !od_walk_covers(*plan.array->items)) return false;
-  return true;
+  if (i < n) {
+    uint64_t x;
+    std::memcpy(&x, p + i, 8);
+    x ^= slash;
+    x |= ~uint64_t(0) << (8 * (n - i));
+    any |= (x - ones) & ~x & highs;
+  }
+  return any != 0;
 }
 
-struct od_walk_frame {
-  const od_plan::obj_plan* op;        // an object the plan reads, else nullptr
-  const od_plan::arr_plan* ap;        // an array the plan reads, else nullptr
-  const od_plan::prop_entry* cur;     // the entry of the member being read
-  const char* key_at;                 // where that member's name is in the document, nullptr if written with an escape
-  uint64_t required_found;
-  uint32_t hint;                      // the entry expected next: documents mostly keep the schema's order
-  bool object;
-  bool look;                          // its member's name may come again after a failure
+// The names of an object, read backwards from its closing bracket: a name is
+// the token before a colon at the object's own depth.
+struct od_names_back {
+  const char* buf;
+  const uint32_t* t;  // the token read last, the closing bracket at first
+  size_t depth = 0;
+  // The name before the one read last. False at the object's opening bracket.
+  simdjson_inline bool next(std::string_view& name) {
+    for (;;) {
+      const char c = buf[*--t];
+      if (c == '}' || c == ']') { ++depth; continue; }
+      if (c == '{' || c == '[') { if (depth == 0) return false; --depth; continue; }
+      if (c != ':' || depth != 0) continue;
+      uint32_t q = *t - 1;
+      while (buf[q] != '"') --q;  // white space, then the name's closing quote
+      --t;
+      name = std::string_view(buf + *t + 1, q - *t - 1);
+      return true;
+    }
+  }
 };
+// Whether an object holds `enough` distinct names, which settles its count
+// bound: as od_walk_counts answers it. A name written with an escape may be
+// any other.
+ATA_NOINLINE static int od_walk_distinct(od_names_back names, uint64_t enough, bool over) {
+  std::string_view name;
+  if (enough <= 16) {
+    distinct_names first(enough);
+    while (names.next(name)) {
+      if (!od_has_backslash(name.data(), name.size())) first.add(name);
+      if (first.full()) return over ? 0 : 1;
+    }
+    return -1;
+  }
+  name_list all;
+  while (names.next(name)) all.add(name);
+  if (all.has_repeat()) return -1;
+  return over ? 0 : 1;
+}
+// Whether an object of `count` members keeps its count bound: 1 or 0, or -1
+// where its names have to be read by the JS path. `count` counts a name that
+// comes twice as two, and JSON.parse makes one of it, so where that can change
+// the answer the names are read again.
+ATA_NOINLINE static int od_walk_counts(const od_plan::obj_plan& op, uint32_t count, uint64_t required_found,
+                                       const char* buf, const uint32_t* closes) {
+  if (op.min_props && count < *op.min_props) return 0;
+  const bool over = op.max_props && count > *op.max_props;
+  // The distinct names that settle it: one more than the maximum refuses, the
+  // minimum accepts. One name is distinct, and so are the required ones found.
+  const uint64_t enough = over ? *op.max_props + 1 : op.min_props ? *op.min_props : 0;
+  if (enough <= 1 || (!over && static_cast<uint64_t>(std::popcount(required_found)) >= enough)) return over ? 0 : 1;
+  // The common minimum, where the last two members are numbers, strings or
+  // literals: two names that start with different characters are two names.
+  if (enough == 2 && buf[closes[-2]] == ':' && buf[closes[-6]] == ':') {
+    const char x = buf[closes[-3] + 1], y = buf[closes[-7] + 1];
+    if (x != y && x != '\\' && y != '\\') return over ? 0 : 1;
+  }
+  return od_walk_distinct({buf, closes}, enough, over);
+}
 
 struct od_walk {
   const od_plan* next;                // the plan of the value about to come, nullptr for none
-  // Containers open at once. Deeper than this the document is od_exec_plan's.
-  static constexpr size_t MAX_OPEN = 48;
-  od_walk_frame st[MAX_OPEN];
+  // The containers open, `sp` of them, in storage the caller gives
+  // (OD_WALK_DEPTH frames).
+  od_walk_frame* const st;
   size_t sp = 0;
-  bool deep = false;
   const char* begin;
   const char* end;
   bool failed = false;                // the plan refused a value
-  bool stopped = false;               // the walk was ended by the visitor, not by the document
   bool looking = false;               // after a failure: reading on for a name that comes again
   size_t look_level = 0;
 
@@ -4482,14 +3893,17 @@ struct od_walk {
   static constexpr uint8_t B_OBJECT = 1u << static_cast<uint8_t>(json_type::object);
   static constexpr uint8_t B_ARRAY = 1u << static_cast<uint8_t>(json_type::array);
 
-  simdjson_inline simdjson::error_code stop() { stopped = true; return simdjson::TAPE_ERROR; }
+  simdjson_inline simdjson::error_code stop() { return simdjson::TAPE_ERROR; }
 
   // The first `n` frames hold the failure: each object among them is reading
   // the member the failed value is under. From the innermost out, a level
   // whose name cannot come again is settled; the walk goes on only for the
   // ones that are not.
-  ATA_NOINLINE simdjson::error_code fail(size_t n) {
+  simdjson_inline simdjson::error_code fail(size_t n) {
     failed = true;
+    return n == 0 ? stop() : fail_in(n);
+  }
+  ATA_NOINLINE simdjson::error_code fail_in(size_t n) {
     bool any = false;
     for (size_t i = n; i-- > 0;) {
       auto& f = st[i];
@@ -4517,68 +3931,61 @@ struct od_walk {
   simdjson_inline void after_value() {
     if (sp == 0) return;
     const auto& f = st[sp - 1];
-    next = (!f.object && f.ap && f.ap->items) ? f.ap->items.get() : nullptr;
+    next = f.object ? nullptr : f.ap->items.get();
   }
 
-  simdjson_inline simdjson::error_code on_object_start() {
-    if (simdjson_unlikely(looking)) { if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, nullptr, nullptr, nullptr, 0, 0, true, false}; return SUCCESS; }
-    const od_plan* p = next;
-    const od_plan::obj_plan* op = nullptr;
-    if (p) {
-      if ((p->type_mask && !(p->type_mask & B_OBJECT)) || p->enum_check) {
-        const auto e = fail(sp);
-        if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, nullptr, nullptr, nullptr, 0, 0, true, false};
-        return e;
-      }
-      op = p->object.get();
-    }
-    if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{op, nullptr, nullptr, nullptr, 0, 0, true, false};
-    next = nullptr;
-    return SUCCESS;
+  // Whether the plan of the value about to come reads inside an object, or
+  // refuses one; and the same of an array. Where neither, the container is
+  // read for its grammar alone (od_walk_unread), so each frame has a plan.
+  simdjson_inline bool refuses(uint8_t kind) const {
+    return (next->type_mask && !(next->type_mask & kind)) || next->enum_check;
+  }
+  simdjson_inline od_walk_frame& frame(bool object) {
+    auto& f = st[sp++];
+    f.cur = nullptr;
+    f.key_at = nullptr;
+    f.required_found = 0;
+    f.hint = 0;
+    f.count = 1;
+    f.object = object;
+    f.look = false;
+    return f;
+  }
+  simdjson_inline void on_object_start() {
+    frame(true).op = next->object.get();
   }
 
-  simdjson_inline simdjson::error_code on_object_end(uint32_t) {
+  // `closes` is the token of the closing bracket, for the names.
+  simdjson_inline simdjson::error_code on_object_end(const uint32_t* closes) {
     if (simdjson_unlikely(looking)) {
       const bool was_level = sp - 1 == look_level;
       --sp;
       if (was_level) return next_look_level();
       return SUCCESS;
     }
-    const auto f = st[sp - 1];
-    --sp;
-    if (f.op) {
-      const uint64_t mask = (f.op->required_count >= 64) ? ~0ULL : ((1ULL << f.op->required_count) - 1);
-      if ((f.required_found & mask) != mask) return fail(sp);
+    const auto& f = st[--sp];
+    const uint64_t mask = (f.op->required_count >= 64) ? ~0ULL : ((1ULL << f.op->required_count) - 1);
+    if ((f.required_found & mask) != mask) return fail(sp);
+    if (simdjson_unlikely(f.op->counts)) {
+      const int r = od_walk_counts(*f.op, f.count, f.required_found, begin, closes);
+      if (r < 0) { mark_needs_js(); return stop(); }
+      if (r == 0) return fail(sp);
     }
     after_value();
     return SUCCESS;
   }
 
-  simdjson_inline simdjson::error_code on_array_start() {
-    if (simdjson_unlikely(looking)) { if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, nullptr, nullptr, nullptr, 0, 0, false, false}; return SUCCESS; }
-    const od_plan* p = next;
-    const od_plan::arr_plan* ap = nullptr;
-    if (p) {
-      if ((p->type_mask && !(p->type_mask & B_ARRAY)) || p->enum_check) {
-        const auto e = fail(sp);
-        if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, nullptr, nullptr, nullptr, 0, 0, false, false};
-        return e;
-      }
-      ap = p->array.get();
-    }
-    if (sp == MAX_OPEN) { deep = true; return stop(); } st[sp++] = od_walk_frame{nullptr, ap, nullptr, nullptr, 0, 0, false, false};
-    next = (ap && ap->items) ? ap->items.get() : nullptr;
-    return SUCCESS;
+  simdjson_inline void on_array_start() {
+    const od_plan::arr_plan* const ap = next->array.get();
+    frame(false).ap = ap;
+    next = ap->items.get();
   }
 
-  simdjson_inline simdjson::error_code on_array_end(uint32_t count) {
+  simdjson_inline simdjson::error_code on_array_end() {
     if (simdjson_unlikely(looking)) { --sp; return SUCCESS; }
-    const auto f = st[sp - 1];
-    --sp;
-    if (f.ap) {
-      if (f.ap->min_items && count < *f.ap->min_items) return fail(sp);
-      if (f.ap->max_items && count > *f.ap->max_items) return fail(sp);
-    }
+    const auto& f = st[--sp];
+    if (f.ap->min_items && f.count < *f.ap->min_items) return fail(sp);
+    if (f.ap->max_items && f.count > *f.ap->max_items) return fail(sp);
     after_value();
     return SUCCESS;
   }
@@ -4593,7 +4000,6 @@ struct od_walk {
       if (sp - 1 == look_level && same(key, f.cur->key)) { mark_needs_js(); return stop(); }
       return SUCCESS;
     }
-    if (!f.op) { next = nullptr; return SUCCESS; }
     const auto& entries = f.op->entries;
     const size_t n = entries.size();
     const od_plan::prop_entry* hit = nullptr;
@@ -4693,9 +4099,9 @@ struct od_walk {
     return true;
   }
 
-  // A number as od_exec_plan reads it: v is the double JSON.parse makes of
-  // it, which every check compares, and `written_integer` says it stands in
-  // the document without a fraction or an exponent.
+  // A number: v is the double JSON.parse makes of it, which every check
+  // compares, and `written_integer` says it stands in the document without a
+  // fraction or an exponent.
   static simdjson_inline bool number_ok(const od_plan& plan, double v, bool written_integer) {
     if (plan.type_mask) {
       uint8_t tbits = B_NUMBER | B_INTEGER;
@@ -4714,31 +4120,27 @@ struct od_walk {
       if (!multiple_of_ok(v, plan.num_mul)) return false;
     }
     if (plan.enum_check) {
-      auto& ec = *plan.enum_check;
       bool match = false;
-      for (auto i : ec.integers) if (i == v) { match = true; break; }
-      if (!match) {
-        for (auto d : ec.doubles) if (d == v) { match = true; break; }
-      }
+      for (auto d : plan.enum_check->numbers) if (d == v) { match = true; break; }
       if (!match) return false;
     }
     return true;
   }
-  simdjson_inline simdjson::error_code on_int64(int64_t iv, const char*) {
+  simdjson_inline simdjson::error_code on_int64(int64_t iv) {
     const od_plan* p = next;
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (!number_ok(*p, static_cast<double>(iv), true)) return fail(sp);
     after_value();
     return SUCCESS;
   }
-  simdjson_inline simdjson::error_code on_uint64(uint64_t uv, const char*) {
+  simdjson_inline simdjson::error_code on_uint64(uint64_t uv) {
     const od_plan* p = next;
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (!number_ok(*p, static_cast<double>(uv), true)) return fail(sp);
     after_value();
     return SUCCESS;
   }
-  simdjson_inline simdjson::error_code on_double(double v, const char*) {
+  simdjson_inline simdjson::error_code on_double(double v) {
     const od_plan* p = next;
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (!number_ok(*p, v, false)) return fail(sp);
@@ -4771,78 +4173,6 @@ struct od_walk {
   }
 };
 
-// 1: valid. 0: not valid, or left to the JS path (marked). -1: not answered
-// here, od_exec_plan reads the document.
-template <typename R>
-static simdjson_inline int od_walk_document(const od_plan& plan, R& od_result, const char* data, size_t length) {
-  // A document that opens an object or an array and does not end with the
-  // bracket that closes it is not JSON. Said here, it costs a few bytes'
-  // reading rather than a walk to the end, where the walk would find it.
-  // Not asked of a document whose first and last bytes are a pair, which is
-  // most of them.
-  if (length && data[length - 1] != data[0] + 2) {
-    const auto space = [](char c) ATA_LAMBDA_INLINE { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; };
-    const char* a = data;
-    const char* z = data + length;
-    while (a < z && space(*a)) ++a;
-    if (a < z && (*a == '{' || *a == '[')) {
-      while (z - 1 > a && space(z[-1])) --z;
-      if (z[-1] != *a + 2) return 0;
-    }
-  }
-  od_walk w;
-  w.next = &plan;
-  w.begin = data;
-  w.end = data + length;
-  const simdjson::error_code e = od_result.visit(w);
-  if (w.deep) return -1;
-  if (w.stopped) return 0;
-  switch (e) {
-    case SUCCESS:
-      return w.failed ? 0 : 1;
-    // What the DOM parser calls these, mark_if_js_reads leaves to the JS path.
-    case simdjson::STRING_ERROR:
-    case simdjson::NUMBER_ERROR:
-    case simdjson::DEPTH_ERROR:
-      mark_needs_js();
-      return 0;
-    // Not a document, for either parser.
-    case simdjson::TAPE_ERROR:
-    case simdjson::T_ATOM_ERROR:
-    case simdjson::F_ATOM_ERROR:
-    case simdjson::N_ATOM_ERROR:
-    case simdjson::INCOMPLETE_ARRAY_OR_OBJECT:
-    case simdjson::TRAILING_CONTENT:
-      return 0;
-    // An integer past 64 bits among them: the DOM parser here keeps it.
-    default:
-      return -1;
-  }
-}
-
-// Whether [p, p + n) holds a backslash. Eight bytes at a time; the load of
-// the last word may pass the end, into the document or its padding.
-static simdjson_inline bool od_has_backslash(const char* p, size_t n) {
-  if (std::endian::native != std::endian::little) return n && std::memchr(p, '\\', n) != nullptr;
-  constexpr uint64_t ones = 0x0101010101010101ULL, highs = 0x8080808080808080ULL, slash = ones * 0x5C;
-  uint64_t any = 0;
-  size_t i = 0;
-  for (; i + 8 <= n; i += 8) {
-    uint64_t x;
-    std::memcpy(&x, p + i, 8);
-    x ^= slash;
-    any |= (x - ones) & ~x & highs;
-  }
-  if (i < n) {
-    uint64_t x;
-    std::memcpy(&x, p + i, 8);
-    x ^= slash;
-    x |= ~uint64_t(0) << (8 * (n - i));
-    any |= (x - ones) & ~x & highs;
-  }
-  return any != 0;
-}
-
 // What simdjson's number parser found, kept until its verdict is known: it
 // hands a decimal over before it has looked at what follows it.
 struct od_walk_number {
@@ -4860,41 +4190,131 @@ static std::string& tl_unescaped() {
   return b;
 }
 
+static simdjson_inline bool json_space(char ch) { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; }
+// What may follow a number or a literal.
+static simdjson_inline bool closes_scalar(char ch) {
+  return json_space(ch) || ch == ',' || ch == '}' || ch == ']' || ch == ':' || ch == '{' || ch == '[';
+}
+
+// A container nothing is asked about: the grammar of it, and of each number,
+// literal and escape in it, with a bit for each level in place of a frame.
+// `pos` is past its opening bracket, which is `c`, and is left past the
+// closing one. `room` is how many containers may open, this one among them.
+// 1: read. 0 and -1 as in od_walk_tokens.
+template <typename Unescape>
+static ATA_NOINLINE int od_walk_unread(const char* buf, const uint32_t*& pos, const uint32_t* const end,
+                                       char c, size_t room, const Unescape& unescape) {
+  uint64_t objects[OD_WALK_DEPTH / 64];
+  size_t depth = 0;
+  uint32_t idx;
+  // The string whose first quote is at idx: pos is the token after it.
+  const auto string = [&]() ATA_LAMBDA_INLINE {
+    uint32_t q = *pos - 1;
+    while (json_space(buf[q])) --q;
+    if (simdjson_unlikely(q <= idx || buf[q] != '"')) return -1;
+    std::string_view text(buf + idx + 1, q - idx - 1);
+    if (od_has_backslash(text.data(), text.size()) && !unescape(text.data(), text)) { mark_needs_js(); return 0; }
+    return 1;
+  };
+#define ATA_WALK_NEXT() do { if (pos == end) return 0; idx = *pos++; c = buf[idx]; } while (0)
+
+open: {
+    if (simdjson_unlikely(depth == room)) return -1;
+    const bool object = c == '{';
+    const uint64_t bit = uint64_t{1} << (depth % 64);
+    if (object) objects[depth / 64] |= bit; else objects[depth / 64] &= ~bit;
+    ++depth;
+    ATA_WALK_NEXT();
+    if (c == (object ? '}' : ']')) goto close;
+    if (!object) goto value;
+  }
+
+key: {
+    if (c != '"' || pos == end) return 0;
+    if (buf[*pos] != ':') return 0;
+    const int r = string();
+    if (simdjson_unlikely(r != 1)) return r;
+    ++pos;
+    ATA_WALK_NEXT();
+  }
+
+value:
+  // No value is the last token of a container that closes.
+  if (pos == end) return 0;
+  switch (c) {
+    case '{': case '[':
+      goto open;
+    case '"': {
+      const int r = string();
+      if (simdjson_unlikely(r != 1)) return r;
+      break;
+    }
+    case 't':
+      if (std::memcmp(buf + idx, "true", 4) != 0 || !closes_scalar(buf[idx + 4])) return 0;
+      break;
+    case 'f':
+      if (std::memcmp(buf + idx, "false", 5) != 0 || !closes_scalar(buf[idx + 5])) return 0;
+      break;
+    case 'n':
+      if (std::memcmp(buf + idx, "null", 4) != 0 || !closes_scalar(buf[idx + 4])) return 0;
+      break;
+    case '-': case '0': case '1': case '2': case '3': case '4':
+    case '5': case '6': case '7': case '8': case '9': {
+      od_walk_number n;
+      const simdjson::error_code e = simdjson::SIMDJSON_BUILTIN_IMPLEMENTATION::numberparsing::parse_number(reinterpret_cast<const uint8_t*>(buf + idx), n);
+      if (simdjson_likely(e == SUCCESS)) break;
+      if (e != simdjson::BIGINT_ERROR) { mark_needs_js(); return 0; }
+      const char* d = buf + idx + (c == '-');
+      while (*d >= '0' && *d <= '9') ++d;
+      if (!closes_scalar(*d)) { mark_needs_js(); return 0; }
+      break;
+    }
+    default:
+      return 0;
+  }
+
+value_end: {
+    ATA_WALK_NEXT();
+    const bool object = (objects[(depth - 1) / 64] >> ((depth - 1) % 64)) & 1;
+    if (c == ',') {
+      ATA_WALK_NEXT();
+      if (object) goto key;
+      goto value;
+    }
+    if (c != (object ? '}' : ']')) return 0;
+  }
+
+close:
+  if (--depth == 0) return 1;
+  goto value_end;
+#undef ATA_WALK_NEXT
+}
+
 // The walk over the token positions stage 1 leaves (od_walk carries the
 // schema's checks): the grammar of a document, each of its numbers, literals
-// and escapes, and the plan's checks, in one pass. It differs from handing
-// od_walk to simdjson's visit() in what it does not do. A name is not
-// searched for its closing quote: the colon after it says where that is, and
-// a name that is the one the plan expects next is compared as two words and
-// never looked at for an escape. A string's end comes the same way from the
-// token after it, and its bytes are looked at only for a backslash. An
-// integer past 64 bits is read here, as the double JSON.parse makes of it,
-// where visit() gives the document up.
+// and escapes, and the plan's checks, in one pass. A name is not searched for
+// its closing quote: the colon after it says where that is, and a name that is
+// the one the plan expects next is compared as two words and never looked at
+// for an escape. A string's end comes the same way from the token after it,
+// and its bytes are looked at only for a backslash. An integer past 64 bits
+// is read here, as the double JSON.parse makes of it.
 //
 // `buf` is the document with its padding, `tokens` the positions of its
 // structural characters and of the first byte of each string and scalar, as
 // dom_parser_implementation::stage1 writes them; stage 1 has refused text
 // that is not UTF-8, a string that does not close and a raw control
-// character in a string. The first token is `{` or `[`.
+// character in a string. A document that is a number or a literal is followed
+// by a space.
 // 1: valid. 0: not valid, or left to the JS path (marked). -1: not answered
-// (nesting past what od_walk follows).
+// (nesting past OD_WALK_DEPTH), the DOM parser reads the document. -2: a
+// number the schema asks about is past the largest double.
 static ATA_NOINLINE int od_walk_tokens(const od_plan& plan, simdjson::internal::dom_parser_implementation& impl,
-                                       const char* buf, size_t length) {
+                                       od_walk_frame* frames, const char* buf, size_t length) {
   const uint32_t* pos = impl.structural_indexes.get();
   const uint32_t* const end = pos + impl.n_structural_indexes;
-  od_walk w;
-  w.next = &plan;
-  w.begin = buf;
-  w.end = buf + length;
-  // The members or elements so far of each open container, by its depth.
-  uint32_t count[od_walk::MAX_OPEN + 1];
+  od_walk w{&plan, frames, 0, buf, buf + length};
   uint32_t idx;
   char c;
-  const auto space = [](char ch) ATA_LAMBDA_INLINE { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; };
-  // What may follow a number or a literal.
-  const auto closes = [&](char ch) ATA_LAMBDA_INLINE {
-    return space(ch) || ch == ',' || ch == '}' || ch == ']' || ch == ':' || ch == '{' || ch == '[';
-  };
   const auto unescape = [&](const char* text, std::string_view& out) ATA_LAMBDA_INLINE {
     std::string& b = tl_unescaped();
     if (b.size() < length + REQUIRED_PADDING) b.resize(length + REQUIRED_PADDING);
@@ -4905,28 +4325,45 @@ static ATA_NOINLINE int od_walk_tokens(const od_plan& plan, simdjson::internal::
     return true;
   };
 #define ATA_WALK_NEXT() do { if (pos == end) return 0; idx = *pos++; c = buf[idx]; } while (0)
-#define ATA_WALK_TRY(call) do { if (simdjson_unlikely((call) != SUCCESS)) return w.deep ? -1 : 0; } while (0)
+#define ATA_WALK_TRY(call) do { if (simdjson_unlikely((call) != SUCCESS)) return 0; } while (0)
 
   ATA_WALK_NEXT();
+  if (simdjson_unlikely(impl.n_structural_indexes < plan.min_tokens) && c == '{') return 0;
+  goto value;
+
+opens: {
+  // A container the plan reads inside gets a frame; of any other only the
+  // grammar is read.
+  if (w.next && simdjson_likely(!w.looking)) {
+    if (simdjson_unlikely(w.refuses(c == '{' ? od_walk::B_OBJECT : od_walk::B_ARRAY))) {
+      ATA_WALK_TRY(w.fail(w.sp));
+    } else if (c == '{' ? w.next->object != nullptr : w.next->array != nullptr) {
+      if (simdjson_unlikely(w.sp == OD_WALK_DEPTH)) return -1;
+      goto container;
+    }
+  }
+  const int r = od_walk_unread(buf, pos, end, c, OD_WALK_DEPTH - w.sp, unescape);
+  if (simdjson_unlikely(r != 1)) return r;
+  w.after_value();
+  goto value_end;
+}
 
 container:
   if (c == '{') {
-    ATA_WALK_TRY(w.on_object_start());
+    w.on_object_start();
     ATA_WALK_NEXT();
-    if (c == '}') {
-      ATA_WALK_TRY(w.on_object_end(0));
-      goto value_end;
-    }
-    count[w.sp] = 1;
-    goto key;
-  }
-  ATA_WALK_TRY(w.on_array_start());
-  ATA_WALK_NEXT();
-  if (c == ']') {
-    ATA_WALK_TRY(w.on_array_end(0));
+    if (c != '}') goto key;
+    w.st[w.sp - 1].count = 0;
+    ATA_WALK_TRY(w.on_object_end(pos - 1));
     goto value_end;
   }
-  count[w.sp] = 1;
+  w.on_array_start();
+  ATA_WALK_NEXT();
+  if (c == ']') {
+    w.st[w.sp - 1].count = 0;
+    ATA_WALK_TRY(w.on_array_end());
+    goto value_end;
+  }
   goto value;
 
 key: {
@@ -4937,13 +4374,13 @@ key: {
   // Between a string and the token after it there is only white space, so
   // the name's closing quote is the last byte before the colon that is not.
   uint32_t q = idx - 1;
-  while (space(buf[q])) --q;
+  while (json_space(buf[q])) --q;
   if (simdjson_unlikely(q <= opens || buf[q] != '"')) return -1;
   const char* const name = buf + opens + 1;
   const size_t len = q - opens - 1;
   od_walk_frame& f = w.st[w.sp - 1];
   bool taken = false;
-  if (f.op && !w.looking && f.hint < f.op->entries.size()) {
+  if (!w.looking && f.hint < f.op->entries.size()) {
     const od_plan::prop_entry& e = f.op->entries[f.hint];
     if (e.raw_key && e.key.size() == len) {
       uint64_t w0, w1;
@@ -4967,13 +4404,13 @@ key: {
 value:
   switch (c) {
     case '{': case '[':
-      if (simdjson_unlikely(w.sp == od_walk::MAX_OPEN)) return -1;
-      goto container;
+      goto opens;
     case '"': {
-      // A string is not the last token of a document that closes.
-      if (pos == end) return 0;
+      // The last token is a string only where the document is that string:
+      // stage 1 writes the document's length after the tokens.
+      if (simdjson_unlikely(pos == end) && w.sp != 0) return 0;
       uint32_t q = *pos - 1;
-      while (space(buf[q])) --q;
+      while (json_space(buf[q])) --q;
       if (simdjson_unlikely(q <= idx || buf[q] != '"')) return -1;
       const char* const chars = buf + idx + 1;
       std::string_view text(chars, q - idx - 1);
@@ -4982,28 +4419,28 @@ value:
       break;
     }
     case 't':
-      if (pos == end || std::memcmp(buf + idx, "true", 4) != 0 || !closes(buf[idx + 4])) return 0;
+      if ((simdjson_unlikely(pos == end) && w.sp != 0) || std::memcmp(buf + idx, "true", 4) != 0 || !closes_scalar(buf[idx + 4])) return 0;
       ATA_WALK_TRY(w.on_bool(true));
       break;
     case 'f':
-      if (pos == end || std::memcmp(buf + idx, "false", 5) != 0 || !closes(buf[idx + 5])) return 0;
+      if ((simdjson_unlikely(pos == end) && w.sp != 0) || std::memcmp(buf + idx, "false", 5) != 0 || !closes_scalar(buf[idx + 5])) return 0;
       ATA_WALK_TRY(w.on_bool(false));
       break;
     case 'n':
-      if (pos == end || std::memcmp(buf + idx, "null", 4) != 0 || !closes(buf[idx + 4])) return 0;
+      if ((simdjson_unlikely(pos == end) && w.sp != 0) || std::memcmp(buf + idx, "null", 4) != 0 || !closes_scalar(buf[idx + 4])) return 0;
       ATA_WALK_TRY(w.on_null());
       break;
     case '-': case '0': case '1': case '2': case '3': case '4':
     case '5': case '6': case '7': case '8': case '9': {
-      // Not the last token either, so the number ends inside the document.
-      if (pos == end) return 0;
+      // Not the last token inside a container, so it ends inside the document.
+      if (simdjson_unlikely(pos == end) && w.sp != 0) return 0;
       const auto* src = reinterpret_cast<const uint8_t*>(buf + idx);
       od_walk_number n;
       const simdjson::error_code e = simdjson::SIMDJSON_BUILTIN_IMPLEMENTATION::numberparsing::parse_number(src, n);
       if (simdjson_likely(e == SUCCESS)) {
-        if (n.kind == od_walk_number::S64) ATA_WALK_TRY(w.on_int64(n.s, nullptr));
-        else if (n.kind == od_walk_number::DOUBLE) ATA_WALK_TRY(w.on_double(n.d, nullptr));
-        else ATA_WALK_TRY(w.on_uint64(n.u, nullptr));
+        if (n.kind == od_walk_number::S64) ATA_WALK_TRY(w.on_int64(n.s));
+        else if (n.kind == od_walk_number::DOUBLE) ATA_WALK_TRY(w.on_double(n.d));
+        else ATA_WALK_TRY(w.on_uint64(n.u));
         break;
       }
       // What JSON.parse reads and simdjson does not is the JS path's.
@@ -5012,7 +4449,7 @@ value:
       // start with a needless zero, and then the end of a number.
       const char* d = buf + idx + (c == '-');
       while (*d >= '0' && *d <= '9') ++d;
-      if (!closes(*d)) { mark_needs_js(); return 0; }
+      if (!closes_scalar(*d)) { mark_needs_js(); return 0; }
       if (w.next && !w.looking) {
         const double v = std::strtod(std::string(buf + idx, static_cast<size_t>(d - (buf + idx))).c_str(), nullptr);
         // Infinity to JSON.parse: the DOM walker answers it (value_type_mask).
@@ -5029,17 +4466,18 @@ value_end:
   if (w.sp == 0) goto document_end;
   ATA_WALK_NEXT();
   if (c == ',') {
-    count[w.sp]++;
+    od_walk_frame& f = w.st[w.sp - 1];
+    f.count++;
     ATA_WALK_NEXT();
-    if (w.st[w.sp - 1].object) goto key;
+    if (f.object) goto key;
     goto value;
   }
   if (w.st[w.sp - 1].object) {
     if (c != '}') return 0;
-    ATA_WALK_TRY(w.on_object_end(count[w.sp]));
+    ATA_WALK_TRY(w.on_object_end(pos - 1));
   } else {
     if (c != ']') return 0;
-    ATA_WALK_TRY(w.on_array_end(count[w.sp]));
+    ATA_WALK_TRY(w.on_array_end());
   }
   goto value_end;
 
@@ -5084,6 +4522,29 @@ ATA_NOINLINE static bool dom_tree_verdict(const schema_ref& schema, dom::element
   return errors.empty();
 }
 
+// The walk over `text`, which is followed by its padding. 1 and 0 as in
+// od_walk_tokens, and -1 where the DOM parser has to read the document.
+static simdjson_inline int od_walk_text(const schema_ref& schema, const char* text, size_t size) {
+  dom_store& store = tl_dom_store();
+  dom::parser& dp = store.parser;
+  if ((dp.capacity() < size && dp.allocate(size) != SUCCESS) ||
+      dp.implementation->stage1(reinterpret_cast<const uint8_t*>(text), size, simdjson::stage1_mode::regular) != SUCCESS) return -1;
+  return od_walk_tokens(*schema.impl->od, *dp.implementation, store.walk_frames(), text, size);
+}
+
+// A number or a literal alone is read from a copy with spaces after it: what
+// follows it in the caller's buffer may be more digits.
+static ATA_NOINLINE int od_walk_alone(const schema_ref& schema, const char* text, size_t size) {
+  constexpr size_t ALONE = 64;
+  // No other byte starts a JSON value.
+  if (*text != '-' && *text != 't' && *text != 'f' && *text != 'n' && !(*text >= '0' && *text <= '9')) return 0;
+  if (size > ALONE) return -1;
+  char copy[ALONE + REQUIRED_PADDING];
+  std::memcpy(copy, text, size);
+  std::memset(copy + size, ' ', sizeof(copy) - size);
+  return od_walk_text(schema, copy, size);
+}
+
 // The verdict of the byte path, for a caller that has a JS path behind it:
 // the Node binding (declared there, not in ata.h). A document the walkers
 // cannot answer as validate() does is marked (mark_needs_js), the binding
@@ -5097,101 +4558,27 @@ bool is_valid_prepadded_or_mark(const schema_ref& schema, const char* data, size
   simdjson::padded_string fallback;
   auto psv = get_free_padded_view(data, length, fallback);
 
-  // The On Demand reader looks only at what the plan asks about. A value the
-  // plan passes over is skipped by its brackets, and one it asks the type of
-  // is judged by its first character, so `{"a":"...","b":12x}` read as
-  // accepted under {} and under {properties:{b:{type:'number'}}}, as did a
-  // misspelt literal, a missing or trailing comma and text after the
-  // document. Its refusals stand: text that is not JSON is refused either
-  // way. Its acceptances are held to the parse below, which reads every byte,
-  // as documents under 32 bytes always were. (The length limit is older than
-  // this rule and is kept: for so short a document one parse is the cheaper.)
-  bool od_accepted = false;
-  bool walk = schema.impl->od_one_walk;
-  uint32_t waited = 0;
-  if (walk) {
-    waited = schema.impl->od_walk_wait.load(std::memory_order_relaxed);
-    if (simdjson_unlikely(waited & 0xFFFFFFu)) {
-      schema.impl->od_walk_wait.store(waited - 1, std::memory_order_relaxed);
-      walk = false;
-    }
-  }
-  if (walk) {
-    // A document that is an object or an array is walked over the tokens of
-    // stage 1 alone (od_walk_tokens). One that does not end with the bracket
-    // it opens with is not JSON, which is said before any of it is read.
-    const auto space = [](char ch) ATA_LAMBDA_INLINE { return ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t'; };
+  // Where a plan holds the whole schema, the document is walked over the
+  // tokens of stage 1 alone (od_walk_tokens). One that opens with a bracket
+  // and does not end with its other half is not JSON, which is said before any
+  // of it is read. What the walk does not answer, the parse below does: it
+  // says how the text is not JSON, and reads past the depth the walk follows.
+  if (schema.impl->od && schema.impl->od->supported) {
     const char* a = psv.data();
     const char* z = a + length;
-    while (a < z && space(*a)) ++a;
-    if (a < z && (*a == '{' || *a == '[')) {
-      while (z - 1 > a && space(z[-1])) --z;
-      if (z[-1] != *a + 2) return false;
-      dom::parser& dp = tl_dom_parser();
-      if ((dp.capacity() >= length || dp.allocate(length) == SUCCESS) &&
-          dp.implementation->stage1(reinterpret_cast<const uint8_t*>(psv.data()), length, simdjson::stage1_mode::regular) == SUCCESS) {
-        const int r = od_walk_tokens(*schema.impl->od, *dp.implementation, psv.data(), length);
-        if (r >= 0) {
-          if (simdjson_unlikely(waited)) schema.impl->od_walk_wait.store(0, std::memory_order_relaxed);
-          return r == 1;
-        }
-        // A number the schema asks about is past the largest double. The DOM
-        // walker answers that as validate() does, and the document is marked
-        // so that a caller with a JS path takes the answer from there.
-        if (r == -2) return dom_long_digits(schema, psv);
-        // Not answered (nesting deeper than the walk follows): od_exec_plan
-        // reads the document, or the DOM parser a short one, and so it does
-        // the next calls without a walk first (od_walk_wait).
-        const uint32_t wasted = std::min<uint32_t>((waited >> 24) + 1, 20);
-        schema.impl->od_walk_wait.store((wasted << 24) | (1u << wasted), std::memory_order_relaxed);
-      }
-      // Stage 1 refused the text: the parse below says how.
-      walk = false;
+    while (a < z && json_space(*a)) ++a;
+    if (a < z) {
+      while (json_space(z[-1])) --z;
+      const bool bracket = *a == '{' || *a == '[';
+      if (bracket && z[-1] != *a + 2) return false;
+      const int r = simdjson_likely(bracket || *a == '"') ? od_walk_text(schema, psv.data(), length)
+                                                          : od_walk_alone(schema, a, static_cast<size_t>(z - a));
+      if (r >= 0) return r == 1;
+      // A number the schema asks about is past the largest double. The DOM
+      // walker answers that as validate() does, and the document is marked
+      // so that a caller with a JS path takes the answer from there.
+      if (r == -2) return dom_long_digits(schema, psv);
     }
-  }
-  if (schema.impl->od && schema.impl->od->supported && (length >= 32 || walk)) {
-    auto od_result = tl_od_parser().iterate(psv);
-    if (!od_result.error()) {
-      bool read = true;
-      if (walk) {
-        const int r = od_walk_document(*schema.impl->od, od_result, psv.data(), psv.length());
-        if (r >= 0) {
-          if (simdjson_unlikely(waited)) schema.impl->od_walk_wait.store(0, std::memory_order_relaxed);
-          return r == 1;
-        }
-        // Not answered by the walk (an integer past 64 bits, or nesting
-        // deeper than it follows): od_exec_plan reads the document, or the
-        // DOM parser a short one, as before, and so it does the next calls
-        // without a walk first (od_walk_wait).
-        const uint32_t wasted = std::min<uint32_t>((waited >> 24) + 1, 20);
-        schema.impl->od_walk_wait.store((wasted << 24) | (1u << wasted), std::memory_order_relaxed);
-        od_result.rewind();
-        read = length >= 32;
-      }
-      simdjson::ondemand::value root_val;
-      if (read && od_result.get_value().get(root_val) == SUCCESS) {
-        od_io io;
-        io.end = psv.data() + psv.length();
-        bool& od_err = io.err;
-        od_accepted = od_exec_plan(*schema.impl->od, root_val, std::nullopt, &io.err);
-        // od_exec_plan types a number by its token (has_long_digit_run), so
-        // neither of its answers stands for a document with such a run: the
-        // DOM walker answers it (dom_long_digits). The walks above read the
-        // number themselves and are not asked; the question comes after the
-        // plan has run, because asked before it the rows that never hold
-        // such a number paid more than the look itself takes.
-        if (simdjson_unlikely(length >= LONG_DIGIT_RUN) && has_long_digit_run(psv.data(), length)) return dom_long_digits(schema, get_free_padded_view(data, length, fallback));
-        if (od_accepted) return od_whole_document(od_result);
-        // A plan built with `supported` covers the whole schema, so a failure
-        // it reached on its own is the answer. Only fall through when the
-        // document could not be read, where the false means "did not get far
-        // enough to tell". Without this a rejected document was parsed twice
-        // and walked again by the DOM walker, which cost several times more
-        // than accepting the same document.
-        if (!od_accepted && !od_err) return false;
-      }
-    }
-    psv = get_free_padded_view(data, length, fallback);
   }
 
   auto result = tl_dom_parser().parse(psv);
@@ -5201,7 +4588,6 @@ bool is_valid_prepadded_or_mark(const schema_ref& schema, const char* data, size
     mark_if_js_reads(result.error());
     return false;
   }
-  if (od_accepted) return true;
   // The DOM walker reads such a number as validate() does (value_type_mask).
   // The mark keeps a caller with a JS path on the answer it had there.
   if (simdjson_unlikely(length >= LONG_DIGIT_RUN) && has_long_digit_run(psv.data(), length)) mark_needs_js();
@@ -5281,9 +4667,9 @@ bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length) 
 // point or exponent. A number is a double to JSON.parse, and an integer
 // written with that many digits may be past the largest one: Infinity, which
 // validate() does not take for a number, while simdjson keeps the digits and
-// calls them an integer. The older readers and the DOM walker type a value
-// by its token, so a document with such a run is left to the JS path
-// (od_walk_tokens reads the number itself and does not ask this). A run counts when it begins where a
+// calls them an integer. The DOM walker types a value by its token, so a
+// document with such a run is left to the JS path (od_walk_tokens reads the
+// number itself and does not ask this). A run counts when it begins where a
 // number can: at the start, or after a space, a bracket, a comma or a colon,
 // with or without a minus sign. That leaves out the digits of a fraction and
 // most digits inside a string; a string that holds such a run after a space

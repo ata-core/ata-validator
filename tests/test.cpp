@@ -2,7 +2,12 @@
 
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
 static int tests_run = 0;
 static int tests_passed = 0;
@@ -881,6 +886,63 @@ TEST(byte_entries_read_the_last_value_of_a_repeated_name) {
           std::string padded = doc + std::string(ata::REQUIRED_PADDING, fill);
           ASSERT(ata::is_valid_prepadded(s, padded.data(), doc.size()) == r.valid);
         }
+      }
+    }
+  }
+}
+
+// --- The byte entries against validate() ---
+// Count bounds, more than 64 properties and deep nesting were read by another
+// walker up to 2.0.0-rc.11. Each document is asked whole, cut after each
+// byte and with each byte replaced. The buffer is the document and its
+// padding, no more, so a build with ATA_SANITIZE sees a read past either end.
+TEST(byte_entries_answer_as_validate_for_counts_wide_lists_and_depth) {
+  std::string wide = R"({"type":"object","required":["f0","f63"],"properties":{)";
+  std::string wide_doc = "{", wide_rev = "{";
+  for (int i = 0; i < 80; i++) {
+    const std::string n = "\"f" + std::to_string(i) + "\":";
+    wide += (i ? "," : "") + n + R"({"type":"integer"})";
+    wide_doc += (i ? "," : "") + n + std::to_string(i);
+    wide_rev += (i ? "," : "") + ("\"f" + std::to_string(79 - i) + "\":") + std::to_string(i);
+  }
+  const std::string tail = R"(},"additionalProperties":false)";
+  const auto nested = [](int depth, const std::string& open, const std::string& inner, const std::string& close) {
+    std::string s;
+    for (int i = 0; i < depth; i++) s += open;
+    s += inner;
+    for (int i = 0; i < depth; i++) s += close;
+    return s;
+  };
+  const auto deep_schema = [&](int d) { return nested(d, R"({"type":"object","minProperties":1,"properties":{"n":)", R"({"type":"integer","maximum":5})", "}}"); };
+  const std::string count = R"({"type":"object","minProperties":2,"maxProperties":4,"properties":{"a":{"type":"integer"},"n":{"type":"object","minProperties":3}}})";
+  struct row { std::string schema; std::vector<std::string> docs; };
+  const row rows[] = {
+    {count, {R"({"a":1})", R"({"a":1,"b":{"x":[1,{"y":2,"y":3}]}})", R"({"a":1,"a":2})", R"({"a":1,"b":2,"c":3,"d":4,"e":5})", R"({"a":1,"b":2,"c":3,"d":4,"d":5})",
+             R"({"n":{"p":1,"q":{"r":1},"s":[]},"a":3})", R"({"n":{"p":1,"q":1,"q":2},"a":3})", R"({ "b" : "c:{" , "a" : "x" })", R"({"a":1,"\u0061":2})", "{}"}},
+    {R"({"type":"object","minProperties":18})", {wide_doc + "}", R"({"a":1})", wide_doc + ",\"f0\":1}"}},
+    {wide + tail + "}", {wide_doc + "}", wide_rev + "}", wide_doc + ",\"f7\":\"x\"}", wide_doc + ",\"g\":1}", wide_doc + ",\"f79\":\"x\",\"f79\":1}"}},
+    {wide + tail + ",\"maxProperties\":70}", {wide_doc + "}", "{\"f0\":1,\"f63\":2}", "{\"f0\":1,\"f63\":2,\"f63\":3}"}},
+    {deep_schema(60), {nested(60, "{\"n\":", "5", "}"), nested(60, "{\"n\":", "6", "}"), nested(60, "{\"n\":", "{}", "}"), nested(59, "{\"n\":", "{}", "}"), nested(60, "{\"n\":", "6,\"n\":5", "}")}},
+    {R"({"type":"object","properties":{"v":{"type":"integer"}}})", {nested(70, "{\"v\":1,\"n\":", "[]", "}"), nested(70, "{\"v\":1,\"n\":", "[", "}"), "{\"v\":1,\"n\":" + nested(1100, "[", "", "]") + "}"}},
+    {R"({"type":"array","maxItems":2})", {nested(47, "[", "", "]"), nested(48, "[", "", "]"), nested(49, "[", "1,2", "]"), nested(1023, "[", "", "]"), nested(1024, "[", "", "]")}},
+  };
+  const char swaps[] = {'"', '{', '}', '[', ']', ':', ',', '\\', ' ', '1', 'x', '\x01', '\xff'};
+  for (const auto& r : rows) {
+    auto s = ata::compile(r.schema);
+    ASSERT(static_cast<bool>(s));
+    const auto same = [&](const std::string& doc) {
+      const bool want = ata::validate(s, doc).valid;
+      std::unique_ptr<char[]> exact(new char[doc.size() + ata::REQUIRED_PADDING]);
+      std::memcpy(exact.get(), doc.data(), doc.size());
+      std::memset(exact.get() + doc.size(), '}', ata::REQUIRED_PADDING);
+      return ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(doc.data()), doc.size()) == want &&
+             ata::is_valid_prepadded(s, exact.get(), doc.size()) == want;
+    };
+    for (const auto& doc : r.docs) {
+      ASSERT(same(doc));
+      for (size_t i = 0; i < doc.size(); i++) {
+        ASSERT(same(doc.substr(0, i)));
+        for (const char c : swaps) { std::string d = doc; d[i] = c; ASSERT(same(d)); }
       }
     }
   }
