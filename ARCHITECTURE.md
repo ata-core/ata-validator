@@ -128,8 +128,10 @@ flowchart TD
     the code while that happens: `lib/schema-text.js` writes each piece in
     private-use characters (U+E000 to U+E0FF, one for one, so no length
     changes), which no generator writes and no rewrite looks for, and turns
-    it back once, in `lib/compile-fn.js` where a text becomes a function and
-    in `lib/aot-impl.js` where a module is handed out. No step reads
+    it back once, by `compileHeld` in `lib/compile-fn.js` where a text becomes
+    a function and in `lib/aot-impl.js` where a module is handed out. A text
+    that was never in the alphabet goes through `compileFunction`, which
+    leaves it as it is. No step reads
     JavaScript to tell a literal from code. A schema that holds one of those
     characters has it written as an escape inside a literal and is declined
     to the interpreted engine where it would stand anywhere else.

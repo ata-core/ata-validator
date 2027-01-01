@@ -49,8 +49,14 @@ const cf = require('../lib/compile-fn.js')
 // lib/schema-text.js gave lib/compile-fn.js its function when it loaded.
 cf.turnsBack(st.plain)
 const makeFunction = cf.compileFunction
+const makeHeld = cf.compileHeld
 const written = new Set()
-cf.compileFunction = (...args) => { written.add(args[args.length - 1]); return makeFunction(...args) }
+cf.compileHeld = (...args) => { written.add(args[args.length - 1]); return makeHeld(...args) }
+// A text that is made a function as it is was never in the alphabet: it holds
+// none of the alphabet's characters, and no text of a schema. (The format
+// functions of this file are ASCII.)
+const asItIs = []
+cf.compileFunction = (...args) => { for (const a of args) if (/[^\x00-\x7f]/.test(a) || a.includes(TAG)) asItIs.push(a.slice(0, 80)); return makeFunction(...args) }
 
 const { Validator } = require('..')
 const build = require('../build.js')
@@ -328,6 +334,7 @@ assert.ok(schemas - before > SEEDS * 0.8, 'the generated schemas are asked')
 
 // No text of a schema was in a text on its way out of the alphabet.
 assert.deepStrictEqual(leaks, [], 'a text held the schema\'s own text while it was still being written')
+assert.deepStrictEqual(asItIs, [], 'a text made a function as it is held the alphabet or a schema\'s text')
 if (generation) assert.ok(turned > 1000 && written.size > 1000)
 
 // The generators' own literals: what a function is made from is parsed, and

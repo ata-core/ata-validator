@@ -11,8 +11,8 @@
 const assert = require('assert');
 const cf = require('../lib/compile-fn.js');
 const sources = [];
-const orig = cf.compileFunction;
-cf.compileFunction = (...a) => { sources.push(a[a.length - 1]); return orig(...a) };
+const orig = cf.compileHeld;
+cf.compileHeld = (...a) => { sources.push(a[a.length - 1]); return orig(...a) };
 const { Validator } = require('..');
 const aot = require('../lib/aot.js');
 
