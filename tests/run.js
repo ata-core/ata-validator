@@ -453,6 +453,7 @@ const FILES = [
   "tests/test_error_code_reaches_its_own_functions.js",
   "tests/test_bundle_counter_schema_text.js",
   "tests/test_branch_counts_scope.js",
+  "tests/test_uneval_beside_branches.js",
   "tests/test_same_value_cycle_generated.js",
   "tests/test_same_value_cycle.js",
   "tests/test_module_lone_surrogate.js",
