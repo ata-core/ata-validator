@@ -438,10 +438,11 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // rewritten (lib/schema-text.js, 5.9 KB of source, and the generators and
 // module writers that write through it) and the generator fixes of 1.66.6.
 // Measured 717.8 KB (735,045 bytes).
-// 720 KB with the guard of the closure tree on a schema that comes back to a
+// 721 KB with the guard of the closure tree on a schema that comes back to a
 // node on the same value (lib/plan-compiler.js), the wider search for such a
-// schema in lib/js-compiler.js, and their changelog entries. Measured
-// 719.1 KB (736,356 bytes).
-assert.ok(manifest.size < 720 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// schema (lib/js-compiler.js, lib/ir/front.mjs), and a module's text kept free
+// of surrogates outside a pair (lib/aot-impl.js). Measured 720.0 KB (737,228
+// bytes).
+assert.ok(manifest.size < 721 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
