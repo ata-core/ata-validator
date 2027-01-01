@@ -519,6 +519,7 @@ const FILES = [
   "tests/test_lazy_method_define.js",
   "tests/test_cyclic_input.js",
   "tests/test_same_value_cycle.js",
+  "tests/test_same_value_cycle_generated.js",
   "tests/test_native_error_codes.js",
   "tests/test_verdict_preprocess.js",
   "tests/test_lite_parity.js",
