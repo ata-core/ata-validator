@@ -3,7 +3,10 @@
 // The rule `pointer`: which schema a JSON Pointer in a $ref names. RFC 6901,
 // section 6: the fragment is percent-decoded first, then split at `/`, then
 // `~1` and `~0` are read. Reading the parts first and decoding each one turns
-// `a%2Fb` into one name where it is two.
+// `a%2Fb` into one name where it is two. A fragment that does not decode (an
+// escape that is not two hex digits, bytes that are not UTF-8) is read as
+// written: RFC 3986 gives it no meaning, every entry but the interpreted
+// engine already read it so, and that one threw URIError out of validate().
 //
 // `reference` is RFC 6901 written out, and calls nothing of the package. The
 // interpreted engine reads some array indexes the RFC does not (APART in
@@ -12,8 +15,8 @@
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k)
 const NOTHING = Symbol('nothing')
 function follow (root, fragment) {
-  let text
-  try { text = decodeURIComponent(fragment) } catch { return NOTHING }
+  let text = fragment
+  try { text = decodeURIComponent(fragment) } catch { /* as written */ }
   if (text === '') return root
   if (text[0] !== '/') return NOTHING
   let at = root
@@ -46,6 +49,12 @@ const TARGETS = {
 }
 const PARTS = ['a%2Fb', 'a~1b', 'a~0b', 'a%7E1b', '%25', 'a%20b', '', '0', '1', '00', '01', '1e0', '-0', ' 1', '2', 'missing', '__proto__', 'constructor', 'toString', 'length']
 const INHERITED = ['__proto__', 'constructor', 'toString']
+// Names that hold `%`, and parts that spell them, spell another name, or do
+// not decode and are read as written.
+const PERCENT_NAMES = ['a%', 'a%25', '%25', '%', 'a%zz', 'a%25zz', 'a%C3', 'a/b%', 'a%2Fb%25', '#', '\udbff%']
+const PERCENT_PARTS = ['a%25', 'a%2525', '%2525', 'a%zz', 'a%C3', 'a%', 'a%2Fb%25', 'a%7E1b%25', '%23', '\udbff%', 'a%E0%A4%A']
+const PERCENT_LANDINGS = [...PERCENT_NAMES, 'a, then b%']
+const percentNames = () => Object.fromEntries([['a', { 'b%': is('a, then b%') }], ...PERCENT_NAMES.map((n) => [n, is(n)])])
 const ID = 'http://x.test/r'
 const dialectOf = (s) => (s.$schema ? { $schema: s.$schema } : {})
 const FORMS = {
@@ -75,9 +84,12 @@ for (const [form, [wrap, resource, register]] of Object.entries(FORMS)) {
       }
     }
   }
+  for (const target of ['$defs', 'definitions', 'properties']) {
+    for (const part of PERCENT_PARTS) { const t = TARGETS[target](percentNames()); put(`${form}, ${target}, ${JSON.stringify(part)}, among names with %`, t.to + part, t.schema, { landings: PERCENT_LANDINGS }) }
+  }
   // Where the fragment starts and ends: an encoded first slash is a pointer,
   // an encoded name is the anchor it spells, and a fragment that does not
-  // decode names nothing.
+  // decode is read as written, which names nothing here.
   const defs = { $defs: { foo: { $anchor: 'foo', ...is('foo') } } }
   for (const f of ['%2F$defs%2Ffoo', '/%24defs/foo', '/$defs/%zz', '%zz']) put(`${form}, ${JSON.stringify(f)}`, f, defs)
   put(`${form}, an anchor`, 'foo', defs, { anchor: true })

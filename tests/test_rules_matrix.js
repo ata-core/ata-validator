@@ -54,6 +54,9 @@ const APART = {
       // Lower it when one of them comes to answer as the Validator does.
       assert.strictEqual(before - r.diffs.length, TWIN ? 0 : 6848, 'bounds: documents an engine beside the Validator refuses and the rule accepts')
     }
+    // A reference the interpreted engine threw for was one whose fragment
+    // does not decode; it is read as written, and nothing throws.
+    if (name === 'pointer') assert.strictEqual(r.threw, 0, 'pointer: the interpreted engine throws for a schema of the matrix')
     for (const d of r.diffs) (inIr(d.path) ? failures : pending).push({ ...d, rule: name })
     for (const [row, l] of r.apart) if (!APART[name].some((a) => a.is(row))) failures.push({ rule: name, path: 'interpreted engine', row, document: '', says: l[0] })
     console.log(`${name}${TWIN ? ' (small twin on)' : ''}: ${r.schemas} schemas, ${r.documents} documents, ${r.paths} paths, ${r.comparisons} comparisons, ${r.diffs.length} differ`)

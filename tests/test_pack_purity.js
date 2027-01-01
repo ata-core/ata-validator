@@ -698,7 +698,12 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // own while generated code is put together and rewritten, and turned back
 // once (lib/schema-text.js), so a rewrite is a search again. The tarball is
 // under the ceiling as it stood.
-assert.ok(size <= 450500, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// 451600 with the fixes after 2.0.0-rc.11: a closure tree asked whether it
+// comes back to a node on the same value (lib/plan-compiler.js), and one
+// reading of a `$ref` fragment on every entry, which the module writer's
+// passes are built with before a module is handed out (lib/local-refs.js,
+// lib/pointer.js, lib/aot-impl.js). 450220 to 451549 bytes.
+assert.ok(size <= 451600, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:
 // ata-validator/features/groups resolved without them.

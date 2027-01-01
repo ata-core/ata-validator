@@ -1,8 +1,8 @@
 'use strict';
 // Writes lib/kernels/unique.mjs, multiple-of.mjs, multiple-of-source.mjs,
-// collapse.mjs, pattern-table.mjs and defaults.mjs: lib/unique-items.js,
+// collapse.mjs, pattern-table.mjs, defaults.mjs and local-refs.mjs: lib/unique-items.js,
 // lib/multiple-of.js, lib/multiple-of-source.js, lib/branch-collapse.js,
-// lib/pattern-table-runner.js and lib/defaults-core.js as ES modules, from their
+// lib/pattern-table-runner.js, lib/defaults-core.js and lib/local-refs.js as ES modules, from their
 // text. The files import nothing. A module written by ata-validator/ir imports its helpers from
 // ata-validator/kernels; a CommonJS file reachable from there stays in a
 // bundle whether or not a helper of it is used (Next.js with webpack kept
@@ -19,6 +19,7 @@ const COPIES = [
   { file: 'collapse.mjs', from: 'branch-collapse.js', exports: ['__ataCollapse'] },
   { file: 'pattern-table.mjs', from: 'pattern-table-runner.js', exports: ['patternTable'] },
   { file: 'defaults.mjs', from: 'defaults-core.js', exports: ['buildDefaultsApplier', 'keyPattern'] },
+  { file: 'local-refs.mjs', from: 'local-refs.js', exports: ['targetsOf'] },
 ];
 
 function render (c) {

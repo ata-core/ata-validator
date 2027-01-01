@@ -67,14 +67,16 @@ async function load (twin) {
 // engine and the reference part, by row.
 async function run (rule, { paths, interpreted }) {
   const stats = {}; const diffs = []; const apart = new Map()
-  let documents = 0; let comparisons = 0
+  let documents = 0; let comparisons = 0; let threw = 0
   for (const row of rule.schemas) {
     const given = row.registered && { schemas: row.registered }
     const docs = rule.documents(row); documents += docs.length
     const answers = new Map()
-    // The interpreted engine's answers for a set of options. It throws, at
-    // the latest where a document reaches it, for a reference whose fragment
-    // does not decode: a path may then throw, refuse the document or refuse the schema, and not accept.
+    // The interpreted engine's answers for a set of options. Where it throws
+    // a path may throw, refuse the document or refuse the schema, and not
+    // accept. It threw for a reference whose fragment does not decode, and
+    // reads such a fragment as written now: `threw` counts the rows, and the
+    // rule `pointer` has none.
     const answersOf = (make, key) => {
       if (!answers.has(key)) {
         let f; try { f = make(row.schema, given) } catch (e) { f = () => { throw e } }
@@ -84,6 +86,7 @@ async function run (rule, { paths, interpreted }) {
     }
     for (const fill of [false, true]) {
       const got = answersOf(interpreted({ useDefaults: fill }), 'fill ' + fill)
+      if (!fill && got.some((g) => g.valid === THROWS)) threw++
       docs.forEach(([name, doc], i) => { const want = rule.reference(row, doc(), fill); if ((got[i].valid === true) !== want) { const l = apart.get(row.label) || []; l.push(`${name}${fill ? ', defaults filled' : ''}: the rule says ${want}, the interpreted engine ${got[i].valid}`); apart.set(row.label, l) } })
     }
     for (const [name, P] of Object.entries(paths)) {
@@ -109,7 +112,7 @@ async function run (rule, { paths, interpreted }) {
       })
     }
   }
-  return { name: rule.name, schemas: rule.schemas.length, documents, comparisons, paths: Object.keys(paths).length, stats, diffs, apart }
+  return { name: rule.name, schemas: rule.schemas.length, documents, comparisons, paths: Object.keys(paths).length, stats, diffs, apart, threw }
 }
 
 module.exports = { load, run }

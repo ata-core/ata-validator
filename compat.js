@@ -1,6 +1,6 @@
 'use strict';
 
-const { resolvePointer } = require('./lib/pointer.js');
+const { resolvePointer, fragmentNames } = require('./lib/pointer.js');
 
 // Drop-in for the default validator's class. `const Ajv = require('ata-validator/compat')`
 // and the rest of the file stays as it was: `new Ajv(opts)`, `compile`,
@@ -168,11 +168,7 @@ class Ata {
         // Each key's pointer, split and decoded once.
         keys = this._fragmentKeys = new Map();
         for (const key of now) {
-          let segs = null;
-          if (key.startsWith('#/')) {
-            try { segs = key.slice(2).split('/').map((raw) => decodeURIComponent(raw.replace(/~1/g, '/').replace(/~0/g, '~'))); } catch { segs = null; }
-          }
-          keys.set(key, segs);
+          keys.set(key, key.startsWith('#/') ? fragmentNames(key.slice(1)) : null);
         }
         this._fragmentCopies = new WeakMap();
       }
@@ -183,7 +179,7 @@ class Ata {
     if ((features(schema) & F_REF) === 0) { this._fragmentCopies.set(schema, schema); return schema; }
     const resolves = (key, segs) => {
       if (key === '#') return true;
-      if (segs === null) return !key.startsWith('#/');
+      if (segs === null) return true;
       let node = schema;
       for (let i = 0; i < segs.length; i++) {
         if (node === null || typeof node !== 'object' || !Object.prototype.hasOwnProperty.call(node, segs[i])) return false;
@@ -641,9 +637,7 @@ function referencedDefaults(rootDoc, registry) {
     const frag = hash < 0 ? '' : ref.slice(hash + 1);
     if (frag !== '' && !frag.startsWith('/')) return null;
     let node = doc;
-    for (const raw of frag === '' ? [] : frag.slice(1).split('/')) {
-      let seg = raw.replace(/~1/g, '/').replace(/~0/g, '~');
-      try { seg = decodeURIComponent(seg); } catch { return null; }
+    for (const seg of fragmentNames(frag)) {
       if (node === null || typeof node !== 'object' || !Object.prototype.hasOwnProperty.call(node, seg)) return null;
       node = node[seg];
     }

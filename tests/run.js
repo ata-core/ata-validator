@@ -610,6 +610,7 @@ const FILES = [
   "tests/test_unresolved_ref_fail_closed.js",
   "tests/test_keyword_named_names.js",
   "tests/test_rules_matrix.js",
+  "tests/test_ref_fragment.js",
   "tests/test_rule_copies.js",
   "tests/test_ref_inherited_names.mjs",
   "tests/test_hidden_keywords.mjs",
