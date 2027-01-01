@@ -333,6 +333,7 @@ const FILES = [
   "tests/test_schema_text.js",
   "tests/test_decline_stays_inside.js",
   "tests/test_unevaluated_nothing_evaluated.js",
+  "tests/test_self_reference_surrogate_name.js",
   "tests/test_module_order_same_for_any_names.js",
   "tests/test_error_code_reaches_its_own_functions.js",
   "tests/test_kernels_cjs_sync.js",
