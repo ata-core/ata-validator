@@ -150,6 +150,25 @@ check('a pattern the two engines read differently goes through validate()', () =
   for (const pattern of ['^[a-z-]+$', '^\\d+$', '^[\\w-]+$', '^(?:a|b)c{2,3}$', '^[^a-z]$', '^\\u0041$']) assert.strictEqual(bufferNeedsSlowPath({ type: 'string', pattern }), false, pattern)
 })
 
+check('a pattern with an empty class or a POSIX class name goes through validate()', () => {
+  // The `u` flag takes `[]`, `[^]` and `[:digit:]`, so the check above let
+  // them through, and RE2 reads them as other classes: `^[[:digit:][]$`
+  // accepted "8" and `[^]z[^a-z0-91]` accepted "{" on the byte calls.
+  const rows = [
+    ['^[[:digit:][]$', '8'], ['^[[:digit:][]$', '['],
+    ['[^]z[^a-z0-91]', '{'], ['[^]z[^a-z0-91]', '1z!'],
+    ['[^a[:alpha:][]', '\t'], ['^a[]$', 'a'], ['^[[:digit:]]$', ':]'], ['^[^]$', 'a'],
+  ]
+  let accepted = 0, refused = 0
+  for (const [pattern, value] of rows) {
+    assert.strictEqual(bufferNeedsSlowPath({ type: 'string', pattern }), true, pattern)
+    agrees({ type: 'string', pattern }, value) ? accepted++ : refused++
+    agrees({ type: 'object', properties: { a: { type: 'string', pattern } } }, { a: value })
+    agrees({ type: 'array', items: { type: 'string', pattern } }, [value])
+  }
+  assert.ok(accepted >= 2 && refused >= 2, `${accepted} accepted, ${refused} refused`)
+})
+
 check('a name in both $defs and definitions goes through validate()', () => {
   const a = { $ref: '#/$defs/d0', $defs: { d0: { type: 'object' } }, definitions: { d0: {} } }
   assert.strictEqual(bufferNeedsSlowPath(a), true)
