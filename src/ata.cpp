@@ -3975,6 +3975,98 @@ static schema_ref compile_unguarded(std::string_view schema_json) {
   return ref;
 }
 
+// The tree walker's answer with its errors, for the text entry.
+static validation_result tree_walk(const schema_ref& schema, dom::element root, const validate_options& opts) {
+  std::vector<validation_error> errors;
+  if (schema.impl->has_dynamic_refs) {
+    dynamic_scope_t scope;
+    auto rit = schema.impl->resource_dynamic_anchors.find("");
+    if (rit != schema.impl->resource_dynamic_anchors.end()) {
+      scope.push_back(&rit->second);
+    }
+    if (!schema.impl->root->id.empty()) {
+      auto iit = schema.impl->resource_dynamic_anchors.find(schema.impl->root->id);
+      if (iit != schema.impl->resource_dynamic_anchors.end()) {
+        scope.push_back(&iit->second);
+      }
+    }
+    validate_node(schema.impl->root, root, "", *schema.impl, errors, opts.all_errors, &scope);
+  } else {
+    validate_node(schema.impl->root, root, "", *schema.impl, errors, opts.all_errors);
+  }
+  return {errors.empty(), std::move(errors)};
+}
+
+// A value as JSON text with each name of an object once, holding its last
+// value: the document JSON.parse makes of one that repeats a name. A name
+// keeps the place of its last value, which no keyword reads.
+static void append_last_names(std::string& r, dom::element el) {
+  switch (el.type()) {
+    case dom::element_type::OBJECT: {
+      dom::object obj; type_checked(el.get(obj));
+      std::vector<std::pair<std::string_view, dom::element>> entries;
+      for (auto [k, v] : obj) entries.push_back({k, v});
+      const size_t n = entries.size();
+      std::vector<bool> dropped(n, false);
+      if (n <= 32) {
+        for (size_t i = 0; i < n; ++i)
+          for (size_t j = i + 1; j < n; ++j)
+            if (entries[i].first == entries[j].first) { dropped[i] = true; break; }
+      } else {
+        std::vector<uint32_t> order(n);
+        for (size_t i = 0; i < n; ++i) order[i] = static_cast<uint32_t>(i);
+        std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+          const int c = entries[a].first.compare(entries[b].first);
+          return c != 0 ? c < 0 : a < b;
+        });
+        for (size_t i = 0; i + 1 < n; ++i)
+          if (entries[order[i]].first == entries[order[i + 1]].first) dropped[order[i]] = true;
+      }
+      r += '{';
+      bool first = true;
+      for (size_t i = 0; i < n; ++i) {
+        if (dropped[i]) continue;
+        if (!first) r += ',';
+        first = false;
+        append_json_key(r, entries[i].first);
+        r += ':';
+        append_last_names(r, entries[i].second);
+      }
+      r += '}';
+      return;
+    }
+    case dom::element_type::ARRAY: {
+      dom::array arr; type_checked(el.get(arr));
+      r += '[';
+      bool first = true;
+      for (auto v : arr) {
+        if (!first) r += ',';
+        first = false;
+        append_last_names(r, v);
+      }
+      r += ']';
+      return;
+    }
+    default:
+      r += minify(el);
+  }
+}
+
+// The answer for a document that repeats a name and was marked for it, from
+// the tree walker over the document with the last value of each name. Its
+// own parser, since `root` belongs to the thread's.
+ATA_NOINLINE static validation_result last_names_verdict(const schema_ref& schema, dom::element root,
+                                                         const validate_options& opts) {
+  std::string text;
+  append_last_names(text, root);
+  dom::parser parser = make_dom_parser();
+  auto again = parser.parse(simdjson::padded_string(text));
+  // Text written from a parsed document parses. Should it not, the document
+  // is refused rather than answered from the first reading.
+  if (again.error()) return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
+  return tree_walk(schema, again.value_unsafe(), opts);
+}
+
 static validation_result validate_unguarded(const schema_ref& schema, std::string_view json,
                                             const validate_options& opts) {
   if (!schema.impl || !schema.impl->root) {
@@ -3984,6 +4076,16 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
   if (starts_with_bom(json.data(), json.size())) {
     return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
   }
+
+  // Whether this call marks its document is read off the count of marks. The
+  // mark alone does not say: one left by an earlier call that no caller read
+  // is still set. The count is shared, so another thread can move it. That
+  // only sends a document here to be looked at for a repeated name, and the
+  // answer for one that has none is the same.
+  const uint64_t marks_before = g_needs_js_marks.load(std::memory_order_relaxed);
+  const auto marked = [&]() ATA_LAMBDA_INLINE {
+    return simdjson_unlikely(g_needs_js_marks.load(std::memory_order_relaxed) != marks_before) && tl_needs_js;
+  };
 
   // A number that may be past the largest double (has_long_digit_run).
   // The DOM walker below reads it as validate() does (value_type_mask). The
@@ -4009,37 +4111,27 @@ static validation_result validate_unguarded(const schema_ref& schema, std::strin
     return {false, {{error_code::invalid_json, "", "invalid JSON document"}}};
   }
 
+  const dom::element root = result.value_unsafe();
+
   // Fast path: codegen bytecode execution (DOM)
   if (!schema.impl->use_ondemand && !schema.impl->gen_plan.code.empty()) {
-    if (cg_exec(schema.impl->gen_plan, schema.impl->gen_plan.code,
-                result.value_unsafe())) {
+    if (cg_exec(schema.impl->gen_plan, schema.impl->gen_plan.code, root)) {
+      if (marked() && dom_repeat_deep(root)) return last_names_verdict(schema, root, opts);
       return {true, {}};
     }
     // Codegen said invalid OR hit COMPOSITION — fall through to tree walker
   }
 
   // Slow path: tree walker with error details (reuse already-parsed DOM)
-  std::vector<validation_error> errors;
-  if (schema.impl->has_dynamic_refs) {
-    dynamic_scope_t scope;
-    auto rit = schema.impl->resource_dynamic_anchors.find("");
-    if (rit != schema.impl->resource_dynamic_anchors.end()) {
-      scope.push_back(&rit->second);
-    }
-    if (!schema.impl->root->id.empty()) {
-      auto iit = schema.impl->resource_dynamic_anchors.find(schema.impl->root->id);
-      if (iit != schema.impl->resource_dynamic_anchors.end()) {
-        scope.push_back(&iit->second);
-      }
-    }
-    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors,
-                  opts.all_errors, &scope);
-  } else {
-    validate_node(schema.impl->root, result.value_unsafe(), "", *schema.impl, errors,
-                  opts.all_errors);
-  }
-
-  return {errors.empty(), std::move(errors)};
+  validation_result first = tree_walk(schema, root, opts);
+  // The walkers read each value of a name that comes twice, and mark the
+  // document wherever that may differ from reading the last one alone, which
+  // is what JSON.parse keeps. A caller with a JS path takes the answer from
+  // there. One without, a C++ caller, used to get the first reading's answer,
+  // which refused {"pad":{},"pad":"a"} under a string `pad`. Such a document
+  // is now written out with the last value of each name and walked again.
+  if (marked() && dom_repeat_deep(root)) return last_names_verdict(schema, root, opts);
+  return first;
 }
 
 validation_result validate(std::string_view schema_json,
@@ -4082,7 +4174,13 @@ ATA_NOINLINE static bool dom_tree_verdict(const schema_ref& schema, dom::element
   return errors.empty();
 }
 
-bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t length) {
+// The verdict of the byte path, for a caller that has a JS path behind it:
+// the Node binding (declared there, not in ata.h). A document the walkers
+// cannot answer as validate() does is marked (mark_needs_js), the binding
+// reads the mark right after the call and has the JS path answer, and what
+// this returns for such a document is not an answer. ata::is_valid_prepadded
+// and ata::is_valid_buf, further down, are these two with the mark read.
+bool is_valid_prepadded_or_mark(const schema_ref& schema, const char* data, size_t length) {
   if (!schema.impl || !schema.impl->root) return false;
   if (starts_with_bom(data, length)) return false;
 
@@ -4168,7 +4266,7 @@ bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t lengt
   return dom_tree_verdict(schema, result.value_unsafe());
 }
 
-bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length) {
+bool is_valid_buf_or_mark(const schema_ref& schema, const uint8_t* data, size_t length) {
   if (!schema.impl || !schema.impl->root || !data || length == 0) return false;
 
   // Thread-local buffer with simdjson padding — reused across calls
@@ -4178,7 +4276,35 @@ bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length) 
   std::memcpy(tl_buf.data(), data, length);
   std::memset(tl_buf.data() + length, 0, REQUIRED_PADDING);
 
-  return is_valid_prepadded(schema, tl_buf.data(), length);
+  return is_valid_prepadded_or_mark(schema, tl_buf.data(), length);
+}
+
+// The two byte entries of ata.h. A C++ caller has no JS path, so a document
+// the walkers marked is answered here, by validate(): it reads the whole
+// document into a tree, and where a name comes twice it answers for the last
+// value of each, which is the reading JSON.parse gives. Before this the mark
+// went unread and the caller had whatever the walker returned with it: the
+// first reading of a repeated name (accepted under minProperties: 2 for
+// {"n":true,"n":true}), and a refusal of any object under a count bound
+// whose name is written with an escape. A document that is not marked, which
+// is nearly all of them, costs one read of the count of marks.
+ATA_NOINLINE static bool marked_verdict(const schema_ref& schema, const char* data, size_t length) {
+  return validate(schema, std::string_view(data, length)).valid;
+}
+
+bool is_valid_prepadded(const schema_ref& schema, const char* data, size_t length) {
+  const uint64_t marks = g_needs_js_marks.load(std::memory_order_relaxed);
+  const bool valid = is_valid_prepadded_or_mark(schema, data, length);
+  if (simdjson_unlikely(g_needs_js_marks.load(std::memory_order_relaxed) != marks) && take_needs_js()) return marked_verdict(schema, data, length);
+  return valid;
+}
+
+bool is_valid_buf(const schema_ref& schema, const uint8_t* data, size_t length) {
+  const uint64_t marks = g_needs_js_marks.load(std::memory_order_relaxed);
+  const bool valid = is_valid_buf_or_mark(schema, data, length);
+  if (simdjson_unlikely(g_needs_js_marks.load(std::memory_order_relaxed) != marks) && take_needs_js())
+    return marked_verdict(schema, reinterpret_cast<const char*>(data), length);
+  return valid;
 }
 
 // Whether the text may hold a number with 309 digits or more before any
@@ -4214,8 +4340,9 @@ ATA_NOINLINE static bool has_long_digit_run(const char* data, size_t length) {
 // The answer for a document in which a number may be past the largest
 // double, from the DOM walker, which reads such a number as validate() does
 // (value_type_mask). The document is marked as well: a caller with a JS path
-// takes the answer from there, and one without (the C++ and C entries) has
-// this one.
+// takes the answer from there, and the C++ byte entries take it from
+// validate() (marked_verdict), which also reads the last value of a name
+// that comes twice, as this walker does not.
 ATA_NOINLINE static bool dom_long_digits(const schema_ref& schema, simdjson::padded_string_view psv) {
   mark_needs_js();
   auto result = tl_dom_parser().parse(psv);

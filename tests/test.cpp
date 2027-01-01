@@ -656,6 +656,178 @@ TEST(exponent_past_a_double_is_refused) {
   ASSERT(!ata::validate(ata::compile("{}"), "1e400").valid);
 }
 
+// The text entry used to run an On Demand reader of the plan first and then
+// have the whole text checked. The reader opened the same value more than
+// once, which left it in an error, and the check then reported "invalid JSON
+// document" for documents that are JSON, valid ones among them. The reader
+// is gone: the document is parsed once and walked. These rows are the ones
+// that were misreported.
+TEST(text_entry_does_not_call_a_document_invalid_json_after_its_plan) {
+  auto s = ata::compile(R"({"type":"object","maxProperties":4,"required":["a"],"properties":{"a":{"type":"string"},"n":{"type":"object","minProperties":1}}})");
+  ASSERT(static_cast<bool>(s));
+  struct row { const char* doc; bool valid; };
+  const row rows[] = {
+    {R"({"a":"A","b":"cd"}                    )", true},
+    {R"({"a":"A","n":{"x":1}}                    )", true},
+    {R"({"n":{"x":1},"a":"A"}                    )", true},
+    {R"({"a":"Ada","b":"cd","c":1,"d":"longer text"})", true},
+    {R"({"b":1,"a":"A","n":{"x":[1,2,{"y":null}]}}  )", true},
+    {R"({"a":"p","n":{}}                        )", false},
+    {R"({"a":7,"b":"cd"}                      )", false},
+    {R"({"b":"cd","c":1,"d":2,"e":3,"a":"A"}    )", false},
+    {R"({"n":{"x":1},"b":"no a here, and long"} )", false},
+  };
+  for (const auto& r : rows) {
+    const std::string t = r.doc;
+    auto res = ata::validate(s, t);
+    ASSERT(res.valid == r.valid);
+    for (const auto& e : res.errors) ASSERT(e.message != "invalid JSON document");
+    ASSERT(res.valid || !res.errors.empty());
+    std::string padded = t + std::string(ata::REQUIRED_PADDING, ' ');
+    ASSERT(ata::is_valid_prepadded(s, padded.data(), t.size()) == r.valid);
+    ASSERT(ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(t.data()), t.size()) == r.valid);
+  }
+  auto empty_n = ata::validate(s, std::string(R"({"a":"p","n":{}}                        )"));
+  ASSERT(empty_n.errors.size() == 1 && empty_n.errors[0].path == "/n");
+  // Text that is not JSON is still called that.
+  for (const char* d : {R"({"a":"A","b":"cd"}}                   )", R"({"a":"A","b":"cd",}                   )", R"({"a":"A" "b":"cd"}                    )"}) {
+    auto res = ata::validate(s, std::string(d));
+    ASSERT(!res.valid);
+    ASSERT(res.errors.size() == 1 && res.errors[0].message == "invalid JSON document");
+  }
+}
+
+// --- A name twice: the last value is the document's ---
+// JSON.parse keeps the last value of a name. The C++ text entry has no JS
+// path to hand such a document to, so it answers from the document with the
+// last value of each name: errors of an earlier value do not stand, and a
+// count takes the name once.
+TEST(text_entry_reads_the_last_value_of_a_repeated_name) {
+  struct row { const char* schema; const char* doc; bool valid; };
+  const row rows[] = {
+    {R"({"properties":{"pad":{"type":"string"}}})", R"({"pad":{},"pad":"a"})", true},
+    {R"({"properties":{"pad":{"type":"string"}}})", R"({"pad":"a","pad":{}})", false},
+    {R"({"properties":{"pad":{"type":"string"}}})", R"({"pad":1,"x":2,"pad":3,"pad":"a"})", true},
+    {R"({"type":"object","properties":{"o":{"type":"object","properties":{"pad":{"type":"string"}}}}})", R"({"o":{"pad":1,"pad":"a"},"k":"some long padding text"})", true},
+    {R"({"type":"object","properties":{"o":{"type":"object","properties":{"pad":{"type":"string"}}}}})", R"({"o":{"pad":1},"o":{"pad":"a"},"k":"some long padding text"})", true},
+    {R"({"type":"object","properties":{"o":{"type":"object","properties":{"pad":{"type":"string"}}}}})", R"({"o":{"pad":"a"},"o":{"pad":1},"k":"some long padding text"})", false},
+    {R"({"type":"object","minProperties":2})", R"({"name":"","name":"x"})", false},
+    {R"({"type":"object","maxProperties":1})", R"({"name":"","name":"x"})", true},
+    {R"({"type":"object","properties":{"a":{"enum":[1,2]}},"additionalProperties":false})", R"({"a":3,"a":2})", true},
+    {R"({"type":"object","properties":{"a":{"enum":[1,2]}},"additionalProperties":false})", R"({"a":2,"a":3})", false},
+    {R"({"anyOf":[{"properties":{"a":{"type":"integer"}}},{"required":["b"]}]})", R"({"a":"s","a":1})", true},
+    {R"({"not":{"properties":{"a":{"type":"integer"}}}})", R"({"a":"s","a":1})", false},
+    {R"({"type":"array","items":{"properties":{"a\"b":{"type":"integer"}}}})", R"([{"a\"b":"s","a\u0022b":1},{"a\"b":2}])", true},
+    {R"({"properties":{"a":{"type":"integer"}}})", R"({"a":"s","a":12345678901234567890123})", true},
+    {R"({"properties":{"a":{"type":"number","multipleOf":0.5}}})", R"({"a":"s","a":1.5e0})", true},
+  };
+  for (const auto& r : rows) {
+    auto s = ata::compile(r.schema);
+    ASSERT(static_cast<bool>(s));
+    auto v = ata::validate(s, r.doc);
+    ASSERT(v.valid == r.valid);
+    ASSERT(v.valid || !v.errors.empty());
+  }
+  // An object of more names than are compared one by one.
+  std::string many = "{";
+  for (int i = 0; i < 40; i++) many += "\"k" + std::to_string(i) + "\":" + (i == 7 ? "\"s\"" : "1") + ",";
+  many += R"("k7":2})";
+  ASSERT(ata::validate(ata::compile(R"({"additionalProperties":{"type":"integer"}})"), many).valid);
+  many.back() = ',';
+  many += R"("k9":"s"})";
+  ASSERT(!ata::validate(ata::compile(R"({"additionalProperties":{"type":"integer"}})"), many).valid);
+}
+
+// --- The names `required` lists ---
+// A name listed twice is one name. A name listed there and not under
+// `properties` is not declared, and additionalProperties: false refuses it,
+// by the walk over the tokens as by the older reader.
+TEST(byte_entries_required_names) {
+  struct row { const char* schema; const char* doc; bool valid; };
+  const row rows[] = {
+    {R"({"type":"object","required":["a","a"]})", R"({"a":1}                                        )", true},
+    {R"({"type":"object","required":["a","a"]})", R"({"b":1}                                        )", false},
+    {R"({"type":"object","required":["a","b","a"],"properties":{"a":{"type":"integer"}}})", R"({"a":1,"b":2}                                  )", true},
+    {R"({"type":"object","required":["a","b","a"],"properties":{"a":{"type":"integer"}}})", R"({"a":1}                                        )", false},
+    {R"({"type":"object","required":["n"],"additionalProperties":false})", R"({"n":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"})", false},
+    {R"({"type":"object","required":["n"],"additionalProperties":false})", R"({"\u006e":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"})", false},
+    {R"({"type":"object","required":["n"],"additionalProperties":false})", R"({"n":1})", false},
+    {R"({"type":"object","properties":{"o":{"type":"object","required":["n"],"additionalProperties":false}}})", R"({"o":{"n":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}})", false},
+    {R"({"type":"object","required":["a","n"],"properties":{"a":{"type":"string"},"n":{}},"additionalProperties":false})", R"({"a":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","n":1})", true},
+    {R"({"type":"object","required":["a","n"],"properties":{"a":{"type":"string"}},"additionalProperties":false})", R"({"a":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","n":1})", false},
+  };
+  for (const auto& r : rows) {
+    auto s = ata::compile(r.schema);
+    const std::string doc = r.doc;
+    ASSERT(ata::validate(s, doc).valid == r.valid);
+    std::string padded = doc + std::string(ata::REQUIRED_PADDING, ' ');
+    ASSERT(ata::is_valid_prepadded(s, padded.data(), doc.size()) == r.valid);
+    ASSERT(ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(doc.data()), doc.size()) == r.valid);
+  }
+}
+
+// --- The byte entries and a name twice ---
+// ata::is_valid_buf and ata::is_valid_prepadded answer as ata::validate
+// does. The walkers behind them mark a document they cannot answer as
+// JSON.parse reads it (a name twice, a name written with an escape under a
+// count bound, a number past the largest double) for the Node binding, which
+// has the JS path answer. A C++ caller has none, and the mark went unread:
+// {"n":true,"n":true} was accepted under minProperties: 2, by itself and
+// under anyOf, so was {"a":<320 nines>,"a":1}, and any object whose name is
+// written with an escape was refused under a count bound.
+TEST(byte_entries_read_the_last_value_of_a_repeated_name) {
+  const std::string nines(320, '9');
+  const std::string huge = "1" + std::string(400, '0');
+  struct row { std::string schema; std::string doc; bool valid; };
+  const row rows[] = {
+    {R"({"type":"object","minProperties":2})", "{\"a\":" + nines + ",\"a\":1}", false},
+    {R"({"type":"object","minProperties":2})", "{\"a\":" + nines + ",\"b\":1}", true},
+    {R"({"anyOf":[{"type":"object","minProperties":2}]})", R"({"n":true,"n":true})", false},
+    {R"({"anyOf":[{"type":"object","minProperties":2}]})", R"({"n":true,"m":true})", true},
+    {R"({"type":"object","minProperties":2})", R"({"n":true,"n":true})", false},
+    {R"({"type":"object","maxProperties":1})", R"({"n":true,"n":true})", true},
+    {R"({"type":"object","maxProperties":1})", R"({"n":true,"m":true})", false},
+    {R"({"not":{"type":"object","minProperties":2}})", R"({"n":true,"n":true})", true},
+    {R"({"type":"object","properties":{"pad":{"type":"string"}}})", R"({"pad":{},"pad":"a"})", true},
+    {R"({"type":"object","properties":{"pad":{"type":"string"}}})", R"({"pad":"a","pad":{}})", false},
+    {R"({"type":"object","properties":{"x":{"maximum":5}},"maxProperties":5})", R"({"x":6,"x":1})", true},
+    {R"({"type":"object","properties":{"x":{"maximum":5}},"maxProperties":5})", R"({"x":1,"x":6})", false},
+    {R"({"type":"object","properties":{"a":{"type":"number"}}})", "{\"a\":" + huge + ",\"a\":1}", true},
+    {R"({"type":"object","properties":{"a":{"type":"number"}}})", "{\"a\":1,\"a\":" + huge + "}", false},
+    {R"({"type":"object","properties":{"a":{"type":"number"}}})", "{\"a\":" + huge + "}", false},
+    {R"({"type":"array","uniqueItems":true})", R"([{"a":1,"a":2},{"a":2}])", false},
+    {R"({"type":"array","uniqueItems":true})", R"([{"a":1,"a":2},{"a":1}])", true},
+    {R"({"enum":[{"a":1}]})", R"({"a":2,"a":1})", true},
+    {R"({"enum":[{"a":1}]})", R"({"a":1,"a":2})", false},
+    // A name written with an escape, under a count bound.
+    {R"({"type":"object","minProperties":1})", R"({"\u0061":1})", true},
+    {R"({"type":"object","maxProperties":2})", R"({"\u0061":1,"b":2})", true},
+    {R"({"type":"object","maxProperties":1})", R"({"\u0061":1,"b":2})", false},
+    {R"({"type":"object","minProperties":2})", R"({"\u0061":1,"a":2})", false},
+    {R"({"type":"object","maxProperties":1})", R"({"\u0061":1,"a":2})", true},
+    {R"({"type":"object","required":["key"],"minProperties":2,"maxProperties":2})", R"({"k\u0065y":1,"x":2})", true},
+    {R"({"type":"object","required":["key"],"minProperties":2,"maxProperties":2})", R"({"k\u0065y":1,"key":2})", false},
+    {R"({"type":"object","properties":{"n":{"type":"integer"}},"minProperties":1})", R"({"a\/b":"x","n":1})", true},
+    {R"({"type":"object","properties":{"n":{"type":"integer"}},"minProperties":1})", R"({"a\/b":"x","n":"s"})", false},
+  };
+  // Twice over, so that a row is also asked after every other one.
+  for (int round = 0; round < 2; round++) {
+    for (const auto& r : rows) {
+      auto s = ata::compile(r.schema);
+      ASSERT(static_cast<bool>(s));
+      for (const char* tail : {"", "                                        "}) {
+        const std::string doc = r.doc + tail;
+        ASSERT(ata::validate(s, doc).valid == r.valid);
+        ASSERT(ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(doc.data()), doc.size()) == r.valid);
+        for (const char fill : {'\0', ' ', '9', '"', '}'}) {
+          std::string padded = doc + std::string(ata::REQUIRED_PADDING, fill);
+          ASSERT(ata::is_valid_prepadded(s, padded.data(), doc.size()) == r.valid);
+        }
+      }
+    }
+  }
+}
+
 int main() {
   printf("\nata v%.*s - JSON Schema Validator Tests\n",
          static_cast<int>(ata::version().size()), ata::version().data());

@@ -116,6 +116,12 @@ for (const [schema, doc] of ROWS) {
   is('validateJSON, 8,192 characters or more', v.validateJSON(big).valid)
   is('isValidJSON', v.isValidJSON(doc))
   is('validateJSON', v.validateJSON(doc).valid)
+  // The addon's own text entry (ata::validate) has no JS path behind it and
+  // answers a repeated name itself, from the last value of each name. The
+  // pattern rows are not asked of it: it is the engine those are kept from.
+  if (!routed && native && typeof native.CompiledSchema === 'function') {
+    is('CompiledSchema.validateJSON', new native.CompiledSchema(JSON.stringify(schema)).validateJSON(doc).valid)
+  }
 }
 
 // A mark no caller read. The native engine marks a document it leaves to the
