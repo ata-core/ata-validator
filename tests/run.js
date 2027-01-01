@@ -504,6 +504,7 @@ const FILES = [
   "tests/test_format_char_masks.js",
   "tests/test_stream.js",
   "tests/test_strict_utf8.js",
+  "tests/test_module_lone_surrogate.js",
   "tests/test_compiled_standard.js",
   "tests/test_verify.js",
   "tests/test_target_engines.js",
