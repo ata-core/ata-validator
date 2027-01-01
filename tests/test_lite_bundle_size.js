@@ -347,11 +347,15 @@ const esbuild = require('esbuild')
 // escape after a dash in a class is read as the platform reads it (32).
 // 64204 (64197 measured): 66 bytes for refusing bytes that are not UTF-8
 // instead of decoding them lossily (tests/test_strict_utf8.js).
-// 64252 (64245 measured): 48 bytes for the second function of
+// 64334 (64326 measured): 129 bytes for the check that a string has no
+// surrogate outside a pair, which createPaddedBuffer() refuses and the text
+// calls keep from the native engine (tests/test_text_ill_formed_string.js,
+// tests/test_padded_buffer_ill_formed_string.js).
+// 64378 (64370 measured): 44 bytes for the second function of
 // lib/compile-fn.js, which the generators make a function through once the
 // schema's own text is turned back (lib/schema-text.js). This bundle has no
 // generator and does not carry that file.
-const BUDGET = 64252
+const BUDGET = 64378
 
 const result = esbuild.buildSync({
   entryPoints: [path.join(__dirname, '..', 'lite.mjs')],

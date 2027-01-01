@@ -207,10 +207,15 @@ const root = path.resolve(__dirname, '..');
     // platform reads it (21).
     // 67403 (67394 measured): 131 bytes for refusing bytes that are not UTF-8
     // instead of decoding them lossily (tests/test_strict_utf8.js).
-    // 67462 (67453 measured): 59 bytes for the second function of
+    // 67520 (67511 measured): 117 bytes for the check that a string has no
+    // surrogate outside a pair, which createPaddedBuffer() refuses and the
+    // text calls keep from the native engine
+    // (tests/test_text_ill_formed_string.js,
+    // tests/test_padded_buffer_ill_formed_string.js).
+    // 67572 (67563 measured): 52 bytes for the second function of
     // lib/compile-fn.js, which the generators make a function through once
     // the schema's own text is turned back (lib/schema-text.js).
-    assert.ok(size < 67462, `the Workers bundle is ${size} bytes gzipped, over 67462`);
+    assert.ok(size < 67572, `the Workers bundle is ${size} bytes gzipped, over 67572`);
     const browser = build(['browser'], 'browser');
     assert.ok(shipped(browser).some((k) => /codegen-engine/.test(k)), 'a browser bundle keeps the code generator');
     // A bundle for Node (the `module` condition, which esbuild, Rollup and

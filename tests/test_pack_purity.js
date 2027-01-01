@@ -428,10 +428,16 @@ for (const [name, ver] of Object.entries(pkg.optionalDependencies)) {
 // both `$defs` and `definitions`, and a `uniqueItems` or `required` member of
 // the wrong type; the changelog entries for these and for the two native
 // fixes. Measured 708.5 KB (725,520 bytes).
-// 718 KB with the schema's own text kept out of generated code while it is
+// 710 KB with the byte path fixes after 1.66.5: the native source answers a
+// long integer, a repeated name and an integer enum member as the JS path does
+// (src/ata.cpp, binding/ata_napi.cpp), and a string with a surrogate outside a
+// pair is kept from the native engine (lib/validator-core.js,
+// lib/native-attach.js, lib/codegen-engine.js). Measured 709.4 KB (726,470
+// bytes).
+// 719 KB with the schema's own text kept out of generated code while it is
 // rewritten (lib/schema-text.js, 5.9 KB of source, and the generators and
 // module writers that write through it) and the generator fixes of 1.66.6.
-// Measured 716.9 KB (734,152 bytes).
-assert.ok(manifest.size < 718 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
+// Measured 717.8 KB (735,045 bytes).
+assert.ok(manifest.size < 719 * 1024, `tarball ${manifest.size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 console.log(`ok: core tarball is pure JS (${files.length} files, ${manifest.size} bytes packed)`);
