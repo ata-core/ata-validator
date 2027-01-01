@@ -175,6 +175,50 @@ assert.ok(fs.existsSync(modulePath))
     assert.ok(off.disagreements.some((d) => /"n":12\b/.test(d.document) && d.moduleIsValid === true && d.runtimeIsValid === false), JSON.stringify(off.disagreements.slice(0, 2)))
   }
 
+  // Schemas that refer to each other by $id, and by file name under a base
+  // URI: the build registers the other inputs beside each, and the runtime
+  // side has to hold the same set. It held none up to 2.0.0-rc.11, and a
+  // module that answered right was reported on every document that reached
+  // the reference.
+  {
+    const two = path.join(dir, 'two')
+    fs.mkdirSync(two)
+    const write = (name, schema) => fs.writeFileSync(path.join(two, name), JSON.stringify(schema))
+    write('a.schema.json', { $id: 'https://x.test/a', $defs: { n: { type: 'integer', minimum: 3 } }, type: 'object', required: ['n'], properties: { n: { $ref: '#/$defs/n' } }, additionalProperties: false })
+    write('b.schema.json', { $id: 'https://x.test/b', type: 'object', properties: { a: { $ref: 'https://x.test/a' }, r: { $ref: 'a' } }, required: ['a'] })
+    write('c.json', { type: 'object', properties: { d: { $ref: 'd.json' }, a: { $ref: 'a' } }, required: ['d'] })
+    write('d.json', { type: 'string', minLength: 2 })
+    const ata = (cmd, files, ...rest) => spawnSync(process.execPath, [bin, cmd, ...files.map((f) => path.join(two, f)), ...rest], { encoding: 'utf8' })
+    for (const [files, base] of [[['a.schema.json', 'b.schema.json'], []], [['a.schema.json', 'b.schema.json', 'c.json', 'd.json'], ['--base-uri', 'https://x.test/']]]) {
+      for (const mode of [[], ['--mode', 'schema']]) {
+        for (const format of ['esm', 'cjs']) {
+          const out = ['--out-dir', path.join(two, `o${files.length}${mode.length}${format}`), '--format', format]
+          const built = ata('build', files, ...out, ...base, ...mode)
+          assert.strictEqual(built.status, 0, built.stdout + built.stderr)
+          const both = ata('verify', files, ...out, ...base, '--json')
+          assert.strictEqual(both.status, 0, both.stdout.slice(0, 2000) + both.stderr)
+          for (const r of JSON.parse(both.stdout).schemas) {
+            assert.strictEqual(r.agree, r.documents, r.schema)
+            assert.ok(r.valid > 0 && r.valid < r.documents, `${r.schema}: ${r.valid} of ${r.documents} valid, the documents have to reach the other schema`)
+          }
+          if (mode.length > 0) continue
+          // A module that reads the other schema wrong is still caught.
+          const mod = path.join(two, `o${files.length}0${format}`, `b.compiled.${format === 'esm' ? 'mjs' : 'cjs'}`)
+          const src = fs.readFileSync(mod, 'utf8')
+          assert.ok(/<3\b/.test(src), 'the module states the other schema\'s minimum as <3')
+          fs.writeFileSync(mod, src.replace(/<3\b/g, '<2'))
+          assert.strictEqual(ata('verify', files, ...out, ...base).status, 1, 'the other schema\'s minimum read one off is caught')
+          fs.writeFileSync(mod, src)
+          // Without the other file the command says what is missing.
+          const alone = ata('verify', ['b.schema.json'], ...out, ...base)
+          assert.strictEqual(alone.status, 1)
+          assert.match(alone.stdout, /\$ref "https:\/\/x\.test\/a" does not resolve/)
+          assert.doesNotMatch(alone.stdout, /disagree/)
+        }
+      }
+    }
+  }
+
   const none = spawnSync(process.execPath, [bin, 'verify', path.join(dir, 'nothing-here.json')], { encoding: 'utf8' })
   assert.notStrictEqual(none.status, 0)
   fs.rmSync(dir, { recursive: true, force: true })
