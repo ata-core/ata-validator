@@ -331,6 +331,7 @@ const FILES = [
   "tests/test_padded_buffer_ill_formed_string.js",
   "tests/test_prepadded_first_argument.js",
   "tests/test_schema_text.js",
+  "tests/test_library_text_outside_alphabet.js",
   "tests/test_decline_stays_inside.js",
   "tests/test_unevaluated_nothing_evaluated.js",
   "tests/test_self_reference_surrogate_name.js",
