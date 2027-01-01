@@ -620,8 +620,16 @@ export interface Validator<T = unknown> {
   /** Validate an array of buffers, returns count of valid ones. Requires native addon. */
   batchIsValid(buffers: (Uint8Array)[]): number;
 
-  /** Zero-copy validation with pre-padded buffer. Requires native addon. */
-  isValidPrepadded(paddedBuffer: NodeBuffer, jsonLength: number): boolean;
+  /**
+   * Validation of a pre-padded buffer, as `createPaddedBuffer()` makes it, without a
+   * copy where the native addon is installed. Without the addon the first
+   * `jsonLength` bytes are read by the JS engine and the answer is the same.
+   * `false` for a length that is not a whole number from 0 to the buffer's
+   * length, and for a string or a view that is not a `Uint8Array`; a first
+   * argument that is not bytes at all (`null`, an object, an array) throws a
+   * `TypeError`.
+   */
+  isValidPrepadded(paddedBuffer: NodeBuffer | Uint8Array, jsonLength: number): boolean;
 
   /** Multi-core parallel NDJSON validation. Returns boolean per line. Requires native addon. */
   isValidParallel(ndjsonBuffer: NodeBuffer): boolean[];
@@ -738,8 +746,12 @@ export function parseJSON(jsonString: string | NodeBuffer): unknown;
 /** Returns ata-validator version string. */
 export function version(): string;
 
-/** Create a simdjson-compatible padded buffer from a JSON string. */
-export function createPaddedBuffer(jsonStr: string): { buffer: NodeBuffer; length: number };
+/**
+ * Create a simdjson-compatible padded buffer from JSON text, given as a string
+ * or as its UTF-8 bytes. Throws a `TypeError` for any other argument, and for a
+ * string that holds a surrogate outside a pair, which has no UTF-8 form.
+ */
+export function createPaddedBuffer(jsonStr: string | Uint8Array): { buffer: NodeBuffer; length: number };
 
 /** Required padding size for simdjson buffers. */
 export const SIMDJSON_PADDING: number;
