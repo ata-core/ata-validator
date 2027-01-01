@@ -49,6 +49,8 @@ const FILES = [
   "tests/test_trial_restore_counts.js",
   "tests/test_compiled_extension_parity.js",
   "tests/test_buffer_gate.js",
+  "tests/test_buffer_pattern_modifiers.js",
+  "tests/test_empty_name_switch.js",
   "tests/test_buffer_defaults_static.js",
   "tests/test_native_formats.js",
   "tests/test_user_format_precedence.js",
