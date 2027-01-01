@@ -30,6 +30,7 @@ const FILES = [
   "tests/test_text_ill_formed_string.js",
   "tests/test_padded_buffer_ill_formed_string.js",
   "tests/test_prepadded_length.js",
+  "tests/test_buffer_long_integer.js",
   "tests/test_strict_utf8.js",
   "tests/test_ndjson_blank_lines.js",
   "tests/test_line_calls_nested_counts.js",
