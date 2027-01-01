@@ -694,6 +694,10 @@ for (const f of files) assert.ok(!/^scripts\//.test(f), `tarball must not ship $
 // writing a module of a 30-format schema took 1.75 times as long with the
 // reading done per rewrite. 450320 bytes, and 450477 with the ordinal markers
 // read the same way and a check's declared names kept: 450500.
+// The reading is gone: the schema's own text is written in an alphabet of its
+// own while generated code is put together and rewritten, and turned back
+// once (lib/schema-text.js), so a rewrite is a search again. The tarball is
+// under the ceiling as it stood.
 assert.ok(size <= 450500, `tarball ${size} bytes exceeds ceiling (adjust only with a reviewed reason)`);
 
 // Every module the `./features/*` subpath reaches carries its types:

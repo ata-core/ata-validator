@@ -14,8 +14,9 @@
 //   The same schema with "required": ["return false"], with an enum member
 //     "_av" or a const "return false" refused a document that holds.
 //
-// The rewrite now reads the code and leaves the literals as they are
-// (maskLiterals in lib/js-compiler.js). Every case is asked of every method,
+// The names and values of the schema are not in the code the rewrite reads:
+// they are written in an alphabet of their own and turned back after it
+// (lib/schema-text.js). Every case is asked of every method,
 // cold and past the tier switch, and compared with the interpreted engine.
 const assert = require('node:assert')
 const { Validator } = require('..')

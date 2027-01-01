@@ -47,10 +47,13 @@ Object.defineProperty(core.Validator.prototype, 'stream', {
 const ON_V8 = typeof Bun === 'undefined' && !!globalThis.process?.versions?.v8;
 const ownFirst = (compileFn) => {
   const { compileFunction } = compileFn;
-  const walk = /for\(var _k in ([^()]+)\)if\(((?:_k!=="(?:[^"\\]|\\.)*"&&)+)_hop\.call\(\1,_k\)\)(return false|break _no)/g;
+  // A name is the schema's text, which the generators write in an alphabet
+  // of its own (lib/schema-text.js): no ASCII character, so the expression
+  // reads it without knowing what is in it.
+  const walk = /for\(var _k in ([^()]+)\)if\(((?:_k!==[^\x00-\x7f]+&&)+)_hop\.call\(\1,_k\)\)(return false|break _no)/g;
   compileFn.compileFunction = (...args) => {
     const last = args.length - 1;
-    if (last >= 0 && args[last].includes('"&&_hop.call(')) args[last] = args[last].replace(walk, (m, v, names, out) => `for(var _k in ${v})if(Object.prototype.hasOwnProperty.call(${v},_k)&&${names.slice(0, -2)})${out}`);
+    if (last >= 0 && args[last].includes('&&_hop.call(')) args[last] = args[last].replace(walk, (m, v, names, out) => `for(var _k in ${v})if(Object.prototype.hasOwnProperty.call(${v},_k)&&${names.slice(0, -2)})${out}`);
     return compileFunction(...args);
   };
 };

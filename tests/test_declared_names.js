@@ -15,9 +15,11 @@ const assert = require('node:assert')
 const { Validator } = require('..')
 const jc = require('../lib/js-compiler.js')
 const { declaredNames } = jc._internal
+// The text of the schema is not in the code that is read (lib/schema-text.js):
+// `t` and `v` below stand in a value of the schema.
 
 {
-  const got = declaredNames('let _i=0,_h;for(const [a,{b:c}] of x){try{var q=f(1,2),r}catch(_er){}}const g=function nm(p1,p2=3){return (z,w)=>y=>z+y};if(a==b){k=1,m=2}for(var n in o){}s="const t=1";u=/let v=1/.test(x)')
+  const got = declaredNames('let _i=0,_h;for(const [a,{b:c}] of x){try{var q=f(1,2),r}catch(_er){}}const g=function nm(p1,p2=3){return (z,w)=>y=>z+y};if(a==b){k=1,m=2}for(var n in o){}s=' + jc._internal.heldValue('const t=1') + ';u=' + jc._internal.heldValue('let v=1') + '.length')
   for (const n of ['_i', '_h', 'a', 'c', 'q', 'r', '_er', 'g', 'nm', 'p1', 'p2', 'z', 'w', 'y', 'n']) assert.ok(got.has(n), n + ' is declared')
   for (const n of ['k', 'm', 'x', 'f', 'o', 't', 'v', 's', 'u']) assert.ok(!got.has(n), n + ' is not declared')
 }

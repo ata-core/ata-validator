@@ -8,7 +8,7 @@
 // tests/test_kernels_formats_sync.js fails when the copy and the source differ.
 const fs = require('fs');
 const path = require('path');
-const { FORMAT_CODEGEN } = require('../lib/js-compiler.js')._internal;
+const { FORMAT_CODEGEN, plain } = require('../lib/js-compiler.js')._internal;
 
 // A hoisted helper that runs statements when it loads (the uuid tables are
 // filled by loops) goes inside a function marked pure, so a bundle that does
@@ -79,10 +79,12 @@ function render () {
   const fctx = { preamble: [] };
   const fns = [];
   for (const name of Object.keys(FORMAT_CODEGEN).sort()) {
-    const src = FORMAT_CODEGEN[name]('s', true, fctx);
+    // A check may hold a literal in the generators' alphabet (lib/schema-text.js).
+    const src = plain(FORMAT_CODEGEN[name]('s', true, fctx));
     fns.push({ name, text: `export function ${exportName(name)} (s) { ${src}; return true }` });
   }
   const all = fns.map((f) => f.text).join('\n');
+  fctx.preamble = fctx.preamble.map(plain);
   const helpers = fctx.preamble.map((l, i, lines) => {
     const { text, names } = pure(l, lines.filter((_, j) => j !== i).join('\n') + all);
     return { text, exported: names, file: '_' + names[0].replace(/^_+/, '') + '.mjs' };

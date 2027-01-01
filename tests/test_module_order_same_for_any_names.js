@@ -14,10 +14,13 @@
 // error first: names that are also names of the generated code made one
 // error program fail to build, and the module fell to another with another
 // walk. A name that is also a local of the generated code no longer does
-// that: the three spellings below give one order, and `order: true` gives
-// the interpreted engine's order for each. Which program a module is written
-// with can still depend on other things in a schema, so the order without
-// the option is the order of a walk and no more than that.
+// that: each pair of spellings below, one of names the generated code uses
+// and one of ordinary names of the same lengths, gives a module of one
+// length and one order, and `order: true` gives the interpreted
+// engine's order for each. The lengths are held equal because which program
+// a module is written with depends on how long its text comes out (a closed
+// scope is written up to 20000 characters), so the order without the option
+// is the order of a walk and no more than that.
 const assert = require('node:assert')
 const path = require('node:path')
 const Module = require('node:module')
@@ -31,7 +34,7 @@ const make = (c2, c, f, o, scn) => ({
   },
   required: [scn, 'k2'],
 })
-const NAMES = [['_c2', '_c', '_fmf1', '_o', '_scn'], ['c2', 'c', 'f', 'o', 's'], ['_e', '_p', '_av', '_h', '_er']]
+const NAMES = [['_c2', '_c', '_fmf1', '_o', '_scn'], ['xc2', 'xc', 'xfmf1', 'xo', 'xscn'], ['_e', '_p', '_av', '_h', '_er'], ['xe', 'xp', 'xav', 'xh', 'xer'], ['_n', '_i', '_k', '_v', '_d'], ['c2', 'cc', 'ff', 'oo', 'ss']]
 const docsFor = ([c2, c, f, o, scn]) => [
   { [c2]: [{ [c]: 'h' }], [scn]: 1, k2: [1] },
   { [c2]: [{ [c]: 'h', [f]: 'zz' }, { [o]: 'x' }], k2: ['long text', 2] },
@@ -44,10 +47,13 @@ const shape = (r) => JSON.stringify({ valid: r.valid, errors: Array.from(r.error
 let n = 0
 let asked = 0
 const walks = []
+const texts = []
 for (const names of NAMES) {
   const schema = make(...names)
   const interp = new Validator(schema, { engine: 'interpreter' })
-  const load = (order) => { const m = new Module('ord' + n); m._compile(build.toStandaloneModule(JSON.parse(JSON.stringify(schema)), { format: 'cjs', order }), path.join(__dirname, '__ord' + (n++) + '.js')); return m.exports }
+  const text = (order) => build.toStandaloneModule(JSON.parse(JSON.stringify(schema)), { format: 'cjs', order })
+  const load = (order) => { const m = new Module('ord' + n); m._compile(text(order), path.join(__dirname, '__ord' + (n++) + '.js')); return m.exports }
+  texts.push(text(false))
   const plain = load(false)
   const ordered = load(true)
   const walk = []
@@ -62,5 +68,8 @@ for (const names of NAMES) {
   }
   walks.push(walk)
 }
-for (let i = 1; i < walks.length; i++) assert.deepStrictEqual(walks[i], walks[0], 'the order of a module does not depend on the names: ' + JSON.stringify(NAMES[i]))
-console.log(`test_module_order_same_for_any_names: ${NAMES.length} spellings of one schema, ${asked} answers, one order without the option and the interpreted engine's with it`)
+for (let i = 1; i < walks.length; i += 2) {
+  assert.deepStrictEqual(walks[i], walks[i - 1], 'the order of a module does not depend on the names: ' + JSON.stringify(NAMES[i - 1]))
+  assert.strictEqual(texts[i - 1].length, texts[i].length, 'one program for ' + JSON.stringify(NAMES[i - 1]) + ' and ' + JSON.stringify(NAMES[i]))
+}
+console.log(`test_module_order_same_for_any_names: ${NAMES.length} spellings of one schema in ${NAMES.length / 2} pairs of equal lengths, ${asked} answers, one order a pair without the option and the interpreted engine's with it`)

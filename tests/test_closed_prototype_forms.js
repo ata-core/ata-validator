@@ -60,7 +60,9 @@ const INVALID = {
   deps: [{ id: 1, k: 'k' }, { id: 1 }],
 }
 const QUOTED = /"((?:[^"\\]|\\.)+)" in _S/g
-const asked = (text) => [...String(text).matchAll(QUOTED)].map((m) => m[1])
+// A text the generators hand out keeps the schema's names in an alphabet of
+// its own (lib/schema-text.js); `plain` is the text itself.
+const asked = (text) => [...require('../lib/schema-text').plain(String(text)).matchAll(QUOTED)].map((m) => m[1])
 
 // ---- what runs in the child processes ---------------------------------------
 

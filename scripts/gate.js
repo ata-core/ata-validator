@@ -424,9 +424,12 @@ const PATHS = {
   // The compact module `ata build` writes for a multi-schema directory: its
   // scanners and code-point count taken from the runtime beside it.
   'compact module, scanners from the runtime': { fields: MODULE, abort: true, ref: { useDefaults: false }, build: (s, o) => {
-    const v = new Validator(s, o); const raw = aot.toCompactModule(v, { format: 'cjs', errorRuntime: './ata-errors.cjs' });
+    // As `ata build` does it: the cut is made while the schema's own text is
+    // still in the generators' alphabet (lib/schema-text.js), and the text is
+    // finished after it.
+    const v = new Validator(s, o); const raw = aot.toCompactModule(v, { format: 'cjs', errorRuntime: './ata-errors.cjs', _held: true });
     if (!raw) return null;
-    const ss = require(path.join(ROOT, 'lib/shared-scanners')); const src = ss.takeFromRuntime(raw, 'cjs').src;
+    const ss = require(path.join(ROOT, 'lib/shared-scanners')); const src = aot._finished(ss.takeFromRuntime(raw, 'cjs').src);
     return loadWithRuntime(src, 'ata-errors.cjs', errorRuntimeSource('cjs', ATA_VERSION, runtimeFeatures([stripAnnotationsKeepingDefaults(v._schemaObj)]), false, ss.usedBy(src)));
   } },
   'schema module': { fields: MODULE, abort: true, ref: { useDefaults: false }, build: (s, o) => {

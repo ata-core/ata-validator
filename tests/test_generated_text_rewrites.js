@@ -18,8 +18,10 @@
 //     the first call threw "_re3 is not defined" (also on 2.0.0-rc.10 and
 //     1.66.5)
 //
-// Every such step now reads the code with its literals blanked (maskLiterals
-// in lib/js-compiler.js) and writes into the code alone. Each schema below
+// The schema's text is not in the code while a step reads it: the generators
+// write it in an alphabet of its own (lib/schema-text.js), which no step looks
+// for, and it is turned back where the text becomes a function or leaves as a
+// module (tests/test_schema_text.js). Each schema below
 // spells out a statement, a local, a marker or a helper of the generators as
 // a name, a member and a pattern, under each composition keyword, and every
 // entry is held to the interpreted engine: nothing throws, every verdict is
@@ -38,8 +40,7 @@ const TOKENS = [
   '/*CB*/', '/*CE*/', '/*CU*/', '@@ata-sp@@', '@@ata-sp@@/x', '@@O0@@', '@@C0@@', '@@O999@@', '@@accept', '__abort_early__', '//', '/*', '*/', '/', '/x/', '/[\'"]/',
   '${x}', '`', '"', "'", '\\', 'k"q', "k'q", 'k\\', '$&', "$'", '$1', 'x\ny', '\u2028', 'a\u2028return false', '\u0000', '\ud83d\ude00',
   '_av', '_ov', '_v', '_e', '_p', '_sp', '_h', '_er', '_k0[_i]', '"_uk3"', 'function _em(', 'const _ip4=/', '_re0.test(', 'if(!_em(x))return false', '_sc0(', '__ataSafeRe', '__ataSafeRe("a")', '_ps0(',
-  // The pieces the runtime shape takes out of an error literal: a schema
-  // that spells one is read with its literals blanked, another is not.
+  // The pieces the runtime shape takes out of an error literal.
   "code:'ATA1001',", ",docUrl:'https://ata-validator.com/e/ATA1001'", ',_o:3', "_brc1.docUrl='https://ata-validator.com/e/'+_brc1.code;", 'ATA1', 'x_o:y', 'docUrl', '_bm2',
   '__ATA_ERROR_RUNTIME__', '__ATA_SCHEMA_REGISTRY__', 'x\nexport function isValid(d){return ', 'x\u2028export function validate(d){', '\nimport {', 'var __formats = 1\n',
 ]
@@ -158,15 +159,12 @@ for (const group of [...TOKENS.map(shapes), ...SPLIT.map(split)]) {
 
 // What reads and rewrites the text.
 {
-  const { maskLiterals, rewriteCode, codeHas } = jc._internal
-  const code = 'if(a["return false"]===\'return false\'||/return false[/"]/.test(b)||c===`return false${d?"return false":1}`)return false;x=y/2/z'
-  const masked = maskLiterals(code)
-  assert.strictEqual(masked.length, code.length)
-  assert.strictEqual(masked.split('return false').length - 1, 1)
-  assert.ok(masked.endsWith('x=y/2/z'), 'a division is not the start of an expression')
-  assert.strictEqual(rewriteCode(code, 'return false', 'break L'), code.slice(0, -20) + 'break L;x=y/2/z')
-  assert.strictEqual(codeHas('a["_av"]', /\b_av\b/), false)
-  assert.strictEqual(codeHas('a[_av]', /\b_av\b/), true)
-  assert.strictEqual(rewriteCode('f("a$&b",_v)', /\b_v\b/g, '$&'), 'f("a$&b",$&)', 'what is written is text, not a replacement pattern')
+  const { rewriteCode, heldValue, plain } = jc._internal
+  const name = heldValue('return false')
+  const code = `if(a[${name}]===${name}||b/2/c===${heldValue('_av')})return false;x=y/2/z`
+  assert.strictEqual(code.split('return false').length - 1, 1, 'the statement is in the text once, where the generator wrote it')
+  assert.strictEqual(plain(rewriteCode(code, 'return false', 'break L')), 'if(a["return false"]==="return false"||b/2/c==="_av")break L;x=y/2/z')
+  assert.strictEqual(plain(rewriteCode(code, /\b_av\b/g, 'no')), plain(code), 'a name of the schema is not a word of the code')
+  assert.strictEqual(rewriteCode('f(_v,g)', /\b_v\b/g, '$&'), 'f($&,g)', 'what is written is text, not a replacement pattern')
 }
 console.log(`test_generated_text_rewrites: ${schemas} schemas, ${asked} answers agree with the interpreted engine and nothing throws`)

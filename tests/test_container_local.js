@@ -34,7 +34,9 @@ const order = {
   },
 }
 
-const src = compileToJSCodegen(order, null, null)._source
+// The generators keep a schema's own text in an alphabet of its own until a
+// text becomes a function (lib/schema-text.js); `plain` is the text itself.
+const src = require('../lib/schema-text').plain(compileToJSCodegen(order, null, null)._source)
 for (const k of ['customer', 'items', 'shippingAddress']) {
   const reads = src.split(`d[${JSON.stringify(k)}]`).length - 1
   assert.strictEqual(reads, 1, `${k} is read ${reads} times in the verdict, expected once`)

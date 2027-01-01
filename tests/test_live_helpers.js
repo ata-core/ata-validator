@@ -39,7 +39,7 @@ function compare (schema, docs, where) {
     full = jc.compileToJSCodegen(schema, null, null, { full: true })
     comb = jc.compileToJSCombined(schema, { valid: true, errors: [] }, null)
     const e = jc.compileToJSCombined(schema, { valid: true, errors: [] }, null, null, { emit: true })
-    emit = e && new Function(...e.names, e.source)(...e.values) // eslint-disable-line no-new-func
+    emit = e && new Function(...e.names, require('../lib/schema-text').plain(e.source))(...e.values) // eslint-disable-line no-new-func
     wErr = jc.compileToJSCodegenWithErrors(schema, null)
   } catch { return }
   schemas++
@@ -48,7 +48,7 @@ function compare (schema, docs, where) {
   // compile wherever the written forms do.
   if (!light !== !full) diffs.push(`${where}: the light verdict ${light ? 'compiled' : 'declined'}, the full one did not`)
   if (!comb !== !emit) diffs.push(`${where}: the combined program ${comb ? 'compiled' : 'declined'}, the written one did not`)
-  const fromText = wErr && wErr._errSource ? new Function('__ataSafeRe', 'd', '_all', wErr._errSource) : null // eslint-disable-line no-new-func
+  const fromText = wErr && wErr._errSource ? new Function('__ataSafeRe', 'd', '_all', require('../lib/schema-text').plain(wErr._errSource)) : null // eslint-disable-line no-new-func
   for (const d of docs) {
     if (light && full) { answers++; const a = run(light, d), b = run(full, d); if (a !== b) diffs.push(`${where}: verdict ${a} against ${b}`) }
     if (comb && emit) { answers++; const a = run(comb, d), b = run(emit, d); if (bool(a) !== bool(b) || errs(a) !== errs(b)) diffs.push(`${where}: combined`) }

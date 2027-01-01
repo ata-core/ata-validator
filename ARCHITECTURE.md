@@ -121,6 +121,18 @@ flowchart TD
     never parses them. They reach the verdict generator's helpers through
     `module.exports._internal` of `js-compiler.js`, which is not part of the
     package's interface.
+  - The generators rewrite what they wrote (a `return false` becomes a jump, a
+    marker a number, a declaration moves out of a module). The schema's own
+    text, which is a property name, an enum member, a pattern, a path, a
+    message built from them or the source of a format function, is never in
+    the code while that happens: `lib/schema-text.js` writes each piece in
+    private-use characters (U+E000 to U+E0FF, one for one, so no length
+    changes), which no generator writes and no rewrite looks for, and turns
+    it back once, in `lib/compile-fn.js` where a text becomes a function and
+    in `lib/aot-impl.js` where a module is handed out. No step reads
+    JavaScript to tell a literal from code. A schema that holds one of those
+    characters has it written as an escape inside a literal and is declined
+    to the interpreted engine where it would stand anywhere else.
   - `lib/branch-collapse.js` folds redundant conditionals; `lib/safe-regex.js`
     routes `pattern`/`patternProperties`/`propertyNames` and built-in formats
     through a linear-time engine (ReDoS-safe). `lib/regex-linear.js` decides
@@ -410,6 +422,7 @@ addon is unavailable, ata runs the JS path.
 | --- | --- |
 | `lib/js-compiler.js` | Core schema to JavaScript codegen: the verdict generator, the shared helpers. |
 | `lib/js-compiler-errors.js` | The error-collecting generator and the one-pass generator, read on the first error compile. |
+| `lib/schema-text.js` | The alphabet the schema's own text is written in while generated code is put together and rewritten. |
 | `lib/aot-build.js` | AOT build orchestration: globbing, parsing, caching, reporting. |
 | `lib/draft7.js` | Draft-07 normalization and OpenAPI `nullable` handling. |
 | `lib/shape-classifier.js` | Classifies a schema to pick the execution strategy. |

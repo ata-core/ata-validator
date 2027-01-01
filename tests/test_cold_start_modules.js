@@ -39,6 +39,8 @@ const EXPECTED = [
   'lib/rejections.js',
   'lib/schema-order.js',
   'lib/schema-scan.js',
+  // The alphabet the generators write a schema's own text in; they load it.
+  'lib/schema-text.js',
   'lib/suggestions.js',
   // Written once, validate() is put into its caller: 2.8 against 7.1 ns.
   'lib/validate-once.js',
