@@ -163,7 +163,10 @@ previous compiled module. The module writer refuses custom keywords, custom
 formats, `errorMessage`, `coerceTypes`, `removeAdditional`, `verbose`,
 `abortEarly`, and a v1 `$dynamicRef` that resolves only on the dynamic
 scope. Both refuse `coerceTypes` or `removeAdditional` together with a
-reference to a meta-schema.
+reference to a meta-schema, and a schema that comes back to itself on the
+same value under `not`, `oneOf`, `if` or `unevaluated*`, such as
+`{"not": {"$ref": "#"}}`. The table refuses any schema that comes back to
+itself on the same value.
 
 ## How it is checked
 
