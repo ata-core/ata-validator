@@ -36,13 +36,20 @@ const TAG = 'ZQXJ'
 const turnBack = st.plain
 let turned = 0
 const leaks = []
+// Turning back is not a thing to do twice: a character U+0080 to U+00FF of
+// the schema comes back as itself, and turned back again it would be read as
+// an ASCII character of the alphabet. A text that comes back with such a
+// character is remembered, and must not be handed in again.
+const cameBack = new Set()
+const twice = []
 st.plain = (text) => {
-  if (typeof text === 'string') {
-    turned++
-    // A JSON literal on its own is a value handed to a reader, not code.
-    if (text.includes(TAG) && !/^"(?:[^"\\]|\\.)*"$/.test(text)) { const at = text.indexOf(TAG); leaks.push(text.slice(Math.max(0, at - 80), at + TAG.length)) }
-  }
-  return turnBack(text)
+  if (typeof text !== 'string') return turnBack(text)
+  turned++
+  if (text.includes(TAG)) { const at = text.indexOf(TAG); leaks.push(text.slice(Math.max(0, at - 80), at + TAG.length)) }
+  if (text.length >= 40 && cameBack.has(text)) twice.push(text.slice(0, 80))
+  const out = turnBack(text)
+  if (out !== text && out.length >= 40 && /[\x80-\xff]/.test(out)) cameBack.add(out)
+  return out
 }
 // And every text a function is made from, as the generators wrote it.
 const cf = require('../lib/compile-fn.js')
@@ -53,8 +60,7 @@ const makeHeld = cf.compileHeld
 const written = new Set()
 cf.compileHeld = (...args) => { written.add(args[args.length - 1]); return makeHeld(...args) }
 // A text that is made a function as it is was never in the alphabet: it holds
-// none of the alphabet's characters, and no text of a schema. (The format
-// functions of this file are ASCII.)
+// none of the alphabet's characters, and no text of a schema.
 const asItIs = []
 cf.compileFunction = (...args) => { for (const a of args) if (/[^\x00-\x7f]/.test(a) || a.includes(TAG)) asItIs.push(a.slice(0, 80)); return makeFunction(...args) }
 
@@ -74,10 +80,28 @@ const generation = (() => { try { return makeFunction('return 1')() === 1 } catc
       assert.strictEqual(h.length, text.length)
       assert.ok(!/[\x00-\x7f]/.test(h), 'no ASCII character is left')
       assert.strictEqual(turnBack(h), text)
-      assert.strictEqual(turnBack(turnBack(h)), text, 'turning back twice changes nothing')
     }
   }
-  assert.ok(!/[\uE080-\uE0FF]/.test(held(all)) && !/[\uE000-\uE07F]/.test(heldName(all)), 'a value and a name are told apart')
+  // An ASCII character is one of U+0080 to U+00FF and never the no-break
+  // space, which \s matches.
+  assert.ok(/^[\x80-\x9f\xa1-\xff]+$/.test(held(all.slice(1))) && held('\u0000') === '\uE000', 'a text is in one-byte characters')
+  assert.ok(!/[\s\w$]/.test(held(all)) && !/[\s\w$]/.test(heldName(all)), 'no character of the alphabet is a space or a word character')
+  // A reader of names takes the alphabet's letters, digits, `_` and `$`, and
+  // nothing a literal begins with after a word.
+  {
+    const tail = new RegExp('^[' + st.NAME_TAIL + ']$')
+    for (let c = 0; c < 128; c++) assert.strictEqual(tail.test(held(String.fromCharCode(c))), /[\w$]/.test(String.fromCharCode(c)), 'the class of name characters, code ' + c)
+    for (const value of ['a', '', [1], { a: 1 }, -1, -0.5]) assert.ok(!tail.test(heldValue(value)[0]), 'a literal that can follow a word does not begin as a name goes on')
+  }
+  // A character U+0080 to U+00FF of the schema stands in U+E080 to U+E0FF.
+  {
+    const high = Array.from({ length: 128 }, (_, i) => String.fromCharCode(0x80 + i)).join('')
+    for (const write of [held, heldName]) {
+      assert.ok(/^[\uE080-\uE0FF]+$/.test(write(high)) && write(high).length === 128)
+      assert.strictEqual(turnBack(write(high + all + high)), high + all + high)
+    }
+    assert.strictEqual(JSON.parse(turnBack(heldValue(high + '"\\' + all))), high + '"\\' + all)
+  }
   for (const value of ['a"b\\c', ['x', 1, null, { k: [true] }], 1.5, { '__proto__': 1 }, 'a\uE041b\uE0C1c', '\uE000', '\uE0FF']) {
     const h = heldValue(value)
     assert.ok(!/[\x00-\x7f]/.test(h))
@@ -86,6 +110,14 @@ const generation = (() => { try { return makeFunction('return 1')() === 1 } catc
     assert.strictEqual(turnBack(heldText(JSON.stringify(value))), turnBack(h))
   }
   assert.strictEqual(heldValue(undefined), undefined)
+  // The size of a text is counted without turning it back.
+  {
+    const PT = require('../lib/pattern-table.js')
+    for (const text of ['', 'a b', all, 'caf\u00e9 \u00a0\u00ff\u0080', '\u2028\ud800x\u65e5\u672c', 'x'.repeat(300) + '\u00b5\uFEFF\u0000']) {
+      assert.strictEqual(st.minifiedLength(held(text)), PT.minifiedLength(text))
+      assert.strictEqual(st.minifiedLength('const a=' + heldValue(text) + ';'), PT.minifiedLength('const a=' + JSON.stringify(text) + ';'))
+    }
+  }
   for (const c of ['\uE000', '\uE041', '\uE07F', '\uE080', '\uE0FF']) {
     assert.throws(() => held('a' + c), (e) => e === DECLINE, 'outside a literal a character of the alphabet declines')
     assert.throws(() => heldName(c), (e) => e === DECLINE)
@@ -160,6 +192,7 @@ function ask (schema, docs, options) {
       const src = build.toStandaloneModule(fresh(), { format: 'cjs', ...o, ...opts })
       if (src === null) return null
       assert.ok(!/[\uE000-\uE0FF]/.test(src) || /[\uE000-\uE0FF]/.test(text), 'a module holds no character of the alphabet')
+      assert.ok(opts !== undefined || !/[\x80-\xff]/.test(src) || /[\x80-\xff]/.test(text), 'a module holds no character of the alphabet')
       modules++
       exported = load(src)
       return (d) => exported.validate(d)
@@ -238,7 +271,7 @@ const CODE = [
   '__proto__', 'constructor', 'toString', 'hasOwnProperty', 'length', '0', '1', '1e3', '-0', '', ' ', 'function', 'function(', '=>', '=>{', '{', '}', '(', ')', '[', ']', ';', ',',
   'VALID', 'ABORT', '_fn', 'errFn', 'validate', 'data', 'R', '_def0_a', '_def0__ps3(', '_dv0_a', '_defC0_root', '_defE0_a', '_uf_x', '_pe(', '_pp(', '+', '"+', "'+", '\\u0041', '$&', "$'",
 ]
-const ODD = ['\u2028', '\u2029', '\ud800', '\udc00', 'a\ud800b', '\ud83d\ude00', '\uE000', '\uE041', '\uE022', '\uE07F', '\uE080', '\uE0C1', '\uE0FF', '\uDFFF', '\uE100', '\uF8FF', '\uFEFF', '\uE022\uE029', 'é', '日本', '\uE05Cu']
+const ODD = ['\u00e9\u00a7', '\u00a0', '\u0080\u00ff', '\u00c2\u00dc', 'caf\u00e9 \u00b5m', '\u2028', '\u2029', '\ud800', '\udc00', 'a\ud800b', '\ud83d\ude00', '\uE000', '\uE041', '\uE022', '\uE07F', '\uE080', '\uE0C1', '\uE0FF', '\uDFFF', '\uE100', '\uF8FF', '\uFEFF', '\uE022\uE029', 'é', '日本', '\uE05Cu']
 const FORMATS = ['email', 'date', 'date-time', 'time', 'uri', 'uuid', 'ipv4', 'ipv6', 'hostname', 'regex', 'json-pointer', 'duration', 'uri-template']
 function generated (seed) {
   let s = (seed * 2654435761 + 12345) >>> 0
@@ -334,6 +367,7 @@ assert.ok(schemas - before > SEEDS * 0.8, 'the generated schemas are asked')
 
 // No text of a schema was in a text on its way out of the alphabet.
 assert.deepStrictEqual(leaks, [], 'a text held the schema\'s own text while it was still being written')
+assert.deepStrictEqual(twice, [], 'a text was turned back twice')
 assert.deepStrictEqual(asItIs, [], 'a text made a function as it is held the alphabet or a schema\'s text')
 if (generation) assert.ok(turned > 1000 && written.size > 1000)
 

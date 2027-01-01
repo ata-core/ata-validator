@@ -126,15 +126,20 @@ flowchart TD
     text, which is a property name, an enum member, a pattern, a path, a
     message built from them or the source of a format function, is never in
     the code while that happens: `lib/schema-text.js` writes each piece in
-    private-use characters (U+E000 to U+E0FF, one for one, so no length
-    changes), which no generator writes and no rewrite looks for, and turns
-    it back once, by `compileHeld` in `lib/compile-fn.js` where a text becomes
-    a function and in `lib/aot-impl.js` where a module is handed out. A text
-    that was never in the alphabet goes through `compileFunction`, which
-    leaves it as it is. No step reads
-    JavaScript to tell a literal from code. A schema that holds one of those
-    characters has it written as an escape inside a literal and is declined
-    to the interpreted engine where it would stand anywhere else.
+    an alphabet of its own, one character for one, so no length changes,
+    which no generator writes and no rewrite looks for. An ASCII character
+    is written as one of U+0080 to U+00FF, so generated text stays a string
+    of one-byte characters, and a character the schema has in that block as
+    a private-use one (U+E080 to U+E0FF). The tail of a generated name is in
+    the same alphabet, and a reader of names takes its letters, digits, `_`
+    and `$` as part of a name. The text is turned back once, by
+    `compileHeld` in `lib/compile-fn.js` where it becomes a function and in
+    `lib/aot-impl.js` where a module is handed out. Turning back is not
+    idempotent, so a text that was never in the alphabet goes through
+    `compileFunction`, which leaves it as it is. No step reads JavaScript to
+    tell a literal from code. A schema that holds a character U+E000 to
+    U+E0FF has it written as an escape inside a literal and is declined to
+    the interpreted engine where it would stand anywhere else.
   - `lib/branch-collapse.js` folds redundant conditionals; `lib/safe-regex.js`
     routes `pattern`/`patternProperties`/`propertyNames` and built-in formats
     through a linear-time engine (ReDoS-safe). `lib/regex-linear.js` decides
