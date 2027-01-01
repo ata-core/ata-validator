@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Validator as Root } from '../index.v2.browser.mjs'
 import { suiteCases, clone } from './_web_corpus.mjs'
+import { rootFeatures } from '../features/index.mjs'
 
 // `formats` and `uri` are the group pieces a format outside the thirteen of the
 // root is refused for: json-pointer, relative-json-pointer, uri-template, iri,
@@ -86,6 +87,14 @@ for (const c of suiteCases()) {
 }
 assert.strictEqual(at, whole.length, 'the two runs read a different number of documents')
 assert.ok(answered > 6000, 'answered: ' + answered)
+// rootFeatures (ata-validator/features) is what a build tool reads to know which
+// pieces a page need not register: the names whole.mjs registers, in its order,
+// each an export of the package, and none of those left out.
+const use = /Table\.use\(([^]*)\)\s*$/.exec(readFileSync(new URL('../lib/core/table/whole.mjs', import.meta.url), 'utf8'))[1]
+assert.deepStrictEqual([...rootFeatures], use.replace(/\{ name: '(\w+)'[^}]*\}/g, '$1').split(',').map((n) => n.trim()), 'lib/core/table/root-features.mjs against whole.mjs')
+const exported = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).exports
+for (const n of rootFeatures) assert.ok(`./features/${n}` in exported || './features/*' in exported, `ata-validator/features/${n}`)
+for (const n of OUT) assert.ok(!rootFeatures.includes(n.replace('features/', '')), n)
 // An option whose piece is left out is refused by name at construction.
 for (const [o, n] of [[{ coerceTypes: true }, 'coerceTypes'], [{ removeAdditional: true }, 'removeAdditional'], [{ verbose: true }, 'verbose'], [{ richErrors: true }, 'richErrors']]) {
   assert.throws(() => new Root({ type: 'object' }, o).validate({}), (e) => e.message.startsWith('ata2: ') && e.message.includes(n), JSON.stringify(o))

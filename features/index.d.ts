@@ -36,3 +36,10 @@ export declare function featuresFor(schema: unknown, options?: Record<string, un
  * joinFeatures(featuresFor(schema)) equals featuresFor(schema).
  */
 export declare function joinFeatures(...sets: ReadonlyArray<readonly FeatureName[]>): FeatureName[];
+
+/**
+ * The pieces `import { Validator } from 'ata-validator'` registers by itself in
+ * a browser, Workers or Vercel Edge bundle. Anything else featuresFor() names
+ * is the page's to register there. On `ata-validator/v2` nothing is.
+ */
+export declare const rootFeatures: readonly FeatureName[];
