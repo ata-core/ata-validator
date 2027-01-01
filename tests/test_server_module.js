@@ -104,6 +104,9 @@ assert.ok(schemas > 1000, `only ${schemas} schemas were written`)
     const st = object['~standard'].validate(d)
     assert.deepStrictEqual(st.issues ? st.issues.map((i) => i.path.map((p) => p.key).join('/')) : null, errors && errors.map((e) => e.split(' ')[1].slice(1)))
   }
+  // A pattern the engine is asked for under a property: its helper is a value there.
+  const deep = { type: 'object', properties: { q: { type: 'object', properties: { s: { type: 'string', pattern: '^[a-z]+|3' } } } } }
+  assert.strictEqual(load(serverModuleFor(deep)).validate({ q: { s: 'A' } }).errors[0].keyword, 'pattern')
   // The verdict alone imports nothing.
   const only = serverModuleFor(s, { verdictOnly: true, checks: checksOf(s, [s.properties.n, s.properties.l.items]) })
   assert.ok(!/^import /m.test(only))
