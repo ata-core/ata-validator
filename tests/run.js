@@ -31,6 +31,7 @@ const FILES = [
   "tests/test_error_places.js",
   "tests/test_woven_checks.js",
   "tests/test_server_module.js",
+  "tests/test_plain_branches.js",
   "tests/test_one_program_twin.js",
   "tests/test_one_program_twin_empty.js",
   "tests/test_one_program_twin_count.js",
