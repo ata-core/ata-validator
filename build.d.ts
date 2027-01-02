@@ -252,6 +252,9 @@ export function compiledModuleFor(schema: unknown, opts?: { format?: 'esm' | 'cj
  * lists the issues of `~standard`, for a module nothing reads them from; they
  * are then made of the errors. `checks` and `more`, given together, add what an extension checks beside the schema: where in the
  * schema each check stands, and the text of a function that lists its errors.
+ * The text of a check is a function of the value's expression and of `literal`,
+ * which writes a name or a value of the schema; `held: true` says that the
+ * text takes every one of them through it, and without it the answer is null.
  * Returns null for a schema it cannot write in full, the checks included.
  */
 export function serverModuleFor(schema: unknown, opts?: {
@@ -259,7 +262,7 @@ export function serverModuleFor(schema: unknown, opts?: {
   verdictOnly?: boolean;
   issues?: boolean;
   target?: string;
-  checks?: { schema: object; root: object; names: string[]; globals: string[]; values: unknown[]; nodes: Map<object, (value: string) => string> };
+  checks?: { held: true; schema: object; root: object; names: string[]; globals: string[]; values: unknown[]; nodes: Map<object, (value: string, literal: (text: unknown) => string) => string> };
   more?: string;
 }): string | null;
 
