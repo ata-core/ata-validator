@@ -309,7 +309,7 @@ piece.
 | a `$ref` to a json-schema.org meta-schema | `ata2: $ref http://json-schema.org/draft-07/schema# needs 'ata-validator/features/resources'`, then the same for `metaschemas` | `ata-validator/features/metaschemas`, which brings `resources` | 4,051 |
 | `useDefaults: true` | `ata2: option useDefaults needs 'ata-validator/features/defaults'` | `ata-validator/features/defaults` | 6,815 |
 | a keyword of an older spelling (`items` as a list, `nullable`, boolean exclusive bounds), a schema that declares draft-06 or draft-04, or default filling on one | `ata2: items as a list needs 'ata-validator/features/draft7'`, `ata2: this dialect needs 'ata-validator/features/draft7'` | `ata-validator/features/draft7` | 749 |
-| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,606 beside `formats` |
+| `format: "idn-hostname"` or `"idn-email"`, asserted | `ata2: format idn-hostname needs 'ata-validator/idna'`, once `formats` is registered | `import 'ata-validator/idna'`, no `Validator.use` | 2,841 beside `formats` |
 | the `branchErrors` and `params` of an `anyOf` or `oneOf` error | none: the error is reported without them | `ata-validator/features/branches` | 434 |
 | errors in the order of the schema as written | none: the errors are reported in the engine's order | `ata-validator/features/order` | 687 |
 | a `$ref` that resolves to nothing, failed where it stands | `ata2: cannot resolve $ref X: add its schema by addSchema() or the schemas option, with 'ata-validator/features/resources', or 'ata-validator/features/lax' beside it` | `ata-validator/features/lax`, beside `resources` | 521 |
