@@ -1031,7 +1031,23 @@ struct od_plan {
   };
   struct obj_plan {
     std::vector<prop_entry> entries;  // merged required + properties — single scan
+    // The entries by name: 1 + the index of one, or 0, in a power of two of
+    // places, at least half of them free. A name is looked for from the place
+    // od_name_at gives it up to the first free one. An entry with a backslash
+    // in its name is not here: a document writes that name with an escape.
+    std::vector<uint32_t> places;
+    uint32_t place_shift = 0;
+    // A bit for each of those names (name_bit). A name whose bit is not here
+    // is none of them.
+    uint64_t name_bits = 0;
+    static simdjson_inline uint64_t name_bit(char first, size_t len) {
+      return uint64_t{1} << ((static_cast<unsigned char>(first) + len * 7) & 63);
+    }
+    // The entry a document's text names, written as `name` with no escape, or
+    // nullptr. 16 bytes are read from `name` whatever its length.
+    ATA_NOINLINE const prop_entry* named(const char* name, size_t len) const;
     size_t required_count = 0;
+    uint32_t entry_count = 0;  // entries.size(), which is a division
     bool no_additional = false;
     std::optional<uint64_t> min_props, max_props;
     // Whether a name that comes twice can matter to the object as a whole: it
@@ -1113,6 +1129,7 @@ struct od_walk_frame {
   uint32_t count;                     // its members or elements so far
   bool object;
   bool look;                          // its member's name may come again after a failure
+  int8_t step;                        // 1, or -1 where the document runs against the schema's order
 };
 // Containers open at once. The DOM parser reads no deeper either, so a
 // document nested past this is marked for validate() (mark_if_js_reads) where
@@ -1345,10 +1362,18 @@ static schema_node_ptr compile_node(dom::element el,
   // object constraints
   dom::element props_el;
   if (obj["properties"].get(props_el) == SUCCESS && props_el.is<dom::object>()) {
+    bool twice = false;
     dom::object props_obj; type_checked(props_el.get(props_obj)); for (auto [key, val] : props_obj) {
-      node->properties[std::string(key)] = compile_node(val, ctx);
+      auto compiled = compile_node(val, ctx);
+      // The list keeps the order of the text, which the map does not. A name
+      // that comes twice holds its last schema, as in the map.
+      if (node->properties.insert_or_assign(std::string(key), compiled).second) {
+        node->property_list.emplace_back(std::string(key), std::move(compiled));
+      } else {
+        twice = true;
+      }
     }
-    node->property_list.assign(node->properties.begin(), node->properties.end());
+    if (twice) for (auto& p : node->property_list) p.second = node->properties[p.first];
   }
 
   dom::element req_el;
@@ -3273,6 +3298,55 @@ static bool parse_digit_pattern(const std::string& p,
   return true;
 }
 
+// A name as two words: its first 16 bytes, with zeros after a shorter one.
+struct od_name_words { uint64_t w0, w1; };
+static simdjson_inline od_name_words od_words(const char* name, size_t len) {
+  // 16 bytes to keep and then 16 to drop, read from `len` bytes before the change.
+  alignas(32) static constexpr uint8_t keep[32] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+  const uint8_t* const k = keep + 16 - (len < 16 ? len : 16);
+  uint64_t k0, k1;
+  std::memcpy(&k0, k, 8);
+  std::memcpy(&k1, k + 8, 8);
+  od_name_words w;
+  std::memcpy(&w.w0, name, 8);
+  std::memcpy(&w.w1, name + 8, 8);
+  w.w0 &= k0;
+  w.w1 &= k1;
+  return w;
+}
+// The first of a name's places among 2^(64 - shift).
+static simdjson_inline size_t od_name_at(od_name_words w, size_t len, uint32_t shift) {
+  return static_cast<size_t>((((w.w0 ^ len) * 0x9E3779B97F4A7C15ULL) ^ (w.w1 * 0xC2B2AE3D27D4EB4FULL)) >> shift);
+}
+ATA_NOINLINE const od_plan::prop_entry* od_plan::obj_plan::named(const char* name, size_t len) const {
+  const od_name_words w = od_words(name, len);
+  const size_t last = places.size() - 1;
+  for (size_t at = od_name_at(w, len, place_shift);; at = (at + 1) & last) {
+    const uint32_t i = places[at];
+    if (i == 0) return nullptr;
+    const prop_entry& e = entries[i - 1];
+    if (e.key.size() != len) continue;
+    if (e.short_key ? w.w0 == e.kw[0] && w.w1 == e.kw[1] : std::memcmp(name, e.key.data(), len) == 0) return &e;
+  }
+}
+static void place_names(od_plan::obj_plan& op) {
+  const size_t size = std::bit_ceil(std::max<size_t>(op.entries.size() * 2, 2));
+  op.places.assign(size, 0);
+  op.entry_count = static_cast<uint32_t>(op.entries.size());
+  op.place_shift = static_cast<uint32_t>(64 - std::countr_zero(size));
+  for (size_t i = 0; i < op.entries.size(); ++i) {
+    const std::string& key = op.entries[i].key;
+    if (key.find('\\') != std::string::npos) continue;
+    // In a document the quote that ends it is the first character of "".
+    op.name_bits |= od_plan::obj_plan::name_bit(key.empty() ? '"' : key[0], key.size());
+    char text[16] = {0};
+    std::memcpy(text, key.data(), std::min<size_t>(key.size(), 16));
+    size_t at = od_name_at(od_words(text, key.size()), key.size(), op.place_shift);
+    while (op.places[at] != 0) at = (at + 1) & (size - 1);
+    op.places[at] = static_cast<uint32_t>(i + 1);
+  }
+}
+
 // Build an od_plan from a schema_node tree.
 static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
   if (!node) return nullptr;
@@ -3383,33 +3457,34 @@ static od_plan_ptr compile_od_plan(const schema_node_ptr& node) {
         !node->additional_properties_bool.value()) {
       op->no_additional = true;
     }
-    // Build merged entries: each key appears once with required_idx + sub_plan
-    std::unordered_map<std::string, size_t> key_to_idx;
-    // Register required keys
+    // Build merged entries: each key appears once with required_idx + sub_plan.
+    // The properties stand in the order the schema gives them, and the walk
+    // tries the entry after the last one first (od_walk_frame::hint). In the
+    // order of the map, that try missed on most names of a document written
+    // in the schema's order, and each was searched for.
+    std::unordered_map<std::string, int> required_bit;
     // A name `required` lists twice is one name and has one bit. It used to
     // take the place of its last listing and leave the bit of the first
     // unset, so {"required":["a","a"]} refused {"a":1}.
+    std::vector<const std::string*> required_names;
     for (size_t i = 0; i < node->required.size() && i < 64; i++) {
-      auto& rk = node->required[i];
-      if (key_to_idx.find(rk) == key_to_idx.end()) {
-        key_to_idx[rk] = op->entries.size();
-        op->entries.push_back({rk, static_cast<int>(op->required_count++), nullptr});
+      if (required_bit.emplace(node->required[i], static_cast<int>(op->required_count)).second) {
+        op->required_count++;
+        required_names.push_back(&node->required[i]);
       }
     }
-    // Register properties + compile sub-plans
-    for (auto& [key, sub_node] : node->properties) {
+    for (auto& [key, sub_node] : node->property_list) {
       auto sub = compile_od_plan(sub_node);
       if (!sub || !sub->supported) { plan->supported = false; return plan; }
-      auto it = key_to_idx.find(key);
-      if (it != key_to_idx.end()) {
-        op->entries[it->second].sub = std::move(sub);
-        op->entries[it->second].declared = true;
-      } else {
-        key_to_idx[key] = op->entries.size();
-        op->entries.push_back({key, -1, std::move(sub), true});
-      }
+      const auto bit = required_bit.find(key);
+      op->entries.push_back({key, bit == required_bit.end() ? -1 : bit->second, std::move(sub), true});
+    }
+    // Then the names `required` alone gives.
+    for (const std::string* name : required_names) {
+      if (node->properties.find(*name) == node->properties.end()) op->entries.push_back({*name, required_bit[*name], nullptr});
     }
     for (auto& e : op->entries) e.refused = op->no_additional && !e.declared;
+    place_names(*op);
     for (auto& e : op->entries) {
       if (e.key.size() > 16) continue;
       uint8_t bytes[16] = {0}, mask[16] = {0};
@@ -3947,6 +4022,7 @@ struct od_walk {
     f.key_at = nullptr;
     f.required_found = 0;
     f.hint = 0;
+    f.step = 1;
     f.count = 1;
     f.object = object;
     f.look = false;
@@ -3995,52 +4071,28 @@ struct od_walk {
     return a.size() == b.size() && (a.empty() || (a[0] == b[0] && std::memcmp(a.data(), b.data(), a.size()) == 0));
   }
 
-  simdjson_inline simdjson::error_code on_key(std::string_view key) {
+  // A member whose name the document's text does not give as the plan has it:
+  // a name the plan does not ask about, one written with an escape, or any
+  // name while reading on after a failure. `text` is the name, unescaped.
+  ATA_NOINLINE simdjson::error_code on_other_key(std::string_view text, bool escapes) {
     auto& f = st[sp - 1];
     if (simdjson_unlikely(looking)) {
-      if (sp - 1 == look_level && same(key, f.cur->key)) { mark_needs_js(); return stop(); }
+      if (sp - 1 == look_level && same(text, f.cur->key)) { mark_needs_js(); return stop(); }
       return SUCCESS;
     }
-    const auto& entries = f.op->entries;
-    const size_t n = entries.size();
-    const od_plan::prop_entry* hit = nullptr;
-    // A name read straight from the document has the document's padding
-    // after it, so 16 bytes can be loaded from it whatever its length. One
-    // that was written with an escape is in the parser's buffer.
-    const bool in_document = key.data() >= begin && key.data() < end;
-    if (in_document) {
-      uint64_t w0, w1;
-      std::memcpy(&w0, key.data(), 8);
-      std::memcpy(&w1, key.data() + 8, 8);
-      const size_t len = key.size();
-      const auto is = [&](const od_plan::prop_entry& e) ATA_LAMBDA_INLINE {
-        if (e.key.size() != len) return false;
-        if (e.short_key) return (((w0 ^ e.kw[0]) & e.km[0]) | ((w1 ^ e.kw[1]) & e.km[1])) == 0;
-        return std::memcmp(key.data(), e.key.data(), len) == 0;
-      };
-      if (f.hint < n && is(entries[f.hint])) {
-        hit = &entries[f.hint];
-      } else {
-        for (size_t i = 0; i < n; ++i) {
-          if (is(entries[i])) { hit = &entries[i]; f.hint = static_cast<uint32_t>(i); break; }
-        }
-      }
-    } else if (f.hint < n && same(key, entries[f.hint].key)) {
-      hit = &entries[f.hint];
-    } else {
-      for (size_t i = 0; i < n; ++i) {
-        if (same(key, entries[i].key)) { hit = &entries[i]; f.hint = static_cast<uint32_t>(i); break; }
+    if (escapes) {
+      for (const auto& e : f.op->entries) {
+        if (!same(text, e.key)) continue;
+        if (e.refused) return undeclared(f);
+        f.hint = static_cast<uint32_t>(&e - f.op->entries.data());
+        f.step = 1;
+        matched(f, &e, nullptr);
+        return SUCCESS;
       }
     }
-    if (!hit) {
-      f.cur = nullptr;
-      next = nullptr;
-      if (f.op->no_additional) return fail(sp - 1);
-      return SUCCESS;
-    }
-    if (simdjson_unlikely(hit->refused)) return undeclared(f);
-    matched(f, hit, in_document ? key.data() : nullptr);
-    return SUCCESS;
+    f.cur = nullptr;
+    next = nullptr;
+    return f.op->no_additional ? fail(sp - 1) : SUCCESS;
   }
   // `required` puts a name among the entries without declaring it. Under
   // additionalProperties: false a member of that name is refused like any
@@ -4053,18 +4105,19 @@ struct od_walk {
   // The member being read is the plan's `hit`; `at` is where its name stands
   // in the document, nullptr for a name written with an escape.
   simdjson_inline void matched(od_walk_frame& f, const od_plan::prop_entry* hit, const char* at) {
-    f.hint++;
+    f.hint += static_cast<uint32_t>(static_cast<int32_t>(f.step));
     if (hit->required_idx >= 0) f.required_found |= (1ULL << hit->required_idx);
     f.cur = hit;
     f.key_at = at;
     next = hit->sub.get();
   }
 
+  // A string, number or literal leaves `next` as it is: in an array the next
+  // element has the same plan, and in an object the next name sets it.
   simdjson_inline simdjson::error_code on_string(std::string_view sv) {
     const od_plan* p = next;
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (!string_ok(*p, sv)) return fail(sp);
-    after_value();
     return SUCCESS;
   }
   static simdjson_inline bool string_ok(const od_plan& plan, std::string_view sv) {
@@ -4131,21 +4184,18 @@ struct od_walk {
     const od_plan* p = next;
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (!number_ok(*p, static_cast<double>(iv), true)) return fail(sp);
-    after_value();
     return SUCCESS;
   }
   simdjson_inline simdjson::error_code on_uint64(uint64_t uv) {
     const od_plan* p = next;
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (!number_ok(*p, static_cast<double>(uv), true)) return fail(sp);
-    after_value();
     return SUCCESS;
   }
   simdjson_inline simdjson::error_code on_double(double v) {
     const od_plan* p = next;
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (!number_ok(*p, v, false)) return fail(sp);
-    after_value();
     return SUCCESS;
   }
   // An integer past 64 bits, as the double JSON.parse makes of it.
@@ -4153,7 +4203,6 @@ struct od_walk {
     const od_plan* p = next;
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (!number_ok(*p, v, true)) return fail(sp);
-    after_value();
     return SUCCESS;
   }
   simdjson_inline simdjson::error_code on_bool(bool b) {
@@ -4161,7 +4210,6 @@ struct od_walk {
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (p->type_mask && !(p->type_mask & B_BOOLEAN)) return fail(sp);
     if (p->enum_check && (b ? !p->enum_check->has_true : !p->enum_check->has_false)) return fail(sp);
-    after_value();
     return SUCCESS;
   }
   simdjson_inline simdjson::error_code on_null() {
@@ -4169,7 +4217,6 @@ struct od_walk {
     if (!p || simdjson_unlikely(looking)) return SUCCESS;
     if (p->type_mask && !(p->type_mask & B_NULL)) return fail(sp);
     if (p->enum_check && !p->enum_check->has_null) return fail(sp);
-    after_value();
     return SUCCESS;
   }
 };
@@ -4387,24 +4434,38 @@ key: {
   const char* const name = buf + opens + 1;
   const size_t len = q - opens - 1;
   od_walk_frame& f = w.st[w.sp - 1];
-  bool taken = false;
-  if (!w.looking && f.hint < f.op->entries.size()) {
-    const od_plan::prop_entry& e = f.op->entries[f.hint];
-    if (e.raw_key && e.key.size() == len) {
-      uint64_t w0, w1;
-      std::memcpy(&w0, name, 8);
-      std::memcpy(&w1, name + 8, 8);
-      if ((((w0 ^ e.kw[0]) & e.km[0]) | ((w1 ^ e.kw[1]) & e.km[1])) == 0) {
-        if (simdjson_unlikely(e.refused)) ATA_WALK_TRY(w.undeclared(f));
-        else w.matched(f, &e, name);
-        taken = true;
+  const od_plan::prop_entry* hit = nullptr;
+  if (simdjson_likely(!w.looking)) {
+    if (f.hint < f.op->entry_count) {
+      const od_plan::prop_entry& e = f.op->entries[f.hint];
+      if (e.raw_key && e.key.size() == len) {
+        uint64_t w0, w1;
+        std::memcpy(&w0, name, 8);
+        std::memcpy(&w1, name + 8, 8);
+        if ((((w0 ^ e.kw[0]) & e.km[0]) | ((w1 ^ e.kw[1]) & e.km[1])) == 0) hit = &e;
       }
     }
+    if (!hit && (f.op->name_bits & od_plan::obj_plan::name_bit(*name, len)) != 0 && (hit = f.op->named(name, len)) != nullptr) {
+      const auto at = static_cast<uint32_t>(hit - f.op->entries.data());
+      // The one before the last one read: the document runs the other way.
+      f.step = at + 2 == f.hint ? -1 : 1;
+      f.hint = at;
+    }
   }
-  if (!taken) {
+  if (simdjson_likely(hit != nullptr)) {
+    if (simdjson_unlikely(hit->refused)) ATA_WALK_TRY(w.undeclared(f));
+    else w.matched(f, hit, name);
+  } else {
     std::string_view text(name, len);
-    if (od_has_backslash(name, len) && !unescape(name, text)) { mark_needs_js(); return 0; }
-    ATA_WALK_TRY(w.on_key(text));
+    const bool escapes = od_has_backslash(name, len);
+    if (simdjson_unlikely(escapes) && !unescape(name, text)) { mark_needs_js(); return 0; }
+    if (simdjson_likely(!escapes && !w.looking && !f.op->no_additional)) {
+      // A name the plan does not ask about: its value is only read.
+      f.cur = nullptr;
+      w.next = nullptr;
+    } else {
+      ATA_WALK_TRY(w.on_other_key(text, escapes));
+    }
   }
   ATA_WALK_NEXT();
 }
@@ -4441,7 +4502,8 @@ value:
       ATA_WALK_TRY(w.on_null());
       break;
     case '-': case '0': case '1': case '2': case '3': case '4':
-    case '5': case '6': case '7': case '8': case '9': {
+    case '5': case '6': case '7': case '8': case '9':
+    number: {
       // Not the last token inside a container, so it ends inside the document.
       if (!ALONE && pos == end) return 0;
       const auto* src = reinterpret_cast<const uint8_t*>(buf + idx);
@@ -4451,6 +4513,16 @@ value:
         if (n.kind == od_walk_number::S64) ATA_WALK_TRY(w.on_int64(n.s));
         else if (n.kind == od_walk_number::DOUBLE) ATA_WALK_TRY(w.on_double(n.d));
         else ATA_WALK_TRY(w.on_uint64(n.u));
+        // In an array of numbers the next one is two tokens on.
+        if constexpr (!ALONE) {
+          if (od_walk_frame& f = w.st[w.sp - 1]; !f.object && buf[*pos] == ',') {
+            f.count++;
+            ++pos;
+            ATA_WALK_NEXT();
+            if (c == '-' || static_cast<unsigned char>(c - '0') < 10) goto number;
+            goto value;
+          }
+        }
         break;
       }
       // What JSON.parse reads and simdjson does not is the JS path's.

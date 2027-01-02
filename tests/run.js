@@ -52,6 +52,7 @@ const FILES = [
   "tests/test_line_calls_nested_counts.js",
   "tests/test_advisory_table.js",
   "tests/test_buffer_one_walk.js",
+  "tests/test_buffer_name_orders.js",
   "tests/test_buffer_long_integer.js",
   "tests/test_buffer_number_as_double.js",
   "tests/test_buffer_same_answer_each_call.js",

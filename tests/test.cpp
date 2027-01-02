@@ -948,6 +948,24 @@ TEST(byte_entries_answer_as_validate_for_counts_wide_lists_and_depth) {
   }
 }
 
+// A schema text that gives a property twice holds the last one, on the tree
+// walker, which reads up to 16 properties from a list and more from a map, and
+// on the byte entries, whose plan is made from that list in the text's order.
+TEST(a_property_given_twice_holds_its_last_schema) {
+  for (const int more : {0, 30}) {
+    std::string schema = R"({"type":"object","required":["z","a"],"properties":{"a":{"type":"string"},"b":{"type":"integer"},"a":{"type":"integer"})";
+    for (int i = 0; i < more; i++) schema += ",\"p" + std::to_string(i) + "\":{\"type\":\"boolean\"}";
+    auto s = ata::compile(schema + R"(},"additionalProperties":true})");
+    ASSERT(static_cast<bool>(s));
+    const std::pair<const char*, bool> docs[] = {{R"({"a":1,"b":2,"z":0})", true}, {R"({"z":0,"b":2,"a":1})", true}, {R"({"a":"x","b":2,"z":0})", false}, {R"({"a":1,"b":"x","z":0})", false}, {R"({"a":1,"b":2})", false}, {R"({"z":1,"b":2})", false}, {R"({"a":"x","a":1,"z":0})", true}};
+    for (const auto& [doc, want] : docs) {
+      const std::string d = doc;
+      ASSERT(ata::validate(s, d).valid == want);
+      ASSERT(ata::is_valid_buf(s, reinterpret_cast<const uint8_t*>(d.data()), d.size()) == want);
+    }
+  }
+}
+
 int main() {
   printf("\nata v%.*s - JSON Schema Validator Tests\n",
          static_cast<int>(ata::version().size()), ata::version().data());
