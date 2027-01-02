@@ -8,7 +8,7 @@
 #include <variant>
 #include <vector>
 
-#define ATA_VERSION "2.0.0-rc.11"
+#define ATA_VERSION "2.0.0-rc.12"
 
 namespace ata {
 
