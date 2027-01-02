@@ -86,7 +86,7 @@ assert.ok(schemas > 1000, `only ${schemas} schemas were written`)
 {
   const schemaOf = () => ({ type: 'object', properties: { n: { type: 'integer' }, l: { type: 'array', items: { type: 'integer', maximum: 99 } } }, required: ['n', 'l'] })
   const text = (v) => `if(${v}===_xt0.prototype.constructor.length+6)return false`
-  const checksOf = (root, nodes, schema = root) => ({ schema, root, names: ['_xt0'], values: [Date], globals: ['Date'], nodes: new Map(nodes.map((n) => [n, text])) })
+  const checksOf = (root, nodes, schema = root) => ({ held: true, schema, root, names: ['_xt0'], values: [Date], globals: ['Date'], nodes: new Map(nodes.map((n) => [n, text])) })
   const more = '(d)=>{const e=[];const no=(p)=>e.push({keyword:"x",instancePath:p,schemaPath:"",params:{},message:"no 13"});if(d&&d.n===13)no("/n");if(d&&Array.isArray(d.l))d.l.forEach((x,i)=>{if(x===13)no("/l/"+i)});return e.length?e:null}'
   const s = schemaOf()
   const src = serverModuleFor(s, { checks: checksOf(s, [s.properties.n, s.properties.l.items]), more })
@@ -118,6 +118,8 @@ assert.ok(schemas > 1000, `only ${schemas} schemas were written`)
   const u = { ...schemaOf(), $defs: { u: { type: 'string' } } }
   assert.strictEqual(serverModuleFor(u, { checks: checksOf(u, [u.properties.n, u.$defs.u]), more }), null)
   assert.strictEqual(serverModuleFor(s, { checks: checksOf(s, [s.properties.n], { type: 'object' }), more }), null)
+  // Nor one whose text does not say that it keeps the schema's names apart.
+  assert.strictEqual(serverModuleFor(s, { checks: { ...checksOf(s, [s.properties.n]), held: undefined }, more }), null)
   assert.throws(() => serverModuleFor(s, { checks: checksOf(s, [s.properties.n]) }), /go together/)
   // The verdict refuses and neither list has anything to say: still refused.
   const quiet = load(serverModuleFor(s, { checks: checksOf(s, [s.properties.n]), more: '()=>null' }))
