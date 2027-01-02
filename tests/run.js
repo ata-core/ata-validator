@@ -52,6 +52,7 @@ const FILES = [
   "tests/test_buffer_pattern_modifiers.js",
   "tests/test_empty_name_switch.js",
   "tests/test_unevaluated_both.js",
+  "tests/test_safe_engine_in_modules.js",
   "tests/test_buffer_defaults_static.js",
   "tests/test_native_formats.js",
   "tests/test_user_format_precedence.js",
