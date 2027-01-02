@@ -2,7 +2,7 @@
 
 All notable changes to ata-validator are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/), and this project adheres to semantic versioning.
 
-## 1.66.6 - unreleased
+## 1.66.6 - 2027-01-02
 
 The entries about the calls that take bytes, lines or text need the native addon, except where one says otherwise; without it those calls are JavaScript and were right. Each defect was measured on 1.66.5; earlier releases were not run. 2.0.0-rc.11 has the same fixes, except those for a schema that comes back to itself on the same value, for a surrogate outside a pair in a module's text, for a property named `""` and for an inline modifier in a `pattern`. The entries about generated code hold with the addon and without it.
 
