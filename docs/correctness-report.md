@@ -4,11 +4,11 @@ This file is written by `node scripts/gate-report.js`. Do not edit it by hand: e
 
 ## Summary
 
-- Tree: ata-validator 2.0.0-rc.8 at commit `70fea29`. Node v24.19.0 on darwin-arm64.
+- Tree: ata-validator 2.0.0-rc.12 at commit `7ff20b0`. Node v24.19.0 on darwin-arm64.
 - Gate: 47 paths, each held to the Validator on the same documents. Official suite: 2312 schemas. SchemaStore: 492 schemas. Documents that differ or threw: 0.
 - Official JSON Schema Test Suite at `5010d02`: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
 - With `eval` and `new Function` blocked: draft2020-12 1402 of 1402, draft2019-09 1372 of 1372, draft7 1036 of 1036, draft6 942 of 942, draft4 723 of 723, v1 1369 of 1369.
-- Native engine: loaded from local build, version 2.0.0-rc.8.
+- Native engine: loaded from local build, version 2.0.0-rc.12.
 - Sweep classes: 19. Closed in this tree, with their tests passing: 19. Open in this tree: 0.
 
 ## What the gate compares
@@ -67,14 +67,14 @@ The suite checkout is at the commit this tree pins.
 | compact module | module | yes | 2161 | 151 | 32987 | 0 | 0 | 0 | 0 | 1 |
 | compact module, scanners from the runtime | module | yes | 2161 | 151 | 32987 | 0 | 0 | 0 | 0 | 1 |
 | schema module | module | yes | 2292 | 20 | 34569 | 0 | 0 | 0 | 0 | 1 |
-| ir module | rich | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
-| ir module, plain errors | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
-| ir module, pattern tables | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
-| ir module, pattern engine | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
-| ir module, page build | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
-| ir module, one export | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
-| ir module, one export, size | plain | yes | 2301 | 11 | 34651 | 0 | 0 | 0 | 0 | 2 |
-| ir closures | rich | yes | 2303 | 9 | 34671 | 0 | 0 | 0 | 0 | 2 |
+| ir module | rich | yes | 2300 | 12 | 34641 | 0 | 0 | 0 | 0 | 1 |
+| ir module, plain errors | plain | yes | 2300 | 12 | 34641 | 0 | 0 | 0 | 0 | 1 |
+| ir module, pattern tables | plain | yes | 2300 | 12 | 34641 | 0 | 0 | 0 | 0 | 1 |
+| ir module, pattern engine | plain | yes | 2300 | 12 | 34641 | 0 | 0 | 0 | 0 | 1 |
+| ir module, page build | plain | yes | 2300 | 12 | 34641 | 0 | 0 | 0 | 0 | 1 |
+| ir module, one export | plain | yes | 2300 | 12 | 34641 | 0 | 0 | 0 | 0 | 1 |
+| ir module, one export, size | plain | yes | 2300 | 12 | 34641 | 0 | 0 | 0 | 0 | 1 |
+| ir closures | rich | yes | 2302 | 10 | 34661 | 0 | 0 | 0 | 0 | 1 |
 | ir table | rich | yes | 2026 | 286 | 31343 | 0 | 0 | 0 | 0 | 0 |
 | ir table, plain errors | plain | yes | 2026 | 286 | 31343 | 0 | 0 | 0 | 0 | 0 |
 | ir plan as JSON | rich | yes | 1985 | 327 | 30774 | 0 | 0 | 0 | 0 | 0 |
@@ -113,11 +113,11 @@ The suite checkout is at the commit this tree pins.
 | closure tree | rich | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
 | JSON text | rich | yes | 492 | 0 | 13028 | 0 | 0 | 0 | 0 | 0 |
 | plain errors | plain | yes | 492 | 0 | 16190 | 0 | 0 | 0 | 0 | 0 |
-| module | module | yes | 445 | 47 | 14493 | 0 | 0 | 182 | 0 | 0 |
-| module, one pass | module | no | 445 | 47 | 14493 | 0 | 0 | 182 | 243 | 0 |
-| module, pattern tables | module | yes | 445 | 47 | 14493 | 0 | 0 | 182 | 0 | 0 |
-| module, pattern engine | module | yes | 445 | 47 | 14493 | 0 | 0 | 182 | 0 | 0 |
-| module, plain errors | plain | yes | 438 | 54 | 14065 | 0 | 0 | 0 | 0 | 0 |
+| module | module | yes | 445 | 47 | 14493 | 0 | 0 | 132 | 0 | 0 |
+| module, one pass | module | no | 445 | 47 | 14493 | 0 | 0 | 87 | 259 | 0 |
+| module, pattern tables | module | yes | 445 | 47 | 14493 | 0 | 0 | 132 | 0 | 0 |
+| module, pattern engine | module | yes | 445 | 47 | 14493 | 0 | 0 | 132 | 0 | 0 |
+| module, plain errors | plain | yes | 440 | 52 | 14122 | 0 | 0 | 0 | 0 | 0 |
 | compact module | module | yes | 445 | 47 | 14493 | 0 | 0 | 0 | 0 | 0 |
 | compact module, scanners from the runtime | module | yes | 445 | 47 | 14493 | 0 | 0 | 0 | 0 | 0 |
 | schema module | module | yes | 447 | 45 | 14614 | 0 | 0 | 0 | 0 | 0 |
@@ -129,13 +129,13 @@ The suite checkout is at the commit this tree pins.
 | ir module, one export | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir module, one export, size | plain | yes | 483 | 9 | 15973 | 0 | 0 | 0 | 0 | 0 |
 | ir closures | rich | yes | 484 | 8 | 15989 | 0 | 0 | 0 | 0 | 0 |
-| ir table | rich | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
-| ir table, plain errors | plain | yes | 442 | 50 | 14442 | 0 | 0 | 0 | 0 | 0 |
-| ir plan as JSON | rich | yes | 358 | 134 | 11318 | 0 | 0 | 0 | 0 | 0 |
+| ir table | rich | yes | 441 | 51 | 14206 | 0 | 0 | 0 | 0 | 0 |
+| ir table, plain errors | plain | yes | 441 | 51 | 14206 | 0 | 0 | 0 | 0 | 0 |
+| ir plan as JSON | rich | yes | 357 | 135 | 11082 | 0 | 0 | 0 | 0 | 0 |
 | ir closure module | plain | yes | 34 | 458 | 775 | 0 | 0 | 0 | 0 | 0 |
 | nodes | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
 | nodes, kernel for the schema's checks | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
-| nodes, no defaults | nodes | yes | 397 | 95 | 12662 | 0 | 0 | 0 | 0 | 0 |
+| nodes, no defaults | nodes | yes | 396 | 96 | 12426 | 0 | 0 | 0 | 0 | 0 |
 | nodes, one table | nodes | yes | 237 | 255 | 6323 | 0 | 0 | 0 | 0 | 0 |
 | nodes, fast | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
 | nodes, verdict | nodes | yes | 253 | 239 | 6858 | 0 | 0 | 0 | 0 | 0 |
@@ -172,14 +172,7 @@ None. No path gave an answer that differs from the Validator's, and no path thre
   - ir module, one export, size, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
   - ir closures, official suite: `draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)`, document kind "array".
 - Error order, for a suite group whose description ends in "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef". A `$ref` to an embedded resource that holds a `$dynamicRef`: the errors name paths in two resources and neither engine ranks them, so generated code and the interpreted walk list the same errors in a different order. The verdict and the set of errors agree. Open, not decided.
-  - ir module, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
-  - ir module, plain errors, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
-  - ir module, pattern tables, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
-  - ir module, pattern engine, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
-  - ir module, page build, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
-  - ir module, one export, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
-  - ir module, one export, size, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
-  - ir closures, official suite: `v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef`, document kind "array".
+  It was not met in this run.
 
 ## Official test suite
 
@@ -257,7 +250,7 @@ The classes found by the sweep of 1.x for answers that differ between paths, one
 
 ## Reproduce
 
-From a clean clone at the commit that adds this file, whose code is that of `70fea29`, with Node and git:
+From a clean clone at the commit that adds this file, whose code is that of `7ff20b0`, with Node and git:
 
 ```sh
 git clone https://github.com/ata-core/ata-validator.git && cd ata-validator
@@ -276,8 +269,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
 {
  "format": "ata-correctness-report/1",
  "tree": {
-  "commit": "70fea29f36db119104a813b4c0b1ef94e7bbf618",
-  "version": "2.0.0-rc.8",
+  "commit": "7ff20b04cdccb4b9a79017457412ec1d8da96ede",
+  "version": "2.0.0-rc.12",
   "uncommitted": []
  },
  "corpora": {
@@ -299,7 +292,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
  "gate": {
   "suite": {
    "format": "ata-gate/1",
-   "ata": "2.0.0-rc.8",
+   "ata": "2.0.0-rc.12",
    "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
@@ -309,12 +302,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "source": "local build",
     "found": [
      {
-      "source": "@ata-validator/native-darwin-arm64",
-      "version": "1.65.0"
-     },
-     {
       "source": "local build",
-      "version": "2.0.0-rc.8"
+      "version": "2.0.0-rc.12"
      }
     ]
    },
@@ -797,13 +786,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2301,
-     "declined": 11,
-     "docs": 34651,
+     "taken": 2300,
+     "declined": 12,
+     "docs": 34641,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
-     "known": 2,
+     "known": 1,
      "unordered": 0
     },
     {
@@ -813,13 +802,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2301,
-     "declined": 11,
-     "docs": 34651,
+     "taken": 2300,
+     "declined": 12,
+     "docs": 34641,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
-     "known": 2,
+     "known": 1,
      "unordered": 0
     },
     {
@@ -829,13 +818,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2301,
-     "declined": 11,
-     "docs": 34651,
+     "taken": 2300,
+     "declined": 12,
+     "docs": 34641,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
-     "known": 2,
+     "known": 1,
      "unordered": 0
     },
     {
@@ -845,13 +834,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2301,
-     "declined": 11,
-     "docs": 34651,
+     "taken": 2300,
+     "declined": 12,
+     "docs": 34641,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
-     "known": 2,
+     "known": 1,
      "unordered": 0
     },
     {
@@ -861,13 +850,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2301,
-     "declined": 11,
-     "docs": 34651,
+     "taken": 2300,
+     "declined": 12,
+     "docs": 34641,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
-     "known": 2,
+     "known": 1,
      "unordered": 0
     },
     {
@@ -877,13 +866,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2301,
-     "declined": 11,
-     "docs": 34651,
+     "taken": 2300,
+     "declined": 12,
+     "docs": 34641,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
-     "known": 2,
+     "known": 1,
      "unordered": 0
     },
     {
@@ -893,13 +882,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2301,
-     "declined": 11,
-     "docs": 34651,
+     "taken": 2300,
+     "declined": 12,
+     "docs": 34641,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
-     "known": 2,
+     "known": 1,
      "unordered": 0
     },
     {
@@ -909,13 +898,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 2303,
-     "declined": 9,
-     "docs": 34671,
+     "taken": 2302,
+     "declined": 10,
+     "docs": 34661,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
-     "known": 2,
+     "known": 1,
      "unordered": 0
     },
     {
@@ -1230,61 +1219,13 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "label": "draft2020-12/unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)",
      "tag": "array",
      "what": "errors"
-    },
-    {
-     "path": "ir module",
-     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
-     "tag": "array",
-     "what": "errors"
-    },
-    {
-     "path": "ir module, plain errors",
-     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
-     "tag": "array",
-     "what": "errors"
-    },
-    {
-     "path": "ir module, pattern tables",
-     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
-     "tag": "array",
-     "what": "errors"
-    },
-    {
-     "path": "ir module, pattern engine",
-     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
-     "tag": "array",
-     "what": "errors"
-    },
-    {
-     "path": "ir module, page build",
-     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
-     "tag": "array",
-     "what": "errors"
-    },
-    {
-     "path": "ir module, one export",
-     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
-     "tag": "array",
-     "what": "errors"
-    },
-    {
-     "path": "ir module, one export, size",
-     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
-     "tag": "array",
-     "what": "errors"
-    },
-    {
-     "path": "ir closures",
-     "label": "v1/unevaluatedItems.json: unevaluatedItems with $dynamicRef",
-     "tag": "array",
-     "what": "errors"
     }
    ],
    "exit": 0
   },
   "schemastore": {
    "format": "ata-gate/1",
-   "ata": "2.0.0-rc.8",
+   "ata": "2.0.0-rc.12",
    "node": "v24.19.0",
    "platform": "darwin",
    "arch": "arm64",
@@ -1294,12 +1235,8 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
     "source": "local build",
     "found": [
      {
-      "source": "@ata-validator/native-darwin-arm64",
-      "version": "1.65.0"
-     },
-     {
       "source": "local build",
-      "version": "2.0.0-rc.8"
+      "version": "2.0.0-rc.12"
      }
     ]
    },
@@ -1659,7 +1596,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "docs": 14493,
      "diffs": 0,
      "threw": 0,
-     "abort": 182,
+     "abort": 132,
      "known": 0,
      "unordered": 0
     },
@@ -1675,9 +1612,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "docs": 14493,
      "diffs": 0,
      "threw": 0,
-     "abort": 182,
+     "abort": 87,
      "known": 0,
-     "unordered": 243
+     "unordered": 259
     },
     {
      "name": "module, pattern tables",
@@ -1691,7 +1628,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "docs": 14493,
      "diffs": 0,
      "threw": 0,
-     "abort": 182,
+     "abort": 132,
      "known": 0,
      "unordered": 0
     },
@@ -1707,7 +1644,7 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "docs": 14493,
      "diffs": 0,
      "threw": 0,
-     "abort": 182,
+     "abort": 132,
      "known": 0,
      "unordered": 0
     },
@@ -1718,9 +1655,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 438,
-     "declined": 54,
-     "docs": 14065,
+     "taken": 440,
+     "declined": 52,
+     "docs": 14122,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -1910,9 +1847,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 442,
-     "declined": 50,
-     "docs": 14442,
+     "taken": 441,
+     "declined": 51,
+     "docs": 14206,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -1926,9 +1863,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 442,
-     "declined": 50,
-     "docs": 14442,
+     "taken": 441,
+     "declined": 51,
+     "docs": 14206,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -1942,9 +1879,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 358,
-     "declined": 134,
-     "docs": 11318,
+     "taken": 357,
+     "declined": 135,
+     "docs": 11082,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
@@ -2006,9 +1943,9 @@ The last command prints nothing and exits 0 when every figure reproduces. On ano
      "abortAllowed": false,
      "json": false,
      "fills": true,
-     "taken": 397,
-     "declined": 95,
-     "docs": 12662,
+     "taken": 396,
+     "declined": 96,
+     "docs": 12426,
      "diffs": 0,
      "threw": 0,
      "abort": 0,
